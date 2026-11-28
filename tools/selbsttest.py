@@ -56,9 +56,72 @@ def dockerfile_pruefen():
     kopiert = set(re.findall(r"([\w]+\.py)", " ".join(z for z in df.splitlines() if z.strip().startswith("COPY"))))
     eigene = {n for n in os.listdir(os.path.join(REPO, "server")) if n.endswith(".py")}
     app = open(os.path.join(REPO, "server", "app.py")).read()
-    gebraucht = {n for n in eigene if re.search(r"^\s*import " + re.escape(n[:-3]) + r"\b", app, re.M)} | {"app.py"}
+    gebraucht = {n for n in eigene if re.search(r"^\s*(import|from) " + re.escape(n[:-3]) + r"\b", app, re.M)} | {"app.py"}
     fehlt = sorted(gebraucht - kopiert)
     pruefe("Alle Server-Dateien im Dockerfile", not fehlt, "fehlt: " + ", ".join(fehlt))
+
+
+def _oben_definiert(pfad, ohne_imports=False):
+    import ast
+    t = ast.parse(open(pfad).read())
+    s = set()
+    for n in t.body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            s.add(n.name)
+        elif isinstance(n, ast.Assign):
+            s.update(x.id for x in n.targets if isinstance(x, ast.Name))
+        elif isinstance(n, (ast.Import, ast.ImportFrom)) and not ohne_imports:
+            s.update((a.asname or a.name).split(".")[0] for a in n.names if a.name != "*")
+    return s
+
+
+def aufteilung_pruefen():
+    """Der Server ist in mehrere Dateien aufgeteilt (from kern import * …). Prüft, dass kein Name fehlt
+    und keine Datei einen Namen eines anderen Teils neu anlegt (sonst zeigen beide auf verschiedene Dinge)."""
+    import re
+    print("Aufteilung des Servers")
+    srv = os.path.join(REPO, "server")
+    try:
+        import pyflakes  # noqa: F401
+    except ImportError:
+        print("  übersprungen (pyflakes fehlt – pip install pyflakes)")
+        return
+    for datei in sorted(os.listdir(srv)):
+        if not datei.endswith(".py"):
+            continue
+        src = open(os.path.join(srv, datei)).read()
+        sterne = re.findall(r"^from (\w+) import \*", src, re.M)
+        if not sterne and datei != "kern.py":
+            continue
+        eigen = _oben_definiert(os.path.join(srv, datei))
+        doppelt = set()
+        for mod in sterne:
+            fremd = {x for x in _oben_definiert(os.path.join(srv, mod + ".py")) if not x.startswith("_")}
+            # Module (json, os …) dürfen doppelt importiert sein
+            # nur, was der andere Teil selbst anlegt (Funktionen, Klassen, Werte) – gemeinsame Imports wie json sind egal
+            doppelt |= eigen & {x for x in _oben_definiert(os.path.join(srv, mod + ".py"), ohne_imports=True) if not x.startswith("_")}
+            src = re.sub(r"^from " + mod + r" import \*.*$", "from " + mod + " import (" + ", ".join(sorted(fremd)) + ")  # noqa",
+                         src, flags=re.M)
+        pruefe(f"{datei}: kein Name doppelt angelegt", not doppelt, ", ".join(sorted(doppelt)))
+        tmp = os.path.join(tempfile.mkdtemp(), datei)
+        open(tmp, "w").write(src)
+        r = subprocess.run([sys.executable, "-m", "pyflakes", tmp], capture_output=True, text=True)
+        fehlt = [z.split(": ", 1)[-1] for z in r.stdout.splitlines() if "undefined name" in z]
+        pruefe(f"{datei}: alle Namen vorhanden", not fehlt, "; ".join(fehlt[:8]))
+
+
+def signale_pruefen():
+    """Lager ändern muss die Hintergrund-Signale auslösen (Filament Manager, Leerspulen)."""
+    print("Signale")
+    code = (
+        "import sys; sys.path.insert(0, %r)\n"
+        "import kern\n"
+        "kern.liste_aendern('todo.filament', 'add_item', {'item': 'Signal'})\n"
+        "print(kern.BFM_NEU.is_set(), kern.LEER_NEU.is_set())\n" % os.path.join(REPO, "server"))
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
+    pruefe("Lager-Änderung löst Filament-Manager- und Leerspulen-Signal aus", r.stdout.strip() == "True True", r.stdout + r.stderr[-800:])
 
 
 def server_pruefen(basis, nas):
@@ -88,6 +151,47 @@ def server_pruefen(basis, nas):
     c, _ = anfrage(basis, "POST", "/api/sicherungen/zurueck", {"name": "../../etc/passwd"})
     pruefe("Fremde Dateinamen abgewiesen", c == 400, c)
     pruefe("Sicherung liegt im NAS-Ordner", any(n.endswith(".db.gz") for n in os.listdir(nas)), os.listdir(nas))
+    # Etikett-Leser: ein rotes Bild muss als rot erkannt werden (Bildauswertung läuft)
+    try:
+        from PIL import Image
+        import io as _io
+        puffer = _io.BytesIO()
+        Image.new("RGB", (400, 300), (200, 30, 30)).save(puffer, "JPEG")
+        r = urllib.request.Request(basis + "/lesen", data=puffer.getvalue(), method="POST", headers={"Content-Type": "image/jpeg"})
+        with urllib.request.urlopen(r, timeout=60) as a:
+            d = json.loads(a.read())
+        pruefe("Etikett-Leser erkennt die Farbe", any(f.lower().startswith("#c") for f in d.get("farben", [])), d)
+    except ImportError:
+        print("  übersprungen: Etikett-Leser (Pillow fehlt)")
+    except urllib.error.HTTPError as e:
+        pruefe("Etikett-Leser erkennt die Farbe", False, e.read()[:300])
+    # Meldungen: Telegram ohne Einrichtung sauber abgelehnt, WhatsApp über ein nachgebautes Meldewerk
+    c, d = anfrage(basis, "POST", "/api/telegram/test")
+    pruefe("Telegram-Test ohne Einrichtung: klare Meldung", c == 400, (c, d))
+    import http.server
+    import threading as _th
+    empfangen = []
+
+    class Meldewerk(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            roh = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            empfangen.append((self.path, self.headers.get("X-Schluessel"), json.loads(roh or b"{}")))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"status":"ok"}')
+
+        def log_message(self, *a):
+            pass
+    mw = http.server.HTTPServer(("127.0.0.1", 0), Meldewerk)
+    _th.Thread(target=mw.serve_forever, daemon=True).start()
+    c, d = anfrage(basis, "POST", "/api/whatsapp/test", {"url": f"http://127.0.0.1:{mw.server_port}", "schluessel": "test-schluessel"})
+    ok = c == 200 and len(empfangen) == 1 and empfangen[0][0] == "/api/senden" and empfangen[0][1] == "test-schluessel" \
+        and "funktionieren" in empfangen[0][2].get("text", "")
+    pruefe("WhatsApp-Test kommt beim Meldewerk an", ok, (c, d, empfangen))
+    c, d = anfrage(basis, "GET", "/api/einstellungen")
+    pruefe("Einstellungen gespeichert, Schlüssel verdeckt", c == 200 and "test-schluessel" not in json.dumps(d), d)
+    mw.shutdown()
     # Viele Geräte gleichzeitig (Waage, iPhone, Mac, Drucker): Lesen und Schreiben parallel darf nie scheitern
     import threading
     codes = []
@@ -137,6 +241,8 @@ def browser_pruefen(basis):
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
+    aufteilung_pruefen()
+    signale_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

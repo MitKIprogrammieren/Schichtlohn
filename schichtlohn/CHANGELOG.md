@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.36.2 – 28.11.2026
+- Intern aufgeräumt: Der Server ist jetzt in mehrere Teile aufgeteilt (Grundlage, Einstellungen, Etikett-Leser, Meldungen). Für dich ändert sich nichts – künftige Änderungen werden dadurch sicherer.
+
 ## 3.36.1 – 28.11.2026
 - Behoben: Greifen mehrere Geräte gleichzeitig aufs Lager zu (Waage, iPhone, Mac, Drucker), konnte der Server vereinzelt mit „Serverfehler“ antworten und das Lager kurz nicht laden. Gefunden hat das das neue Fehlerprotokoll.
 
