@@ -4,7 +4,7 @@ name: App prüfen
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/pruefen.yml"]
+    paths: ["app/**", "tools/selbsttest.py", ".github/workflows/pruefen.yml"]
   workflow_dispatch:
 
 jobs:
@@ -15,5 +15,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q paho-mqtt playwright && python -m playwright install --with-deps chromium
+      - run: pip install -q -r server/requirements.txt playwright && python -m playwright install --with-deps chromium
       - run: python tools/selbsttest.py
