@@ -205,6 +205,19 @@ table.list tr.click:hover td{background:var(--glass)}
 }
 @media (max-width:400px){.setup,.cols2{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.zr-k{font-size:11.5px;letter-spacing:.12em;color:var(--accent);font-weight:700;margin:4px 2px 2px}
+.zr-c{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;color:inherit;font:inherit;cursor:pointer}
+.zr-th{position:relative;width:92px;height:68px;flex:none;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#2a3034,#121517)}.zr-th img{width:100%;height:100%;object-fit:cover;display:block}
+.zr-th b{position:absolute;right:5px;bottom:5px;background:#000a;color:#fff;font-size:10.5px;padding:1px 5px;border-radius:5px}.zr-pl{position:absolute;inset:0;margin:auto;width:26px;height:26px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;font-size:11px}
+.zr-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.zr-n{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zr-s{color:var(--fg-3);font-size:12.5px}
+.zr-t{align-self:flex-start;flex:none;line-height:1.4;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--fg-2);margin-top:3px}.zr-t.live{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}.zr-t.ab{background:#f0a43a22;color:#f0a43a}
+.zr-bar{height:4px;background:var(--sunken);border-radius:3px;overflow:hidden;margin-top:5px}.zr-bar i{display:block;height:100%;background:var(--accent)}
+.zr-top{display:flex;align-items:center;gap:10px}.zr-top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.zr-vid{width:100%;aspect-ratio:16/10;border-radius:16px;background:#000;border:1px solid var(--line);display:block}.zr-leer{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:var(--fg-2);text-align:center;padding:16px}
+.zr-info{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.zr-info div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.zr-info small{display:block;color:var(--fg-3);font-size:11px}.zr-info b{font-size:15px}
+.zr-sch{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.zr-r{display:flex;justify-content:space-between;color:var(--fg-2);font-size:12.5px}
+.zr-bild{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}.zr-bild img{width:100%;height:100%;object-fit:contain;display:block}.zr-sl{width:100%;accent-color:var(--accent)}
+.zr-btns{display:flex;gap:8px}.zr-btns>*{flex:1;text-align:center;justify-content:center;text-decoration:none}.zr-weg{color:#ff7a6b;flex:.6}
 #wui{position:fixed;inset:0;z-index:9000;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 #wui .wui-k{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}#wui .wui-k b{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wui iframe{flex:1;width:100%;border:0;background:#000}#wui .wui-h{padding:24px 18px;color:var(--fg-2)}html.wui-auf,html.wui-auf body{overflow:hidden}
@@ -3919,8 +3932,9 @@ function render(m){
   /* Drei Bereiche wie im Preise-Reiter: Drucker (live) · Drucke (Verlauf) · Dateien */
   const SEG=(()=>{try{return localStorage.getItem("sl_dr_seg")||"jetzt"}catch(e){return "jetzt"}})();
   const L=window.DLIVE?DLIVE.liste():[];const nA=k=>L.filter(d=>DLIVE.art(d)===k).length;const nD=L.filter(d=>/druckt|pause/.test(DLIVE.art(d))).length;
-  const seg=`<div class="pvseg dr3" role="tablist">${[["jetzt","Drucker"],["drucke","Drucke"],["dateien","Dateien"]].map(([k2,t])=>`<button type="button" role="tab" class="${SEG===k2?"on":""}" aria-selected="${SEG===k2}" data-drseg="${k2}">${t}${k2==="dateien"&&J.speicherAnz?` <small>${N0.format(J.speicherAnz)}</small>`:k2==="drucke"&&vis.length?` <small>${N0.format(vis.length)}</small>`:""}</button>`).join("")}</div>`;
+  const seg=`<div class="pvseg ${S.srv?"dr4":"dr3"}" role="tablist">${[["jetzt","Drucker"],["drucke","Drucke"],["dateien","Dateien"],...(S.srv?[["zeitraffer","Zeitraffer"]]:[])].map(([k2,t])=>`<button type="button" role="tab" class="${SEG===k2?"on":""}" aria-selected="${SEG===k2}" data-drseg="${k2}">${t}${k2==="dateien"&&J.speicherAnz?` <small>${N0.format(J.speicherAnz)}</small>`:k2==="drucke"&&vis.length?` <small>${N0.format(vis.length)}</small>`:""}</button>`).join("")}</div>`;
   const kopf=`<div class="pvh"><h1>Drucker</h1><div class="pvh-m">${L.length?`<span class="pd-d"><b>${nD}</b> ${nD===1?"druckt":"drucken"}</span><span class="pd-b"><b>${nA("bereit")}</b> bereit</span>${nA("aus")?`<span class="pd-o"><b>${nA("aus")}</b> offline</span>`:""}${nA("err")?`<span class="bad"><b>${nA("err")}</b> Fehler</span>`:""}`:"Keine Drucker verbunden"}</div></div>`;
+  if(SEG==="zeitraffer"&&S.srv){m.innerHTML=`<div class="stack pvg">${kopf}${seg.replace("pvseg dr3","pvseg dr4")}<div id="drZr"></div></div>`;if(window.ZR)ZR.inline(document.getElementById("drZr"));return}
   if(SEG==="dateien"){m.innerHTML=`<div class="stack pvg">${kopf}${seg}<div id="drDateien"></div></div>`;if(window.DMGR&&DMGR.inline)DMGR.inline(document.getElementById("drDateien"));return}
   if(SEG==="jetzt"){m.innerHTML=`<div class="stack pvg drjetzt">${kopf}${seg}${window.DLIVE?DLIVE.html():""}${window.ABU?ABU.html():""}${window.CRE?CRE.statusHTML():""}</div>`;
     if(window.DLIVE)DLIVE.after();if(window.ABU)ABU.after();return}
@@ -3938,6 +3952,53 @@ function render(m){
   </div>`;
   if(window.DLIVE)DLIVE.after();if(window.ABU)ABU.after();
 }
+/* ---------- Zeitraffer: Schichtfotos und Videos vom Server (liegen auf der NAS) ---------- */
+window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
+  const url=p=>{const t=SRV.token();return SRV.url()+"/api/schichtfotos/"+p+(t?"?token="+encodeURIComponent(t):"")};
+  const pf=(x,n)=>encodeURIComponent(x.pre)+"/"+encodeURIComponent(x.id)+(n?"/"+n:"");
+  const drName=pre=>{const d=(window.DLIVE?DLIVE.liste():[]).find(y=>y.pre===pre);if(d&&d.name)return d.name;const m=String(pre).split("_")[0];return m==="a1mini"?"A1 mini":m.toUpperCase()};
+  const wann=id=>{const m=String(id).match(/^(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/);if(!m)return "";const d=new Date(+m[1],m[2]-1,+m[3]),h=new Date();h.setHours(0,0,0,0);
+    const t=Math.round((h-d)/864e5);return (t===0?"heute":t===1?"gestern":`${m[3]}.${m[2]}.`)+` ${m[4]}:${m[5]}`};
+  const name=x=>String(x.name||String(x.id).replace(/^\d{4}-\d\d-\d\d_\d\d-\d\d_?/,"")).replace(/_/g," ").replace(/\s+/g," ").trim()||"Druck";
+  const dauer=n=>{const s=Math.max(1,Math.round(n/24));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+  const daumen=x=>x.bilder?`<img loading="lazy" alt="" src="${esc(url(pf(x,"schicht_"+String(x.bilder).padStart(4,"0")+".jpg")))}" onerror="this.remove()">`:"";
+  function karte(x,i){const lauf=x.status==="läuft",ab=/abgebrochen|fehl|failed|cancel/i.test(x.status||"");const ges=x.schichten||0;
+    return `<button type="button" class="zr-c" data-zr="${i}"><span class="zr-th">${daumen(x)}${!lauf&&x.zeitraffer?`<span class="zr-pl">▶</span>`:""}<b>${lauf&&ges?`${x.bilder}/${ges}`:x.zeitraffer?dauer(x.bilder):x.bilder}</b></span>
+      <span class="zr-m"><span class="zr-n">${esc(name(x))}</span><span class="zr-s">${esc(drName(x.pre))} · ${esc(wann(x.id))}${lauf?"":ab?` · ${x.bilder} Bilder`:` · ${ges||x.bilder} Schichten`}</span>
+      <span class="zr-t ${lauf?"live":ab?"ab":""}">${lauf?`● läuft · Schicht ${x.bilder}`:ab?"abgebrochen":x.zeitraffer?"fertig":"ohne Video"}</span>${lauf&&ges?`<span class="zr-bar"><i style="width:${Math.min(100,Math.round(x.bilder/ges*100))}%"></i></span>`:""}</span></button>`}
+  function liste(){if(!box)return;
+    if(fehler){box.innerHTML=`<div class="hint">${esc(fehler)}</div>`;return}
+    if(!L){box.innerHTML=`<div class="hint">Zeitraffer werden geladen …</div>`;return}
+    const kopf=`<div class="zr-k">ZEITRAFFER${L.nas?" · NAS":""}</div>`;
+    if(!L.an&&!L.drucke.length){box.innerHTML=kopf+`<div class="hint">Schichtfotos sind ausgeschaltet. Einschalten unter Einstellungen → Funktionen → Schichtfotos.</div>`;return}
+    box.innerHTML=kopf+(L.drucke.length?L.drucke.map(karte).join(""):`<div class="hint">Noch keine Zeitraffer. Beim nächsten Druck nimmt SchichtLohn bei jeder Schicht ein Kamerabild auf und macht danach ein Video daraus.</div>`)}
+  async function laden(){try{L=await SRV.req("GET","/api/schichtfotos");fehler=""}catch(e){fehler="Zeitraffer konnten nicht geladen werden: "+(e.message||e)}
+    if(auf){const n=L&&L.drucke.find(x=>x.pre===auf.pre&&x.id===auf.id);if(n)auf=n}if(!auf)liste()}
+  function bildZeigen(){const i=box&&box.querySelector(".zr-bild img");if(!i||!bilder.length)return;idx=Math.max(0,Math.min(bilder.length-1,idx));i.src=url(pf(auf,bilder[idx]));
+    const t=box.querySelector(".zr-nr");if(t)t.textContent=`Schicht ${idx+1} / ${auf.schichten||bilder.length}`;const r=box.querySelector(".zr-sl");if(r&&+r.value!==idx)r.value=idx}
+  async function oeffnen(x){auf=x;bilder=[];idx=0;const lauf=x.status==="läuft";
+    box.innerHTML=`<div class="zr-top"><button type="button" class="btn sm" data-zrzu>‹ Zurück</button><b>${esc(name(x))}</b></div>
+      ${x.zeitraffer&&!lauf?`<video class="zr-vid" controls playsinline preload="metadata" src="${esc(url(pf(x,"zeitraffer.mp4")))}"></video>`:`<div class="zr-vid zr-leer">${lauf?"Das Video entsteht, sobald der Druck fertig ist.":`<span>Noch kein Video.</span><button type="button" class="btn sm" data-zrbau>Video jetzt bauen</button>`}</div>`}
+      <div class="zr-info"><div><small>Drucker</small><b>${esc(drName(x.pre))}</b></div><div><small>Schichten</small><b>${x.schichten||x.bilder}</b></div><div><small>Gestartet</small><b>${esc(wann(x.id).replace(/^(heute|gestern) /,""))}</b></div></div>
+      <div class="zr-sch"><div class="zr-r"><span>Schichtbilder</span><span class="zr-nr">…</span></div><div class="zr-bild"><img alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''"></div><input type="range" class="zr-sl" min="0" max="0" value="0" aria-label="Schicht wählen"></div>
+      <div class="zr-btns">${x.zeitraffer&&!lauf?`<a class="btn pri" href="${esc(url(pf(x,"zeitraffer.mp4")))}" download="${esc(name(x))}.mp4">Speichern</a><button type="button" class="btn" data-zrteilen>Teilen</button>`:""}${lauf?"":`<button type="button" class="btn zr-weg" data-zrweg>Löschen</button>`}</div>`;
+    window.scrollTo({top:0});
+    try{bilder=(await SRV.req("GET","/api/schichtfotos/"+pf(x))).bilder||[]}catch(e){bilder=[]}
+    if(auf!==x)return;const r=box.querySelector(".zr-sl");if(!bilder.length){box.querySelector(".zr-sch").innerHTML=`<div class="hint">Keine Schichtbilder vorhanden.</div>`;return}
+    r.max=bilder.length-1;idx=bilder.length-1;bildZeigen()}
+  function inline(el){box=el;auf=null;liste();laden();clearInterval(tim);tim=setInterval(()=>{if(!box||!document.body.contains(box)){clearInterval(tim);return}if(!auf)laden()},20000)}
+  document.addEventListener("click",async e=>{if(!box||!box.contains(e.target))return;const t=e.target.closest("[data-zr],[data-zrzu],[data-zrweg],[data-zrteilen],[data-zrbau]");if(!t)return;
+    if(t.dataset.zr!==undefined){const x=L&&L.drucke[+t.dataset.zr];if(x)oeffnen(x);return}
+    if(t.hasAttribute("data-zrzu")){auf=null;liste();laden();return}
+    const x=auf;if(!x)return;
+    if(t.hasAttribute("data-zrbau")){t.disabled=true;t.textContent="Wird gebaut …";try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"zeitraffer"));x.zeitraffer=true;toast("Video fertig");oeffnen(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Video jetzt bauen"}return}
+    if(t.hasAttribute("data-zrteilen")){const u=url(pf(x,"zeitraffer.mp4"));
+      try{if(navigator.canShare){const b=await (await fetch(u)).blob();const f=new File([b],name(x)+".mp4",{type:"video/mp4"});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name(x)});return}}
+        if(navigator.share){await navigator.share({title:name(x),url:u});return}await navigator.clipboard.writeText(u);toast("Link kopiert")}catch(err){if(err&&err.name!=="AbortError")toast("Teilen ging nicht")}return}
+    if(t.hasAttribute("data-zrweg"))confirmBox(`„${name(x)}“ mit allen Schichtbildern und dem Video von der NAS löschen?`,"Löschen",async()=>{
+      try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"loeschen"));toast("Gelöscht");auf=null;L=null;liste();laden()}catch(err){toast(err.message||String(err))}})});
+  document.addEventListener("input",e=>{if(e.target.classList&&e.target.classList.contains("zr-sl")&&box&&box.contains(e.target)){idx=+e.target.value;bildZeigen()}});
+  return {inline}})();
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-drseg]");if(!b)return;try{localStorage.setItem("sl_dr_seg",b.dataset.drseg)}catch(x){}render();window.scrollTo({top:0})});
 function redraw(){if(S.tab!=="drucke")return;const q=$("#job_q");const foc=q&&document.activeElement===q,pos=q?q.selectionStart:0;render();if(foc){const n=$("#job_q");n.focus();n.setSelectionRange(pos,pos)}}
 
@@ -8446,7 +8507,7 @@ window.PVG={render:renderSeite,_P:P,ansicht:v=>{P.ansicht=v}};
 })();
 </script>
 <style>
-.pvseg.dr3{grid-template-columns:1fr 1fr 1fr}.pvseg button small{font-size:11px;font-weight:500;color:var(--fg-3);margin-left:2px}
+.pvseg.dr3{grid-template-columns:1fr 1fr 1fr}.pvseg.dr4{grid-template-columns:repeat(4,1fr)}.pvseg button small{font-size:11px;font-weight:500;color:var(--fg-3);margin-left:2px}
 .drjetzt .dl-ks{display:none}.drjetzt .dlive{border-radius:18px}
 .pvh-m .bad,.pvh-m .bad b{color:var(--bad)}
 .drq{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.drq-r{min-width:0;flex:1}.drq .jsrc{margin:0}.drq .jsrc .chip,.drq .jsrc .btn{font-size:12.5px;padding:5px 10px}

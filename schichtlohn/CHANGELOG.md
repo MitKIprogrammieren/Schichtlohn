@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.35.0 – 28.11.2026
+- Neu im Reiter Drucker: „Zeitraffer“. Alle Drucke mit Schichtfotos von der NAS – laufende mit Fortschritt, fertige mit Video. Antippen zeigt das Video, mit dem Regler blätterst du Schicht für Schicht durch die Bilder; Speichern, Teilen und Löschen direkt dort. Fehlt bei einem Druck das Video, lässt es sich nachträglich bauen.
+
 ## 3.34.0 – 28.11.2026
 - Neues Spulenbild „Geeetech“: schwarz mit Carbon-Muster und zwei ovalen Aussparungen. Geeetech-Sorten und die Geeetech-Leerspule bekommen es automatisch.
 - Waage: Die Weboberfläche öffnet sich jetzt in einem eigenen Fenster mit „‹ Zurück“-Knopf – auch in der iPhone-App kommst du so wieder zu SchichtLohn.
