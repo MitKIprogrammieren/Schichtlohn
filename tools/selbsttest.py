@@ -88,6 +88,22 @@ def server_pruefen(basis, nas):
     c, _ = anfrage(basis, "POST", "/api/sicherungen/zurueck", {"name": "../../etc/passwd"})
     pruefe("Fremde Dateinamen abgewiesen", c == 400, c)
     pruefe("Sicherung liegt im NAS-Ordner", any(n.endswith(".db.gz") for n in os.listdir(nas)), os.listdir(nas))
+    # Viele Geräte gleichzeitig (Waage, iPhone, Mac, Drucker): Lesen und Schreiben parallel darf nie scheitern
+    import threading
+    codes = []
+
+    def last(i):
+        for k in range(30):
+            if k % 3 == 0:
+                c, _ = anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": f"Last {i}-{k}"}})
+            else:
+                c, _ = anfrage(basis, "GET", "/api/listen/todo.filament" if k % 2 else "/api/sorten")
+            codes.append(c)
+    th = [threading.Thread(target=last, args=(i,)) for i in range(10)]
+    [t.start() for t in th]
+    [t.join() for t in th]
+    schlecht = [c for c in codes if c != 200]
+    pruefe(f"Gleichzeitige Zugriffe ({len(codes)})", not schlecht, f"{len(schlecht)} Fehler: {sorted(set(schlecht))}")
     c, d = anfrage(basis, "GET", "/app/")
     pruefe("App wird ausgeliefert", c == 200 and b"SchichtLohn" in (d if isinstance(d, bytes) else b""), c)
 

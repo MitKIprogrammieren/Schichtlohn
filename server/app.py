@@ -93,7 +93,7 @@ except (OSError, ValueError):
     pass
 HA_APP = bool(os.environ.get("SUPERVISOR_TOKEN"))
 
-VERSION = "3.36.0"
+VERSION = "3.36.1"
 PORT = int(os.environ.get("PORT", "8093"))
 DB_PFAD = os.environ.get("DB", "/daten/schichtlohn.db")
 TOKEN_UMGEBUNG = os.environ.get("TOKEN", "").strip()  # aus der HA-Konfiguration (token) bzw. docker-compose (TOKEN=…)
@@ -236,14 +236,16 @@ def db():
 
 def rev(name, erhoehen=False):
     con = db()
-    if erhoehen:
-        con.execute("INSERT INTO stand(name, rev) VALUES(?, 1) ON CONFLICT(name) DO UPDATE SET rev = rev + 1", (name,))
-    r = con.execute("SELECT rev FROM stand WHERE name=?", (name,)).fetchone()
+    with _db_lock:
+        if erhoehen:
+            con.execute("INSERT INTO stand(name, rev) VALUES(?, 1) ON CONFLICT(name) DO UPDATE SET rev = rev + 1", (name,))
+        r = con.execute("SELECT rev FROM stand WHERE name=?", (name,)).fetchone()
     return r[0] if r else 0
 
 
 def liste_lesen(name):
-    rows = db().execute("SELECT uid, summary, status, description FROM eintraege WHERE liste=? ORDER BY pos, rowid", (name,)).fetchall()
+    with _db_lock:  # eine gemeinsame Verbindung: ohne Sperre bricht SQLite bei gleichzeitigem Schreiben ab („API misuse“)
+        rows = db().execute("SELECT uid, summary, status, description FROM eintraege WHERE liste=? ORDER BY pos, rowid", (name,)).fetchall()
     return [{"uid": u, "summary": s, "status": st, "description": d} for u, s, st, d in rows]
 
 
@@ -433,10 +435,11 @@ def auto_aktualisieren():
 
 def sicherung():
     con = db()
-    listen = {}
-    for (name,) in con.execute("SELECT DISTINCT liste FROM eintraege"):
-        listen[name] = liste_lesen(name)
-    daten = {k: json.loads(w) for k, w in con.execute("SELECT schluessel, wert FROM daten")}
+    with _db_lock:
+        namen = [n for (n,) in con.execute("SELECT DISTINCT liste FROM eintraege").fetchall()]
+        roh = con.execute("SELECT schluessel, wert FROM daten").fetchall()
+    listen = {n: liste_lesen(n) for n in namen}
+    daten = {k: json.loads(w) for k, w in roh}
     return {"dienst": "schichtlohn-server", "version": VERSION, "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), "listen": listen, "daten": daten}
 
 # ---------------------------------------------------------------- Live-Meldungen
@@ -548,7 +551,8 @@ def vid_merken(v):
 
 def aehnliche(v, grenze=0.72, anzahl=6):
     import numpy as np
-    rows = db().execute("SELECT uid, vek FROM abdruecke").fetchall()
+    with _db_lock:
+        rows = db().execute("SELECT uid, vek FROM abdruecke").fetchall()
     if not rows:
         return []
     M = np.stack([np.frombuffer(b, dtype=np.float16) for _, b in rows]).astype(np.float32)
@@ -3129,7 +3133,9 @@ def drucke_nachbuchen(ids, seit):
 
 def abdruecke_export():
     import base64
-    return [{"uid": u, "vek": base64.b64encode(b).decode(), "zeit": z} for u, b, z in db().execute("SELECT uid, vek, zeit FROM abdruecke")]
+    with _db_lock:
+        rows = db().execute("SELECT uid, vek, zeit FROM abdruecke").fetchall()
+    return [{"uid": u, "vek": base64.b64encode(b).decode(), "zeit": z} for u, b, z in rows]
 
 
 def umzug(quelle, token="", nur_daten=False):

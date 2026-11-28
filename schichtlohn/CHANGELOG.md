@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.36.1 – 28.11.2026
+- Behoben: Greifen mehrere Geräte gleichzeitig aufs Lager zu (Waage, iPhone, Mac, Drucker), konnte der Server vereinzelt mit „Serverfehler“ antworten und das Lager kurz nicht laden. Gefunden hat das das neue Fehlerprotokoll.
+
 ## 3.36.0 – 28.11.2026
 - Neu: automatische Sicherung. Jede Nacht um 3 Uhr sichert der Server das ganze Lager mit allen Einstellungen, Drucken und Verbrauch auf die NAS. Die letzten 30 Sicherungen bleiben erhalten. Unter Einstellungen → System → Daten und Sicherung siehst du, wann zuletzt gesichert wurde, kannst sofort sichern oder einen älteren Stand zurückspielen – der jetzige Stand wird vorher noch einmal gesichert.
 - Neu: Fehlerprotokoll unter Einstellungen → System. Was im Hintergrund schiefgeht (Bambu-Cloud, NAS, Meldungen, Preise, Home Assistant), steht jetzt dort – gleiche Fehler zusammengefasst, mit Uhrzeit und Anzahl.
