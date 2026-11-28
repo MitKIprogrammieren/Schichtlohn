@@ -396,3 +396,26 @@ def melden(ev):
                 q.put_nowait(ev)
             except queue.Full:
                 pass
+
+
+# ---------------------------------------------------------------- Helfer fürs Lager
+# Listen: Lager (Sorten) und Verbrauch; Fach-Entitäten der AMS-Einheiten
+ENT, META = "todo.filament", "todo.filament_verbrauch"
+
+
+def _desc(it):
+    try:
+        d = json.loads(it.get("description") or "{}")
+        return d if isinstance(d, dict) else {}
+    except ValueError:
+        return {}
+
+
+def _zahl(x, std=0.0):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return std
+
+
+FACH_RE = re.compile(r"_(?:ams_(\d+)_slot_(\d+)(?:_\d+)?|externalspool(\d*)_externe_spule)$")

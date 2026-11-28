@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.36.3 – 28.11.2026
+- Weiter aufgeräumt: Drucker, Waagen, Preisvergleich, Rechnungen und Druckwerte liegen jetzt in eigenen Teilen. Für dich ändert sich nichts.
+
 ## 3.36.2 – 28.11.2026
 - Intern aufgeräumt: Der Server ist jetzt in mehrere Teile aufgeteilt (Grundlage, Einstellungen, Etikett-Leser, Meldungen). Für dich ändert sich nichts – künftige Änderungen werden dadurch sicherer.
 

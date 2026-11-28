@@ -61,6 +61,16 @@ def dockerfile_pruefen():
     pruefe("Alle Server-Dateien im Dockerfile", not fehlt, "fehlt: " + ", ".join(fehlt))
 
 
+def _namen_im_ziel(ziel):
+    """Namen links vom = (a = …, a, b = …), aber nicht modul.attr = … oder liste[0] = …"""
+    import ast
+    if isinstance(ziel, ast.Name):
+        return [ziel.id]
+    if isinstance(ziel, (ast.Tuple, ast.List)):
+        return [n for e in ziel.elts for n in _namen_im_ziel(e)]
+    return []
+
+
 def _oben_definiert(pfad, ohne_imports=False):
     import ast
     t = ast.parse(open(pfad).read())
@@ -68,8 +78,9 @@ def _oben_definiert(pfad, ohne_imports=False):
     for n in t.body:
         if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
             s.add(n.name)
-        elif isinstance(n, ast.Assign):
-            s.update(x.id for x in n.targets if isinstance(x, ast.Name))
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            for ziel in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                s.update(_namen_im_ziel(ziel))
         elif isinstance(n, (ast.Import, ast.ImportFrom)) and not ohne_imports:
             s.update((a.asname or a.name).split(".")[0] for a in n.names if a.name != "*")
     return s
@@ -103,6 +114,13 @@ def aufteilung_pruefen():
             src = re.sub(r"^from " + mod + r" import \*.*$", "from " + mod + " import (" + ", ".join(sorted(fremd)) + ")  # noqa",
                          src, flags=re.M)
         pruefe(f"{datei}: kein Name doppelt angelegt", not doppelt, ", ".join(sorted(doppelt)))
+        if datei != "app.py":
+            import ast as _ast
+            baum = _ast.parse(open(os.path.join(srv, datei)).read())
+            erste_def = next((n.lineno for n in baum.body if isinstance(n, (_ast.FunctionDef, _ast.ClassDef))), 10 ** 9)
+            spaet = [n.lineno for n in baum.body if isinstance(n, _ast.ImportFrom) and n.module and
+                     os.path.exists(os.path.join(srv, n.module + ".py")) and n.lineno > erste_def]
+            pruefe(f"{datei}: eigene Teile nur oben eingebunden", not spaet, f"Zeile {spaet}")
         tmp = os.path.join(tempfile.mkdtemp(), datei)
         open(tmp, "w").write(src)
         r = subprocess.run([sys.executable, "-m", "pyflakes", tmp], capture_output=True, text=True)
@@ -132,6 +150,18 @@ def server_pruefen(basis, nas):
                  "/api/sicherungen", "/api/fehler", "/api/preise", "/api/filamentdb"):
         c, d = anfrage(basis, "GET", pfad)
         pruefe("GET " + pfad, c == 200, (c, d))
+    # Rundgang: jede Adresse einmal aufrufen – ohne Drucker und Home Assistant darf etwas fehlen (4xx), aber nie abstürzen (5xx)
+    rundgang = ["/api/rollen", "/api/zugang", "/api/bambushop", "/api/preise/protokoll", "/api/preise/suche?q=pla",
+                "/api/ha/notify", "/api/drucke", "/api/drucke/verpasst", "/api/drucke/archiv", "/api/platte",
+                "/api/drucker/steckdosen", "/api/drucker/module", "/api/bambu_fm", "/api/bambu_fm/cloud", "/api/cloud/zugang",
+                "/api/abdruecke", "/api/app", "/api/states", "/api/nfc_auftrag", "/api/waage/drucker", "/api/waagen",
+                "/api/schichtfotos", "/api/update", "/api/rechnungen/abholen", "/api/alexa/personen", "/api/druck/vorschau?pre=x"]
+    abgestuerzt = []
+    for pfad in rundgang:
+        c, d = anfrage(basis, "GET", pfad)
+        if c >= 500 and b"nicht eingetragen" not in (d if isinstance(d, bytes) else json.dumps(d).encode()):
+            abgestuerzt.append(f"{pfad} → {c} {d!r:.120}")
+    pruefe(f"Rundgang über {len(rundgang)} Adressen ohne Absturz", not abgestuerzt, "; ".join(abgestuerzt))
     # Daten schreiben und lesen
     c, _ = anfrage(basis, "PUT", "/api/daten/selbsttest", {"wert": {"a": 1}})
     c2, d = anfrage(basis, "GET", "/api/daten/selbsttest")
