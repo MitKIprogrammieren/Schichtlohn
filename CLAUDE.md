@@ -4,3 +4,4 @@
 - Nach Änderungen an `app/index.html` immer `python3 tools/karte.py` ausführen (baut die HA-Karte neu).
 - Commits als MitKIprogrammieren (`-c user.name="MitKIprogrammieren" -c user.email="MitKIprogrammieren@users.noreply.github.com"`).
 - Bei allem Optischen erst eine Vorschau rendern und zeigen, dann einbauen.
+- Vor jedem Hochladen `python3 tools/selbsttest.py` laufen lassen – nur hochladen, wenn „Alles in Ordnung.“ kommt. Neue Funktionen bekommen dort eine eigene Prüfung.

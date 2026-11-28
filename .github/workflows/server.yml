@@ -5,7 +5,7 @@ name: SchichtLohn-Server (Container)
 on:
   push:
     branches: [main]
-    paths: ["server/**", "schichtlohn/config.yaml", ".github/workflows/server.yml"]
+    paths: ["server/**", "schichtlohn/config.yaml", ".github/workflows/server.yml", "tools/selbsttest.py"]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,19 @@ permissions:
   packages: write
 
 jobs:
+  # Selbsttest: Server mit leerer Datenbank starten, Schnittstellen und App prüfen – erst wenn alles grün ist, wird gebaut
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q paho-mqtt playwright && python -m playwright install --with-deps chromium
+      - run: python tools/selbsttest.py
+
   bauen:
+    needs: pruefen
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

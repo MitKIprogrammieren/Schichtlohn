@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.36.0 – 28.11.2026
+- Neu: automatische Sicherung. Jede Nacht um 3 Uhr sichert der Server das ganze Lager mit allen Einstellungen, Drucken und Verbrauch auf die NAS. Die letzten 30 Sicherungen bleiben erhalten. Unter Einstellungen → System → Daten und Sicherung siehst du, wann zuletzt gesichert wurde, kannst sofort sichern oder einen älteren Stand zurückspielen – der jetzige Stand wird vorher noch einmal gesichert.
+- Neu: Fehlerprotokoll unter Einstellungen → System. Was im Hintergrund schiefgeht (Bambu-Cloud, NAS, Meldungen, Preise, Home Assistant), steht jetzt dort – gleiche Fehler zusammengefasst, mit Uhrzeit und Anzahl.
+- Vor jedem Update prüft ein Selbsttest, ob Server und App sauber starten. Erst dann wird die neue Version gebaut.
+
 ## 3.35.0 – 28.11.2026
 - Neu im Reiter Drucker: „Zeitraffer“. Alle Drucke mit Schichtfotos von der NAS – laufende mit Fortschritt, fertige mit Video. Antippen zeigt das Video, mit dem Regler blätterst du Schicht für Schicht durch die Bilder; Speichern, Teilen und Löschen direkt dort. Fehlt bei einem Druck das Video, lässt es sich nachträglich bauen.
 

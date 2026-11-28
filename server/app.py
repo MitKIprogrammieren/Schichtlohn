@@ -19,6 +19,8 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET/POST /api/leerspulen            Leerspulen zur Auswahl beim Wiegen · {"neu": {name, g}} speichert eine,
                                       {"tag": {uid, name}} merkt die Spule zu einem NFC-Chip (name "" = automatisch)
   GET  /api/sicherung                 alles als JSON (Backup)
+  GET  /api/fehler                   Fehlerprotokoll (was im Hintergrund schiefging) · POST …/leeren
+  GET  /api/sicherungen               automatische Sicherungen (Liste, Stand) · POST …/jetzt · POST …/zurueck {name}
   POST /lesen                         Rumpf = Bild; Etikett-Text und Barcodes
   GET  /app/                          die SchichtLohn-App (läuft so auch ohne Internet), /npm/ … Bibliotheken
   GET  /api/einstellungen, PUT        Drucker, Bambu-Cloud, Home Assistant (Schlüssel maskiert)
@@ -77,6 +79,7 @@ import snapmaker as snapmaker_mod
 import platte as platte_mod
 import schichtfotos as schichtfotos_mod
 import bambushop
+import sicherungen as sicherungen_mod
 
 # Als Home-Assistant-App: Optionen aus /data/options.json übernehmen
 try:
@@ -90,7 +93,7 @@ except (OSError, ValueError):
     pass
 HA_APP = bool(os.environ.get("SUPERVISOR_TOKEN"))
 
-VERSION = "3.35.0"
+VERSION = "3.36.0"
 PORT = int(os.environ.get("PORT", "8093"))
 DB_PFAD = os.environ.get("DB", "/daten/schichtlohn.db")
 TOKEN_UMGEBUNG = os.environ.get("TOKEN", "").strip()  # aus der HA-Konfiguration (token) bzw. docker-compose (TOKEN=…)
@@ -129,6 +132,80 @@ MAX_SEITE = int(os.environ.get("MAX_SEITE", "1600"))
 OCR_AN = os.environ.get("OCR", "1") != "0"
 MERKMAL_MODELL = os.environ.get("MERKMAL_MODELL", "/app/modelle/mnv2_merkmale.onnx")
 MODELLE = os.environ.get("MODELLE", os.path.dirname(MERKMAL_MODELL))
+
+
+# ---------------------------------------------------------------- Fehlerprotokoll
+# Was im Hintergrund schiefgeht (Cloud, NAS, MQTT, Meldungen …), landet hier und ist in der App unter
+# Einstellungen → System → Fehlerprotokoll zu sehen. Gleiche Meldungen werden zusammengefasst.
+import collections
+import traceback
+_FL = collections.OrderedDict()
+_FL_LOCK = threading.Lock()
+_FL_MAX = 150
+_FL_DATEI = None
+_FL_GESCHRIEBEN = [0.0]
+
+
+def _fl_datei():
+    return os.path.join(os.path.dirname(os.path.abspath(DB_PFAD)), "fehlerprotokoll.json")
+
+
+def fehler_log(bereich, ex=None, stapel=False):
+    """Fehler merken und wie bisher ins Protokoll schreiben. bereich: „Preisvergleich:“, ex: die Ausnahme oder Text."""
+    bereich = str(bereich).strip().rstrip(":")
+    text = "" if ex is None else (str(ex) or type(ex).__name__)
+    print(f"{bereich}: {text}" if text else bereich, flush=True)
+    schluessel = bereich + "|" + re.sub(r"\d+", "#", text)[:200]
+    jetzt = time.time()
+    with _FL_LOCK:
+        e = _FL.pop(schluessel, None) or {"bereich": bereich, "text": text[:500], "erst": jetzt, "anzahl": 0}
+        e["text"], e["zuletzt"] = text[:500], jetzt
+        e["anzahl"] += 1
+        if stapel and isinstance(ex, BaseException):
+            e["stapel"] = "".join(traceback.format_exception(type(ex), ex, ex.__traceback__))[-3000:]
+        _FL[schluessel] = e
+        while len(_FL) > _FL_MAX:
+            _FL.popitem(last=False)
+        if jetzt - _FL_GESCHRIEBEN[0] > 10:
+            _FL_GESCHRIEBEN[0] = jetzt
+            try:
+                with open(_fl_datei() + ".teil", "w") as f:
+                    json.dump(list(_FL.values()), f, ensure_ascii=False)
+                os.replace(_fl_datei() + ".teil", _fl_datei())
+            except OSError:
+                pass
+
+
+def fehler_liste():
+    with _FL_LOCK:
+        return sorted(_FL.values(), key=lambda x: x["zuletzt"], reverse=True)
+
+
+def fehler_leeren():
+    with _FL_LOCK:
+        _FL.clear()
+    try:
+        os.remove(_fl_datei())
+    except OSError:
+        pass
+
+
+def _fl_laden():
+    try:
+        with open(_fl_datei()) as f:
+            for e in json.load(f):
+                _FL[e["bereich"] + "|" + re.sub(r"\d+", "#", e.get("text", ""))[:200]] = e
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
+def _thread_absturz(a):
+    if a.exc_type is SystemExit:
+        return
+    fehler_log("Absturz im Hintergrund (" + (a.thread.name if a.thread else "?") + ")", a.exc_value, stapel=True)
+
+
+threading.excepthook = _thread_absturz
 
 # ---------------------------------------------------------------- Datenbank
 
@@ -600,7 +677,7 @@ def bild_lesen(daten, ausschnitt=False):
             try:
                 zeilen = lesen(img, genau=True)
             except Exception as e:  # z. B. zu wenig Speicher für das genaue Modell
-                print("Genaues Lesen fehlgeschlagen, nehme schnelles:", e, flush=True)
+                fehler_log("Genaues Lesen fehlgeschlagen, nehme schnelles:", e)
         if not zeilen:
             zeilen = lesen(img)
         if ausschnitt and len(zeilen) < 4:
@@ -627,7 +704,7 @@ def bild_lesen(daten, ausschnitt=False):
                 r["vid"] = vid_merken(v)
                 r["aehnlich"] = aehnliche(v)
         except Exception as e:
-            print("Fingerabdruck:", e, flush=True)
+            fehler_log("Fingerabdruck:", e)
     return r
 
 # ---------------------------------------------------------------- HTTP
@@ -863,7 +940,7 @@ def im_hintergrund(f, *a):
         try:
             f(*a)
         except Exception as e:
-            print("Hintergrund:", e, flush=True)
+            fehler_log("Hintergrund:", e)
     threading.Thread(target=lauf, daemon=True).start()
 
 
@@ -928,7 +1005,7 @@ def preise_auto():
         try:
             preise_abrufen()
         except Exception as e:
-            print("Preisvergleich:", e, flush=True)
+            fehler_log("Preisvergleich:", e)
         time.sleep(24 * 3600)
 
 
@@ -961,7 +1038,7 @@ def bambushop_auto():
         try:
             bambushop_holen()
         except Exception as e:
-            print("Bambu-Shop:", e, flush=True)
+            fehler_log("Bambu-Shop:", e)
         time.sleep(12 * 3600)
 
 
@@ -1068,7 +1145,7 @@ def rechnungen_auto():
             if url and token:
                 rechnungen_abholen()
         except Exception as e:
-            print("Rechnungen abholen:", e, flush=True)
+            fehler_log("Rechnungen abholen:", e)
         time.sleep(300)
 
 
@@ -1332,7 +1409,7 @@ def bambu_fm_schleife():
             try:
                 bambu_fm_lauf()
             except Exception as e:
-                print("Filament Manager:", e, flush=True)
+                fehler_log("Filament Manager:", e)
 
 
 def waagen_live_schleife():
@@ -1346,7 +1423,7 @@ def waagen_live_schleife():
                     _waage_live[pre] = t
                 t.start()
         except Exception as e:
-            print("Waagen live:", e, flush=True)
+            fehler_log("Waagen live:", e)
         time.sleep(5)
 
 
@@ -1442,7 +1519,7 @@ def leer_schleife():
         try:
             leer_anwenden()
         except Exception as e:
-            print("Leerspulen:", e, flush=True)
+            fehler_log("Leerspulen:", e)
         LEER_NEU.clear()  # eigene Änderungen lösen keinen weiteren Lauf aus
 
 
@@ -1874,7 +1951,7 @@ def telegram_senden(titel, text, bild="", foto=None):
             telegram_foto(t["chat"], foto, nachricht)
             return True
         except Exception as ex:
-            print("Telegram-Foto:", ex, flush=True)
+            fehler_log("Telegram-Foto:", ex)
     if bild and re.match(r"^https?://", bild):
         try:
             telegram_anfrage("sendPhoto", {"chat_id": t["chat"], "photo": bild, "caption": nachricht[:1000], "parse_mode": "HTML"})
@@ -1937,7 +2014,7 @@ def melde_senden(titel, text, bild="", foto=None):
         try:
             ok = bool(f(titel, text, bild, foto)) or ok
         except Exception as ex:
-            print(weg + ":", ex, flush=True)
+            fehler_log(weg + ":", ex)
     return ok
 
 
@@ -2433,7 +2510,7 @@ def kanal_senden(k, titel, text, bild="", foto=None):
             return whatsapp_senden(titel, text, bild, foto, alexa=False)  # Alexa sagt eigene Texte an
         return (telegram_senden if k == "telegram" else whatsapp_senden)(titel, text, bild, foto)
     except Exception as ex:
-        print(("Telegram" if k == "telegram" else "WhatsApp") + ":", ex, flush=True)
+        fehler_log(("Telegram" if k == "telegram" else "WhatsApp") + ":", ex)
         return False
 
 
@@ -2558,7 +2635,7 @@ def jemand_daheim():
                 return True
         return False
     except Exception as ex:
-        print("Alexa: Anwesenheit nicht lesbar:", ex, flush=True)
+        fehler_log("Alexa: Anwesenheit nicht lesbar:", ex)
         return True
 
 
@@ -2705,7 +2782,7 @@ def druck_vorschau(pre, nur_bild=False):
                         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "SchichtLohn"}), timeout=20) as r:
                             daten, typ = r.read(5_000_000), (r.headers.get("Content-Type") or "image/png").split(";")[0]
             except Exception as ex:
-                print("Druckvorschau:", ex, flush=True)
+                fehler_log("Druckvorschau:", ex)
         if len(_VORSCHAU) > 30:
             _VORSCHAU.clear()
         alt = _VORSCHAU[k] = {"daten": daten, "typ": typ, "zeit": time.time()}
@@ -2775,7 +2852,7 @@ def ha_drucker_schleife():
         try:
             ha_drucker_abfragen()
         except Exception as ex:
-            print("Drucker aus HA:", ex, flush=True)
+            fehler_log("Drucker aus HA:", ex)
         time.sleep(20)
 
 
@@ -3044,7 +3121,7 @@ def drucke_nachbuchen(ids, seit):
         try:
             druck_merken(dr, x["drucker"], erg)
         except Exception as ex:
-            print(f"Nachbuchen {x['titel']}: Protokoll: {ex}", flush=True)
+            fehler_log(f"Nachbuchen {x['titel']}: Protokoll: {ex}")
         druck_abbuchen(x["drucker"], erg)
         erledigt.append({"drucker": x["drucker"], "titel": x["titel"], "gramm": x["gramm"]})
     return {"ok": True, "gebucht": erledigt}
@@ -3139,16 +3216,16 @@ class _Wirt:
         try:
             trocknen_pruefen(z)
         except Exception as ex:
-            print("Trocknen:", ex, flush=True)
+            fehler_log("Trocknen:", ex)
         try:
             druck_beobachten(dr)
         except Exception as ex:
-            print("Druckverlauf:", ex, flush=True)
+            fehler_log("Druckverlauf:", ex)
         try:
             if not getattr(dr, "snapmaker", False):
                 SCHICHTFOTOS.pruefen(dr, einstellungen().get("schichtfotos", True) is not False)
         except Exception as ex:
-            print("Schichtfotos:", ex, flush=True)
+            fehler_log("Schichtfotos:", ex)
 
     def druckende(self, dr, erg):
         name = dr.d.get("name") or drucker_mod.MODELL_NAMEN.get(dr.d.get("modell") or "", dr.serial)
@@ -3157,7 +3234,7 @@ class _Wirt:
         try:
             druck_merken(dr, name, erg, vorschau)
         except Exception as ex:
-            print(f"{name}: Druck nicht ins Protokoll geschrieben: {ex}", flush=True)
+            fehler_log(f"{name}: Druck nicht ins Protokoll geschrieben: {ex}")
         druck_abbuchen(name, erg)
 
     def log(self, text):
@@ -3598,7 +3675,7 @@ def speicher_abrufen(anlass="automatisch"):
             except Exception as ex:
                 neu[serial] = {"drucker": name, "stand": vorher.get("stand"), "fehler": drucker_mod.fehlertext(ex),
                                "dateien": vorher.get("dateien") or []}
-                print(f"Druckerspeicher {name}: {ex}", flush=True)
+                fehler_log(f"Druckerspeicher {name}: {ex}")
         daten_schreiben(SPEICHER_KEY, neu)
         drucke_ergaenzen()
         return neu
@@ -3614,7 +3691,7 @@ def speicher_auto():
         try:
             speicher_abrufen()
         except Exception as ex:
-            print("Druckerspeicher:", ex, flush=True)
+            fehler_log("Druckerspeicher:", ex)
         time.sleep(SPEICHER_ALLE_H * 3600)
 
 
@@ -3630,6 +3707,22 @@ SCHICHTFOTOS = schichtfotos_mod.Schichtfotos(_SF_ORDNER or _SF_LOKAL, drucker_ka
                                              lambda t: print(t, flush=True), ersatz=_SF_LOKAL if _SF_ORDNER else None,
                                              aufheben=int(os.environ.get("SCHICHTFOTOS_AUFHEBEN") or (0 if _SF_ORDNER else 30)))
 PLATTE_ALLE_S = 180
+
+# Automatische Sicherung: jede Nacht die ganze Datenbank auf die NAS (SICHERUNG_ORDNER), sonst in den Datenordner
+_SI_LOKAL = os.path.join(os.path.dirname(DB_PFAD) or ".", "sicherungen")
+SICHERUNGEN = sicherungen_mod.Sicherungen(os.environ.get("SICHERUNG_ORDNER", "").strip() or None, _SI_LOKAL,
+                                          db, _db_lock, lambda t: fehler_log(t) if "fehlgeschlagen" in t else print(t, flush=True),
+                                          behalten=int(os.environ.get("SICHERUNG_BEHALTEN") or 30))
+
+
+def sicherung_zurueckspielen(name):
+    r = SICHERUNGEN.zurueckspielen(name)
+    with _db_lock:
+        db().execute("UPDATE stand SET rev = rev + 1000")  # alle Geräte laden den zurückgespielten Stand neu
+    _zugang_cache["t"] = None
+    melden({"typ": "neu"})
+    return r
+
 
 
 def platte_stand():
@@ -3751,7 +3844,7 @@ def faecher_sammeln():
         try:
             zeilen = json.loads(ha_anfrage("/api/template", {"template": HA_FAECHER_VORLAGE}, timeout=15, roh=True).decode() or "[]")
         except Exception as ex:
-            print("Fächer aus HA:", ex, flush=True)
+            fehler_log("Fächer aus HA:", ex)
             zeilen = []
         for e, st, fid, col, name, typ, leer, dname in zeilen:
             if e in out:
@@ -3926,18 +4019,18 @@ def faecher_durchlauf(jetzt=None):
             try:
                 fach_pruefen(eid, f)
             except Exception as ex:
-                print("Fach prüfen:", eid, ex, flush=True)
+                fehler_log("Fach prüfen: " + str(eid), ex)
     # erst alle herausgenommenen Rollen parken, dann die neu eingesteckten zuordnen (Reihenfolge der Fächer egal)
     for eid, alt, neu_, dname in sorted(wechsel, key=lambda w: w[2] is not None):
         try:
             rolle_umstecken(eid, alt, None, dname, jetzt)
         except Exception as ex:
-            print("Rolle umstecken:", eid, ex, flush=True)
+            fehler_log("Rolle umstecken: " + str(eid), ex)
     for eid, alt, neu_, dname in wechsel:
         try:
             rolle_umstecken(eid, None, neu_, dname, jetzt)
         except Exception as ex:
-            print("Rolle umstecken:", eid, ex, flush=True)
+            fehler_log("Rolle umstecken: " + str(eid), ex)
     # offene Meldungen aufräumen, sobald das Fach im Lager zugeordnet ist (z. B. über den Knopf)
     for eid in list(FACH_GEMELDET):
         f = faecher.get(eid)
@@ -3994,12 +4087,12 @@ def faecher_schleife():
     try:
         ha_ids_uebernehmen()
     except Exception as ex:
-        print("Bambu-IDs aus HA:", ex, flush=True)
+        fehler_log("Bambu-IDs aus HA:", ex)
     while True:
         try:
             faecher_durchlauf()
         except Exception as ex:
-            print("Fächer:", ex, flush=True)
+            fehler_log("Fächer:", ex)
         time.sleep(FACH_TAKT)
 
 
@@ -4530,6 +4623,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"sorten": sorten()})
         if teile == ["sicherung"] and methode == "GET":
             return self._json(200, sicherung())
+        if teile == ["fehler"] and methode == "GET":
+            return self._json(200, {"fehler": fehler_liste()})
+        if teile == ["fehler", "leeren"] and methode == "POST":
+            fehler_leeren()
+            return self._json(200, {"ok": True})
+        if teile == ["sicherungen"] and methode == "GET":
+            return self._json(200, dict(SICHERUNGEN.stand, ordner_nas=bool(SICHERUNGEN.ordner), liste=SICHERUNGEN.liste()))
+        if teile == ["sicherungen", "jetzt"] and methode == "POST":
+            try:
+                return self._json(200, SICHERUNGEN.jetzt("hand"))
+            except Exception as e:
+                raise Fehler(500, "Sicherung fehlgeschlagen: " + str(e))
+        if teile == ["sicherungen", "zurueck"] and methode == "POST":
+            b = self._json_rumpf()
+            try:
+                return self._json(200, sicherung_zurueckspielen(str(b.get("name") or "")))
+            except ValueError as e:
+                raise Fehler(400, str(e))
         if teile == ["ereignisse"] and methode == "GET":
             return self._sse()
         # --- wie Home Assistant (für die Waage und die Lager-Ansicht)
@@ -5143,6 +5254,7 @@ class Handler(BaseHTTPRequestHandler):
         except Fehler as e:
             self._json(e.code, {"fehler": str(e)})
         except Exception as e:
+            fehler_log("Anfrage " + methode + " " + urlparse(self.path).path, e, stapel=True)
             self._json(500, {"fehler": "Serverfehler: " + str(e)})
 
     def do_GET(self):
@@ -5186,4 +5298,6 @@ if __name__ == "__main__":
     threading.Thread(target=leer_schleife, daemon=True).start()
     threading.Thread(target=waagen_live_schleife, daemon=True).start()
     threading.Thread(target=bambu_fm_schleife, daemon=True).start()
+    _fl_laden()
+    threading.Thread(target=SICHERUNGEN.schleife, daemon=True, name="sicherung").start()
     Server(("0.0.0.0", PORT), Handler).serve_forever()

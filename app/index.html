@@ -14,6 +14,15 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>.ekbox{display:flex;flex-direction:column;gap:12px}.ekgr{display:flex;flex-direction:column;gap:5px}.ekkopf{display:flex;align-items:center;gap:8px}.ekkopf .btn svg{width:15px;height:15px;vertical-align:-3px}.ekz{display:flex;align-items:center;gap:8px;background:var(--sunken);border-radius:8px;padding:6px 8px}.ekdot{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid var(--line)}.ekn{flex:1;min-width:0}.ekart{color:var(--fg-3);font-size:.8em}.eks{font-size:12px;color:var(--fg-3)}.ekwarn{color:var(--bad)}.ekq{display:flex;align-items:center;gap:4px}.ekq b{min-width:16px;text-align:center}.ekp{min-width:58px;text-align:right;font-size:12px;color:var(--fg-2)}.ekz select{max-width:120px;width:auto;height:30px;min-height:0;font-size:12px;padding:2px 6px}.ekasin{display:inline-flex;gap:4px}.ekasin input{width:160px}.ekchips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.ekchips .chip img{width:18px;height:18px;object-fit:contain;margin-right:4px;vertical-align:-4px}.ekpg{margin-top:8px}.ekpgk{display:flex;align-items:center;gap:8px;justify-content:space-between}.ekpgk a.btn,.ekkopf a.btn{text-decoration:none}.ekpgk a.btn{color:var(--fg)}.ekall{text-decoration:none}.ekpgt{display:flex;align-items:center;gap:8px;min-width:0}.ekpgt b{font-weight:600;font-size:13px}.ekpgb{width:34px;height:34px;object-fit:contain;border-radius:6px;background:#fff;flex:none}.eklogo{display:inline-flex;align-items:center;margin-right:6px;vertical-align:middle}.eklogo img{height:18px;width:auto}.ekall svg{width:15px;height:15px;vertical-align:-3px}.ekpgk .btn svg{width:14px;height:14px;vertical-align:-2px}.ekset{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.ekhint{margin:0}.ekfehl summary,.ekgr>summary{cursor:pointer}@media(max-width:640px){.ekz{flex-wrap:wrap}.ekn{flex-basis:calc(100% - 30px)}.ekp{min-width:0}}.fzw,.fzw .fen,.fzw .fde{display:inline!important;white-space:nowrap}.fzw .fen{font-weight:600;color:var(--fg)}.fzw .fde{font-size:.8em;font-weight:400;color:var(--fg-3);margin-left:2px}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}
+.sich{border-top:1px solid var(--line);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:10px}
+.sich-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sich-st{font-size:.85em;color:var(--fg-2);display:flex;align-items:center;gap:6px}
+.sich-st i{width:8px;height:8px;border-radius:50%;background:var(--fg-3);display:inline-block}.sich-st.ok i{background:var(--good)}.sich-st.warn i{background:var(--warn)}.sich-st.bad i{background:var(--bad)}
+.sich-l{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}.sich-l:empty{display:none}
+.sich-z{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:.9em}.sich-z+.sich-z{border-top:1px solid var(--line)}
+.sich-z .t{flex:1;min-width:0}.sich-z small{color:var(--fg-3);display:block}.sich-z .tag{font-size:.75em;padding:2px 7px;border-radius:99px;background:var(--glass-2);color:var(--fg-2)}
+.sich-mehr{padding:8px 12px;font-size:.85em;color:var(--accent);background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer}
+.fl-z{cursor:pointer}.fl-z .t b{font-weight:600}.fl-z .anz{font-size:.75em;padding:2px 7px;border-radius:99px;background:var(--glass-2);color:var(--fg-2);white-space:nowrap}
+.fl-z pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;font-size:.78em;color:var(--fg-2);max-height:220px;overflow:auto;display:none}.fl-z.auf pre{display:block}.fl-z .t small{word-break:break-word}
 </style>
 <script>/* eingebettet (Home-Assistant-App): die iPhone-Aussparung gilt hier nicht, kein leerer Streifen oben */try{if(self!==top)document.documentElement.classList.add("eingebettet")}catch(e){document.documentElement.classList.add("eingebettet")}</script>
 <style>html.eingebettet{padding-top:0!important}html.eingebettet body::before{display:none}html.eingebettet header.top{top:0}html.eingebettet .result{top:76px}html.eingebettet .modal-bg{padding-top:5vh}</style>
@@ -1485,7 +1494,13 @@ function renderSettings(m){
       <div class="note">Deine Daten liegen ${where}.</div>
       <div class="row"><button class="btn" data-act="exportJson">${ICON.save} Backup exportieren</button><button class="btn" data-act="importJson">${ICON.upload} Backup einspielen</button><span class="sp"></span><button class="btn danger" data-act="resetCfg">Standardwerte wiederherstellen</button></div>
       <div class="hint">Das Backup enthält Einstellungen, Portfolio und Aufträge als JSON-Datei.</div>
+      ${S.srv?`<div class="sich" id="sichBox"><div class="sich-h"><b>Automatische Sicherung</b><span class="sich-st" id="sichSt">wird geprüft …</span></div><div class="sich-l" id="sichListe"></div><div class="row"><button class="btn" data-act="sichJetzt">${ICON.save} Jetzt sichern</button></div><div class="hint">Jede Nacht um 3 Uhr sichert der Server das ganze Lager mit allen Einstellungen, Drucken und Verbrauch. Die letzten 30 Sicherungen bleiben erhalten. Vor dem Zurückspielen wird der aktuelle Stand automatisch noch einmal gesichert.</div></div>`:""}
     </section>
+    ${S.srv?`<section class="panel pad stack"><div class="sec-title"><h2>Fehlerprotokoll</h2></div>
+      <div class="sich-h"><span class="sich-st" id="flSt">wird geladen …</span></div><div class="sich-l" id="flListe"></div>
+      <div class="row"><button class="btn ghost" data-act="flLeeren">Leeren</button></div>
+      <div class="hint">Hier landet, was im Hintergrund schiefgeht – Bambu-Cloud, NAS, Meldungen, Preise, Home Assistant. Gleiche Fehler werden zusammengefasst. Tippe einen Eintrag an, um die Einzelheiten zu sehen.</div>
+    </section>`:""}
   </div>`;
 }
 
@@ -8629,7 +8644,7 @@ const B=[
   {k:"aus",t:"Aussehen",ic:"au",abschnitte:["Design","Reiter & Zusatzfunktionen"],karten:[]},
   /* Zugänge: alles, was der Server zum Arbeiten braucht (Konten, Schlüssel, Adressen) an einer Stelle */
   {k:"zug",t:"Zugänge",ic:"zg",abschnitte:["#karten","Preisvergleich"],karten:["Zugang","Claude"]},
-  {k:"sys",t:"System",ic:"sy",abschnitte:["SchichtLohn-Server","Daten und Sicherung","Sync zwischen Geräten","Home Assistant verbinden"],karten:[]}];
+  {k:"sys",t:"System",ic:"sy",abschnitte:["SchichtLohn-Server","Daten und Sicherung","Fehlerprotokoll","Sync zwischen Geräten","Home Assistant verbinden"],karten:[]}];
 const svg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 let akt=null,suche="";try{akt=sessionStorage.getItem("sl_einst_bereich")||null}catch(e){}
 const titel=e=>{const h=e.querySelector&&(e.querySelector(":scope>.sec-title h2, :scope>h2")||e.querySelector("h2"));return h?h.textContent.trim():""};
@@ -8649,6 +8664,41 @@ function pille(b){try{if(b.k==="drucker"&&S.srv){const l=window.__einDR||[];if(!
   if(b.k==="sys")return S.srv?{t:"Verbunden",ok:true}:null}catch(e){}return null}
 /* Übersicht: oben nur, was dich braucht (Update, offline, fehlt) – dann Server & Updates, Allgemein, Werkstatt.
    Jede Zeile: Symbol, Name, rechts der wichtigste Wert mit Punkt (grün = aktuell/läuft, gelb = anschauen). */
+
+/* ---------- Automatische Sicherung (Server): Stand, Liste, jetzt sichern, zurückspielen ---------- */
+const SICH={d:null,t:0,alle:false};
+function sichZeit(t){const d=new Date(t*1000),h=new Date();const tag=d.toDateString()===h.toDateString()?"heute":new Date(h-864e5).toDateString()===d.toDateString()?"gestern":d.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"});return tag+", "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr"}
+function sichZeigen(){const box=document.getElementById("sichBox");if(!box)return;const d=SICH.d,st=document.getElementById("sichSt"),li=document.getElementById("sichListe");
+  if(!d){st.className="sich-st";st.innerHTML="<i></i>wird geprüft …";li.innerHTML="";return}
+  const alt=d.letzte?(Date.now()/1000-d.letzte)/3600:1e9;
+  const k=d.fehler?"bad":!d.letzte?"warn":alt>30?"warn":"ok";
+  st.className="sich-st "+k;st.innerHTML="<i></i>"+esc(d.fehler?"Fehler: "+d.fehler:!d.letzte?"noch keine Sicherung":"zuletzt "+sichZeit(d.letzte)+(d.ort==="server"?" · auf dem Server (NAS nicht erreichbar)":" · auf der NAS"));
+  const art={auto:"",hand:"von Hand",vor_zurueckspielen:"vor Zurückspielen"};const l=d.liste||[],zeig=SICH.alle?l:l.slice(0,5);
+  li.innerHTML=zeig.map(x=>`<div class="sich-z"><div class="t">${esc(sichZeit(x.zeit))}<small>${x.groesse<1048576?Math.max(1,Math.round(x.groesse/1024))+" KB":(x.groesse/1048576).toLocaleString("de-DE",{maximumFractionDigits:1})+" MB"} · ${x.ort==="nas"?"NAS":"Server"}</small></div>${art[x.art]?`<span class="tag">${art[x.art]}</span>`:""}<button class="btn sm ghost" data-act="sichZurueck" data-n="${esc(x.name)}">Zurückspielen</button></div>`).join("")+(l.length>5?`<button class="sich-mehr" data-act="sichAlle">${SICH.alle?"Weniger zeigen":"Alle "+l.length+" Sicherungen zeigen"}</button>`:"")}
+async function sichLaden(neu){if(!window.SRV||!S.srv)return;if(!neu&&SICH.d&&Date.now()-SICH.t<30000)return sichZeigen();
+  try{SICH.d=await SRV.req("GET","/api/sicherungen");SICH.t=Date.now()}catch(e){SICH.d={fehler:e.message||String(e)}}sichZeigen()}
+new MutationObserver(()=>{const b=document.getElementById("sichBox");if(b&&!b.dataset.an){b.dataset.an="1";sichLaden()}}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-act=sichJetzt],[data-act=sichZurueck],[data-act=sichAlle]");if(!b||!window.SRV)return;e.stopPropagation();
+  const a=b.dataset.act;
+  if(a==="sichAlle"){SICH.alle=!SICH.alle;return sichZeigen()}
+  if(a==="sichJetzt"){b.disabled=true;try{await SRV.req("POST","/api/sicherungen/jetzt");toast("Gesichert");await sichLaden(true)}catch(x){toast("Sicherung ging nicht: "+(x.message||x))}b.disabled=false;return}
+  const n=b.dataset.n,x=(SICH.d&&SICH.d.liste||[]).find(y=>y.name===n);
+  confirmBox(`Sicherung von ${x?sichZeit(x.zeit):n} zurückspielen? Lager, Einstellungen und Verlauf werden auf diesen Stand gesetzt. Der jetzige Stand wird vorher gesichert.`,"Zurückspielen",async()=>{
+    try{await SRV.req("POST","/api/sicherungen/zurueck",{name:n});toast("Zurückgespielt – lade neu …");setTimeout(()=>location.reload(),800)}catch(y){toast("Zurückspielen ging nicht: "+(y.message||y))}})});
+
+/* ---------- Fehlerprotokoll (Server): was im Hintergrund schiefging ---------- */
+const FL={d:null,alle:false};
+function flZeigen(){const st=document.getElementById("flSt"),li=document.getElementById("flListe");if(!st)return;const l=FL.d||[];
+  const tag=l.filter(x=>Date.now()/1000-x.zuletzt<864e2).length;
+  st.className="sich-st "+(FL.d===null?"":!l.length?"ok":tag?"warn":"ok");st.innerHTML="<i></i>"+(FL.d===null?"wird geladen …":!l.length?"Keine Fehler – alles läuft":tag?`${tag} Fehler in den letzten 24 Stunden`:`${l.length} ältere Fehler, heute keine`);
+  const zeig=FL.alle?l:l.slice(0,8);
+  li.innerHTML=zeig.map((x,i)=>`<div class="sich-z fl-z" data-act="flAuf"><div class="t"><b>${esc(x.bereich)}</b><small>${esc(x.text||"")}</small><small>${esc(sichZeit(x.zuletzt))}${x.anzahl>1?" · zuerst "+esc(sichZeit(x.erst)):""}</small>${x.stapel?`<pre>${esc(x.stapel)}</pre>`:""}</div>${x.anzahl>1?`<span class="anz">${x.anzahl}×</span>`:""}</div>`).join("")+(l.length>8?`<button class="sich-mehr" data-act="flAlle">${FL.alle?"Weniger zeigen":"Alle "+l.length+" zeigen"}</button>`:"")}
+async function flLaden(){if(!window.SRV||!S.srv)return;try{FL.d=(await SRV.req("GET","/api/fehler")).fehler||[]}catch(e){FL.d=[{bereich:"Fehlerprotokoll nicht lesbar",text:e.message||String(e),zuletzt:Date.now()/1000,erst:Date.now()/1000,anzahl:1}]}flZeigen()}
+new MutationObserver(()=>{const b=document.getElementById("flListe");if(b&&!b.dataset.an){b.dataset.an="1";flLaden()}}).observe(document.documentElement,{childList:true,subtree:true});
+setInterval(()=>{if(document.getElementById("flListe")&&!document.hidden)flLaden()},30000);
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-act=flLeeren],[data-act=flAlle],[data-act=flAuf]");if(!b||!window.SRV)return;e.stopPropagation();const a=b.dataset.act;
+  if(a==="flAuf")return b.classList.toggle("auf");if(a==="flAlle"){FL.alle=!FL.alle;return flZeigen()}
+  confirmBox("Fehlerprotokoll leeren?","Leeren",async()=>{try{await SRV.req("POST","/api/fehler/leeren");FL.d=[];flZeigen();toast("Geleert")}catch(x){toast(x.message||String(x))}})});
 const ST={t:0,app:null,preise:null,fdb:null,gh:0,ghT:0,holt:false};
 /* Neue App? Letzte Änderung an app/index.html auf GitHub mit dem App-Stand auf dem Server vergleichen (alle 10 Minuten) */
 function ghLaden(){if(Date.now()-ST.ghT<6e5)return;ST.ghT=Date.now();

@@ -1,0 +1,19 @@
+name: App prüfen
+
+# Nach jeder Änderung an der App: Selbsttest (Server + App im Browser). Zeigt bei Fehlern ein rotes Kreuz auf GitHub.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/pruefen.yml"]
+  workflow_dispatch:
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q paho-mqtt playwright && python -m playwright install --with-deps chromium
+      - run: python tools/selbsttest.py
