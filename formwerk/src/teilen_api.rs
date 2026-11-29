@@ -260,6 +260,9 @@ pub struct SchnittAnfrage {
     ort: String,
     #[serde(default)]
     linie: Option<[V3; 3]>,
+    /// gezeichnete, geschlossene Naht auf der Oberfläche (gebogener Schnitt)
+    #[serde(default)]
+    naht: Option<Vec<V3>>,
     #[serde(default)]
     verbindung: Verbindung,
 }
@@ -283,7 +286,10 @@ async fn aendern(sid: String, f: impl FnOnce(&mut Stand, &mut Vec<String>) -> an
 
 pub async fn schneiden(Path(sid): Path<String>, Json(a): Json<SchnittAnfrage>) -> Response {
     aendern(sid, move |st, h| {
-        schnitt::teil_schneiden(st, a.teil, a.punkt, a.normale, &a.ort, a.linie, &a.verbindung, h)?;
+        match &a.naht {
+            Some(n) => schnitt::teil_naht(st, a.teil, n, &a.verbindung, h)?,
+            None => schnitt::teil_schneiden(st, a.teil, a.punkt, a.normale, &a.ort, a.linie, &a.verbindung, h)?,
+        };
         Ok(())
     })
     .await

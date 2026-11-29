@@ -216,7 +216,16 @@ impl Poly {
                 pts.push(*p);
             }
         }
-        let idx = earcutr::earcut(&flat, &holes_idx, 2).unwrap_or_default();
+        let idx_roh = earcutr::earcut(&flat, &holes_idx, 2).unwrap_or_default();
+        // platte Dreiecke (drei Punkte auf einer Linie) weglassen – ihr mittlerer Punkt wird unten wieder eingebaut
+        let flach = |c: &[usize]| {
+            let (a, b, q) = (pts[c[0]], pts[c[1]], pts[c[2]]);
+            let l2 = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).max((q[0] - a[0]).powi(2) + (q[1] - a[1]).powi(2)).max((q[0] - b[0]).powi(2) + (q[1] - b[1]).powi(2));
+            ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])).abs() <= 1e-9 * l2
+        };
+        let idx: Vec<usize> = idx_roh.chunks(3).filter(|c| !flach(c)).flatten().copied().collect();
+        // Punkte platter Dreiecke müssen in die Nachbarkanten eingebaut werden, auch wenn sie anderswo benutzt sind
+        let flach_pkt: Vec<P2> = idx_roh.chunks(3).filter(|c| flach(c)).flat_map(|c| c.iter().map(|i| pts[*i])).collect();
         let tris: Vec<[P2; 3]> = idx.chunks(3).map(|c| [pts[c[0]], pts[c[1]], pts[c[2]]]).collect();
         // Earcut lässt Punkte auf Geraden weg → T-Stöße. Diese Punkte wieder einbauen.
         let mut usedv = vec![false; pts.len()];
@@ -224,6 +233,7 @@ impl Poly {
             usedv[*i] = true;
         }
         let mut dropped: Vec<P2> = pts.iter().zip(&usedv).filter(|(_, u)| !**u).map(|(p, _)| *p).collect();
+        dropped.extend(flach_pkt);
         if dropped.is_empty() {
             return tris;
         }

@@ -14,6 +14,10 @@
 
 Modelle frei zerteilen, mit Verbindern und eingravierten Nummern (Desktop/Tablet, läuft auf dem Server):
 
+- **Naht (gebogener Schnitt, wie CatPin):** die Trennlinie direkt auf die Oberfläche zeichnen – entlang von Gürtel,
+  Haaransatz, Bart oder Kanten. Klicken setzt Punkte (dazwischen legt sich die Naht auf die Oberfläche), Ziehen zeichnet frei,
+  zwischendurch mit Rechtsklick drehen, am grünen Startpunkt schließen. Die Schnittfläche wölbt sich glatt in die Naht,
+  Verbinder und Nummern kommen wie gewohnt dazu. Strg+Z nimmt den letzten Strich zurück.
 - **Schnittwerkzeuge:** Band (auf ein Glied klicken – Formwerk sucht die schmalste Stelle quer herum, kippen/verschieben),
   Bemalen (Stück anmalen, der Pinsel wirkt durch das ganze Glied), Linie (in Blickrichtung, nur was die Linie überquert),
   Ebene (X/Y/Z, Lage, zwei Kippwinkel), Mehrfach (gleichmäßig je Achse), Auto (möglichst wenige Stücke fürs Druckbett)

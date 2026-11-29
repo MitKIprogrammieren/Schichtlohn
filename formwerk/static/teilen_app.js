@@ -26,6 +26,7 @@ const bemalung = nr => stand?.bemalung?.find(b => b.teil === nr);
 
 // ───────── Zustand ─────────
 let sid = null, stand = null, werkzeug = 'band', auswahl = null, plan = null, band = null;
+let naht = null; // Naht-Werkzeug: { teil, pts: [Vector3 im Teil], anker: [Längen], zu, zieht, maus: [x, y] }
 let letzteDauer = null;
 const teilObj = new Map();        // nr → THREE.Mesh
 const geoCache = new Map();       // nr → Geometrie (je Sitzung)
@@ -296,7 +297,7 @@ function knoepfe() {
   $('#zurueck').disabled = !(hat && stand.zurueck);
   $('#speichern').disabled = !hat;
   $$('[data-ex]').forEach(b => b.disabled = !hat); $('#pdf').disabled = !hat;
-  $('#bar').style.display = hat && ['band', 'malen', 'linie', 'ebene'].includes(werkzeug) ? 'flex' : 'none';
+  $('#bar').style.display = hat && ['band', 'naht', 'malen', 'linie', 'ebene'].includes(werkzeug) ? 'flex' : 'none';
 }
 
 // ───────── Einstellungen ─────────
@@ -328,6 +329,7 @@ $$('.sec h3').forEach(h => h.onclick = () => h.parentElement.classList.toggle('z
 
 // ───────── Werkzeuge ─────────
 const HINWEIS = {
+  naht: 'Punkte auf die Oberfläche setzen oder ziehen · am grünen Startpunkt schließen · Rechtsklick dreht · Strg+Z nimmt den letzten Strich zurück',
   band: 'Auf ein Glied klicken – das Band legt sich quer herum · Ziehen dreht · Mittelklick verschiebt',
   malen: 'Über das Stück malen, das ab soll – der Pinsel malt durch das ganze Glied · Shift = radieren · Rechtsklick dreht',
   linie: 'Linie über das Modell ziehen – geschnitten wird in Blickrichtung · Rechtsklick dreht',
@@ -359,6 +361,10 @@ function werkzeugOptionen() {
     o.innerHTML = zeile('Band kippen', regler('kipp', -45, 45, 1, einst.kipp, '°')) + zeile('Band verschieben', regler('schub', -40, 40, 0.5, einst.schub, ' mm')) +
       '<div class="help">Formwerk sucht die schmalste Stelle quer zum Glied. Mit Kippen und Verschieben fein einstellen.</div>';
     for (const k of ['kipp', 'schub']) $('#' + k).oninput = e => { einst[k] = +e.target.value; $(`#${k}W`).textContent = e.target.value + (k === 'kipp' ? '°' : ' mm'); merken(); bandAnpassen(); };
+  } else if (werkzeug === 'naht') {
+    o.innerHTML = '<div class="help">Zeichne einmal rund um das Stück, das ab soll – entlang von Kanten, Gürtel, Haaransatz oder Bart. ' +
+      'Klicken setzt Punkte (dazwischen legt sich die Naht auf die Oberfläche), Ziehen zeichnet frei. Zum Schließen auf den grünen Startpunkt klicken. ' +
+      'Die Schnittfläche wölbt sich glatt in die Naht; Verbinder und Nummer kommen wie gewohnt dazu.</div>';
   } else if (werkzeug === 'malen') {
     o.innerHTML = zeile('Pinselgröße', regler('pinsel', 5, 120, 1, einst.pinselPx, ' px')) +
       '<div class="help">Formwerk legt eine Schnittebene durch den Rand der bemalten Fläche und trennt genau dieses Stück ab.</div>';
@@ -473,7 +479,7 @@ function ringHolen(anfrage, alsPlan) {
 }
 
 function nahtWeg() {
-  plan = null; band = null; ringDaten = null; ebenenVorschau = null; linie = null;
+  plan = null; band = null; ringDaten = null; ebenenVorschau = null; linie = null; naht = null;
   $('#overlay').innerHTML = '';
   for (const m of teilObj.values()) if (m.userData.geo?.getAttribute('color')) { m.userData.geo.deleteAttribute('color'); m.userData.gemalt = null; }
   faerben(); ringeZeigen(); knoepfe();
@@ -550,6 +556,7 @@ let unten = null, malt = false, linie = null, pinselWelt = 5;
 cv.addEventListener('pointerdown', e => {
   if (!sid || e.button !== 0) return;
   unten = { x: e.clientX, y: e.clientY };
+  if (werkzeug === 'naht') { nahtDruck(e); return; }
   if (e.pointerType === 'touch') return;
   if (werkzeug === 'malen') {
     const h = treffer(e); if (!h) return;
@@ -563,6 +570,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointerleave', () => { if (werkzeug === 'malen' && !malt) $('#overlay').innerHTML = ''; });
 cv.addEventListener('pointermove', e => {
+  if (werkzeug === 'naht') { nahtZug(e); return; }
   if (werkzeug === 'malen' && e.pointerType !== 'touch') {
     const r = cv.getBoundingClientRect();
     $('#overlay').innerHTML = `<circle cx="${e.clientX - r.left}" cy="${e.clientY - r.top}" r="${einst.pinselPx}" fill="rgba(0,174,66,.12)" stroke="#00AE42" stroke-width="1.5"/>`;
@@ -571,6 +579,7 @@ cv.addEventListener('pointermove', e => {
   else if (linie?.zieht) { const r = cv.getBoundingClientRect(); linie.b = [e.clientX - r.left, e.clientY - r.top]; linieMalen(); }
 });
 cv.addEventListener('pointerup', e => {
+  if (werkzeug === 'naht') { if (naht) { naht.zieht = false; nahtMalen(); } unten = null; return; }
   if (malt) { malt = false; nahtAusFarbe(); return; }
   if (linie?.zieht) { linie.zieht = false; linieFertig(); return; }
   if (!unten || e.button !== 0) return;
@@ -725,6 +734,108 @@ function linieFertig() {
   ringHolen({ teil: nr, punkt: arr(p), normale: arr(n), ort: 'linie', linie: [arr(p1), arr(p2.clone().sub(off)), arr(blickR)] }, 'linie');
 }
 
+
+// Naht: geschlossene Linie direkt auf der Oberfläche → gebogener Schnitt (wie CatPin)
+const NAHT_FANG = 14; // px um den Startpunkt zum Schließen
+function nahtBild(p) {
+  const v = p.clone().add(versatz(naht.teil)).project(cam);
+  return [(v.x + 1) / 2 * cv.clientWidth, (1 - v.y) / 2 * cv.clientHeight, v.z < 1];
+}
+function nahtStrahl(x, y) {
+  const m = teilObj.get(naht.teil); if (!m) return null;
+  rc.setFromCamera(new THREE.Vector2(x / cv.clientWidth * 2 - 1, -y / cv.clientHeight * 2 + 1), cam);
+  const h = rc.intersectObject(m, false)[0];
+  return h ? h.point.clone().sub(m.position) : null;
+}
+// von der letzten Stelle bis (x, y) auf der Oberfläche entlang – alle 4 px ein Punkt
+// Springt der Strahl über eine Kante auf eine andere Fläche (z. B. vom Kopf auf die Schulter), wird nicht verbunden.
+function nahtBis(x, y) {
+  const l = naht.pts[naht.pts.length - 1], [lx, ly] = nahtBild(l);
+  const schritte = Math.max(1, Math.ceil(Math.hypot(x - lx, y - ly) / 4));
+  const proPx = 2 * cam.position.distanceTo(l.clone().add(versatz(naht.teil))) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cv.clientHeight;
+  let sprung = false;
+  for (let i = 1; i <= schritte; i++) {
+    const p = nahtStrahl(lx + (x - lx) * i / schritte, ly + (y - ly) * i / schritte);
+    if (!p) continue;
+    const letzt = naht.pts[naht.pts.length - 1], d = p.distanceTo(letzt);
+    if (d < 1e-2) continue;
+    if (d > Math.max(proPx * 4 * 6, 2)) { sprung = true; break; }
+    naht.pts.push(p);
+  }
+  if (sprung) meldung(['Die Naht springt hier auf eine andere Fläche – das Modell drehen und am Rand entlang weiterzeichnen.']);
+  return !sprung;
+}
+function nahtKannZu(x, y) {
+  if (!naht || naht.pts.length < 6) return false;
+  const [sx, sy] = nahtBild(naht.pts[0]);
+  if (Math.hypot(x - sx, y - sy) >= NAHT_FANG) return false;
+  return nahtSichtbar(naht.pts[0]);
+}
+// verdeckte Punkte (Rückseite) zählen nicht
+function nahtSichtbar(p) {
+  const [sx, sy] = nahtBild(p), h = nahtStrahl(sx, sy);
+  const proPx = 2 * cam.position.distanceTo(p.clone().add(versatz(naht.teil))) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cv.clientHeight;
+  return !!h && h.distanceTo(p) < Math.max(proPx * 6, 0.5);
+}
+function nahtDruck(e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (naht?.zu) return;
+  if (!naht) {
+    const h = treffer(e); if (!h) return;
+    if (h.nr !== auswahl) waehlen(h.nr);
+    naht = { teil: h.nr, pts: [h.punkt], anker: [0], zu: false, zieht: true, maus: [x, y] };
+  } else if (nahtKannZu(x, y)) {
+    nahtSchliessen(); return;
+  } else {
+    if (!nahtStrahl(x, y)) return;
+    naht.anker.push(naht.pts.length);
+    nahtBis(x, y);
+    naht.zieht = true;
+  }
+  cv.setPointerCapture(e.pointerId);
+  nahtMalen();
+}
+function nahtZug(e) {
+  if (!naht || naht.zu) return;
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  naht.maus = [x, y];
+  if (naht.zieht) {
+    const [lx, ly] = nahtBild(naht.pts[naht.pts.length - 1]);
+    if (Math.hypot(x - lx, y - ly) >= 5 && nahtStrahl(x, y)) nahtBis(x, y);
+    if (nahtKannZu(x, y) && naht.pts.length > 30) { nahtSchliessen(); return; }
+  }
+  nahtMalen();
+}
+function nahtZurueck() {
+  if (!naht) return;
+  const a = naht.anker.pop() ?? 0;
+  naht.pts.length = Math.max(a, 0);
+  if (!naht.pts.length) { naht = null; $('#overlay').innerHTML = ''; return; }
+  nahtMalen();
+}
+function nahtSchliessen() {
+  naht.zu = true; naht.zieht = false;
+  // vom letzten Punkt zurück zum Start auf der Oberfläche
+  const [sx, sy] = nahtBild(naht.pts[0]); nahtBis(sx, sy);
+  plan = { teil: naht.teil, punkt: [0, 0, 0], normale: [0, 0, 1], ort: 'naht', naht: naht.pts.map(arr) };
+  meldung([]); nahtMalen(); knoepfe();
+}
+function nahtMalen() {
+  if (!naht) return;
+  const p = naht.pts.map(nahtBild);
+  const d = p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('') + (naht.zu ? 'Z' : '');
+  let svg = `<path d="${d}" fill="${naht.zu ? 'rgba(0,174,66,.10)' : 'none'}" stroke="#E53935" stroke-width="2.4" stroke-linejoin="round"/>`;
+  const l = p[p.length - 1];
+  if (!naht.zu && naht.maus) {
+    svg += `<line x1="${l[0]}" y1="${l[1]}" x2="${naht.maus[0]}" y2="${naht.maus[1]}" stroke="#E8D84A" stroke-width="1.6"/>`;
+  }
+  const nah = !naht.zu && naht.maus && nahtKannZu(naht.maus[0], naht.maus[1]);
+  const sicht = naht.zu || nahtSichtbar(naht.pts[0]);
+  svg += `<circle cx="${p[0][0]}" cy="${p[0][1]}" r="${nah ? 8 : 5}" fill="#00AE42" fill-opacity="${sicht ? 1 : 0.35}" stroke="#fff" stroke-width="${nah ? 2 : 1}"/>`;
+  $('#overlay').innerHTML = svg;
+}
+ctl.addEventListener('change', () => { if (naht) nahtMalen(); });
+
 // ───────── Schneiden ─────────
 async function schneiden() {
   if (!sid) return;
@@ -750,6 +861,7 @@ addEventListener('keydown', e => {
   if (e.target.matches('input, select')) return;
   if (e.key === 'Enter') schneiden();
   if (e.key === 'Escape') nahtWeg();
+  if (werkzeug === 'naht' && naht && !naht.zu && ((e.ctrlKey || e.metaKey) && e.key === 'z' || e.key === 'Backspace')) { e.preventDefault(); nahtZurueck(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('#zurueck').click(); }
 });
 $('#zurueck').onclick = async () => { try { nahtWeg(); await zeigen(await api(`${sid}/zurueck`, {}, 'Rückgängig …')); } catch (e) { meldung([e.message], true); } };

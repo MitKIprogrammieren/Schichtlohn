@@ -127,6 +127,8 @@ pub enum Ort {
     Rand(P2),
     /// alle Flächen, die eine gezogene Linie überquert: Start a, Richtung e, Blickrichtung d (in der Ebene)
     Streifen(P2, P2, P2),
+    /// Fläche, die am besten zu einer gezeichneten Naht passt (Stichproben der Naht)
+    Naht([P2; 16]),
 }
 
 /// Ort aus der Anfrage bauen (im Rahmen)
@@ -209,13 +211,19 @@ fn waehlen(sl: &[Schleife], winzig: &[(P2, usize)], ort: Ort) -> Option<Wahl> {
         }
         return Some(Wahl { polys, tris });
     }
+    let mut o: Option<usize> = None;
+    if let Ort::Naht(proben) = ort {
+        let guete = |k: usize| proben.iter().map(|p| dist_to_ring(*p, &sl[idx[k]].pts)).sum::<f64>();
+        let k = (0..n).min_by(|a, b| guete(*a).partial_cmp(&guete(*b)).unwrap())?;
+        o = Some(if depth[k] % 2 == 1 { parent[k].unwrap_or(k) } else { k });
+    }
     let (q, innen) = match ort {
         Ort::Innen(q) => (q, true),
         Ort::Rand(q) => (q, false),
+        Ort::Naht(p) => (p[0], false),
         _ => unreachable!(),
     };
-    let mut o: Option<usize> = None;
-    if innen {
+    if o.is_none() && innen {
         o = (0..n).filter(|&k| depth[k] % 2 == 0 && point_in_ring(q, &sl[idx[k]].pts)).min_by(|a, b| area[*a].partial_cmp(&area[*b]).unwrap());
     }
     if o.is_none() {
@@ -642,6 +650,158 @@ fn deckel(lo: &mut Mesh, hi: &mut Mesh, poly: &Poly, val: f64, mm: &[Merkmal], g
     }
 }
 
+// ───────────────────────── Gebogene Naht ─────────────────────────
+
+/// Gewölbte Schnittfläche als Höhenfeld über der Ausgleichsebene einer gezeichneten Naht.
+/// Innen wie eine Seifenhaut (glatt), außen an der Naht entlang fortgesetzt.
+pub struct Biegung {
+    x0: f64,
+    y0: f64,
+    zelle: f64,
+    nx: usize,
+    ny: usize,
+    h: Vec<f64>,
+}
+
+impl Biegung {
+    /// Höhe über der Ebene an (x, y) im Rahmen
+    pub fn hoehe(&self, x: f64, y: f64) -> f64 {
+        let fx = ((x - self.x0) / self.zelle - 0.5).clamp(0.0, (self.nx - 1) as f64);
+        let fy = ((y - self.y0) / self.zelle - 0.5).clamp(0.0, (self.ny - 1) as f64);
+        let (i, j) = ((fx.floor() as usize).min(self.nx - 2), (fy.floor() as usize).min(self.ny - 2));
+        let (tx, ty) = (fx - i as f64, fy - j as f64);
+        let g = |a: usize, b: usize| self.h[b * self.nx + a];
+        (g(i, j) * (1.0 - tx) + g(i + 1, j) * tx) * (1.0 - ty) + (g(i, j + 1) * (1.0 - tx) + g(i + 1, j + 1) * tx) * ty
+    }
+
+    /// Aus der Naht (im Rahmen, z relativ zur Ebene) das Höhenfeld bauen
+    fn neu(naht: &[V3]) -> Result<Self> {
+        let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+        for p in naht {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        let gross = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+        if !(gross > 0.5) {
+            bail!("Die Naht ist zu klein.");
+        }
+        let zelle = gross / 120.0;
+        let rand = 3.0 * zelle;
+        let (x0, y0) = (lo[0] - rand, lo[1] - rand);
+        let nx = ((hi[0] - lo[0] + 2.0 * rand) / zelle).ceil() as usize + 1;
+        let ny = ((hi[1] - lo[1] + 2.0 * rand) / zelle).ceil() as usize + 1;
+        let mut summe = vec![0.0f64; nx * ny];
+        let mut anz = vec![0u32; nx * ny];
+        let zelle_von = |x: f64, y: f64| -> usize {
+            let i = (((x - x0) / zelle) as usize).min(nx - 1);
+            let j = (((y - y0) / zelle) as usize).min(ny - 1);
+            j * nx + i
+        };
+        // Naht fein abtasten, damit jede berührte Zelle einen Wert bekommt
+        for k in 0..naht.len() {
+            let (a, b) = (naht[k], naht[(k + 1) % naht.len()]);
+            let l = ((b[0] - a[0]).hypot(b[1] - a[1]) / (zelle * 0.3)).ceil().max(1.0) as usize;
+            for s in 0..l {
+                let t = s as f64 / l as f64;
+                let c = zelle_von(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+                summe[c] += a[2] + (b[2] - a[2]) * t;
+                anz[c] += 1;
+            }
+        }
+        let ring: Vec<P2> = naht.iter().map(|p| [p[0], p[1]]).collect();
+        let mitte = |c: usize| -> P2 { [x0 + ((c % nx) as f64 + 0.5) * zelle, y0 + ((c / nx) as f64 + 0.5) * zelle] };
+        let mut h = vec![0.0f64; nx * ny];
+        let mut fest = vec![false; nx * ny];
+        let mut innen = vec![false; nx * ny];
+        let mut qu: VecDeque<usize> = VecDeque::new();
+        for c in 0..nx * ny {
+            if anz[c] > 0 {
+                h[c] = summe[c] / anz[c] as f64;
+                fest[c] = true;
+                qu.push_back(c);
+            } else if point_in_ring(mitte(c), &ring) {
+                innen[c] = true;
+            }
+        }
+        if qu.is_empty() {
+            bail!("Die Naht ist zu klein.");
+        }
+        // außen: Wert der nächsten Nahtzelle (Breitensuche)
+        let mut gesehen = fest.clone();
+        while let Some(c) = qu.pop_front() {
+            let (i, j) = (c % nx, c / nx);
+            for (di, dj) in [(-1i64, 0i64), (1, 0), (0, -1), (0, 1)] {
+                let (a, b) = (i as i64 + di, j as i64 + dj);
+                if a < 0 || b < 0 || a >= nx as i64 || b >= ny as i64 {
+                    continue;
+                }
+                let d = b as usize * nx + a as usize;
+                if !gesehen[d] && !innen[d] {
+                    gesehen[d] = true;
+                    h[d] = h[c];
+                    qu.push_back(d);
+                }
+            }
+        }
+        // innen: glatte Fläche (Laplace, Überrelaxation)
+        let frei: Vec<usize> = (0..nx * ny).filter(|&c| innen[c]).collect();
+        let mittel = naht.iter().map(|p| p[2]).sum::<f64>() / naht.len() as f64;
+        for &c in &frei {
+            h[c] = mittel;
+        }
+        for _ in 0..2500 {
+            let mut d_max = 0.0f64;
+            for &c in &frei {
+                let (i, j) = (c % nx, c / nx);
+                if i == 0 || j == 0 || i + 1 >= nx || j + 1 >= ny {
+                    continue;
+                }
+                let neu = 0.25 * (h[c - 1] + h[c + 1] + h[c - nx] + h[c + nx]);
+                let d = 1.9 * (neu - h[c]);
+                h[c] += d;
+                d_max = d_max.max(d.abs());
+            }
+            if d_max < 1e-5 {
+                break;
+            }
+        }
+        Ok(Biegung { x0, y0, zelle, nx, ny, h })
+    }
+
+    /// Netz verbiegen: s = −1 (Naht wird flach) oder +1 (zurück)
+    fn netz(&self, m: &Mesh, s: f64) -> Mesh {
+        Mesh { tris: m.tris.iter().map(|t| t.map(|p| [p[0], p[1], p[2] + s * self.hoehe(p[0], p[1])])).collect() }
+    }
+}
+
+/// Ebene und Höhenfeld zu einer gezeichneten, geschlossenen Naht (Weltkoordinaten)
+fn naht_vorbereiten(naht: &[V3]) -> Result<(V3, V3, Biegung, [P2; 16])> {
+    if naht.len() < 3 {
+        bail!("Die Naht braucht mindestens drei Punkte.");
+    }
+    let Some((c, n)) = ebene_aus_punkten(naht) else { bail!("Die Naht ist zu klein.") };
+    let rf = Rahmen::neu(n);
+    let mitte = rf.hin(c)[2];
+    let lokal: Vec<V3> = naht.iter().map(|p| {
+        let q = rf.hin(*p);
+        [q[0], q[1], q[2] - mitte]
+    })
+    .collect();
+    let flaeche = ring_area(&lokal.iter().map(|p| [p[0], p[1]]).collect::<Vec<_>>()).abs();
+    if flaeche < 4.0 {
+        bail!("Die Naht umschließt keine Fläche – bitte einmal rund um das Stück zeichnen, das ab soll.");
+    }
+    let b = Biegung::neu(&lokal)?;
+    let mut proben = [[0.0; 2]; 16];
+    for (k, p) in proben.iter_mut().enumerate() {
+        let q = lokal[k * lokal.len() / 16];
+        *p = [q[0], q[1]];
+    }
+    Ok((c, n, b, proben))
+}
+
 // ───────────────────────── Der Schnitt ─────────────────────────
 
 /// Eine neu entstandene Fuge (Schnittfläche) – Teile als Index in `lo` / `hi`
@@ -668,16 +828,34 @@ enum S {
     Off,
 }
 
-fn schneide(mesh: &Mesh, punkt: V3, normale: V3, ort_art: &str, linie: Option<[V3; 3]>, vb: &Verbindung, erste_nr: u32) -> Result<Schnitt> {
+/// `naht`: gebogene Schnittfläche (Höhenfeld relativ zur Ebene durch `punkt`) und Stichproben der Naht
+fn schneide_mit(mesh: &Mesh, punkt: V3, normale: V3, ort_art: &str, linie: Option<[V3; 3]>, naht: Option<(&Biegung, [P2; 16])>, vb: &Verbindung, erste_nr: u32) -> Result<Schnitt> {
     let rf = Rahmen::neu(normale);
-    let loc = rf.netz_hin(mesh);
     let q = rf.hin(punkt);
+    // gebogen: Höhe relativ zu q[2]; das Netz wird so verschoben, dass die Naht flach in z = q[2] liegt
+    let biegung = naht.map(|(b, _)| b);
+    let mut loc = rf.netz_hin(mesh);
+    if let Some(b) = biegung {
+        loc = b.netz(&loc, -1.0);
+    }
     let val = section::safe_value(&loc, 2, q[2]);
     let (sl, winzig) = schleifen(&loc, val);
-    let ort = ort_bauen(&rf, [q[0], q[1]], ort_art, linie);
+    let ort = match naht {
+        Some((_, proben)) => Ort::Naht(proben),
+        None => ort_bauen(&rf, [q[0], q[1]], ort_art, linie),
+    };
     let Some(wahl) = waehlen(&sl, &winzig, ort) else { bail!("Die Schnittebene trifft das Teil hier nicht.") };
+    if let Ort::Naht(proben) = ort {
+        // passt die gefundene Fläche zur gezeichneten Naht?
+        let (mn, mx) = proben.iter().fold(([f64::MAX; 2], [f64::MIN; 2]), |(a, b), p| ([a[0].min(p[0]), a[1].min(p[1])], [b[0].max(p[0]), b[1].max(p[1])]));
+        let groesse = (mx[0] - mn[0]).hypot(mx[1] - mn[1]);
+        let abw = proben.iter().map(|p| wahl.polys.iter().map(|q| dist_to_ring(*p, &q.outer)).fold(f64::MAX, f64::min)).sum::<f64>() / proben.len() as f64;
+        if abw > (0.06 * groesse).max(1.5) {
+            bail!("Die Naht lässt sich hier nicht sauber schneiden – sie springt zwischen Flächen oder ist zu stark verdreht. Bitte enger am Stück entlang zeichnen und das Modell dabei drehen.");
+        }
+    }
     let lokal = !matches!(ort, Ort::Alle);
-    let zusammen = matches!(ort, Ort::Rand(_) | Ort::Innen(_));
+    let zusammen = matches!(ort, Ort::Rand(_) | Ort::Innen(_) | Ort::Naht(_));
 
     // Dreiecke an der Naht teilen
     let mut out: Vec<[V3; 3]> = Vec::with_capacity(loc.tris.len() + wahl.tris.len() * 2);
@@ -874,11 +1052,13 @@ fn schneide(mesh: &Mesh, punkt: V3, normale: V3, ort_art: &str, linie: Option<[V
             })
             .unwrap_or(0)
     };
+    let zurueck = |p: P2| -> V3 { rf.her([p[0], p[1], val + biegung.map_or(0.0, |b| b.hoehe(p[0], p[1]))]) };
+    let biegen = |m: &Mesh| -> Mesh { rf.netz_her(&biegung.map_or_else(|| m.clone(), |b| b.netz(m, 1.0))) };
     let mut fugen = Vec::new();
     for (ring, rp, _nr, z, h) in &fugen_lokal {
         fugen.push(NeueFuge {
-            punkt: rf.her(to3(*rp, 2, val)),
-            ring: ring.iter().map(|p| rf.her(to3(*p, 2, val))).collect(),
+            punkt: zurueck(*rp),
+            ring: ring.iter().map(|p| zurueck(*p)).collect(),
             lo: finde(&lo_teile, ring),
             hi: finde(&hi_teile, ring),
             zapfen: *z,
@@ -886,8 +1066,8 @@ fn schneide(mesh: &Mesh, punkt: V3, normale: V3, ort_art: &str, linie: Option<[V
         });
     }
     Ok(Schnitt {
-        lo: lo_teile.iter().map(|m| rf.netz_her(m)).collect(),
-        hi: hi_teile.iter().map(|m| rf.netz_her(m)).collect(),
+        lo: lo_teile.iter().map(biegen).collect(),
+        hi: hi_teile.iter().map(biegen).collect(),
         fugen,
         lose,
     })
@@ -1114,6 +1294,9 @@ pub struct Fuge {
     pub ring: Vec<V3>,
     pub verbinder: String,
     pub anzahl: usize,
+    /// gebogene Naht: Ring liegt nicht in einer Ebene
+    #[serde(default)]
+    pub gebogen: bool,
 }
 
 #[derive(Clone, Default)]
@@ -1234,6 +1417,13 @@ pub fn farben_herausloesen(st: &mut Stand, nr: u32, o: &crate::farben::Optionen,
 
 /// Liegt eine Fuge (noch) auf diesem Netz?
 fn hat_fuge(m: &Mesh, f: &Fuge) -> bool {
+    if f.gebogen {
+        // Ringpunkte sind Ecken des Netzes
+        let k3 = |p: V3| ((p[0] * 1e3).round() as i64, (p[1] * 1e3).round() as i64, (p[2] * 1e3).round() as i64);
+        let ecken: HashSet<_> = m.tris.iter().flat_map(|t| t.iter().map(|p| k3(*p))).collect();
+        let treffer = f.ring.iter().filter(|p| ecken.contains(&k3(**p))).count();
+        return treffer * 2 > f.ring.len();
+    }
     let rf = Rahmen::neu(f.normale);
     let val = dot(f.punkt, rf.n);
     let ring: Vec<P2> = f.ring.iter().map(|p| {
@@ -1252,9 +1442,20 @@ fn hat_fuge(m: &Mesh, f: &Fuge) -> bool {
 
 /// Teil `nr` schneiden und den Stand fortschreiben. Liefert die neuen Teilnummern.
 pub fn teil_schneiden(st: &mut Stand, nr: u32, punkt: V3, normale: V3, ort: &str, linie: Option<[V3; 3]>, vb: &Verbindung, hinweise: &mut Vec<String>) -> Result<Vec<u32>> {
+    teil_schneiden_mit(st, nr, punkt, normale, ort, linie, None, vb, hinweise)
+}
+
+/// Teil `nr` entlang einer gezeichneten, geschlossenen Naht (Weltkoordinaten) trennen – gebogene Schnittfläche
+pub fn teil_naht(st: &mut Stand, nr: u32, naht: &[V3], vb: &Verbindung, hinweise: &mut Vec<String>) -> Result<Vec<u32>> {
+    let (c, n, b, proben) = naht_vorbereiten(naht)?;
+    teil_schneiden_mit(st, nr, c, n, "naht", None, Some((&b, proben)), vb, hinweise)
+}
+
+fn teil_schneiden_mit(st: &mut Stand, nr: u32, punkt: V3, normale: V3, ort: &str, linie: Option<[V3; 3]>, naht: Option<(&Biegung, [P2; 16])>, vb: &Verbindung, hinweise: &mut Vec<String>) -> Result<Vec<u32>> {
     let Some(pos) = st.teile.iter().position(|t| t.nr == nr) else { bail!("Teil {nr} gibt es nicht mehr.") };
     let alt = st.teile[pos].clone();
-    let sch = schneide(&alt.mesh, punkt, normale, ort, linie, vb, st.next_fuge)?;
+    let gebogen = naht.is_some();
+    let sch = schneide_mit(&alt.mesh, punkt, normale, ort, linie, naht, vb, st.next_fuge)?;
     let n = norm(normale);
     let mut neue: Vec<Teil> = Vec::new();
     let mut lo_nr = Vec::new();
@@ -1304,6 +1505,7 @@ pub fn teil_schneiden(st: &mut Stand, nr: u32, punkt: V3, normale: V3, ort: &str
             ring: f.ring.clone(),
             verbinder: if f.zapfen == 0 { "ohne Verbinder".into() } else { art.clone() },
             anzahl: f.zapfen,
+            gebogen,
         });
     }
     st.next_fuge += sch.fugen.len() as u32;
@@ -1690,6 +1892,10 @@ mod tests {
         m
     }
 
+    pub(super) fn geschlossen_pub(m: &Mesh) -> bool {
+        geschlossen(m)
+    }
+
     fn geschlossen(m: &Mesh) -> bool {
         let mut kanten: HashMap<((i64, i64, i64), (i64, i64, i64)), i32> = HashMap::new();
         let k = |p: V3| ((p[0] * 1e4).round() as i64, (p[1] * 1e4).round() as i64, (p[2] * 1e4).round() as i64);
@@ -1832,5 +2038,51 @@ mod tests_rund {
         let oben = st.teile.iter().find(|t| t.mesh.bbox().min[2] > 39.0 && t.mesh.bbox().min[0] < 1.0).unwrap().nr;
         println!("Fugen {:?}", st.fugen.iter().map(|f| (f.nr, f.a, f.b)).collect::<Vec<_>>());
         assert!(st.fugen[0].a == oben || st.fugen[0].b == oben);
+    }
+
+    #[test]
+    fn naht_gebogen_um_den_hals() {
+        // dicker Zylinder; Naht wellt sich ±6 mm um x = 50 (wie Haaransatz oder Gürtellinie)
+        let m = zylinder_x([0.0, 0.0, 0.0], 15.0, 100.0, 96);
+        let vol0 = m.volume();
+        let mut st = stand_aus_objekten(vec![("Hals".into(), m)]);
+        let naht: Vec<V3> = (0..240)
+            .map(|i| {
+                let w = i as f64 / 240.0 * std::f64::consts::TAU;
+                [50.0 + 6.0 * (2.0 * w).sin(), 14.98 * w.cos(), 14.98 * w.sin()]
+            })
+            .collect();
+        for art in ["fest", "magnet", "keine"] {
+            let mut st2 = st.clone();
+            let mut h = vec![];
+            let neu = teil_naht(&mut st2, 1, &naht, &Verbindung { art: art.into(), ..Default::default() }, &mut h).unwrap();
+            assert_eq!(neu.len(), 2, "{art} {h:?}");
+            let mut vol = 0.0;
+            for t in &st2.teile {
+                assert!(super::tests::geschlossen_pub(&t.mesh), "{art}: nicht geschlossen");
+                assert!(t.mesh.volume() > 0.0);
+                vol += t.mesh.volume();
+                let b = t.mesh.bbox();
+                println!("{art}: {} x {:.2}..{:.2}", t.name, b.min[0], b.max[0]);
+            }
+            assert!((vol - vol0).abs() < vol0 * 0.03, "{art}: Volumen {vol} statt {vol0}");
+            // gebogen: das linke Stück reicht bis ca. 56, das rechte beginnt bei ca. 44
+            let links = st2.teile.iter().find(|t| t.mesh.bbox().min[0] < 1.0).unwrap();
+            let rechts = st2.teile.iter().find(|t| t.mesh.bbox().max[0] > 99.0).unwrap();
+            assert!(links.mesh.bbox().max[0] > 55.0 && rechts.mesh.bbox().min[0] < 45.0, "nicht gebogen");
+            assert_eq!(st2.fugen.len(), 1);
+            assert!(st2.fugen[0].gebogen);
+            if art != "keine" {
+                assert!(st2.fugen[0].anzahl >= 1, "{art}: kein Verbinder {h:?}");
+            }
+        }
+        // danach ein Stück eben weiterschneiden: die gebogene Fuge bleibt am richtigen Teil
+        let mut h = vec![];
+        teil_naht(&mut st, 1, &naht, &Verbindung::default(), &mut h).unwrap();
+        let links = st.teile.iter().find(|t| t.mesh.bbox().min[0] < 1.0).unwrap().nr;
+        teil_schneiden(&mut st, links, [20.0, 0.0, 0.0], [1.0, 0.0, 0.0], "alle", None, &Verbindung::default(), &mut h).unwrap();
+        let mitte = st.teile.iter().find(|t| t.mesh.bbox().min[0] > 19.0 && t.mesh.bbox().max[0] < 70.0).unwrap().nr;
+        let f = st.fugen.iter().find(|f| f.gebogen).unwrap();
+        assert!(f.a == mitte || f.b == mitte, "Fuge hängt nicht mehr am Mittelstück");
     }
 }
