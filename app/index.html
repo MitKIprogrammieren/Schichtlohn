@@ -3650,6 +3650,8 @@ nav.tabs .tabico{display:none}
 .kin input{border:0!important;background:none!important;padding:8px 0!important;width:100%;min-width:0;font-weight:600;outline:none;box-shadow:none!important}
 .kin span{color:var(--fg-2);font-size:13px}.kin:focus-within{border-color:var(--accent)}
 .kpct{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}.kpct .kin{width:90px}
+.ksorte{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--fg-2)}.ksorte select{flex:1;min-width:0}
+.kum{grid-column:1/-1;color:var(--warn,#f0b429)}.kum:empty{display:none}
 .ksum{display:flex;justify-content:space-between;align-items:baseline;padding-top:8px;border-top:1px solid var(--line)}
 @media (max-width:620px){.jbar{bottom:8px}}
 </style>
@@ -3866,8 +3868,10 @@ const farbAbst=(a,b)=>{const x=rgb(a),y=rgb(b);return x&&y?x.reduce((s,v,i)=>s+(
 function buchIndex(){const B=window.LGN&&LGN._book;if(!B)return null;
   if(!B.ready()){if(!buchIndex.gestartet){buchIndex.gestartet=true;B.start();setTimeout(redraw,1500)}return null}
   const alle=B.verbrauch();const korr={},basis=[];
-  alle.forEach(d=>{if(d.korrektur_von)korr[d.korrektur_von]=(korr[d.korrektur_von]||0)+(Number(d.gramm)||0);else basis.push(d)});
-  basis.forEach(d=>{d.eff=Math.round(((Number(d.gramm)||0)+(korr[d._uid]||0))*10)/10;d.t=Date.parse(d.zeit)});
+  const um={};  /* letzte Umbuchung je Abbuchung: dorthin gehört der Verbrauch jetzt */
+  alle.forEach(d=>{if(d.korrektur_von){korr[d.korrektur_von]=(korr[d.korrektur_von]||0)+(Number(d.gramm)||0);if(d.umbuchung)um[d.korrektur_von]=d}else basis.push(d)});
+  basis.forEach(d=>{d.eff=Math.round(((Number(d.gramm)||0)+(korr[d._uid]||0))*10)/10;d.t=Date.parse(d.zeit);
+    const u=um[d._uid];if(u){d.uid0=d.uid0||d.uid;Object.assign(d,{uid:u.uid,sorte:u.sorte,hex:u.hex||d.hex,material:u.material||d.material})}});
   return basis}
 function buchungen(j,bi){if(!bi)return [];const ids=[j.src==="cloud"?j.id:"",j.cloud?j.cloud.id:""].filter(Boolean).map(String);
   const te=Date.parse(j.end);
@@ -4089,7 +4093,8 @@ function korrModal(j){KJ=j;const buchOk=j.buch.some(Boolean);
   const rows=j.mats0.map((m,i)=>{const b=j.buch[i];
     return `<div class="krow"><i style="background:${esc(m.color||"#888")}"></i><div style="min-width:0"><b>${esc(b?b.sorte:(m.name||m.type||"Filament"))}</b>
       <small>${j.src==="ha"||j.src==="srv"?"laut Protokoll":j.src==="creality"?"laut Creality":"laut Datei"} ${zahl1(voll(m,i))} g${b?` · abgebucht ${zahl1(b.eff)} g${b.ort?" · "+esc(b.ort):""}`:""}</small></div>
-      <label class="kin"><input type="text" inputmode="decimal" id="kr_${i}" data-voll="${voll(m,i)}" value="${zahl1(j.mats[i]?j.mats[i].g:m.g)}" aria-label="Gramm ${esc(m.name||m.type||"")}"><span>g</span></label></div>`}).join("");
+      <label class="kin"><input type="text" inputmode="decimal" id="kr_${i}" data-voll="${voll(m,i)}" value="${zahl1(j.mats[i]?j.mats[i].g:m.g)}" aria-label="Gramm ${esc(m.name||m.type||"")}"><span>g</span></label>
+      ${b?`<label class="ksorte"><span>Sorte</span><select id="ks_${i}" data-alt="${esc(b.uid)}">${korrSortenOpt(b,m)}</select></label><div class="kum hint" id="ku_${i}"></div>`:""}</div>`}).join("");
   const n=j.skip,gespart=j.buch.reduce((s,b)=>s+(b&&b.gramm_voll!=null?Number(b.gramm_voll)-Number(b.gramm):0),0),genau=j.buch.every(b=>!b||b.skip_genau!==false);
   const note=n?`<div class="knote">Am Drucker ${n>1?`wurden ${n} Teile`:"wurde 1 Teil"} übersprungen. ${gespart>0.05?`SchichtLohn hat dafür schon ${zahl1(gespart)} g weniger abgebucht${genau?" (aus der Druckdatei berechnet)":" – das ist nur geschätzt, prüfe die Werte"}.`:"Wie viel dadurch weniger verbraucht wurde, war nicht bekannt – trag die Gramm unten ein."}</div>`:"";
   const hinweis=buchOk?"":`<div class="hint">${window.LGN&&LGN._book&&LGN._book.ready()?"Zu diesem Druck wurde im Lager nichts abgebucht.":"Das Lager ist noch nicht geladen."} Die Gramm gelten dann nur für Kalkulation und Aufträge.</div>`;
@@ -4100,10 +4105,22 @@ function korrModal(j){KJ=j;const buchOk=j.buch.some(Boolean);
     ${j.korr?`<button class="btn ghost sm" data-act="jobKorrOk" data-reset="1" style="align-self:flex-start">Auf Originalwerte zurücksetzen</button>`:""}`,
     `<button class="btn ghost" data-act="close">Abbrechen</button><button class="btn pri" data-act="jobKorrOk"${rows?"":" disabled"}>Übernehmen</button>`);
   korrSumme()}
+/* Sorten für die Auswahl: gleiches Material oben, dann alle anderen */
+function korrSortenOpt(b,m){const B=window.LGN&&LGN._book;const l=B&&B.sorten?B.sorten(b.uid):[];const mat=String(b.material||m.type||"").toUpperCase();
+  const o=x=>`<option value="${esc(x.uid)}"${x.uid===b.uid?" selected":""}>${esc(x.sorte)}</option>`;
+  const gl=l.filter(x=>String(x.material||"").toUpperCase()===mat),and=l.filter(x=>String(x.material||"").toUpperCase()!==mat);
+  if(!l.some(x=>x.uid===b.uid))gl.unshift({uid:b.uid,sorte:b.sorte||"bisherige Sorte"});
+  return (gl.length?`<optgroup label="${esc(mat||"Gleiches Material")}">${gl.map(o).join("")}</optgroup>`:"")+(and.length?`<optgroup label="Andere">${and.map(o).join("")}</optgroup>`:"")}
+const korrSorte=i=>{const el=document.getElementById("ks_"+i);return el?el.value:""};
+const korrName=uid=>{const B=window.LGN&&LGN._book;const x=B&&B.sorten?B.sorten(uid).find(y=>y.uid===uid):null;return x?x.sorte:"?"};
 function korrWerte(){return KJ.mats0.map((m,i)=>{const el=document.getElementById("kr_"+i);return el?leseG(el.value):null})}
-function korrSumme(){const el=document.getElementById("kr_sum");if(!el||!KJ)return;let d=0;
-  korrWerte().forEach((v,i)=>{const b=KJ.buch[i];if(b&&v!=null)d+=v-b.eff});d=Math.round(d*10)/10;
-  el.textContent=Math.abs(d)<0.1?"±0 g":(d>0?"+":"−")+zahl1(Math.abs(d))+" g "+(d>0?"mehr abbuchen":"zurückbuchen")}
+function korrSumme(){const el=document.getElementById("kr_sum");if(!el||!KJ)return;let d=0,um=0;
+  korrWerte().forEach((v,i)=>{const b=KJ.buch[i];if(!b)return;const neu=korrSorte(i),hin=document.getElementById("ku_"+i);
+    if(neu&&neu!==b.uid){um++;if(hin)hin.textContent=`↺ Wird umgebucht: ${zahl1(b.eff)} g zurück an „${b.sorte}“, ${v!=null?zahl1(v):"?"} g von „${korrName(neu)}“ ab`}
+    else{if(hin)hin.textContent="";if(v!=null)d+=v-b.eff}});d=Math.round(d*10)/10;
+  const t=Math.abs(d)<0.1?(um?"":"±0 g"):(d>0?"+":"−")+zahl1(Math.abs(d))+" g "+(d>0?"mehr abbuchen":"zurückbuchen");
+  el.textContent=[t,um?`${um} Sorte${um>1?"n":""} umgebucht`:""].filter(Boolean).join(" · ")}
+document.addEventListener("change",e=>{if(KJ&&e.target&&/^ks_\d+$/.test(e.target.id))korrSumme()});
 document.addEventListener("input",e=>{const t=e.target;if(!t||!KJ)return;
   if(t.id==="kr_pct"){const p=leseG(t.value);if(p==null)return;KJ.mats0.forEach((m,i)=>{const el=document.getElementById("kr_"+i);if(el)el.value=zahl1(Number(el.dataset.voll)*Math.min(p,100)/100)});korrSumme()}
   else if(/^kr_\d+$/.test(t.id))korrSumme()});
@@ -4112,7 +4129,12 @@ async function korrSpeichern(btn){const j=KJ;if(!j)return;const reset=btn.datase
   if(werte.some(v=>v==null)){toast("Bitte überall eine Zahl eintragen");return}
   document.querySelectorAll('#modal [data-act="jobKorrOk"]').forEach(x=>x.disabled=true);
   let gebucht=0,fehler="";
-  for(let i=0;i<werte.length;i++){const b=j.buch[i];if(!b)continue;const diff=Math.round((werte[i]-b.eff)*10)/10;if(Math.abs(diff)<0.1)continue;
+  let umgebucht=0;
+  for(let i=0;i<werte.length;i++){const b=j.buch[i];if(!b)continue;const neu=reset?"":korrSorte(i);
+    if(neu&&neu!==b.uid){  /* andere Sorte: alles an die bisherige zurück, die neue Menge bei der gewählten ab */
+      try{if(b.eff>=0.1)await LGN._book.korrigieren(b,-b.eff);if(werte[i]>=0.1)await LGN._book.korrigieren(b,Math.round(werte[i]*10)/10,neu);umgebucht++}
+      catch(err){fehler=err.message||String(err)}continue}
+    const diff=Math.round((werte[i]-b.eff)*10)/10;if(Math.abs(diff)<0.1)continue;
     try{await LGN._book.korrigieren(b,diff);gebucht+=diff}catch(err){fehler=err.message||String(err)}}
   S.cfg.jobKorr=S.cfg.jobKorr||{};
   if(reset)keysOf(j).forEach(k=>delete S.cfg.jobKorr[k]);
@@ -4121,7 +4143,8 @@ async function korrSpeichern(btn){const j=KJ;if(!j)return;const reset=btn.datase
   const grenze=Date.now()-400*864e5;Object.keys(S.cfg.jobKorr).forEach(k=>{if(Date.parse(S.cfg.jobKorr[k].zeit)<grenze)delete S.cfg.jobKorr[k]});
   saveCfgSoon();closeModal();KJ=null;
   if(fehler)toast("Lager nicht ganz korrigiert: "+fehler);
-  else toast(Math.abs(gebucht)>=0.1?`Gespeichert · im Lager ${gebucht>0?zahl1(gebucht)+" g mehr abgebucht":zahl1(-gebucht)+" g zurückgebucht"}`:"Gespeichert");
+  else toast([Math.abs(gebucht)>=0.1?`im Lager ${gebucht>0?zahl1(gebucht)+" g mehr abgebucht":zahl1(-gebucht)+" g zurückgebucht"}`:"",
+    umgebucht?`${umgebucht} Sorte${umgebucht>1?"n":""} umgebucht`:""].filter(Boolean).reduce((a,x)=>a+" · "+x,"Gespeichert"));
   setTimeout(redraw,800);redraw()}
 
 /* --- Einstellungen --- */
@@ -7441,13 +7464,16 @@ const BOOK={ready:()=>!!G.loaded&&(lokal()||srv()||!!window.__hass),start:()=>{s
   verbrauch:()=>(G.meta||[]).map(i=>{const d=desc(i);return d.typ==="verbrauch"?Object.assign({},d,{_uid:i.uid}):null}).filter(Boolean),
   metaOk:()=>!!G.metaOk,
   /* Nachträglich korrigieren: diff > 0 bucht mehr ab, diff < 0 bucht zurück. Eigener Eintrag „Korrektur“ in der Verbrauchsliste, gleiche Zeit wie die Abbuchung. */
-  async korrigieren(b,diff){const e=entries().find(x=>x.uid===b.uid);if(!e)throw new Error(`Sorte „${b.sorte||"?"}“ gibt es im Lager nicht mehr`);
+  /* Sorten zur Auswahl beim Umbuchen (mit Bestand, dazu die bisherige) */
+  sorten:(dabei)=>entries().filter(e=>e.spulen>0||e.uid===dabei).map(e=>({uid:e.uid,sorte:summary(e),hex:e.hex,material:e.material})).sort((a,b)=>a.sorte.localeCompare(b.sorte,"de")),
+  /* ziel: andere Sorte (uid) – dann wird dort gebucht und der Eintrag als Umbuchung markiert */
+  async korrigieren(b,diff,ziel){const zu=ziel||b.uid;const e=entries().find(x=>x.uid===zu);if(!e)throw new Error(`Sorte „${ziel?"?":b.sorte||"?"}“ gibt es im Lager nicht mehr`);
     const patch=diff>0?abbuchen(e,diff):gutschrift(e,-diff);await write(e,patch);
     if(!metaDa())return;const preis=Number(e.preis)||0;const g1=Math.round(diff*10)/10;
     const d={typ:"verbrauch",v:1,zeit:b.zeit,drucker:b.drucker,ort:b.ort,sorte:summary(e),uid:e.uid,hersteller:e.hersteller,material:e.material,hex:e.hex,gramm:g1,
-      preis:preis>0?preis:null,kosten:preis>0?Math.round(g1/1000*preis*100)/100:null,anlass:"Korrektur (Druckaufträge)",korrektur_von:b._uid,task:b.task||undefined};
+      preis:preis>0?preis:null,kosten:preis>0?Math.round(g1/1000*preis*100)/100:null,anlass:ziel&&ziel!==b.uid?"Umbuchung (Druckaufträge)":"Korrektur (Druckaufträge)",korrektur_von:b._uid,umbuchung:ziel&&ziel!==b.uid?true:undefined,task:b.task||undefined};
     const t=new Date(d.zeit);const dt=isNaN(t)?"":t.toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(",","");
-    await svc("add_item",{item:`${dt} · ${b.drucker} · ${g1>0?"+":""}${String(g1).replace(".",",")} g · ${d.sorte} · Korrektur`,description:JSON.stringify(d)},META)},
+    await svc("add_item",{item:`${dt} · ${b.drucker} · ${g1>0?"+":""}${String(g1).replace(".",",")} g · ${d.sorte} · ${d.umbuchung?"Umbuchung":"Korrektur"}`,description:JSON.stringify(d)},META)},
   offen:o=>{const gs=String(Math.round(o.gramm*10)/10).replace(".",",");return svc("add_item",{item:`⚠ Nicht zugeordnet: ${gs} g · ${o.drucker} · ${o.ort}`,
     description:JSON.stringify({typ:"offen",v:1,gramm:Math.round(o.gramm*10)/10,drucker:o.drucker,ort:o.ort,fid:"",farbe:o.farbe||"",name:o.name||"",material:o.material||"",grund:o.grund||"",anlass:o.anlass||"",zeit:o.zeit||new Date().toISOString(),quelle:o.quelle||""})})}};
 /* ---------- Spulen-Etiketten (gleich wie auf der Filamentwaage) ---------- */

@@ -346,6 +346,24 @@ def server_pruefen(basis, nas):
     pruefe("App wird ausgeliefert", c == 200 and b"SchichtLohn" in (d if isinstance(d, bytes) else b""), c)
 
 
+def umbuchen_pruefen(pg, basis):
+    """Verbrauch anpassen → andere Sorte: alte Sorte bekommt die Gramm zurück, neue wird belastet, der Druck zeigt die neue Sorte."""
+    a = {"v": 2, "hersteller": "Extrudr", "material": "PETG", "farbe": "Glow", "hex": "#d9e8a8", "gewicht": 1000, "spulen": 1, "reste": [500]}
+    z = dict(a, farbe="Gold", hex="#c9a227", reste=[600])
+    for d in (a, z):
+        anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Extrudr PETG · " + d["farbe"], "description": json.dumps(d)}})
+    pg.reload(wait_until="domcontentloaded")
+    pg.wait_for_timeout(3500)
+    erg = pg.evaluate("""async()=>{const B=LGN._book;B.start();for(let i=0;i<40&&!B.ready();i++)await new Promise(r=>setTimeout(r,150));
+      const l=B.sorten();const alt=l.find(x=>x.sorte.includes("Glow")),neu=l.find(x=>x.sorte.includes("Gold"));if(!alt||!neu)return "Sorten fehlen";
+      await B.korrigieren({uid:alt.uid,sorte:alt.sorte,zeit:new Date().toISOString(),drucker:"Test",ort:"AMS HT 1",_uid:"x1"},-0.9);
+      await B.korrigieren({uid:alt.uid,sorte:alt.sorte,zeit:new Date().toISOString(),drucker:"Test",ort:"AMS HT 1",_uid:"x1"},0.9,neu.uid);
+      await new Promise(r=>setTimeout(r,800));
+      const ka=B.bestand(alt.uid).g,kn=B.bestand(neu.uid).g,um=B.verbrauch().filter(d=>d.umbuchung&&d.uid===neu.uid).length;
+      return [Math.round(ka*10)/10,Math.round(kn*10)/10,um]}""")
+    pruefe("Verbrauch auf andere Sorte umbuchen", erg == [501, 599, 1], erg)  # Reste: ganze Gramm
+
+
 def browser_pruefen(basis):
     try:
         from playwright.sync_api import sync_playwright
@@ -364,6 +382,8 @@ def browser_pruefen(basis):
             pg.wait_for_timeout(4000)
             srv = pg.evaluate("()=>typeof S!=='undefined'&&S.srv")
             pruefe(f"App ({name}) mit Server verbunden", srv is True, srv)
+            if name == "Desktop":
+                umbuchen_pruefen(pg, basis)
             for tab in pg.evaluate("()=>[...document.querySelectorAll('[data-tab]')].map(e=>e.dataset.tab)"):
                 pg.evaluate("t=>{const e=document.querySelector(`[data-tab='${t}']`);if(e)e.click()}", tab)
                 pg.wait_for_timeout(500)
