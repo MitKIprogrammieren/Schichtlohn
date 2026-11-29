@@ -142,6 +142,24 @@ def signale_pruefen():
     pruefe("Lager-Änderung löst Filament-Manager- und Leerspulen-Signal aus", r.stdout.strip() == "True True", r.stdout + r.stderr[-800:])
 
 
+def leerspulen_pruefen():
+    """Neue Standard-Leerspulen (z. B. Filaxix) kommen einmalig auch in eine schon gespeicherte Liste."""
+    print("Leerspulen")
+    code = (
+        "import sys; sys.path.insert(0, %r)\n"
+        "import waagen as w\n"
+        "w.leerspule_merken('Eigene Spule', 180)\n"
+        "w._werte_setzen(leer_hersteller={'Polymaker': 140})\n"
+        "a = w.leerspulen_nachtragen(); b = w.leerspulen_nachtragen()\n"
+        "f = [x for x in w.leerspulen_liste() if x['name'] == 'Filaxix Pappspule']\n"
+        "print(a == ['Filaxix Pappspule'] and b == [] and len(f) == 1 and f[0]['g'] == 146 and w.leer_tabelle().get('filaxix') == 146)\n"
+        % os.path.join(REPO, "server"))
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
+    pruefe("Filaxix-Pappspule (146 g) wird einmalig nachgetragen", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
+
+
 def server_pruefen(basis, nas):
     print("Server")
     c, d = anfrage(basis, "GET", "/")
@@ -314,6 +332,7 @@ def main():
     dockerfile_pruefen()
     aufteilung_pruefen()
     signale_pruefen()
+    leerspulen_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

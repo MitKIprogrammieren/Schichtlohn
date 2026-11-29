@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.38.1 – 29.11.2026
+- Neu bei den Leerspulen: „Filaxix Pappspule“ mit 146 g. Sie steht beim Wiegen in der Auswahl, und Filaxix-Sorten rechnen automatisch mit 146 g leerem Spulengewicht.
+
 ## 3.38.0 – 29.11.2026
 - Neu: Bambu-Rollen direkt von der Waage anlegen. Liegt eine Bambu-Lab-Rolle auf, die noch keiner Sorte gehört, legt „Aus dem Chip anlegen“ die Sorte mit Material, Farbname, Artikelnummer und Gewicht vom Chip an. Gibt es die Sorte schon, bekommt sie nur die Rolle dazu. Danach erkennt die Waage die Rolle beim Auflegen.
 

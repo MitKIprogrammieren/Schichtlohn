@@ -164,7 +164,7 @@ def nfc_auftrag_neu(sorte, url, waage=""):
 # Spule eines Herstellers wiegt. Der Server schreibt das als leer_g in jede Sorte dieses Herstellers und merkt sich
 # den Wert in leer_auto. Ein eigener Wert (leer_g ≠ leer_auto, z. B. an der Waage gewogen) bleibt unangetastet.
 # So rechnen Waage, Lager und „Spule erkannt“ ohne eigene Logik mit dem richtigen Gewicht.
-LEER_STANDARD = {"Polymaker": 140}  # Herstellerangabe: 1-kg-Pappspule 140 ± 7 g
+LEER_STANDARD = {"Polymaker": 140, "Filaxix": 146}  # Polymaker: Herstellerangabe 140 ± 7 g · Filaxix: Pappspule selbst gewogen
 
 
 def leer_tabelle():
@@ -206,6 +206,10 @@ def leer_anwenden():
 
 def leer_schleife():
     time.sleep(20)
+    try:
+        leerspulen_nachtragen()
+    except Exception as e:
+        fehler_log("Leerspulen nachtragen:", e)
     LEER_NEU.set()
     while True:
         LEER_NEU.wait(600)
@@ -222,7 +226,11 @@ def leer_schleife():
 # Beim Wiegen (Waage und App) wählt man die leere Spule aus einer Liste, statt sie fest an eine Sorte zu binden –
 # z. B. eSun-Refill mal auf der Marswork-, mal auf der Bambu-Spule. Liste in einstellungen_plus → leerspulen.
 LEERSPULEN_STANDARD = [{"name": "Bambu Lab Mehrwegspule", "g": 250}, {"name": "Bambu Lab HT-Spule (grau)", "g": 216},
-                       {"name": "Marswork Mehrwegspule", "g": 200}, {"name": "Polymaker Pappspule", "g": 140}]
+                       {"name": "Marswork Mehrwegspule", "g": 200}, {"name": "Polymaker Pappspule", "g": 140},
+                       {"name": "Filaxix Pappspule", "g": 146, "hersteller": "Filaxix"}]
+# Später dazugekommene Standard-Spulen: werden einmalig in eine schon gespeicherte Liste eingetragen
+# (gemerkt in leerspulen_nachgetragen – wer sie danach löscht, bekommt sie nicht wieder).
+LEERSPULEN_NACHTRAG = ["Filaxix Pappspule"]
 
 
 def _einst_plus():
@@ -248,6 +256,33 @@ def leerspulen_liste():
                 e["hersteller"] = x["hersteller"].strip()[:40]  # Standard-Leerspule dieses Herstellers (→ leer_hersteller)
             out.append(e)
     return out
+
+
+def leerspulen_nachtragen():
+    """Neue Standard-Spulen einmalig in gespeicherte Listen (Leerspulen und Leergewicht je Hersteller) übernehmen."""
+    _, d = _einst_plus()
+    werte = d.get("werte") or {}
+    erledigt = [str(x) for x in (werte.get("leerspulen_nachgetragen") or []) if x]
+    offen = [n for n in LEERSPULEN_NACHTRAG if n not in erledigt]
+    if not offen:
+        return []
+    neu = {"leerspulen_nachgetragen": erledigt + offen}
+    liste = werte.get("leerspulen")
+    lt = werte.get("leer_hersteller")
+    for name in offen:
+        std = next((x for x in LEERSPULEN_STANDARD if x["name"] == name), None)
+        if not std:
+            continue
+        if isinstance(liste, list) and not any(isinstance(x, dict) and str(x.get("name") or "").lower() == name.lower() for x in liste):
+            liste = liste + [dict(std)]
+            neu["leerspulen"] = liste
+        if std.get("hersteller") and isinstance(lt, dict) and not any(k.lower() == std["hersteller"].lower() for k in lt):
+            lt = dict(lt, **{std["hersteller"]: std["g"]})
+            neu["leer_hersteller"] = lt
+    _werte_setzen(**neu)
+    LEER_NEU.set()
+    print("Leerspulen nachgetragen:", ", ".join(offen), flush=True)
+    return offen
 
 
 def leerspulen_je_tag():
