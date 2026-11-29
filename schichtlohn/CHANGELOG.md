@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.37.2 – 29.11.2026
+- Rechnungen ins Lager: weitere Farbnamen werden erkannt (z. B. Apricot, Oliv, Salbei, Koralle).
+
 ## 3.37.1 – 29.11.2026
 - Rechnungen ins Lager: Farbnamen sauberer erkannt (ohne „3D Drucker Filament“), Rechner und anderes Zubehör werden nicht mehr für Filament gehalten.
 

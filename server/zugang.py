@@ -90,7 +90,8 @@ _FARBEN = ["schwarz", "black", "weiß", "weiss", "white", "grau", "grey", "gray"
            "mistelgrün", "indigoviol", "dunkelgrau", "hellgrau", "hellblau", "dunkelblau", "dunkelrot", "dunkelgrün",
            "hellgrün", "blaugrau", "weltraumgrau", "feuerrot", "feuerwehrauto", "knochen", "klar", "mitternacht", "skin",
            "grünblau", "blaugrün", "kastanie", "chestnut", "telegrau", "wasserblau", "brilliantrot", "anthrazitgrau",
-           "aluminium", "fossil", "lava", "sapphire", "lavender", "banana", "peach", "magic"]
+           "aluminium", "fossil", "lava", "sapphire", "lavender", "banana", "peach", "magic", "apricot", "aprikose",
+           "olive", "oliv", "kiefer", "pine", "salbei", "sage", "taupe", "champagner", "champagne", "koralle", "coral", "lachs", "salmon"]
 _VOR = r"(?:hell|dunkel|neon|pastell|matt|metallic|transparent|solid|solide|kaltes|kalt|knochen|feuerwehrauto|spitze|army|light|dark|" \
        r"military|frosted|deep|sky|space|silk|ice|cool|warm|jet|galaxy)"
 _FARB_RE = re.compile(r"(?:\b" + _VOR + r"[\s-]+){0,2}(?:" + "|".join(sorted(map(re.escape, _FARBEN), key=len, reverse=True)) + r")\w*", re.I)
