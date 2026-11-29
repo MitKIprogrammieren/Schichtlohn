@@ -39,7 +39,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/waage/drucker             Etikettendrucker, die die Waage in Home Assistant hat (M20 Pro, M110 …)
   GET  /api/preise, POST …/abrufen    Preisvergleich eBay/AliExpress je Sorte (Schlüssel unter Einstellungen)
   GET  /api/preise/protokoll          die letzten Preisabrufe: Zeit, Anlass, Dauer, Ergebnis je Sorte
-  GET  /api/update                    Selbst-Update: Version, ob möglich, Stand · POST startet es (braucht Docker-Socket)
+  GET  /api/update                    Selbst-Update: Version, ob möglich, Stand (?v=x.y.z: „bereit“ = Paket fertig gebaut) · POST startet es (braucht Docker-Socket)
   GET  /api/preise/suche?q=…[&art=zubehoer]  freie Suche bei eBay und AliExpress (Preisvergleichsseite; ohne art nur Filament)
   GET  /api/rechnungen/abholen        Stand · POST holt neue Bestellmails aus Home Assistant (sonst alle 5 Minuten)
   GET  /api/drucker                   verbundene Bambu-Drucker (MQTT) mit AMS-Fächern
@@ -84,7 +84,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.38.1"
+VERSION = "3.38.2"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -832,7 +832,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, dict(w if isinstance(w, dict) else {}, laeuft=PREISE_STAND["laeuft"]))
         if teile == ["update"]:
             if methode == "GET":
-                return self._json(200, dict(aktualisieren_mod.pruefen(), version=VERSION, **UPDATE_STAND))
+                antw = dict(aktualisieren_mod.pruefen(), version=VERSION, **UPDATE_STAND)
+                if q.get("v"):  # ist die neue Version schon fertig gebaut? (sonst zeigt die App das Update noch nicht an)
+                    antw["bereit"] = aktualisieren_mod.bereit(q["v"][0])
+                return self._json(200, antw)
             if methode == "POST":
                 if UPDATE_STAND["laeuft"]:
                     return self._json(200, dict(UPDATE_STAND, ok=True))

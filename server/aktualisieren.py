@@ -67,6 +67,39 @@ def pruefen():
         return {"moeglich": False, "grund": str(e)[:200]}
 
 
+PAKET = "mitkiprogrammieren/schichtlohn-server"
+_BEREIT = {}  # Version -> (Zeit, True/False)
+
+
+def bereit(version):
+    """Ist das Server-Paket dieser Version schon fertig gebaut (ghcr.io)? True/False, None = nicht feststellbar.
+    Die neue Version steht schon in config.yaml, sobald sie hochgeladen ist – gebaut ist sie erst 10–15 Minuten später."""
+    import urllib.error
+    import urllib.request
+    version = str(version or "").strip()
+    if not version or not all(t.isdigit() for t in version.split(".")):
+        return None
+    alt = _BEREIT.get(version)
+    if alt and (alt[1] or time.time() - alt[0] < 60):
+        return alt[1]
+    try:
+        tok = json.loads(urllib.request.urlopen("https://ghcr.io/token?scope=repository:%s:pull" % PAKET, timeout=10).read())["token"]
+        rq = urllib.request.Request("https://ghcr.io/v2/%s/manifests/%s" % (PAKET, version), method="HEAD", headers={
+            "Authorization": "Bearer " + tok,
+            "Accept": ", ".join(("application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
+                                 "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"))})
+        urllib.request.urlopen(rq, timeout=10)
+        ja = True
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return None
+        ja = False
+    except Exception:
+        return None
+    _BEREIT[version] = (time.time(), ja)
+    return ja
+
+
 def starten():
     s = _selbst()
     bild = s["Config"]["Image"]

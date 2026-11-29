@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.38.2 – 29.11.2026
+- Update-Hinweis erst, wenn die neue Version wirklich installiert werden kann. Bis dahin steht in den Einstellungen „wird noch gebaut, gleich verfügbar“.
+
 ## 3.38.1 – 29.11.2026
 - Neu bei den Leerspulen: „Filaxix Pappspule“ mit 146 g. Sie steht beim Wiegen in der Auswahl, und Filaxix-Sorten rechnen automatisch mit 146 g leerem Spulengewicht.
 

@@ -581,9 +581,12 @@ const SRV=window.SRV=(()=>{
     const holen=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{const m=/^version:\s*"?([\d.]+)/m.exec(t);return m?m[1]:""}).catch(()=>"");
     const t=Math.floor(Date.now()/6e4);
     for(const v of await Promise.all([holen("https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/schichtlohn/config.yaml?t="+t),holen("https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@main/schichtlohn/config.yaml?t="+t)]))if(v&&(!neu||vgl(v,neu)>0))neu=v;
-    const mehr=ist&&neu&&vgl(neu,ist)>0;if(mehr){UPD.neu=neu;UPD.geprueft=Date.now()}
+    let mehr=ist&&neu&&vgl(neu,ist)>0,baut=false;
+    /* Steht schon auf GitHub, ist aber noch nicht fertig gebaut? Dann noch nicht anbieten */
+    if(mehr){try{const u=await req("GET","/api/update?v="+encodeURIComponent(neu));if(u.bereit===false){mehr=false;baut=true}}catch(e){}}
+    if(mehr){UPD.neu=neu;UPD.geprueft=Date.now()}
     const b=document.getElementById("srv_updknopf");if(b)b.classList.toggle("pri",!!mehr);
-    el.innerHTML=fehler?`<span style="color:var(--bad)">${esc(fehler)}</span>`:`<i class="eb-d${mehr?" neu":""}" style="display:inline-block;margin-right:7px;vertical-align:1px"></i>Läuft: <b>${esc(ist||"?")}</b>${neu?` · Neueste: <b${mehr?' style="color:var(--good)"':""}>${esc(neu)}</b>${mehr?" – Update verfügbar":" – aktuell"}`:""}${UPD.moeglich===false?`<br><small>Kein Docker-Zugriff – Update dann in Schaltwerk beim Stack „schichtlohn“.</small>`:""}`}
+    el.innerHTML=fehler?`<span style="color:var(--bad)">${esc(fehler)}</span>`:`<i class="eb-d${mehr?" neu":""}" style="display:inline-block;margin-right:7px;vertical-align:1px"></i>Läuft: <b>${esc(ist||"?")}</b>${neu?` · Neueste: <b${mehr?' style="color:var(--good)"':""}>${esc(neu)}</b>${mehr?" – Update verfügbar":baut?" – wird noch gebaut, gleich verfügbar":" – aktuell"}`:""}${UPD.moeglich===false?`<br><small>Kein Docker-Zugriff – Update dann in Schaltwerk beim Stack „schichtlohn“.</small>`:""}`}
   async function preisInfo(){const el=document.getElementById("srv_preisinfo");if(!el)return;
     let shop="",markt="";try{const f=await req("GET","/api/filamentdb");shop=f&&f.stand?`Shop-Preise vom ${esc(f.stand)}`:""}catch(e){}
     try{const p=await req("GET","/api/preise");markt=p.laeuft?"eBay/AliExpress werden gerade abgerufen …":p.stand?`eBay/AliExpress zuletzt ${esc(p.stand)}`:""}catch(e){}
@@ -8767,7 +8770,8 @@ const vgl=(a,b)=>{const x=String(a).split(".").map(Number),y=String(b).split("."
 async function updPruefen(){if(!S.srv||Date.now()-UPD.geprueft<6e5)return;UPD.geprueft=Date.now();
   try{const t=await fetch("https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@main/schichtlohn/config.yaml?t="+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.text():"");
     const m=/^version:\s*"?([\d.]+)/m.exec(t);const ist=(S.srvInfo||{}).version;UPD.neu=m&&ist&&vgl(m[1],ist)>0?m[1]:"";
-    if(UPD.neu&&window.SRV){try{const u=await SRV.req("GET","/api/update");UPD.moeglich=!!u.moeglich}catch(e){UPD.moeglich=false}}
+    if(UPD.neu&&window.SRV){try{const u=await SRV.req("GET","/api/update?v="+encodeURIComponent(UPD.neu));UPD.moeglich=!!u.moeglich;
+        if(u.bereit===false){UPD.neu="";UPD.geprueft=Date.now()-5e5}}catch(e){UPD.moeglich=false}}  /* noch nicht gebaut: in 2 min nochmal */
     if(S.tab==="einstellungen")ordnen()}catch(e){}}
 function updZeile(){updPruefen();if(!UPD.neu&&!UPD.laeuft)return "";const I=S.srvInfo||{};
   return `<div class="eb-upd"><span class="eb-upd-ic">${svg('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}</span><span class="eb-upd-t"><b>${UPD.laeuft?"Wird aktualisiert …":"Update verfügbar"}</b><small>${UPD.laeuft?esc(UPD.meldung||"Bitte kurz warten"):`${esc(I.version||"")} → ${esc(UPD.neu)}`}</small></span>${UPD.laeuft?"":`<button type="button" class="eb-upd-b" data-act="slUpdate">Aktualisieren</button>`}</div>`}
@@ -10153,7 +10157,9 @@ async function pruefen(){if(typeof S==="undefined"||!S.srv||!window.SRV||documen
   }catch(x){}
   try{const t=await fetch("https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@main/schichtlohn/config.yaml?t="+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.text():"");
     const m=/^version:\s*"?([\d.]+)/m.exec(t),ist=(S.srvInfo||{}).version;const v=(a,b)=>{const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0};
-    AU.srvNeu=m&&ist&&v(m[1],ist)>0?m[1]:"";if(AU.srvNeu&&window.SL_UPD&&!SL_UPD.neu){SL_UPD.neu=AU.srvNeu}}catch(x){}
+    AU.srvNeu=m&&ist&&v(m[1],ist)>0?m[1]:"";
+    if(AU.srvNeu&&window.SRV){try{const u=await SRV.req("GET","/api/update?v="+encodeURIComponent(AU.srvNeu));if(u.bereit===false)AU.srvNeu=""}catch(x){}}
+    if(AU.srvNeu&&window.SL_UPD&&!SL_UPD.neu){SL_UPD.neu=AU.srvNeu}}catch(x){}
   zeigen()}
 setTimeout(pruefen,8000);setInterval(pruefen,10*6e4);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){AU.t=Math.min(AU.t,Date.now()-4*6e4);setTimeout(pruefen,1500)}});

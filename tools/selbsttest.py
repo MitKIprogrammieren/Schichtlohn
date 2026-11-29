@@ -180,6 +180,9 @@ def server_pruefen(basis, nas):
         if c >= 500 and b"nicht eingetragen" not in (d if isinstance(d, bytes) else json.dumps(d).encode()):
             abgestuerzt.append(f"{pfad} → {c} {d!r:.120}")
     pruefe(f"Rundgang über {len(rundgang)} Adressen ohne Absturz", not abgestuerzt, "; ".join(abgestuerzt))
+    # Update erst anbieten, wenn das Paket gebaut ist: unbekannte Version ist nie „bereit“
+    c, d = anfrage(basis, "GET", "/api/update?v=0.0.1")
+    pruefe("Update-Prüfung: nicht gebaute Version wird nicht angeboten", c == 200 and isinstance(d, dict) and "bereit" in d and d["bereit"] is not True, (c, d))
     # Daten schreiben und lesen
     c, _ = anfrage(basis, "PUT", "/api/daten/selbsttest", {"wert": {"a": 1}})
     c2, d = anfrage(basis, "GET", "/api/daten/selbsttest")
