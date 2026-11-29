@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.39.2 – 29.11.2026
+- Alexa spricht nicht mehr ungefragt in der Ruhezeit. Meldungen wie „Filament wird knapp“ oder „Fach nicht zugeordnet“ gingen per WhatsApp ans Meldewerk, und das Meldewerk hat sie selbst vorgelesen – an der Ruhezeit von SchichtLohn vorbei. Sind die Alexa-Ansagen in SchichtLohn eingerichtet, sagt jetzt nur noch SchichtLohn an.
+
 ## 3.39.1 – 29.11.2026
 - 1,1-kg-Rollen gibt es nur noch bei Jayo. Steht bei einem anderen Hersteller „1,1 kg“ im Rechnungstitel (z. B. bei Extrudr), wird die Rolle als 1 kg eingetragen.
 - Einmalige Korrektur: Sorten anderer Hersteller, die schon mit 1,1 kg im Lager standen, haben jetzt 1 kg. Der Kilopreis aus der Rechnung wird dabei mit umgerechnet.

@@ -84,7 +84,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.39.1"
+VERSION = "3.39.2"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 

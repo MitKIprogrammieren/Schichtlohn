@@ -202,6 +202,30 @@ def gewicht_pruefen():
     pruefe("1,1 kg nur bei Jayo (Erkennung und einmalige Korrektur)", r.stdout.strip().endswith("True"), r.stdout[-800:] + r.stderr[-800:])
 
 
+def meldewerk_alexa_pruefen():
+    """Mit eingerichteten Alexa-Ansagen in SchichtLohn schickt jede WhatsApp-Meldung „alexa: false“ ans Meldewerk."""
+    print("Meldewerk")
+    code = (
+        "import sys, json; sys.path.insert(0, %r)\n"
+        "import meldungen as m, urllib.request\n"
+        "gesendet = []\n"
+        "class A:\n"
+        "    def __enter__(s): return s\n"
+        "    def __exit__(s, *a): return False\n"
+        "    def read(s): return b'{}'\n"
+        "urllib.request.urlopen = lambda req, timeout=0: (gesendet.append(json.loads(req.data)), A())[1]\n"
+        "e = {'whatsapp': {'url': 'http://x', 'schluessel': 'k'}, 'alexa': {'ereignisse': {'fertig': True}}}\n"
+        "m.einstellungen = lambda: e\n"
+        "m.whatsapp_senden('Filament wird knapp', 'nur noch 799 g')\n"
+        "e['alexa'] = {}\n"
+        "m.whatsapp_senden('Test', 'ohne SL-Alexa')\n"
+        "print(gesendet[0].get('alexa') is False and 'alexa' not in gesendet[1])\n" % os.path.join(REPO, "server"))
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
+    pruefe("WhatsApp-Meldungen lösen keine zweite Alexa-Ansage aus", r.stdout.strip().endswith("True"), r.stdout[-600:] + r.stderr[-800:])
+
+
 def server_pruefen(basis, nas):
     print("Server")
     c, d = anfrage(basis, "GET", "/")
@@ -400,6 +424,7 @@ def main():
     leerspulen_pruefen()
     nachtrag_pruefen()
     gewicht_pruefen()
+    meldewerk_alexa_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

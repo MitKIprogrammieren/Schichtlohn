@@ -109,6 +109,12 @@ def whatsapp_senden(titel, text, bild="", foto=None, alexa=None):
     if not (w.get("url") and w.get("schluessel")) or w.get("aus"):
         return False
     daten = {"quelle": "sl", "titel": titel, "text": text}
+    if alexa is None:
+        # Sind die Alexa-Ansagen in SchichtLohn eingerichtet, sagt nur SchichtLohn an (mit eigener Ruhezeit und Anwesenheit).
+        # Sonst las das Meldewerk jede WhatsApp-Meldung („Filament wird knapp“, „Fach nicht zugeordnet“ …) selbst vor – auch nachts.
+        a = einstellungen().get("alexa") or {}
+        if isinstance(a, dict) and a and not a.get("aus"):
+            alexa = False
     if alexa is False:
         daten["alexa"] = False  # Ansagen kommen getrennt (Karte „Alexa-Ansagen“)
     if foto:
