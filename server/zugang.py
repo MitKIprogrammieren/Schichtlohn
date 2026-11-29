@@ -541,3 +541,108 @@ def zugang_auto_lauf():
         return lauf
     finally:
         _zugang_lock.release()
+
+
+# ---------------------------------------------------------------- Käufe von Hand nachtragen (einmalig)
+# Käufe ohne Rechnung im eigenen Konto (z. B. über das Amazon-Konto der Freundin). Jeder Eintrag wird genau einmal
+# gebucht (gemerkt unter HAND_NACHTRAG_KEY): passende Sorte bekommt die Spulen dazu, sonst wird sie neu angelegt.
+# Alles bekommt den Vermerk „Prüfen“, damit es beim Verwenden kontrolliert wird.
+HAND_NACHTRAG_KEY = "_hand_nachtrag"
+_FREUNDIN = "Amazon (Konto der Freundin)"
+HAND_KAEUFE = [
+    {"id": "fx-gf-schwarz-2026", "sorte": "Filaxix PETG GF · Black", "anzahl": 15, "preis": 26.99, "datum": "2026-01-30",
+     "bestellung": "303-7137646-5742700, 303-7199982-6196322, 303-0720748-4496362",
+     "artikel": "Filaxix Glasfaser PETG Filament 1,75 mm Schwarz (3 × 5 Rollen)",
+     "neu": {"hersteller": "Filaxix", "material": "PETG", "besonderheiten": ["GF"], "farbe": "Black", "gewicht": 1000}},
+    {"id": "tm-water-blue-2025", "sorte": "TINMORRY PETG Matt GF · Water Blue", "anzahl": 2, "preis": 24.99, "datum": "2025-12-19",
+     "artikel": "TINMORRY Glasfaser PETG Filament Wasserblau (2 Bestellungen)",
+     "neu": {"hersteller": "TINMORRY", "material": "PETG", "besonderheiten": ["Matt", "GF"], "farbe": "Water Blue", "gewicht": 1000}},
+    {"id": "tm-frosted-grey-2025", "sorte": "TINMORRY PETG Matt GF · Frosted Grey", "anzahl": 2, "preis": 22.99, "datum": "2025-12-19",
+     "artikel": "TINMORRY Glasfaserverstärktes PETG Grau",
+     "neu": {"hersteller": "TINMORRY", "material": "PETG", "besonderheiten": ["Matt", "GF"], "farbe": "Frosted Grey", "gewicht": 1000}},
+    {"id": "tm-frosted-beige-2025", "sorte": "TINMORRY PETG Matt GF · Frosted Beige", "anzahl": 2, "preis": 22.99, "datum": "2025-12-19",
+     "artikel": "TINMORRY Glasfaserverstärktes PETG Beige",
+     "neu": {"hersteller": "TINMORRY", "material": "PETG", "besonderheiten": ["Matt", "GF"], "farbe": "Frosted Beige", "gewicht": 1000}},
+    {"id": "esun-plus-rot-2023", "sorte": "eSUN PLA · Fire Engine Red", "anzahl": 1, "preis": 19.99, "datum": "2023-11-26",
+     "artikel": "eSUN PLA+ Filament 1,75 mm Rot",
+     "neu": {"hersteller": "eSUN", "material": "PLA+", "besonderheiten": [], "farbe": "Fire Engine Red", "gewicht": 1000}},
+    {"id": "esun-plus-beige-2023", "sorte": "eSUN PLA · Bone White", "anzahl": 1, "preis": 19.99, "datum": "2023-11-26",
+     "artikel": "eSUN PLA+ Filament 1,75 mm Beige", "hinweis": "Farbe prüfen: Beige oder Bone White",
+     "neu": {"hersteller": "eSUN", "material": "PLA+", "besonderheiten": [], "farbe": "Beige", "gewicht": 1000}},
+    {"id": "esun-matt-khaki-2023", "anzahl": 1, "preis": 21.99, "datum": "2023-11-26",
+     "artikel": "eSUN Upgraded Matte PLA (ePLA-Matte) Hell Khaki 1 kg",
+     "neu": {"hersteller": "eSUN", "material": "PLA", "besonderheiten": ["Matt"], "farbe": "Hell Khaki", "gewicht": 1000}},
+    {"id": "jayo-petg-transparent-2025", "sorte": "Jayo PETG · Transparent", "anzahl": 2, "datum": "2025-01-19",
+     "artikel": "JAYO PETG Filament 1,75 mm Transparent 1,1 kg",
+     "neu": {"hersteller": "Jayo", "material": "PETG", "besonderheiten": [], "farbe": "Transparent", "gewicht": 1100}},
+    {"id": "eryone-petg-weiss-2020", "anzahl": 1, "datum": "2020-09-28", "artikel": "ERYONE PETG 1,75 mm Weiß",
+     "neu": {"hersteller": "ERYONE", "material": "PETG", "besonderheiten": [], "farbe": "Weiß", "gewicht": 1000}},
+    {"id": "esun-plus-weiss-2020", "anzahl": 1, "datum": "2020-09-28", "artikel": "eSUN PLA+ Filament 1,75 mm Weiß",
+     "neu": {"hersteller": "eSUN", "material": "PLA+", "besonderheiten": [], "farbe": "Weiß", "gewicht": 1000}},
+    {"id": "sunlu-petg-weiss-2020", "anzahl": 1, "datum": "2020-09-28", "artikel": "SUNLU PETG 1,75 mm Weiß",
+     "neu": {"hersteller": "Sunlu", "material": "PETG", "besonderheiten": [], "farbe": "Weiß", "gewicht": 1000}},
+    {"id": "geeetech-petg-weiss-2020", "anzahl": 1, "datum": "2020-09-28", "artikel": "GEEETECH PETG 1,75 mm Weiß",
+     "neu": {"hersteller": "Geeetech", "material": "PETG", "besonderheiten": [], "farbe": "Weiß", "gewicht": 1000}},
+    {"id": "sunlu-petg-schwarz-2020", "sorte": "Sunlu PETG · Black", "anzahl": 1, "datum": "2020-09-06",
+     "artikel": "SUNLU PETG 1,75 mm Schwarz",
+     "neu": {"hersteller": "Sunlu", "material": "PETG", "besonderheiten": [], "farbe": "Black", "gewicht": 1000}},
+]
+
+
+def hand_nachtrag():
+    """Noch nicht gebuchte HAND_KAEUFE ins Lager übernehmen. Gibt die gebuchten Zeilen zurück."""
+    stand, _ = daten_lesen(HAND_NACHTRAG_KEY)
+    erledigt = set((stand or {}).get("erledigt") or []) if isinstance(stand, dict) else set()
+    offen = [k for k in HAND_KAEUFE if k["id"] not in erledigt]
+    if not offen:
+        return []
+    gebucht = []
+    with _zugang_lock:
+        for k in offen:
+            e = dict(k["neu"], refill=False, preis=k.get("preis"), datum=k["datum"], bestellung=k.get("bestellung", ""),
+                     titel=k["artikel"], shop=_FREUNDIN, quelle="hand")
+            lager = _lager()
+            ziel = next((l for l in lager if l["summary"].strip().lower() == str(k.get("sorte") or "").strip().lower()), None) \
+                if k.get("sorte") else None
+            ziel = ziel or abgleichen(e, lager)
+            vermerk = f"Kauf über {_FREUNDIN} vom {_datum_de(k['datum'])} nachgetragen – beim Verwenden prüfen" + \
+                (f" ({k['hinweis']})" if k.get("hinweis") else "")
+            if ziel:
+                it = next((i for i in liste_lesen(ENT) if i["uid"] == ziel["uid"]), None)
+                if not it:
+                    continue
+                d = _desc(it)
+                d["spulen"] = int(_zahl(d.get("spulen"), 0)) + k["anzahl"]
+                if k.get("preis") and (not d.get("preis_datum") or str(d.get("preis_datum")) <= k["datum"]):
+                    d.pop("preis_herkunft", None)
+                    d.update(preis=_je_kg(k["preis"], _zahl(d.get("gewicht"), 1000) or 1000), preis_datum=k["datum"],
+                             preis_quelle=_FREUNDIN)
+                d["gekauft"] = {"shop": _FREUNDIN, "datum": k["datum"], "bestellung": e["bestellung"], "artikel": k["artikel"][:160]}
+                d["pruefen"], d["pruefen_seit"] = vermerk, time.strftime("%Y-%m-%d")
+                liste_aendern(ENT, "update_item", {"item": it["uid"], "description": json.dumps(d, ensure_ascii=False)})
+                gebucht.append(f"{it['summary']} +{k['anzahl']}")
+            else:
+                d = _neuer_eintrag(dict(e, preis=k.get("preis") or 0), {"spulen": k["anzahl"], "refills": 0})
+                if not k.get("preis"):
+                    for f in ("preis", "preis_datum", "preis_quelle"):
+                        d.pop(f, None)
+                d["pruefen"] = vermerk
+                liste_aendern(ENT, "add_item", {"item": _summary(d), "description": json.dumps(d, ensure_ascii=False)})
+                gebucht.append(f"{_summary(d)} neu ({k['anzahl']}×)")
+            erledigt.add(k["id"])
+            daten_schreiben(HAND_NACHTRAG_KEY, {"erledigt": sorted(erledigt), "zuletzt": time.strftime("%Y-%m-%d %H:%M")})
+    if gebucht:
+        print("Käufe nachgetragen: " + ", ".join(gebucht), flush=True)
+        try:
+            melden({"typ": "toast", "text": f"{len(gebucht)} Käufe ins Lager nachgetragen (bitte prüfen)"})
+        except Exception:
+            pass
+    return gebucht
+
+
+def hand_nachtrag_start():
+    time.sleep(30)  # erst Datenbank und Lager bereit
+    try:
+        hand_nachtrag()
+    except Exception as e:
+        fehler_log("Käufe nachtragen:", e)

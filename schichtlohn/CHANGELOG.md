@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.39.0 – 29.11.2026
+- Käufe über das Amazon-Konto deiner Freundin nachgetragen (einmalig, kurz nach dem Start): Filaxix PETG-GF Schwarz +15, TINMORRY GF Wasserblau, Grau und Beige je +2, eSUN PLA+ Rot und Beige je +1, Jayo PETG Transparent +2, Sunlu PETG Schwarz +1. Neu angelegt: eSUN Matt PLA Hell-Khaki, ERYONE, eSUN, Sunlu und Geeetech PETG/PLA+ Weiß. Alles ist gelb mit „Prüfen“ markiert.
+
 ## 3.38.2 – 29.11.2026
 - Update-Hinweis erst, wenn die neue Version wirklich installiert werden kann. Bis dahin steht in den Einstellungen „wird noch gebaut, gleich verfügbar“.
 

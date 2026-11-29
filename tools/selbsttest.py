@@ -160,6 +160,25 @@ def leerspulen_pruefen():
     pruefe("Filaxix-Pappspule (146 g) wird einmalig nachgetragen", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
 
 
+def nachtrag_pruefen():
+    """Käufe von Hand: vorhandene Sorte bekommt Spulen dazu, fehlende wird angelegt – und alles nur einmal."""
+    print("Käufe nachtragen")
+    code = (
+        "import sys, json; sys.path.insert(0, %r)\n"
+        "import zugang as z\n"
+        "d = {'v': 2, 'hersteller': 'Filaxix', 'material': 'PETG', 'besonderheiten': ['GF'], 'farbe': 'Black', 'gewicht': 1000, 'spulen': 11, 'reste': [44]}\n"
+        "z.liste_aendern(z.ENT, 'add_item', {'item': 'Filaxix PETG GF · Black', 'description': json.dumps(d)})\n"
+        "a = z.hand_nachtrag(); b = z.hand_nachtrag()\n"
+        "L = {i['summary']: z._desc(i) for i in z.liste_lesen(z.ENT)}\n"
+        "fx = L['Filaxix PETG GF · Black']\n"
+        "print(len(a) == len(z.HAND_KAEUFE) and b == [] and fx['spulen'] == 26 and fx['reste'] == [44] and 'pruefen' in fx "
+        "and any(k.startswith('eSUN PLA Matt · Hell Khaki') for k in L))\n" % os.path.join(REPO, "server"))
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
+    pruefe("Käufe werden genau einmal ins Lager gebucht", r.stdout.strip().endswith("True"), r.stdout[-800:] + r.stderr[-800:])
+
+
 def server_pruefen(basis, nas):
     print("Server")
     c, d = anfrage(basis, "GET", "/")
@@ -336,6 +355,7 @@ def main():
     aufteilung_pruefen()
     signale_pruefen()
     leerspulen_pruefen()
+    nachtrag_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))
