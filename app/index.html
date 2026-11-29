@@ -4250,8 +4250,8 @@ cloudStatus();setTimeout(cloudStatus,500);
 const CK="schichtlohn_creality",DONE_K="schichtlohn_creality_gebucht";
 const PROXY=(/\.pages\.dev$/i.test(location.hostname)?location.origin:"https://schichtlohn.pages.dev")+"/creality";
 const C={printers:[],jobs:[],at:0,stAt:0,loading:false,stLoading:false,err:"",login:null,poll:null,raw:{devices:null,history:null,rpc:null},cfsAt:{},cfsFail:{}};
-const on=()=>S.cfg.creality!==false;
-const autoBuchen=()=>S.cfg.crealityBuchen!==false;
+const on=()=>(S.cfg||{}).creality!==false;
+const autoBuchen=()=>(S.cfg||{}).crealityBuchen!==false;
 
 /* --- Konto (nur in diesem Browser; das Passwort wird nie gespeichert) --- */
 function acct(){try{const v=JSON.parse(localStorage.getItem(CK)||"null");return v&&v.token&&v.uid?v:null}catch(e){return null}}
