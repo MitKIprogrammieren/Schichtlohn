@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.37.1 – 29.11.2026
+- Rechnungen ins Lager: Farbnamen sauberer erkannt (ohne „3D Drucker Filament“), Rechner und anderes Zubehör werden nicht mehr für Filament gehalten.
+
 ## 3.37.0 – 29.11.2026
 - Neu: Rechnungen kommen automatisch ins Lager. Bei jeder neuen Rechnung (Bambu Lab, Amazon, AliExpress, PDF anderer Shops) erkennt SchichtLohn die Filamente: Gekaufte Spulen werden der passenden Sorte zugebucht (mit aktuellem Preis), unbekannte Sorten werden neu angelegt. Posten ohne erkennbare Farbe bleiben draußen. Abschaltbar unter Einstellungen → Zusatzfunktionen → „Rechnungen ins Lager“.
 - Neu: Markierung „Prüfen“ im Lager. Sorten, die aus einer Rechnung übernommen wurden, sind gelb markiert. Im Bearbeiten-Fenster steht, woher sie kommen; mit „Geprüft“ verschwindet die Markierung.

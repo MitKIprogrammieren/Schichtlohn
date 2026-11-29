@@ -98,7 +98,8 @@ _WEG = re.compile(r"\b(1[.,]75 ?mm|\d+[.,]?\d*\s?(?:kg|g|gr)\b|spule|spool|rolle
 
 
 def _farbe_aus(titel, marke):
-    t = titel
+    t = re.sub(r"\s*-?\s*\b3\s?D[- ]?(?:Drucker|Druck|Printer)[- ]?(?:Filament)?\b\s*-?", " - ", titel, flags=re.I)
+    t = re.sub(r"(?:\s*-\s*){2,}", " - ", t)
     # extrudr: „(1.1kg) SCHWARZ (RGB …)“, „(1.1kg)"ORANGE"“, „Greentec PRO Silber -“, „(750gr) - NEON ORANGE (RAL2005)“
     m = re.search(r"\(\d[\d.,]*\s?(?:kg|gr?)\)\s*(?:-\s*)?\"?([^\"(]+?)\"?\s*(?:\(RGB|\(RAL|-|$)", t, re.I)
     if marke == "Extrudr" and m:
@@ -153,6 +154,7 @@ _KAPUTT = {"Kürbisoran": "Kürbisorange", "Indigoviol": "Indigoviolett", "Feuer
 
 
 def _schoen(f):
+    f = re.sub(r"\b3\s?D[- ]?(?:Drucker|Druck|Printer|Printing)?[- ]?(?:Filament|Material)?\b|\bFilament\b|\bDrucker\b", " ", str(f), flags=re.I)
     f = re.sub(r"\b(?:PLAx|ABSx|PLA\+?|PETG|ABS\+?|ASA|TPU|APLA|CF|GF)\b(?=\s+\S)", " ", str(f), flags=re.I) if len(str(f).split()) > 1 else str(f)
     f = re.sub(r"/?\s*\d+\s?x\s.*$|\bBundle\b", "", f, flags=re.I)
     f = re.sub(r"\s+", " ", f).strip(" -,.()\"+/")
@@ -205,6 +207,8 @@ def _ist_filament(titel):
                  r"glue|kleb|spray|druckbett|druckplatte|build plate|pei\b", t):
         return False
     if not any(re.search(rx, titel, re.I) for _, rx in _MATERIAL):
+        return False
+    if re.search(r"\b(ram|ssd|cpu|intel|ryzen|mini pc|laptop|notebook|monitor)\b", t):
         return False
     return bool(re.search(r"filament|refill|spulenlos|\d\s?kg|\d{3}\s?g", t))
 
