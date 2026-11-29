@@ -75,7 +75,7 @@ new ResizeObserver(groesse).observe(view); groesse();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { scene.background = hgFarbe(); });
 
 function maus() {
-  const links = ['band', 'ebene', 'mehrfach', 'auto', 'farben'].includes(werkzeug) ? THREE.MOUSE.ROTATE : null;
+  const links = ['band', 'naht', 'ebene', 'mehrfach', 'auto', 'farben'].includes(werkzeug) ? THREE.MOUSE.ROTATE : null;
   ctl.mouseButtons = { LEFT: links, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
 }
 
@@ -329,7 +329,7 @@ $$('.sec h3').forEach(h => h.onclick = () => h.parentElement.classList.toggle('z
 
 // ───────── Werkzeuge ─────────
 const HINWEIS = {
-  naht: 'Punkte auf die Oberfläche setzen oder ziehen · am grünen Startpunkt schließen · Rechtsklick dreht · Strg+Z nimmt den letzten Strich zurück',
+  naht: 'Punkte auf die Oberfläche tippen – dazwischen legt sich die Naht von selbst · Ziehen dreht · grünen Startpunkt antippen schließt',
   band: 'Auf ein Glied klicken – das Band legt sich quer herum · Ziehen dreht · Mittelklick verschiebt',
   malen: 'Über das Stück malen, das ab soll – der Pinsel malt durch das ganze Glied · Shift = radieren · Rechtsklick dreht',
   linie: 'Linie über das Modell ziehen – geschnitten wird in Blickrichtung · Rechtsklick dreht',
@@ -363,7 +363,7 @@ function werkzeugOptionen() {
     for (const k of ['kipp', 'schub']) $('#' + k).oninput = e => { einst[k] = +e.target.value; $(`#${k}W`).textContent = e.target.value + (k === 'kipp' ? '°' : ' mm'); merken(); bandAnpassen(); };
   } else if (werkzeug === 'naht') {
     o.innerHTML = '<div class="help">Zeichne einmal rund um das Stück, das ab soll – entlang von Kanten, Gürtel, Haaransatz oder Bart. ' +
-      'Klicken setzt Punkte (dazwischen legt sich die Naht auf die Oberfläche), Ziehen zeichnet frei. Zum Schließen auf den grünen Startpunkt klicken. ' +
+      'Jeder Klick bzw. Tipp setzt einen Punkt, dazwischen legt sich die Naht auf die Oberfläche. Ziehen dreht das Modell wie gewohnt. Zum Schließen den grünen Startpunkt antippen. ' +
       'Die Schnittfläche wölbt sich glatt in die Naht; Verbinder und Nummer kommen wie gewohnt dazu.</div>';
   } else if (werkzeug === 'malen') {
     o.innerHTML = zeile('Pinselgröße', regler('pinsel', 5, 120, 1, einst.pinselPx, ' px')) +
@@ -480,6 +480,7 @@ function ringHolen(anfrage, alsPlan) {
 
 function nahtWeg() {
   plan = null; band = null; ringDaten = null; ebenenVorschau = null; linie = null; naht = null;
+  $('#nahtPunkt').style.display = 'none';
   $('#overlay').innerHTML = '';
   for (const m of teilObj.values()) if (m.userData.geo?.getAttribute('color')) { m.userData.geo.deleteAttribute('color'); m.userData.gemalt = null; }
   faerben(); ringeZeigen(); knoepfe();
@@ -556,7 +557,6 @@ let unten = null, malt = false, linie = null, pinselWelt = 5;
 cv.addEventListener('pointerdown', e => {
   if (!sid || e.button !== 0) return;
   unten = { x: e.clientX, y: e.clientY };
-  if (werkzeug === 'naht') { nahtDruck(e); return; }
   if (e.pointerType === 'touch') return;
   if (werkzeug === 'malen') {
     const h = treffer(e); if (!h) return;
@@ -570,7 +570,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointerleave', () => { if (werkzeug === 'malen' && !malt) $('#overlay').innerHTML = ''; });
 cv.addEventListener('pointermove', e => {
-  if (werkzeug === 'naht') { nahtZug(e); return; }
+  if (werkzeug === 'naht') { nahtZug(e); }
   if (werkzeug === 'malen' && e.pointerType !== 'touch') {
     const r = cv.getBoundingClientRect();
     $('#overlay').innerHTML = `<circle cx="${e.clientX - r.left}" cy="${e.clientY - r.top}" r="${einst.pinselPx}" fill="rgba(0,174,66,.12)" stroke="#00AE42" stroke-width="1.5"/>`;
@@ -579,7 +579,11 @@ cv.addEventListener('pointermove', e => {
   else if (linie?.zieht) { const r = cv.getBoundingClientRect(); linie.b = [e.clientX - r.left, e.clientY - r.top]; linieMalen(); }
 });
 cv.addEventListener('pointerup', e => {
-  if (werkzeug === 'naht') { if (naht) { naht.zieht = false; nahtMalen(); } unten = null; return; }
+  if (werkzeug === 'naht') {
+    const klick = unten && Math.hypot(e.clientX - unten.x, e.clientY - unten.y) < 8; unten = null;
+    if (klick) nahtKlick(e);
+    return;
+  }
   if (malt) { malt = false; nahtAusFarbe(); return; }
   if (linie?.zieht) { linie.zieht = false; linieFertig(); return; }
   if (!unten || e.button !== 0) return;
@@ -736,7 +740,8 @@ function linieFertig() {
 
 
 // Naht: geschlossene Linie direkt auf der Oberfläche → gebogener Schnitt (wie CatPin)
-const NAHT_FANG = 14; // px um den Startpunkt zum Schließen
+// Bedienung nur mit Klicks/Tippen: jeder Tipp setzt einen Punkt, Ziehen dreht, Startpunkt antippen schließt.
+let NAHT_FANG = 14; // px um den Startpunkt zum Schließen (Finger: größer)
 function nahtBild(p) {
   const v = p.clone().add(versatz(naht.teil)).project(cam);
   return [(v.x + 1) / 2 * cv.clientWidth, (1 - v.y) / 2 * cv.clientHeight, v.z < 1];
@@ -747,91 +752,111 @@ function nahtStrahl(x, y) {
   const h = rc.intersectObject(m, false)[0];
   return h ? h.point.clone().sub(m.position) : null;
 }
-// von der letzten Stelle bis (x, y) auf der Oberfläche entlang – alle 4 px ein Punkt
+function proPx(p) {
+  return 2 * cam.position.distanceTo(p.clone().add(versatz(naht.teil))) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cv.clientHeight;
+}
+// von der letzten Stelle bis (x, y) auf der Oberfläche entlang – alle 4 px ein Punkt.
 // Springt der Strahl über eine Kante auf eine andere Fläche (z. B. vom Kopf auf die Schulter), wird nicht verbunden.
 function nahtBis(x, y) {
   const l = naht.pts[naht.pts.length - 1], [lx, ly] = nahtBild(l);
   const schritte = Math.max(1, Math.ceil(Math.hypot(x - lx, y - ly) / 4));
-  const proPx = 2 * cam.position.distanceTo(l.clone().add(versatz(naht.teil))) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cv.clientHeight;
-  let sprung = false;
+  const grenze = Math.max(proPx(l) * 24, 2);
+  const neu = [];
   for (let i = 1; i <= schritte; i++) {
     const p = nahtStrahl(lx + (x - lx) * i / schritte, ly + (y - ly) * i / schritte);
     if (!p) continue;
-    const letzt = naht.pts[naht.pts.length - 1], d = p.distanceTo(letzt);
+    const letzt = neu.length ? neu[neu.length - 1] : l, d = p.distanceTo(letzt);
     if (d < 1e-2) continue;
-    if (d > Math.max(proPx * 4 * 6, 2)) { sprung = true; break; }
-    naht.pts.push(p);
+    if (d > grenze) return false;
+    neu.push(p);
   }
-  if (sprung) meldung(['Die Naht springt hier auf eine andere Fläche – das Modell drehen und am Rand entlang weiterzeichnen.']);
-  return !sprung;
-}
-function nahtKannZu(x, y) {
-  if (!naht || naht.pts.length < 6) return false;
-  const [sx, sy] = nahtBild(naht.pts[0]);
-  if (Math.hypot(x - sx, y - sy) >= NAHT_FANG) return false;
-  return nahtSichtbar(naht.pts[0]);
+  naht.pts.push(...neu);
+  return true;
 }
 // verdeckte Punkte (Rückseite) zählen nicht
 function nahtSichtbar(p) {
   const [sx, sy] = nahtBild(p), h = nahtStrahl(sx, sy);
-  const proPx = 2 * cam.position.distanceTo(p.clone().add(versatz(naht.teil))) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / cv.clientHeight;
-  return !!h && h.distanceTo(p) < Math.max(proPx * 6, 0.5);
+  return !!h && h.distanceTo(p) < Math.max(proPx(p) * 6, 0.5);
 }
-function nahtDruck(e) {
+function nahtKannZu(x, y) {
+  if (!naht || naht.anker.length < 3) return false;
+  // erst schließen, wenn die Naht schon zu ¾ um das Stück herumläuft (sonst schnappt sie bei kleinen Modellen zu früh zu)
+  if (nahtUmlauf() < 270) return false;
+  const [sx, sy] = nahtBild(naht.pts[0]);
+  return Math.hypot(x - sx, y - sy) < NAHT_FANG && nahtSichtbar(naht.pts[0]);
+}
+// Wie weit (in Grad) läuft die Naht um ihre eigene Mitte herum?
+function nahtUmlauf() {
+  const P = naht.pts; if (P.length < 3) return 0;
+  const c = new THREE.Vector3(); P.forEach(p => c.add(p)); c.multiplyScalar(1 / P.length);
+  const n = new THREE.Vector3(); // Newell-Normale
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); }
+  if (n.lengthSq() < 1e-12) return 0;
+  n.normalize();
+  const u = new THREE.Vector3(Math.abs(n.x) < 0.9 ? 1 : 0, Math.abs(n.x) < 0.9 ? 0 : 1, 0).cross(n).normalize(), v = new THREE.Vector3().crossVectors(n, u);
+  let summe = 0, alt = null;
+  for (const p of P) {
+    const d = p.clone().sub(c), w = Math.atan2(d.dot(v), d.dot(u));
+    if (alt !== null) { let dw = w - alt; if (dw > Math.PI) dw -= 2 * Math.PI; if (dw < -Math.PI) dw += 2 * Math.PI; summe += dw; }
+    alt = w;
+  }
+  return Math.abs(THREE.MathUtils.radToDeg(summe));
+}
+function nahtKlick(e) {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  NAHT_FANG = e.pointerType === 'touch' ? 30 : 14;
   if (naht?.zu) return;
   if (!naht) {
     const h = treffer(e); if (!h) return;
     if (h.nr !== auswahl) waehlen(h.nr);
-    naht = { teil: h.nr, pts: [h.punkt], anker: [0], zu: false, zieht: true, maus: [x, y] };
+    naht = { teil: h.nr, pts: [h.punkt], anker: [0], zu: false, maus: null };
   } else if (nahtKannZu(x, y)) {
     nahtSchliessen(); return;
   } else {
     if (!nahtStrahl(x, y)) return;
-    naht.anker.push(naht.pts.length);
-    nahtBis(x, y);
-    naht.zieht = true;
+    const vorher = naht.pts.length;
+    if (!nahtBis(x, y)) { meldung(['Hier springt die Naht auf eine andere Fläche – das Modell etwas drehen und den Punkt näher setzen.']); return; }
+    if (naht.pts.length > vorher) naht.anker.push(vorher);
+    meldung([]);
   }
-  cv.setPointerCapture(e.pointerId);
   nahtMalen();
 }
 function nahtZug(e) {
-  if (!naht || naht.zu) return;
-  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  naht.maus = [x, y];
-  if (naht.zieht) {
-    const [lx, ly] = nahtBild(naht.pts[naht.pts.length - 1]);
-    if (Math.hypot(x - lx, y - ly) >= 5 && nahtStrahl(x, y)) nahtBis(x, y);
-    if (nahtKannZu(x, y) && naht.pts.length > 30) { nahtSchliessen(); return; }
-  }
+  if (!naht || naht.zu || e.pointerType === 'touch') return;
+  const r = cv.getBoundingClientRect();
+  naht.maus = [e.clientX - r.left, e.clientY - r.top];
   nahtMalen();
 }
-function nahtZurueck() {
+$('#nahtPunkt').onclick = () => {
   if (!naht) return;
+  if (naht.zu) { naht.zu = false; plan = null; naht.pts.length = naht.schluss; knoepfe(); nahtMalen(); return; }
   const a = naht.anker.pop() ?? 0;
-  naht.pts.length = Math.max(a, 0);
-  if (!naht.pts.length) { naht = null; $('#overlay').innerHTML = ''; return; }
+  naht.pts.length = a;
+  if (!naht.pts.length) { nahtWeg(); return; }
   nahtMalen();
-}
+};
 function nahtSchliessen() {
-  naht.zu = true; naht.zieht = false;
-  // vom letzten Punkt zurück zum Start auf der Oberfläche
-  const [sx, sy] = nahtBild(naht.pts[0]); nahtBis(sx, sy);
+  naht.schluss = naht.pts.length;
+  const [sx, sy] = nahtBild(naht.pts[0]);
+  if (!nahtBis(sx, sy)) { naht.pts.length = naht.schluss; meldung(['Der Weg zurück zum Startpunkt springt über eine Kante – noch einen Punkt dazwischen setzen.']); return; }
+  naht.zu = true;
   plan = { teil: naht.teil, punkt: [0, 0, 0], normale: [0, 0, 1], ort: 'naht', naht: naht.pts.map(arr) };
   meldung([]); nahtMalen(); knoepfe();
 }
 function nahtMalen() {
+  $('#nahtPunkt').style.display = naht ? '' : 'none';
   if (!naht) return;
   const p = naht.pts.map(nahtBild);
   const d = p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('') + (naht.zu ? 'Z' : '');
-  let svg = `<path d="${d}" fill="${naht.zu ? 'rgba(0,174,66,.10)' : 'none'}" stroke="#E53935" stroke-width="2.4" stroke-linejoin="round"/>`;
+  let svg = `<path d="${d}" fill="${naht.zu ? 'rgba(0,174,66,.10)' : 'none'}" stroke="#E53935" stroke-width="2.6" stroke-linejoin="round"/>`;
   const l = p[p.length - 1];
-  if (!naht.zu && naht.maus) {
-    svg += `<line x1="${l[0]}" y1="${l[1]}" x2="${naht.maus[0]}" y2="${naht.maus[1]}" stroke="#E8D84A" stroke-width="1.6"/>`;
-  }
+  if (!naht.zu && naht.maus) svg += `<line x1="${l[0]}" y1="${l[1]}" x2="${naht.maus[0]}" y2="${naht.maus[1]}" stroke="#E8D84A" stroke-width="1.6"/>`;
+  // gesetzte Punkte
+  for (const i of naht.anker.slice(1)) if (naht.pts[i]) { const q = nahtBild(naht.pts[i]); svg += `<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="#E53935"/>`; }
   const nah = !naht.zu && naht.maus && nahtKannZu(naht.maus[0], naht.maus[1]);
   const sicht = naht.zu || nahtSichtbar(naht.pts[0]);
-  svg += `<circle cx="${p[0][0]}" cy="${p[0][1]}" r="${nah ? 8 : 5}" fill="#00AE42" fill-opacity="${sicht ? 1 : 0.35}" stroke="#fff" stroke-width="${nah ? 2 : 1}"/>`;
+  const gross = naht.anker.length >= 3 && !naht.zu;
+  svg += `<circle cx="${p[0][0]}" cy="${p[0][1]}" r="${nah ? 11 : gross ? 9 : 6}" fill="#00AE42" fill-opacity="${sicht ? 1 : 0.35}" stroke="#fff" stroke-width="2"/>`;
   $('#overlay').innerHTML = svg;
 }
 ctl.addEventListener('change', () => { if (naht) nahtMalen(); });
@@ -861,7 +886,7 @@ addEventListener('keydown', e => {
   if (e.target.matches('input, select')) return;
   if (e.key === 'Enter') schneiden();
   if (e.key === 'Escape') nahtWeg();
-  if (werkzeug === 'naht' && naht && !naht.zu && ((e.ctrlKey || e.metaKey) && e.key === 'z' || e.key === 'Backspace')) { e.preventDefault(); nahtZurueck(); return; }
+  if (werkzeug === 'naht' && naht && ((e.ctrlKey || e.metaKey) && e.key === 'z' || e.key === 'Backspace')) { e.preventDefault(); $('#nahtPunkt').click(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('#zurueck').click(); }
 });
 $('#zurueck').onclick = async () => { try { nahtWeg(); await zeigen(await api(`${sid}/zurueck`, {}, 'Rückgängig …')); } catch (e) { meldung([e.message], true); } };
