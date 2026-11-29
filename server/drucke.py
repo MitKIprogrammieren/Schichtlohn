@@ -2024,7 +2024,7 @@ def _meldung_weg(eid):
     FACH_GEMELDET.pop(eid, None)
     h = einstellungen()["ha"]
     roh = h.get("notify") or ""
-    ziele = [z.strip() for z in (roh if isinstance(roh, list) else str(roh).split(",")) if z.strip().startswith("notify.")]
+    ziele = ha_notify_ziele(roh)
     url, token = ha_cfg()
     if not (url and token):
         return

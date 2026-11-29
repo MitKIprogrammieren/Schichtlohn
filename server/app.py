@@ -84,7 +84,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.39.2"
+VERSION = "3.39.3"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -945,7 +945,7 @@ class Handler(BaseHTTPRequestHandler):
             if not all(ha_cfg()):
                 raise Fehler(503, "Home Assistant ist im Server nicht verbunden")
             roh = einstellungen()["ha"].get("notify") or ""
-            ziele = [z.strip() for z in (roh if isinstance(roh, list) else str(roh).split(",")) if z.strip().startswith("notify.")]
+            ziele = ha_notify_ziele(roh)
             titel, text = "SchichtLohn – Test", "Benachrichtigungen funktionieren. Jede Schicht zählt."
             ok, fehler = [], []
             if not ziele:

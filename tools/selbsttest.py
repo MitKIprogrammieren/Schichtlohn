@@ -219,11 +219,12 @@ def meldewerk_alexa_pruefen():
         "m.whatsapp_senden('Filament wird knapp', 'nur noch 799 g')\n"
         "e['alexa'] = {}\n"
         "m.whatsapp_senden('Test', 'ohne SL-Alexa')\n"
-        "print(gesendet[0].get('alexa') is False and 'alexa' not in gesendet[1])\n" % os.path.join(REPO, "server"))
+        "z = m.ha_notify_ziele('notify.mobile_app_ipad, notify.alexa_media_heimkino_echo_plus, notify.notify,notify.mobile_app_ipad')\n"
+        "print(gesendet[0].get('alexa') is False and 'alexa' not in gesendet[1] and z == ['notify.mobile_app_ipad'])\n" % os.path.join(REPO, "server"))
     tmp = tempfile.mkdtemp()
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                        env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
-    pruefe("WhatsApp-Meldungen lösen keine zweite Alexa-Ansage aus", r.stdout.strip().endswith("True"), r.stdout[-600:] + r.stderr[-800:])
+    pruefe("Handy- und WhatsApp-Meldungen lösen keine Alexa-Ansage aus", r.stdout.strip().endswith("True"), r.stdout[-600:] + r.stderr[-800:])
 
 
 def server_pruefen(basis, nas):

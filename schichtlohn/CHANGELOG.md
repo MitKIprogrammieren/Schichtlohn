@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.39.3 – 29.11.2026
+- Handy-Meldungen gehen nicht mehr an Alexa-Geräte. Stand in den Home-Assistant-Einstellungen bei „Benachrichtigungen“ ein Echo (alexa_media…) oder der Sammeldienst notify.notify, hat der Echo jede Meldung laut vorgelesen – auch nachts. Ansagen kommen nur noch über die Alexa-Einstellungen von SchichtLohn, mit Ruhezeit.
+
 ## 3.39.2 – 29.11.2026
 - Alexa spricht nicht mehr ungefragt in der Ruhezeit. Meldungen wie „Filament wird knapp“ oder „Fach nicht zugeordnet“ gingen per WhatsApp ans Meldewerk, und das Meldewerk hat sie selbst vorgelesen – an der Ruhezeit von SchichtLohn vorbei. Sind die Alexa-Ansagen in SchichtLohn eingerichtet, sagt jetzt nur noch SchichtLohn an.
 

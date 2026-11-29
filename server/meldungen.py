@@ -160,6 +160,21 @@ def html_esc(t):
     return str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def ha_notify_ziele(roh):
+    """Handys für die Push-Meldung aus den Einstellungen. Alexa-Geräte (alexa_media…) und Sammeldienste (notify.notify)
+    fliegen raus: Darüber las ein Echo jede Handymeldung laut vor – an Ruhezeit und Anwesenheit vorbei.
+    Ansagen laufen nur über die Alexa-Einstellungen in SchichtLohn."""
+    aus = []
+    for z in (roh if isinstance(roh, list) else str(roh or "").split(",")):
+        z = str(z).strip()
+        if not z.startswith("notify.") or z in aus:
+            continue
+        if "alexa" in z.lower() or z in ("notify.notify", "notify.send_message"):
+            continue
+        aus.append(z)
+    return aus
+
+
 def handy_meldung(titel, text, bild="", foto=None, aktionen=None, tag="", hinweis_id="filament_abbuchung", telegram=True):
     """aktionen: Knöpfe der Handy-App, z. B. [{"action": "URI", "title": "…", "uri": "/schichtlohn-app?…"}].
     tag: gleiche Kennung ersetzt eine ältere Meldung auf dem Handy statt eine weitere anzuhängen."""
@@ -168,7 +183,7 @@ def handy_meldung(titel, text, bild="", foto=None, aktionen=None, tag="", hinwei
         im_hintergrund(melde_senden, titel, text, bild, foto)
     h = einstellungen()["ha"]
     roh = h.get("notify") or ""
-    ziele = [z.strip() for z in (roh if isinstance(roh, list) else str(roh).split(",")) if z.strip().startswith("notify.")]
+    ziele = ha_notify_ziele(roh)
     url, token = ha_cfg()
     if not (url and token):
         return
