@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.39.1 – 29.11.2026
+- 1,1-kg-Rollen gibt es nur noch bei Jayo. Steht bei einem anderen Hersteller „1,1 kg“ im Rechnungstitel (z. B. bei Extrudr), wird die Rolle als 1 kg eingetragen.
+- Einmalige Korrektur: Sorten anderer Hersteller, die schon mit 1,1 kg im Lager standen, haben jetzt 1 kg. Der Kilopreis aus der Rechnung wird dabei mit umgerechnet.
+
 ## 3.39.0 – 29.11.2026
 - Käufe über das Amazon-Konto deiner Freundin nachgetragen (einmalig, kurz nach dem Start): Filaxix PETG-GF Schwarz +15, TINMORRY GF Wasserblau, Grau und Beige je +2, eSUN PLA+ Rot und Beige je +1, Jayo PETG Transparent +2, Sunlu PETG Schwarz +1. Neu angelegt: eSUN Matt PLA Hell-Khaki, ERYONE, eSUN, Sunlu und Geeetech PETG/PLA+ Weiß. Alles ist gelb mit „Prüfen“ markiert.
 

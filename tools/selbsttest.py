@@ -179,6 +179,29 @@ def nachtrag_pruefen():
     pruefe("Käufe werden genau einmal ins Lager gebucht", r.stdout.strip().endswith("True"), r.stdout[-800:] + r.stderr[-800:])
 
 
+def gewicht_pruefen():
+    """1,1-kg-Spulen nur bei Jayo: Titel mit „(1.1kg)“ anderer Marken und schon angelegte Sorten werden 1 kg."""
+    print("Spulengewicht")
+    code = (
+        "import sys, json; sys.path.insert(0, %r)\n"
+        "import zugang as z\n"
+        "t1 = z.titel_erkennen('extrudr® PLA NX2 (1.1kg) SCHWARZ (RGB 0,0,0)', 'extrudr')['gewicht']\n"
+        "t2 = z.titel_erkennen('JAYO PETG Filament 1.75mm Transparent 1.1KG', 'JAYO')['gewicht']\n"
+        "ex = {'v': 2, 'hersteller': 'Extrudr', 'material': 'PLA', 'farbe': 'Schwarz', 'gewicht': 1100, 'spulen': 2, 'preis': 20.0, 'preis_quelle': 'Amazon-Rechnung'}\n"
+        "jy = {'v': 2, 'hersteller': 'Jayo', 'material': 'PETG', 'farbe': 'White', 'gewicht': 1100, 'spulen': 1}\n"
+        "z.liste_aendern(z.ENT, 'add_item', {'item': z._summary(ex), 'description': json.dumps(ex)})\n"
+        "z.liste_aendern(z.ENT, 'add_item', {'item': z._summary(jy), 'description': json.dumps(jy)})\n"
+        "a = z.gewicht_korrigieren(); b = z.gewicht_korrigieren()\n"
+        "L = {i['summary']: z._desc(i) for i in z.liste_lesen(z.ENT)}\n"
+        "e = L.get('Extrudr PLA · Schwarz') or {}\n"
+        "print(t1 == 1000 and t2 == 1100 and len(a) == 1 and b == [] and e.get('gewicht') == 1000 and e.get('preis') == 22.0 "
+        "and L['Jayo PETG · White · 1,1 kg']['gewicht'] == 1100)\n" % os.path.join(REPO, "server"))
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
+    pruefe("1,1 kg nur bei Jayo (Erkennung und einmalige Korrektur)", r.stdout.strip().endswith("True"), r.stdout[-800:] + r.stderr[-800:])
+
+
 def server_pruefen(basis, nas):
     print("Server")
     c, d = anfrage(basis, "GET", "/")
@@ -356,6 +379,7 @@ def main():
     signale_pruefen()
     leerspulen_pruefen()
     nachtrag_pruefen()
+    gewicht_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

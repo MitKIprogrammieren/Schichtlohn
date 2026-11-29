@@ -198,6 +198,9 @@ def _gewicht(titel, marke):
         g = int(m2.group(1))
     if g is None:
         g = 1100 if marke == "Jayo" else 1000
+    # 1,1-kg-Spulen gibt es nur bei Jayo – Extrudr u. a. schreiben „(1.1kg)“ in den Titel, liefern aber 1 kg
+    if marke != "Jayo" and 1050 <= g <= 1150:
+        g = 1000
     return int(round(g))
 
 
@@ -640,8 +643,41 @@ def hand_nachtrag():
     return gebucht
 
 
+# ---------------------------------------------------------------- 1,1 kg nur bei Jayo (einmalige Korrektur)
+GEWICHT_KORR_KEY = "_gewicht_11kg_korrigiert"
+
+
+def gewicht_korrigieren():
+    """Sorten, die fälschlich mit 1,1 kg angelegt wurden (alles außer Jayo), auf 1 kg setzen. Läuft einmal.
+    Der Kilopreis aus Rechnungen war durch 1,1 geteilt – er wird mit umgerechnet."""
+    stand, _ = daten_lesen(GEWICHT_KORR_KEY)
+    if stand:
+        return []
+    geaendert = []
+    for it in liste_lesen(ENT):
+        d = _desc(it)
+        if not d or d.get("typ") or _mk_schluessel(d.get("hersteller")) == "jayo":
+            continue
+        if not 1050 <= _zahl(d.get("gewicht"), 1000) <= 1150:
+            continue
+        d["gewicht"] = 1000
+        if d.get("preis") and "Rechnung" in str(d.get("preis_quelle") or ""):
+            d["preis"] = round(_zahl(d["preis"]) * 1.1, 2)
+        liste_aendern(ENT, "update_item", {"item": it["uid"], "rename": _summary(d) if it["summary"] == _summary(dict(d, gewicht=1100)) else it["summary"],
+                                           "description": json.dumps(d, ensure_ascii=False)})
+        geaendert.append(it["summary"])
+    daten_schreiben(GEWICHT_KORR_KEY, {"zeit": time.strftime("%Y-%m-%d %H:%M"), "sorten": geaendert})
+    if geaendert:
+        print("Auf 1 kg korrigiert: " + ", ".join(geaendert), flush=True)
+    return geaendert
+
+
 def hand_nachtrag_start():
     time.sleep(30)  # erst Datenbank und Lager bereit
+    try:
+        gewicht_korrigieren()
+    except Exception as e:
+        fehler_log("Gewicht korrigieren:", e)
     try:
         hand_nachtrag()
     except Exception as e:
