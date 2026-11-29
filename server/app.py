@@ -19,6 +19,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET/POST /api/leerspulen            Leerspulen zur Auswahl beim Wiegen · {"neu": {name, g}} speichert eine,
                                       {"tag": {uid, name}} merkt die Spule zu einem NFC-Chip (name "" = automatisch)
   GET  /api/sicherung                 alles als JSON (Backup)
+  GET  /api/lagerzugang              Zugang aus Rechnungen (Stand) · POST …/abgleich {quelle, nur_fehlende, probe, ohne, ab}
   GET  /api/fehler                   Fehlerprotokoll (was im Hintergrund schiefging) · POST …/leeren
   GET  /api/sicherungen               automatische Sicherungen (Liste, Stand) · POST …/jetzt · POST …/zurueck {name}
   POST /lesen                         Rumpf = Bild; Etikett-Text und Barcodes
@@ -81,7 +82,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.36.3"
+VERSION = "3.37.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -158,6 +159,8 @@ def einstellungen_setzen(neu):
         e["fertig_meldung"] = bool(neu["fertig_meldung"])
     if "fach_meldung" in neu:
         e["fach_meldung"] = bool(neu["fach_meldung"])
+    if "zugang_auto" in neu:
+        e["zugang_auto"] = bool(neu["zugang_auto"])
     if "schichtfotos" in neu:
         e["schichtfotos"] = bool(neu["schichtfotos"])
     if "fach_link" in neu:
@@ -186,6 +189,7 @@ from waagen import _nfc_auftrag_lock, _nfc_status, _waage_live, _waage_live_lauf
 
 from druckwerte import *  # noqa: F401,F403 – Druckwerte ergänzen
 from meldungen import *  # noqa: F401,F403 – Meldungen (Telegram, WhatsApp)
+from zugang import *  # noqa: F401,F403 – Zugang aus Rechnungen ins Lager
 from drucke import *  # noqa: F401,F403 – Drucker
 from drucke import _SF_ORDNER, _gram  # noqa: F401
 
@@ -716,6 +720,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"sorten": sorten()})
         if teile == ["sicherung"] and methode == "GET":
             return self._json(200, sicherung())
+        if teile == ["lagerzugang"] and methode == "GET":
+            st = zugang_stand()
+            return self._json(200, {"seit": st.get("seit"), "laeufe": st.get("laeufe") or [], "auto": einstellungen().get("zugang_auto", True)})
+        if teile == ["lagerzugang", "abgleich"] and methode == "POST":
+            b = self._json_rumpf()
+            q = b.get("quelle")
+            if q and q not in RECHNUNG_QUELLEN_ALLE:
+                raise Fehler(400, "Unbekannte Quelle")
+            if not b.get("probe", True):
+                SICHERUNGEN.jetzt("vor_rechnungsimport")  # vorher sichern – zurückspielbar unter Einstellungen
+            erg = zugang(quelle=q, nur_fehlende=bool(b.get("nur_fehlende")), probe=bool(b.get("probe", True)),
+                         ab=b.get("ab") or None, ohne=b.get("ohne") or None)
+            erg.pop("_bestellungen", None)
+            return self._json(200, erg)
         if teile == ["fehler"] and methode == "GET":
             return self._json(200, {"fehler": fehler_liste()})
         if teile == ["fehler", "leeren"] and methode == "POST":

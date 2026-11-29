@@ -116,6 +116,7 @@ def rechnungen_abholen():
 
 
 def rechnungen_auto():
+    from zugang import zugang_auto_lauf
     time.sleep(60)
     while True:
         try:
@@ -124,6 +125,10 @@ def rechnungen_auto():
                 rechnungen_abholen()
         except Exception as e:
             fehler_log("Rechnungen abholen:", e)
+        try:
+            zugang_auto_lauf()  # neue Rechnungen (auch hochgeladene PDFs) ins Lager übernehmen
+        except Exception as e:
+            fehler_log("Zugang aus Rechnungen:", e)
         time.sleep(300)
 
 

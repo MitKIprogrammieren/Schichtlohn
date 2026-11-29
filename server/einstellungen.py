@@ -41,6 +41,7 @@ def einstellungen():
     w.setdefault("fertig_meldung", True)
     w.setdefault("schichtfotos", True)
     w.setdefault("fach_meldung", True)
+    w.setdefault("zugang_auto", True)  # neue Rechnungen automatisch ins Lager
     w.setdefault("fach_link", "/schichtlohn-app")
     w.setdefault("waage_url", "")
     w.setdefault("bambu_fm", "aus")

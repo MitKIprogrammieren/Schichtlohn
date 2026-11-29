@@ -222,6 +222,29 @@ def server_pruefen(basis, nas):
     c, d = anfrage(basis, "GET", "/api/einstellungen")
     pruefe("Einstellungen gespeichert, Schlüssel verdeckt", c == 200 and "test-schluessel" not in json.dumps(d), d)
     mw.shutdown()
+    # Zugang aus Rechnungen: Amazon-Rechnung → Probelauf → eintragen (neue Sorte mit Prüf-Vermerk, vorhandene Sorte +1)
+    anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "eSUN PLA · Bone White", "description": json.dumps(
+        {"v": 2, "hersteller": "eSUN", "material": "PLA", "farbe": "Bone White", "spulen": 1, "gewicht": 1000})}})
+    rech = {"o": "302-TEST", "d": "2024-03-20", "items": [
+        ["eSUN PETG Filament 1.75mm, PETG 3D Drucker Filament, 1KG (2.2 LBS) Spule, Solide Schwarz", "eSUN Official Store", 2, 20.99, "B07FXVNWX6", 0],
+        ["eSUN PLA+ Filament 1.75mm, PLA Plus, 1kg Spule (2.2 LBS), Knochen Weiß", "eSUN Official Store", 1, 19.98, "B086GTG1D8", 0],
+        ["Sekundenkleber flüssig für PLA, ABS, PETG Filament", "X", 1, 6.99, "B0", 0],
+        ["Polymaker HT-PLA-GF Hochtemperatur-PLA-Filament, 1 kg Spule", "Amazon.de", 1, 25.92, "B0D", 0]]}
+    anfrage(basis, "POST", "/api/listen/rechnungen_amazon", {"service": "add_item", "data": {"item": "2024-03-20 · 302-TEST", "description": json.dumps(rech)}})
+    c, d = anfrage(basis, "POST", "/api/lagerzugang/abgleich", {"quelle": "amazon", "probe": True})
+    neu = [x["sorte"] for x in (d.get("neu") or [])] if c == 200 else []
+    pruefe("Rechnung: neue Sorte erkannt (eSUN PETG Solide Schwarz ×2)", c == 200 and neu == ["eSUN PETG · Solide Schwarz"] and d["neu"][0]["spulen"] == 2, (c, d))
+    pruefe("Rechnung: vorhandene Sorte zugeordnet (PLA+ Knochen Weiß → PLA Bone White)", c == 200 and [x["lager"] for x in d["dazu"]] == ["eSUN PLA · Bone White"], d.get("dazu") if c == 200 else d)
+    pruefe("Rechnung: ohne Farbe nicht geraten, Kleber kein Filament", c == 200 and len(d["unklar"]) == 1 and "HT-PLA-GF" in d["unklar"][0]["posten"], d.get("unklar") if c == 200 else d)
+    c, d = anfrage(basis, "POST", "/api/lagerzugang/abgleich", {"quelle": "amazon", "probe": False})
+    c2, l = anfrage(basis, "GET", "/api/listen/todo.filament")
+    eintr = {x["summary"]: json.loads(x["description"]) for x in (l.get("items") or [])} if c2 == 200 else {}
+    neu = eintr.get("eSUN PETG · Solide Schwarz") or {}
+    pruefe("Rechnung eingetragen: neue Sorte mit Prüf-Vermerk", c == 200 and neu.get("spulen") == 2 and "prüfen" in str(neu.get("pruefen")), neu or d)
+    pruefe("Rechnung eingetragen: Preis je kg (20,99 € je 1-kg-Spule)", neu.get("preis") == 20.99, neu.get("preis"))
+    pruefe("Rechnung eingetragen: vorhandene Sorte +1 Spule", (eintr.get("eSUN PLA · Bone White") or {}).get("spulen") == 2, eintr.get("eSUN PLA · Bone White"))
+    c, d = anfrage(basis, "GET", "/api/lagerzugang")
+    pruefe("Zugang-Stand abrufbar", c == 200 and "auto" in d, (c, d))
     # Viele Geräte gleichzeitig (Waage, iPhone, Mac, Drucker): Lesen und Schreiben parallel darf nie scheitern
     import threading
     codes = []

@@ -23,6 +23,9 @@
 .sich-mehr{padding:8px 12px;font-size:.85em;color:var(--accent);background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer}
 .fl-z{cursor:pointer}.fl-z .t b{font-weight:600}.fl-z .anz{font-size:.75em;padding:2px 7px;border-radius:99px;background:var(--glass-2);color:var(--fg-2);white-space:nowrap}
 .fl-z pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;font-size:.78em;color:var(--fg-2);max-height:220px;overflow:auto;display:none}.fl-z.auf pre{display:block}.fl-z .t small{word-break:break-word}
+.chip.c-pruef{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:color-mix(in srgb,var(--warn) 16%,transparent);font-weight:600}
+.lfpruef{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--warn) 50%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);margin-bottom:12px}
+.lfpruef .lfpi{color:var(--warn);display:flex}.lfpruef .lfpi svg{width:22px;height:22px}.lfpruef>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.lfpruef span{font-size:.85em;color:var(--fg-2)}
 </style>
 <script>/* eingebettet (Home-Assistant-App): die iPhone-Aussparung gilt hier nicht, kein leerer Streifen oben */try{if(self!==top)document.documentElement.classList.add("eingebettet")}catch(e){document.documentElement.classList.add("eingebettet")}</script>
 <style>html.eingebettet{padding-top:0!important}html.eingebettet body::before{display:none}html.eingebettet header.top{top:0}html.eingebettet .result{top:76px}html.eingebettet .modal-bg{padding-top:5vh}</style>
@@ -1892,13 +1895,14 @@ function funktionenHTML(){fnServerLaden();const E=SLF.e;
   const chip=(k,t,on)=>`<button type="button" class="chip${on?" on":""}" data-act="fnToggle" data-k="${k}" aria-pressed="${on}">${on?ok:""}${t}</button>`;
   const fertig=E?E.fertig_meldung!==false:true;const sfoto=E?E.schichtfotos!==false:true;
   return `<div class="eb-cap fn-cap">Zusatzfunktionen</div>
-    <div class="tabtg">${chip("reicht","Reicht die Rolle?",fnAn("reicht"))}${chip("rueckblick","Jahresrückblick",fnAn("rueckblick"))}${chip("preisliste","Preisliste",fnAn("preisliste"))}${S.srv?chip("einkauf","Warenkorb",fnAn("einkauf")):""}${S.srv?chip("fertig","Meldung „Druck fertig“",fertig):""}${S.srv?chip("schichtfotos","Schichtfotos",sfoto):""}</div>
+    <div class="tabtg">${chip("reicht","Reicht die Rolle?",fnAn("reicht"))}${chip("rueckblick","Jahresrückblick",fnAn("rueckblick"))}${chip("preisliste","Preisliste",fnAn("preisliste"))}${S.srv?chip("einkauf","Warenkorb",fnAn("einkauf")):""}${S.srv?chip("fertig","Meldung „Druck fertig“",fertig):""}${S.srv?chip("schichtfotos","Schichtfotos",sfoto):""}${S.srv?chip("zugang","Rechnungen ins Lager",E?E.zugang_auto!==false:true):""}</div>
     <div class="fnliste">
       <div><b>Reicht die Rolle?</b> Der Rechner zeigt unter dem Filament, ob die Rolle im Lager reicht, wie viel danach übrig bleibt und welche Rolle als Ersatz passt.</div>
       <div><b>Preisliste</b> Knopf „Preisliste“ im Lager: täglich aktuelle Preise der Herstellershops (Sunlu, Tinmorry, Nobufil, Polymaker, Princore, CR3D …) und von 3DJake für jede Sorte, die günstigste markiert.</div>
       ${S.srv?`<div><b>Warenkorb</b> Knopf „Warenkorb“ im Lager: Sorten unter dem Mindestbestand, von dir markierte und fehlende Bambu-Farben – mit einem Tipp in den Warenkorb bei Bambu Lab, Amazon, 3DJake oder Tinmorry.</div>`:""}
       <div><b>Jahresrückblick</b> Knopf „Rückblick“ im Lager: Kilo, Kosten, Drucke, Lieblingsfarben und Fehldrucke eines Jahres.</div>
       ${S.srv?`<div><b>Schichtfotos</b> Bei jedem Schichtwechsel ein Bild aus der Druckerkamera, ohne dass der Drucker anhält. Nach dem Druck wird daraus ein Zeitraffer. Alles wird auf der NAS gespeichert und bleibt erhalten.</div>`:""}
+      ${S.srv?`<div><b>Rechnungen ins Lager</b> Neue Rechnungen (Bambu Lab, Amazon, AliExpress, PDF anderer Shops) kommen automatisch ins Lager: Gekaufte Spulen werden der passenden Sorte zugebucht, unbekannte Sorten neu angelegt und mit „Prüfen“ markiert. Posten ohne erkennbare Farbe bleiben draußen.</div>`:""}
       ${S.srv?`<div><b>Druck fertig</b> Nach jedem Druck eine Handymeldung mit Vorschaubild, Dauer und Verbrauch. Geht an die Handys, die unter „SchichtLohn-Server“ eingetragen sind.</div>`:""}
     </div>`}
 /* ---------- Preisvergleich: Zugangsdaten für eBay und AliExpress (liegen nur auf dem SchichtLohn-Server) ---------- */
@@ -2253,6 +2257,7 @@ document.addEventListener("click",async e=>{
   if(a==="pvJetzt"){SRV.req("POST","/api/preise/abrufen").then(()=>{PV.d=Object.assign({},PV.d,{laeuft:true});const el=document.getElementById("pv_stand");if(el)el.innerHTML=pvStand();toast("Preise werden abgerufen")}).catch(x=>toast(x.message||String(x)));return}
   if(a==="fnToggle"){const k=b.dataset.k;
     if(k==="schichtfotos"){const neu=!(SLF.e?SLF.e.schichtfotos!==false:true);schalterSetzen(b,neu);SRV.req("PUT","/api/einstellungen",{schichtfotos:neu}).then(e=>{SLF.e=e;toast(neu?"Schichtfotos an":"Schichtfotos aus")}).catch(x=>{schalterSetzen(b,!neu);toast(x.message||String(x))});return}
+    if(k==="zugang"){const neu=!(SLF.e?SLF.e.zugang_auto!==false:true);schalterSetzen(b,neu);SRV.req("PUT","/api/einstellungen",{zugang_auto:neu}).then(e=>{SLF.e=e;toast(neu?"Rechnungen kommen automatisch ins Lager":"Rechnungen nicht mehr automatisch ins Lager")}).catch(x=>{schalterSetzen(b,!neu);toast(x.message||String(x))});return}
     if(k==="fertig"){const neu=!(SLF.e?SLF.e.fertig_meldung!==false:true);schalterSetzen(b,neu);SRV.req("PUT","/api/einstellungen",{fertig_meldung:neu}).then(e=>{SLF.e=e;toast(neu?"Meldung „Druck fertig“ an":"Meldung „Druck fertig“ aus")}).catch(x=>{schalterSetzen(b,!neu);toast(x.message||String(x))});return}
     const h=new Set(S.cfg.fnAus||[]);h.has(k)?h.delete(k):h.add(k);S.cfg.fnAus=[...h];saveCfgSoon();schalterSetzen(b,!h.has(k));return}
   if(a==="lagerGeraet"){const k=b.dataset.k,h=new Set(S.cfg.lagerAus||[]);h.has(k)?h.delete(k):h.add(k);S.cfg.lagerAus=[...h];saveCfgSoon();schalterSetzen(b,!h.has(k));return}
@@ -5986,7 +5991,7 @@ function spLoecher(art,d){const pt=(r,t)=>`${(r*Math.cos(t)).toFixed(2)} ${(r*Ma
   return [0,1,2,3].map(i=>sek(15.1*d,7.6*d,(45+i*90)*D,31*D)).join("")}
 function spMarkeArt(h){const cfg=S.cfg||{},m=String(h||"").trim().toLowerCase(),z=cfg.spuleMarken||{};
   if(m&&z[m]&&SP_TYPEN.some(t=>t[0]===z[m]))return z[m];if(/bambu/.test(m))return cfg.spuleBambu||"klar";
-  const std=[[/sunlu/,"lochplatte"],[/tinmorry/,"schlitz"],[/polymaker|panchroma/,"pappe"],[/filaxix/,"zweifarbig"],[/fd3d|fd 3d/,"rippen"],[/geeetech/,"geeetech"]].find(x=>x[0].test(m));return std?std[1]:(cfg.spuleFremd||"dunkel")}
+  const std=[[/sunlu/,"lochplatte"],[/tinmorry/,"schlitz"],[/polymaker|panchroma/,"pappe"],[/filaxix/,"zweifarbig"],[/fd3d|fd 3d|extrudr/,"rippen"],[/geeetech/,"geeetech"]].find(x=>x[0].test(m));return std?std[1]:(cfg.spuleFremd||"dunkel")}
 window.SP_TYPEN=SP_TYPEN;window.spMarkeArt=spMarkeArt;
 function spMasse(g){g=Math.min(g>0?g:1000,20000);return {d:g<=1000?.45+.55*Math.sqrt(g/1000):1+.15*Math.log10(g/1000),w:g<1000?.75+.25*Math.sqrt(g/1000):1+Math.pow(g/1000-1,.6)*.35}}
 let SPV_N=0;
@@ -6262,7 +6267,7 @@ function faecherOffen(list,sl){const mit=new Set(list.filter(e=>e.spulen>0).map(
   return sl.filter(s=>s.fid&&!treffer(s,list)).map(s=>Object.assign({},s,{generic:generic(s.fid),grund:generic(s.fid)?"Generic-Profil – in Bambu Studio erst das eigene Profil der Sorte wählen":mit.has(s.fid)?"Profil bekannt, diese Farbe noch keiner Sorte zugeordnet":"Profil noch keiner Sorte im Lager zugeordnet"}))}
 
 /* --- Darstellung --- */
-const SV={spule:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
+const SV={pruef:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l1 2h3v14H5V6h3z"/><path d="M9 13l2 2 4-4"/></svg>`,spule:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
   rf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
   half:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16A8 8 0 0 0 12 4z" fill="currentColor"/></svg>',
   ams:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h16v10H4z"/><path d="M9 7v10M15 7v10"/></svg>',
@@ -6282,6 +6287,7 @@ function rowHTML(e,orte,fu,E){
   const tot=total(e),cap=Math.max(1,e.spulen)*e.gewicht,pct=e.spulen<=0?0:Math.max(2,Math.round(tot/cap*100));
   const col=pct>50?"var(--good)":pct>20?"var(--warn)":"var(--bad)";
   let ch=e.besonderheiten.map(b=>{if(/^(cf|gf)$/i.test(b))return`<span class="chip c-${b.toLowerCase()}">${esc(b)}</span>`;const x=besOf(b);return x?`<span class="chip bx bx-${x.k}" title="${esc(x.t)}"><ha-icon icon="mdi:${x.ic}"></ha-icon>${esc(b)}</span>`:`<span class="chip">${esc(b)}</span>`}).join("");
+  if(e.raw&&e.raw.pruefen)ch=`<span class="chip c-pruef" title="${esc(e.raw.pruefen)}">${SV.pruef}Prüfen</span>`+ch;
   const mit=Math.max(0,e.spulen-e.refills);
   if(mit>0)ch+=`<span class="chip">${SV.spule}${mit} mit Spule</span>`;
   if(e.refills>0)ch+=`<span class="chip">${SV.rf}${e.refills} Refill</span>`;
@@ -6431,6 +6437,7 @@ function formModal(e,prefill){
   const L=leerInfo(f);
   modal(isNew?"Filament hinzufügen":"Filament bearbeiten",`<div class="lgform lfneu">
     ${f.hinweis?`<div class="note">${esc(f.hinweis)}</div>`:""}
+    ${!isNew&&f.raw&&f.raw.pruefen?`<div class="lfpruef"><span class="lfpi">${SV.pruef}</span><div><b>Bitte prüfen</b><span>${esc(f.raw.pruefen)}</span></div><button type="button" class="btn sm" data-act="lgGeprueft">Geprüft</button></div>`:""}
     <div class="lfkopf"><div class="lfrolle" id="lf_rolle">${spool(fHex(f.hex),"lgsw",f.besonderheiten,f)}</div>
       <div class="lfkt"><b id="lf_kn">${esc([f.hersteller,f.material].filter(Boolean).join(" ")||"Neue Sorte")}</b><span id="lf_kf">${esc(f.farbe||"Farbe noch ohne Namen")}</span>
       ${isNew?"":`<em>${sp} ${sp===1?"Rolle":"Rollen"}${art==="refill"?" · Refill":art==="gemischt"?` · ${rf} Refill`:""}${(f.reste||[]).length?` · ${f.reste.length} angebrochen`:""}</em>`}</div></div>
@@ -7380,6 +7387,9 @@ document.addEventListener("click",async e=>{
   if(a==="lgBes"){const f=G.form;const v=b.dataset.b,i=f.besonderheiten.indexOf(v);if(i>=0)f.besonderheiten.splice(i,1);else f.besonderheiten.push(v);b.classList.toggle("on",i<0);return}
   if(a==="lgCode"){const f=collect();const c=b.dataset.c;f.codes=f.codes.filter(x=>x!==c);f.codes_refill=f.codes_refill.filter(x=>x!==c);b.closest(".chip").remove();return}
   if(a==="lgSave"){const f=collect();await save(f);return}
+  if(a==="lgGeprueft"){const f=G.form;if(!f||!f.uid)return;const raw=Object.assign({},f.raw||{});delete raw.pruefen;delete raw.pruefen_seit;
+    const e=entries().find(y=>y.uid===f.uid);if(!e)return;b.disabled=true;
+    try{await write(Object.assign({},e,{raw}),{});const box=b.closest(".lfpruef");if(box)box.remove();f.raw=raw;toast("Als geprüft markiert")}catch(x){b.disabled=false;toast(x.message||String(x))}return}
   if(a==="lgPlus"){const f=collect();f.spulen=(f.spulen||0)+1;await save(f);return}
   if(a==="lgMinus"){const f=collect();const n=f.spulen||0;const rs=fReste(f.reste,Number(f.gewicht));const voll=n-rs.length;
     if(!rs.length||(rs.length===1&&voll<=0)){f.spulen=Math.max(0,n-1);f.reste=[];await save(f);return}

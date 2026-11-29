@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.37.0 – 29.11.2026
+- Neu: Rechnungen kommen automatisch ins Lager. Bei jeder neuen Rechnung (Bambu Lab, Amazon, AliExpress, PDF anderer Shops) erkennt SchichtLohn die Filamente: Gekaufte Spulen werden der passenden Sorte zugebucht (mit aktuellem Preis), unbekannte Sorten werden neu angelegt. Posten ohne erkennbare Farbe bleiben draußen. Abschaltbar unter Einstellungen → Zusatzfunktionen → „Rechnungen ins Lager“.
+- Neu: Markierung „Prüfen“ im Lager. Sorten, die aus einer Rechnung übernommen wurden, sind gelb markiert. Im Bearbeiten-Fenster steht, woher sie kommen; mit „Geprüft“ verschwindet die Markierung.
+- Extrudr-Sorten zeigen jetzt die FD3D-Rolle.
+
 ## 3.36.3 – 28.11.2026
 - Weiter aufgeräumt: Drucker, Waagen, Preisvergleich, Rechnungen und Druckwerte liegen jetzt in eigenen Teilen. Für dich ändert sich nichts.
 
