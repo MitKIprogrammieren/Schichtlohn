@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.38.0 – 29.11.2026
+- Neu: Bambu-Rollen direkt von der Waage anlegen. Liegt eine Bambu-Lab-Rolle auf, die noch keiner Sorte gehört, legt „Aus dem Chip anlegen“ die Sorte mit Material, Farbname, Artikelnummer und Gewicht vom Chip an. Gibt es die Sorte schon, bekommt sie nur die Rolle dazu. Danach erkennt die Waage die Rolle beim Auflegen.
+
 ## 3.37.2 – 29.11.2026
 - Rechnungen ins Lager: weitere Farbnamen werden erkannt (z. B. Apricot, Oliv, Salbei, Koralle).
 

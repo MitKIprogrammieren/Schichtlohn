@@ -18,6 +18,8 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/sorten                    Lager vereinfacht (für die Waage)
   GET/POST /api/leerspulen            Leerspulen zur Auswahl beim Wiegen · {"neu": {name, g}} speichert eine,
                                       {"tag": {uid, name}} merkt die Spule zu einem NFC-Chip (name "" = automatisch)
+  POST /api/bambu_chip                {"tag", "bambu": {material_id, variante, farbe, gewicht, …}} – Rolle mit Bambu-Chip
+                                      von der Waage: vorhandener Sorte zuordnen oder neu anlegen
   GET  /api/sicherung                 alles als JSON (Backup)
   GET  /api/lagerzugang              Zugang aus Rechnungen (Stand) · POST …/abgleich {quelle, nur_fehlende, probe, ohne, ab}
   GET  /api/fehler                   Fehlerprotokoll (was im Hintergrund schiefging) · POST …/leeren
@@ -82,7 +84,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.37.2"
+VERSION = "3.38.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -191,6 +193,7 @@ from druckwerte import *  # noqa: F401,F403 – Druckwerte ergänzen
 from meldungen import *  # noqa: F401,F403 – Meldungen (Telegram, WhatsApp)
 from zugang import *  # noqa: F401,F403 – Zugang aus Rechnungen ins Lager
 from drucke import *  # noqa: F401,F403 – Drucker
+from bambuchip import *  # noqa: F401,F403 – Bambu-Chip von der Waage ins Lager
 from drucke import _SF_ORDNER, _gram  # noqa: F401
 
 # ---------------------------------------------------------------- Waage: Antworten wie Home Assistant
@@ -528,6 +531,11 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(b, dict) and isinstance(b.get("tag"), dict):
                 leerspule_tag_merken(b["tag"].get("uid"), b["tag"].get("name"))
             return self._json(200, {"leerspulen": leerspulen_liste(), "je_tag": leerspulen_je_tag()})
+        if teile == ["bambu_chip"] and methode == "POST":
+            b = self._json_rumpf() or {}
+            if not isinstance(b, dict):
+                raise Fehler(400, "JSON-Objekt erwartet")
+            return self._json(200, bambu_chip_anlegen(b))
         if teile == ["rollen"] and methode == "GET":
             return self._json(200, {"rollen": rollen_liste()})
         if teile == ["nachbuchen"] and methode == "POST":

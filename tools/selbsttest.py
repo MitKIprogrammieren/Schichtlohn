@@ -245,6 +245,24 @@ def server_pruefen(basis, nas):
     pruefe("Rechnung eingetragen: vorhandene Sorte +1 Spule", (eintr.get("eSUN PLA · Bone White") or {}).get("spulen") == 2, eintr.get("eSUN PLA · Bone White"))
     c, d = anfrage(basis, "GET", "/api/lagerzugang")
     pruefe("Zugang-Stand abrufbar", c == 200 and "auto" in d, (c, d))
+    # Bambu-Chip von der Waage: unbekannte Rolle anlegen, gleicher Chip nicht doppelt, andere Rolle derselben Farbe zuordnen
+    chip = {"material_id": "GFA01", "variante": "A01-R1", "typ": "PLA", "detail": "PLA Matte", "farbe": "DE4343FF",
+            "gewicht": 1000, "durchmesser": 1.75, "trocknen_c": 55, "trocknen_h": 8}
+    c, d = anfrage(basis, "POST", "/api/bambu_chip", {"tag": "AABBCC01", "bambu": chip})
+    c2, l = anfrage(basis, "GET", "/api/listen/todo.filament")
+    eintr = {x["summary"]: json.loads(x["description"]) for x in (l.get("items") or []) if x.get("description")} if c2 == 200 else {}
+    s = eintr.get("Bambu Lab PLA Matt · Scarlet Red") or {}
+    pruefe("Bambu-Chip: neue Sorte mit Farbname, Artikelnummer und Chip", c == 200 and d.get("neu") and s.get("fcode") == "11200"
+           and s.get("nfc") == ["AABBCC01"] and s.get("hex") == "#DE4343" and s.get("spulen") == 1 and s.get("bambu_id") == "GFA01", (c, d, s))
+    c, d = anfrage(basis, "POST", "/api/bambu_chip", {"tag": "AABBCC01", "bambu": chip})
+    pruefe("Bambu-Chip: gleicher Chip legt nichts doppelt an", c == 200 and not d.get("neu") and "schon" in d.get("text", ""), (c, d))
+    c, d = anfrage(basis, "POST", "/api/bambu_chip", {"tag": "AABBCC02", "bambu": chip})
+    c2, l = anfrage(basis, "GET", "/api/listen/todo.filament")
+    gleich = [x for x in (l.get("items") or []) if x["summary"] == "Bambu Lab PLA Matt · Scarlet Red"]
+    pruefe("Bambu-Chip: zweite Rolle derselben Farbe zur vorhandenen Sorte", c == 200 and not d.get("neu") and len(gleich) == 1
+           and json.loads(gleich[0]["description"]).get("nfc") == ["AABBCC01", "AABBCC02"], (c, d, gleich))
+    c, d = anfrage(basis, "POST", "/api/bambu_chip", {"tag": "AABBCC03", "bambu": {"farbe": "FF0000FF"}})
+    pruefe("Bambu-Chip: ohne Material abgelehnt", c == 400, (c, d))
     # Viele Geräte gleichzeitig (Waage, iPhone, Mac, Drucker): Lesen und Schreiben parallel darf nie scheitern
     import threading
     codes = []
