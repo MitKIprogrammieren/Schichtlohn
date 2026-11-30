@@ -1,0 +1,15 @@
+services:
+  piwerk:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    # Host-Netz: Docker hat keine freien Adressbereiche mehr für eigene Netze
+    network_mode: host
+    environment:
+      - DATEN=/daten
+      - PORT=8085
+      - TZ=Europe/Berlin
+    volumes:
+      - /opt/stacks/piwerk/daten:/daten
+    # Holt beim Start die aktuelle piwerk.py aus dem Schichtlohn-Repo (werke/piwerk.py).
+    # Ohne Internet bleibt der zuletzt geladene Stand. SSH-Schlüssel und Pi-Liste liegen in daten/.
+    command: ["sh", "-c", "apk add --no-cache openssh-client openssh-keygen tzdata >/dev/null; wget -q -T 20 -O /tmp/p.py https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/werke/piwerk.py && grep -q Piwerk /tmp/p.py && cp /tmp/p.py /daten/piwerk.py; exec python3 -u /daten/piwerk.py"]

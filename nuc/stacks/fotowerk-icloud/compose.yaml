@@ -1,0 +1,33 @@
+name: fotowerk-icloud
+# Fotowerk – iCloud-Album "Ausgeblendet" (Hidden) per icloudpd nach /mnt/fotos/icloud-ausgeblendet.
+# Die normale Mediathek lädt weiterhin der icloudpd auf der DsCLoud nach Backup/icloudfotos.
+# Anmeldung (Passwort + Bestätigungscode) im Browser: http://192.168.1.30:8126
+services:
+  icloudpd:
+    image: icloudpd/icloudpd:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /fotos/icloud-ausgeblendet
+        echo "== Alben in iCloud =="
+        /app/icloudpd --username "$$APPLE_ID" --cookie-directory /config --password-provider webui --mfa-provider webui --list-albums
+        echo "== Starte Abgleich Ausgeblendet =="
+        exec /app/icloudpd --username "$$APPLE_ID" --directory /fotos/icloud-ausgeblendet --album "$$ALBUM" --cookie-directory /config --password-provider webui --mfa-provider webui --watch-with-interval 21600 --no-progress-bar --log-level info
+    environment:
+      - TZ=Europe/Berlin
+      - APPLE_ID=${APPLE_ID}
+      - ALBUM=${ALBUM:-Hidden}
+    volumes:
+      - /opt/stacks/fotowerk-icloud/config:/config
+      - /mnt/fotos:/fotos
+    ports:
+      - "8126:8080"
+    networks:
+      - fotowerk
+    mem_limit: 1g
+    restart: unless-stopped
+
+networks:
+  fotowerk:
+    name: fotowerk_default
+    external: true

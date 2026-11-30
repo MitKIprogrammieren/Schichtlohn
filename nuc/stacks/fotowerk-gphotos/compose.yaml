@@ -1,0 +1,152 @@
+name: fotowerk-gphotos
+# Google-Fotos-Abgleich per Browser (gphotos-sync / gphotos-cdp, eigene Fassung mit Fix "nur sichtbare Menüknöpfe", Überspringen hängender Fotos und deutscher Sprache).
+# Lädt neue Fotos ab dem Takeout-Stand nach /mnt/fotos/google, einmal pro Nacht (02:17).
+# Gedrosselt: höchstens 2 CPU-Kerne, niedrige Priorität, nur 1 Browser-Fenster – damit der NUC-Lüfter ruhig bleibt.
+# Anmeldung bei Bedarf: Stack "fotowerk-anmeldung" starten, unter http://192.168.1.30:6080 (Benutzer abc) anmelden, Stack wieder stoppen.
+services:
+  gphotos:
+    build:
+      dockerfile_inline: |
+        FROM golang:1.25-trixie AS build
+        RUN git clone -q https://github.com/spraot/gphotos-cdp.git /src && cd /src && git checkout -q c317540df771ee72c01c72d1f714ba742696b435
+        COPY <<'PATCH' /src/sichtbar.patch
+        diff --git a/main.go b/main.go
+        index 38a5308..ba3a06e 100644
+        --- a/main.go
+        +++ b/main.go
+        @@ -1015,7 +1015,7 @@ func requestDownload(ctx context.Context, log zerolog.Logger, original bool, has
+         					// Wait for more options menu to appear
+         					if !foundDownloadButton {
+         						// Open more options dialog
+        -						if err := chromedp.Evaluate(`[...document.querySelectorAll('`+moreOptionsSelector+`')].pop()?.click()`, nil).Do(ctx); err != nil {
+        +						if err := chromedp.Evaluate(`[...document.querySelectorAll('`+moreOptionsSelector+`')].filter(e => e.offsetParent !== null).pop()?.click()`, nil).Do(ctx); err != nil {
+         							return fmt.Errorf("could not open 'more options' dialog due to %w", err)
+         						}
+         					}
+        @@ -1026,7 +1026,7 @@ func requestDownload(ctx context.Context, log zerolog.Logger, original bool, has
+         				// Bounded to 500ms — beyond that, fall through and let the outer
+         				// retry loop reopen the menu.
+         				chromedp.ActionFunc(func(ctx context.Context) error {
+        -					return doActionWithTimeout(ctx, chromedp.WaitVisible(downloadSelector, chromedp.ByQuery), 500*time.Millisecond)
+        +					return doActionWithTimeout(ctx, chromedp.Poll(`[...document.querySelectorAll('`+downloadSelector+`')].some(e => e.offsetParent !== null)`, nil, chromedp.WithPollingInterval(50*time.Millisecond)), 500*time.Millisecond)
+         				}),
+         				chromedp.ActionFunc(func(ctx context.Context) error {
+         					if hasOriginal != nil {
+        @@ -1034,7 +1034,7 @@ func requestDownload(ctx context.Context, log zerolog.Logger, original bool, has
+         					}
+         					return nil
+         				}),
+        -				chromedp.SendKeys(downloadSelector, kb.Enter),
+        +				chromedp.Evaluate(`([...document.querySelectorAll('`+downloadSelector+`')].filter(e => e.offsetParent !== null).pop() ?? null).click()`, nil),
+         			)
+         			log.Trace().Msgf("done attempting to request download")
+         			return err
+        @@ -1306,7 +1306,7 @@ func (s *Session) startDownload(ctx context.Context, log zerolog.Logger, imageId
+         				requestTimer = time.NewTimer(100 * time.Millisecond)
+         			}
+         		case <-timeoutTimer.C:
+        -			return NewDownload{}, nil, fmt.Errorf("timeout waiting for download to start for %v", imageId)
+        +			return NewDownload{}, nil, fmt.Errorf("%w: timeout waiting for download to start for %v", errCouldNotLoadPhoto, imageId)
+         		case newDownload := <-downloadChan:
+         			log.Trace().Msgf("downloadChan: %v", newDownload)
+         			log.Debug().Int64("duration", time.Since(start).Milliseconds()).Str("GUID", newDownload.GUID).Msgf("download started")
+        PATCH
+        RUN cd /src && git apply --ignore-whitespace sichtbar.patch && go build -o /gphotos-cdp .
+        FROM gphotos-sync:f07f683
+        COPY --from=build /gphotos-cdp /usr/bin/gphotos-cdp
+        COPY <<'SKRIPT' /app/chrome.sh
+        #!/bin/sh
+        exec /usr/bin/google-chrome --no-sandbox "$$@"
+        SKRIPT
+        RUN chmod 755 /app/chrome.sh
+        COPY <<'SPRACHE' /app/locale-de.yaml
+        de:
+          selectAllPhotosLabel:
+            matchType: startsWith
+            matchValue: "Alle Fotos mit diesem Zeitstempel auswählen"
+          fileNameLabel:
+            matchType: startsWith
+            matchValue: "Dateiname:"
+          dateLabel:
+            matchType: startsWith
+            matchValue: "Datum der Aufnahme:"
+          today: "Heute"
+          yesterday: "Gestern"
+          timeLabel:
+            matchType: startsWith
+            matchValue: "Uhrzeit der Aufnahme:"
+          tzLabel:
+            matchType: startsWith
+            matchValue: "GMT"
+          viewPreviousPhotoMatch:
+            matchType: equals
+            matchValue: "Vorheriges Foto ansehen"
+          moreOptionsLabel:
+            matchType: equals
+            matchValue: "Weitere Optionen"
+          downloadLabel:
+            matchType: equals
+            matchValue: "Herunterladen - Umschalttaste + D"
+          downloadOriginalLabel:
+            matchType: equals
+            matchValue: "Original herunterladen"
+          openInfoMatch:
+            matchType: equals
+            matchValue: "Info öffnen"
+          videoStillProcessingDialogLabel:
+            matchType: startsWith
+            matchValue: "Video wird noch verarbeitet"
+          videoStillProcessingStatusText: "Video wird noch verarbeitet"
+          noWebpageFoundText: "No webpage was found for the web address:"
+          notNow: "Nicht jetzt"
+          shortDayNames:
+            - "So"
+            - "Mo"
+            - "Di"
+            - "Mi"
+            - "Do"
+            - "Fr"
+            - "Sa"
+          longDayNames:
+            - "Sonntag"
+            - "Montag"
+            - "Dienstag"
+            - "Mittwoch"
+            - "Donnerstag"
+            - "Freitag"
+            - "Samstag"
+          shortMonthNames:
+            - "Jan"
+            - "Feb"
+            - "Mär"
+            - "Apr"
+            - "Mai"
+            - "Jun"
+            - "Jul"
+            - "Aug"
+            - "Sep"
+            - "Okt"
+            - "Nov"
+            - "Dez"
+        SPRACHE
+
+    image: gphotos-sync:fotowerk-2
+    volumes:
+      - /opt/stacks/fotowerk-google/profil:/tmp/gphotos-cdp
+      - /mnt/fotos/google:/download
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Berlin
+      - HOME=/tmp
+      - CRON_SCHEDULE=17 2 * * *
+      - LOGLEVEL=info
+      - WORKER_COUNT=1
+      - GPHOTOS_LOCALE_FILE=/app/locale-de.yaml
+      - GPHOTOS_CDP_ARGS=-execpath /app/chrome.sh -from 2025-04-01
+    cpus: 2.0
+    cpu_shares: 256
+    shm_size: 1gb
+    mem_limit: 2g
+    init: true
+    restart: unless-stopped

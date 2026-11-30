@@ -1,0 +1,23 @@
+name: formwerk
+services:
+  formwerk:
+    build:
+      context: https://github.com/MitKIprogrammieren/schichtlohn.git#formwerk:formwerk
+    image: formwerk:5ff5e3c
+    ports:
+      - "8092:8092"
+    volumes:
+      - /opt/stacks/formwerk/daten:/data
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8092
+      - FORMWERK_DATA=/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8092"]
+      interval: 60s
+      timeout: 5s
+      start_period: 20s
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 4g
+    restart: unless-stopped

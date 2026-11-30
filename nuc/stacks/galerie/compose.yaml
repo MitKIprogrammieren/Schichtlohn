@@ -1,0 +1,795 @@
+name: galerie
+services:
+  galerie:
+    image: python:3.12-alpine
+    command: ["python", "-u", "/srv/server.py"]
+    network_mode: host
+    volumes:
+      - /opt/stacks/galerie/daten:/daten
+      - /opt/stacks/fotowerk/daten:/fotowerk:ro
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=${GALERIE_PORT:-8125}
+      - IMMICH_URL=http://127.0.0.1:2283
+      - IMMICH_EXTERN=http://192.168.1.30:2283
+      - FOTOWERK_EINST=/fotowerk/einstellungen.json
+    configs:
+      - source: server
+        target: /srv/server.py
+      - source: seite
+        target: /srv/index.html
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;import os;urllib.request.urlopen('http://127.0.0.1:%s/gesund'%os.environ['PORT'],timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 20s
+    init: true
+    mem_limit: 512m
+    restart: unless-stopped
+
+configs:
+  server:
+    content: |
+      """Fotowerk-Galerie – schöne Ansicht vor Immich (Rückblicke, Personen, Mediathek, Orte).
+
+      Immich bleibt die Datenquelle. Dieser Dienst reicht Bilder und Daten mit dem API-Schlüssel
+      aus dem Fotowerk weiter, damit der Browser keinen Schlüssel braucht.
+      """
+      import datetime, json, os, random, threading, time, urllib.error, urllib.parse, urllib.request
+      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+      PORT = int(os.environ.get("PORT", "8085"))
+      IMMICH = os.environ.get("IMMICH_URL", "http://192.168.1.30:2283").rstrip("/")
+      IMMICH_EXTERN = os.environ.get("IMMICH_EXTERN", IMMICH)
+      DATEN = os.environ.get("DATEN", "/daten")
+      FOTOWERK_EINST = os.environ.get("FOTOWERK_EINST", "/fotowerk/einstellungen.json")
+      EINST = os.path.join(DATEN, "einstellungen.json")
+      HIER = os.path.dirname(os.path.abspath(__file__))
+      CACHE = {}
+      CACHE_SPERRE = threading.Lock()
+
+
+      def lesen_json(pfad, standard):
+          try:
+              with open(pfad, encoding="utf-8") as f:
+                  return json.load(f)
+          except (OSError, ValueError):
+              return standard
+
+
+      def schluessel():
+          eigen = lesen_json(EINST, {}).get("api_key")
+          return eigen or lesen_json(FOTOWERK_EINST, {}).get("api_key") or ""
+
+
+      def immich(methode, pfad, daten=None, key=None):
+          kopf = {"x-api-key": key or schluessel(), "Accept": "application/json"}
+          body = None
+          if daten is not None:
+              body = json.dumps(daten).encode()
+              kopf["Content-Type"] = "application/json"
+          req = urllib.request.Request(IMMICH + "/api" + pfad, data=body, method=methode, headers=kopf)
+          with urllib.request.urlopen(req, timeout=60) as r:
+              roh = r.read()
+              return json.loads(roh) if roh else {}
+
+
+      def gemerkt(name, sekunden, fn):
+          with CACHE_SPERRE:
+              e = CACHE.get(name)
+              if e and time.time() - e[0] < sekunden:
+                  return e[1]
+          wert = fn()
+          with CACHE_SPERRE:
+              CACHE[name] = (time.time(), wert)
+          return wert
+
+
+      def schlank(a):
+          """Nur die Felder, die die Oberfläche braucht."""
+          ex = a.get("exifInfo") or {}
+          b, h = ex.get("exifImageWidth") or 0, ex.get("exifImageHeight") or 0
+          if str(ex.get("orientation") or "") in ("5", "6", "7", "8"):
+              b, h = h, b
+          return {
+              "id": a.get("id"),
+              "video": a.get("type") == "VIDEO",
+              "dauer": a.get("duration") or "",
+              "zeit": a.get("localDateTime") or a.get("fileCreatedAt") or "",
+              "fav": bool(a.get("isFavorite")),
+              "seite": round(b / h, 3) if b and h else 0,
+              "ort": ", ".join(x for x in (ex.get("city"), ex.get("country")) if x),
+              "kamera": " ".join(x for x in (ex.get("make"), ex.get("model")) if x),
+              "name": a.get("originalFileName") or "",
+              "stapel": a.get("stack", {}).get("id") if isinstance(a.get("stack"), dict) else None,
+          }
+
+
+      def suche(filter_, seite=1, groesse=150):
+          d = {"page": seite, "size": groesse, "withExif": True, "order": "desc", "visibility": "timeline"}
+          d.update(filter_)
+          try:
+              r = immich("POST", "/search/metadata", d)
+          except urllib.error.HTTPError as ex:
+              if ex.code != 400 or "visibility" not in d:
+                  raise
+              d.pop("visibility")
+              r = immich("POST", "/search/metadata", d)
+          a = r.get("assets") or {}
+          return {"fotos": [schlank(x) for x in a.get("items") or []], "weiter": a.get("nextPage")}
+
+
+      def tag_iso(d, ende=False):
+          return d.strftime("%Y-%m-%d") + ("T23:59:59.999Z" if ende else "T00:00:00.000Z")
+
+
+      def rueckblicke():
+          """'Heute vor X Jahren' – erst Immichs eigene Erinnerungen, sonst selbst zusammensuchen."""
+          heute = datetime.date.today()
+          ergebnis = []
+          try:
+              mem = immich("GET", "/memories?for=" + heute.isoformat() + "T12:00:00.000Z")
+              for m in mem if isinstance(mem, list) else []:
+                  assets = [schlank(x) for x in m.get("assets") or []]
+                  jahr = (m.get("data") or {}).get("year")
+                  if assets and jahr:
+                      ergebnis.append({"titel": vor_jahren(heute.year - int(jahr)), "jahr": int(jahr), "fotos": assets})
+          except Exception as ex:
+              print("Erinnerungen aus Immich nicht verfügbar:", ex, flush=True)
+          if ergebnis:
+              return sorted(ergebnis, key=lambda x: -x["jahr"])
+          for n in range(1, 31):
+              try:
+                  tag = heute.replace(year=heute.year - n)
+              except ValueError:
+                  tag = heute.replace(year=heute.year - n, day=28)
+              try:
+                  r = suche({"takenAfter": tag_iso(tag - datetime.timedelta(days=1)), "takenBefore": tag_iso(tag + datetime.timedelta(days=1), True)}, 1, 60)
+              except Exception:
+                  break
+              if r["fotos"]:
+                  ergebnis.append({"titel": vor_jahren(n), "jahr": tag.year, "fotos": r["fotos"]})
+          return ergebnis
+
+
+      def vor_jahren(n):
+          return "Heute vor einem Jahr" if n == 1 else "Heute vor %d Jahren" % n
+
+
+      def jahre():
+          """Ein Titelbild pro Jahr für die Jahresrückblicke."""
+          aus = []
+          jetzt = datetime.date.today().year
+          leer = 0
+          for j in range(jetzt, jetzt - 40, -1):
+              try:
+                  r = suche({"takenAfter": "%d-01-01T00:00:00.000Z" % j, "takenBefore": "%d-12-31T23:59:59.999Z" % j, "type": "IMAGE"}, 1, 60)
+              except Exception:
+                  break
+              if not r["fotos"]:
+                  leer += 1
+                  if leer > 4 and aus:
+                      break
+                  continue
+              leer = 0
+              quer = [f for f in r["fotos"] if f["seite"] >= 1] or r["fotos"]
+              aus.append({"jahr": j, "titel": random.choice(quer), "mehr": bool(r["weiter"])})
+          return aus
+
+
+      def personen():
+          r = immich("GET", "/people?withHidden=false&size=1000")
+          liste = r.get("people") if isinstance(r, dict) else r
+          aus = []
+          for p in liste or []:
+              aus.append({"id": p["id"], "name": p.get("name") or "", "fav": bool(p.get("isFavorite")),
+                          "geburt": p.get("birthDate") or ""})
+          return aus
+
+
+      def person_zahl(pid):
+          try:
+              return immich("GET", "/people/%s/statistics" % pid).get("assets")
+          except Exception:
+              return None
+
+
+      def orte():
+          try:
+              m = immich("GET", "/map/markers?withPartners=false")
+          except Exception:
+              return []
+          return [[x["id"], round(x["lat"], 5), round(x["lon"], 5)] for x in m if x.get("lat") is not None]
+
+
+      def statistik():
+          try:
+              s = immich("GET", "/assets/statistics")
+              return {"fotos": s.get("images"), "videos": s.get("videos")}
+          except Exception:
+              return {}
+
+
+      class H(BaseHTTPRequestHandler):
+          protocol_version = "HTTP/1.1"
+
+          def log_message(self, *a):
+              pass
+
+          def senden(self, code, body, typ="application/json; charset=utf-8", cache="no-store"):
+              if not isinstance(body, (bytes, str)):
+                  body = json.dumps(body, ensure_ascii=False)
+              if isinstance(body, str):
+                  body = body.encode("utf-8")
+              self.send_response(code)
+              self.send_header("Content-Type", typ)
+              self.send_header("Content-Length", str(len(body)))
+              self.send_header("Cache-Control", cache)
+              self.end_headers()
+              self.wfile.write(body)
+
+          def json_body(self):
+              n = int(self.headers.get("Content-Length") or 0)
+              return json.loads(self.rfile.read(min(n, 1_000_000)) or b"{}")
+
+          def durchreichen(self, pfad):
+              """Bild/Video von Immich streamen, Range-Anfragen (Safari-Videos) weitergeben."""
+              kopf = {"x-api-key": schluessel()}
+              if self.headers.get("Range"):
+                  kopf["Range"] = self.headers["Range"]
+              req = urllib.request.Request(IMMICH + "/api" + pfad, headers=kopf)
+              try:
+                  r = urllib.request.urlopen(req, timeout=60)
+              except urllib.error.HTTPError as ex:
+                  return self.senden(ex.code, {"ok": False})
+              except Exception:
+                  return self.senden(502, {"ok": False})
+              with r:
+                  self.send_response(r.status)
+                  for k in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"):
+                      if r.headers.get(k):
+                          self.send_header(k, r.headers[k])
+                  self.send_header("Cache-Control", "private, max-age=604800")
+                  if not r.headers.get("Content-Length"):
+                      self.send_header("Connection", "close")
+                      self.close_connection = True
+                  self.end_headers()
+                  try:
+                      while True:
+                          stueck = r.read(256 * 1024)
+                          if not stueck:
+                              break
+                          self.wfile.write(stueck)
+                  except (BrokenPipeError, ConnectionResetError):
+                      self.close_connection = True
+
+          def do_GET(self):
+              url = urllib.parse.urlparse(self.path)
+              p, q = url.path, dict(urllib.parse.parse_qsl(url.query))
+              try:
+                  if p == "/gesund":
+                      return self.senden(200, {"ok": True, "schluessel": bool(schluessel())})
+                  if p in ("/", "/index.html"):
+                      with open(os.path.join(HIER, "index.html"), encoding="utf-8") as f:
+                          return self.senden(200, f.read(), "text/html; charset=utf-8")
+                  if p == "/manifest.json":
+                      return self.senden(200, {"name": "Fotowerk Galerie", "short_name": "Galerie", "start_url": "/",
+                                               "display": "standalone", "background_color": "#0f0f11", "theme_color": "#0f0f11"})
+                  if not schluessel():
+                      return self.senden(401, {"ok": False, "text": "Kein Immich-Schlüssel"})
+                  if p.startswith("/bild/"):
+                      aid = p.split("/")[2]
+                      groesse = "preview" if q.get("g") == "gross" else "thumbnail"
+                      return self.durchreichen("/assets/%s/thumbnail?size=%s" % (aid, groesse))
+                  if p.startswith("/video/"):
+                      return self.durchreichen("/assets/%s/video/playback" % p.split("/")[2])
+                  if p.startswith("/original/"):
+                      return self.durchreichen("/assets/%s/original" % p.split("/")[2])
+                  if p.startswith("/gesicht/"):
+                      return self.durchreichen("/people/%s/thumbnail" % p.split("/")[2])
+                  if p == "/api/start":
+                      return self.senden(200, {
+                          "rueckblicke": gemerkt("rb" + datetime.date.today().isoformat(), 3600, rueckblicke),
+                          "jahre": gemerkt("jahre", 6 * 3600, jahre),
+                          "personen": gemerkt("personen", 300, personen)[:30],
+                          "neu": gemerkt("neu", 120, lambda: suche({"order": "desc"}, 1, 24))["fotos"],
+                          "statistik": gemerkt("stat", 300, statistik),
+                          "immich": IMMICH_EXTERN,
+                      })
+                  if p == "/api/mediathek":
+                      f = {}
+                      if q.get("jahr"):
+                          f = {"takenAfter": "%s-01-01T00:00:00.000Z" % q["jahr"], "takenBefore": "%s-12-31T23:59:59.999Z" % q["jahr"]}
+                      if q.get("person"):
+                          f["personIds"] = [q["person"]]
+                      if q.get("fav"):
+                          f["isFavorite"] = True
+                      if q.get("video"):
+                          f["type"] = "VIDEO"
+                      return self.senden(200, suche(f, int(q.get("seite") or 1), 150))
+                  if p == "/api/personen":
+                      return self.senden(200, gemerkt("personen", 300, personen))
+                  if p.startswith("/api/person/"):
+                      pid = p.split("/")[3]
+                      info = next((x for x in gemerkt("personen", 300, personen) if x["id"] == pid), {"id": pid, "name": ""})
+                      return self.senden(200, dict(info, anzahl=person_zahl(pid)))
+                  if p == "/api/orte":
+                      return self.senden(200, gemerkt("orte", 1800, orte))
+                  if p == "/api/suche":
+                      r = immich("POST", "/search/smart", {"query": q.get("q", ""), "page": int(q.get("seite") or 1), "size": 100, "withExif": True})
+                      a = r.get("assets") or {}
+                      return self.senden(200, {"fotos": [schlank(x) for x in a.get("items") or []], "weiter": a.get("nextPage")})
+                  if p.startswith("/api/foto/"):
+                      return self.senden(200, foto_info(p.split("/")[3]))
+              except urllib.error.HTTPError as ex:
+                  return self.senden(502, {"ok": False, "text": "Immich meldet %s" % ex.code})
+              except Exception as ex:
+                  return self.senden(500, {"ok": False, "text": str(ex)})
+              self.senden(404, {"ok": False, "text": "Nicht gefunden"})
+
+          def do_POST(self):
+              p = urllib.parse.urlparse(self.path).path
+              try:
+                  d = self.json_body()
+                  if p == "/api/schluessel":
+                      key = (d.get("api_key") or "").strip()
+                      immich("GET", "/users/me", key=key)
+                      os.makedirs(DATEN, exist_ok=True)
+                      with open(EINST, "w", encoding="utf-8") as f:
+                          json.dump({"api_key": key}, f)
+                      CACHE.clear()
+                      return self.senden(200, {"ok": True, "text": "Verbunden"})
+                  if p.startswith("/api/person/"):
+                      pid = p.split("/")[3]
+                      felder = {k: d[k] for k in ("name", "isFavorite", "isHidden") if k in d}
+                      immich("PUT", "/people/" + pid, felder)
+                      CACHE.pop("personen", None)
+                      return self.senden(200, {"ok": True, "text": "Gespeichert"})
+                  if p.startswith("/api/favorit/"):
+                      aid = p.split("/")[3]
+                      immich("PUT", "/assets/" + aid, {"isFavorite": bool(d.get("fav"))})
+                      return self.senden(200, {"ok": True})
+              except urllib.error.HTTPError as ex:
+                  return self.senden(400, {"ok": False, "text": "Immich meldet %s" % ex.code})
+              except Exception as ex:
+                  return self.senden(400, {"ok": False, "text": str(ex)})
+              self.senden(404, {"ok": False, "text": "Nicht gefunden"})
+
+
+      def foto_info(aid):
+          a = immich("GET", "/assets/" + aid)
+          s = schlank(a)
+          s["personen"] = [{"id": x["id"], "name": x.get("name") or ""} for x in a.get("people") or [] if x.get("name")]
+          ex = a.get("exifInfo") or {}
+          s["lat"], s["lon"] = ex.get("latitude"), ex.get("longitude")
+          s["objektiv"] = " · ".join(x for x in (
+              ("f/%s" % ex["fNumber"]) if ex.get("fNumber") else "",
+              ex.get("exposureTime") and ("%ss" % ex["exposureTime"]) or "",
+              ("ISO %s" % ex["iso"]) if ex.get("iso") else "",
+              ("%s mm" % ex["focalLength"]) if ex.get("focalLength") else "") if x)
+          return s
+
+
+      def diagnose():
+          """Beim Start prüfen, welche Immich-Schnittstellen antworten (steht im Container-Log)."""
+          time.sleep(3)
+          if not schluessel():
+              print("Diagnose: kein API-Schlüssel – bitte in der Galerie eintragen", flush=True)
+              return
+          for name, fn in (("Statistik", statistik), ("Personen", lambda: len(personen())),
+                           ("Neueste", lambda: len(suche({}, 1, 5)["fotos"])), ("Rückblicke", lambda: [(r["titel"], len(r["fotos"])) for r in rueckblicke()]),
+                           ("Jahre", lambda: [j["jahr"] for j in jahre()]), ("Orte", lambda: len(orte()))):
+              try:
+                  print("Diagnose %s: %s" % (name, fn()), flush=True)
+              except Exception as ex:
+                  print("Diagnose %s FEHLER: %s" % (name, getattr(ex, "code", ex)), flush=True)
+
+
+      if __name__ == "__main__":
+          threading.Thread(target=diagnose, daemon=True).start()
+          print("Fotowerk-Galerie läuft auf Port %d, Immich unter %s" % (PORT, IMMICH), flush=True)
+          ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+  seite:
+    content: |
+      <!doctype html>
+      <html lang="de"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+      <meta name="apple-mobile-web-app-capable" content="yes">
+      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+      <meta name="apple-mobile-web-app-title" content="Galerie">
+      <meta name="theme-color" content="#0f0f11">
+      <link rel="manifest" href="/manifest.json">
+      <title>Fotowerk Galerie</title>
+      <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%230f0f11'/%3E%3Crect x='9' y='13' width='30' height='23' rx='4' fill='none' stroke='%2300ae42' stroke-width='3'/%3E%3Ccircle cx='18' cy='21' r='3' fill='%2300ae42'/%3E%3Cpath d='M11 34l9-8 6 5 5-4 7 7' fill='none' stroke='%2300ae42' stroke-width='3'/%3E%3C/svg%3E">
+      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+      <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+      <style>
+      :root{--bg:#0f0f11;--p1:#18181b;--p2:#222226;--ink:#f2f2f4;--mute:#9a9aa3;--line:#2a2a2f;--acc:#00ae42;--acc2:#19d36b;
+       --f:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;--top:env(safe-area-inset-top);--unten:env(safe-area-inset-bottom)}
+      *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+      html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f);-webkit-font-smoothing:antialiased}
+      button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+      a{color:inherit;text-decoration:none}
+      header{position:sticky;top:0;z-index:20;padding:calc(10px + var(--top)) 18px 10px;background:rgba(15,15,17,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+      header small{display:block;color:var(--mute);font-size:12px;letter-spacing:.02em}
+      header h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+      .zurueck{display:none;align-items:center;gap:4px;color:var(--acc2);font-size:16px;margin-bottom:4px}
+      .rund{width:38px;height:38px;border-radius:50%;background:var(--p2);display:grid;place-items:center;flex:none}
+      .rund svg{width:19px;height:19px}
+      main{max-width:1500px;margin:0 auto;padding:4px 18px calc(96px + var(--unten))}
+      nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;padding:8px 6px calc(8px + var(--unten));background:rgba(18,18,20,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+      nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);min-width:64px}
+      nav a svg{width:24px;height:24px}
+      nav a.an{color:var(--acc2)}
+      h2{font-size:21px;font-weight:700;margin:26px 0 12px;display:flex;justify-content:space-between;align-items:baseline;letter-spacing:-.01em}
+      h2 a{font-size:15px;font-weight:500;color:var(--acc2)}
+      .held{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:4/3;max-height:62vh;width:100%;background:var(--p2);display:block}
+      @media(min-width:800px){.held{aspect-ratio:21/9}}
+      .held img{width:100%;height:100%;object-fit:cover;animation:kenburns 18s ease-in-out infinite alternate}
+      .held .schleier{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0) 55%)}
+      .held .text{position:absolute;left:20px;right:20px;bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+      .held small{font-size:13px;color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:.08em}
+      .held b{display:block;font-size:28px;line-height:1.1;letter-spacing:-.02em}
+      .spiel{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:9px 15px;border-radius:99px;font-weight:600;font-size:14px;white-space:nowrap}
+      .spiel svg{width:16px;height:16px}
+      @keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.12) translate(-2%,-1%)}}
+      .leiste{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin:0 -18px;padding-left:18px;padding-right:18px;scrollbar-width:none}
+      .leiste::-webkit-scrollbar{display:none}
+      .leiste>*{scroll-snap-align:start;flex:none}
+      .rb{width:150px;border-radius:16px;overflow:hidden;position:relative;aspect-ratio:3/4;background:var(--p2)}
+      .rb img{width:100%;height:100%;object-fit:cover}
+      .rb span{position:absolute;left:10px;right:10px;bottom:9px;font-weight:700;font-size:15px;line-height:1.15;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+      .rb:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.55),transparent 50%)}
+      .rb span{z-index:1}
+      .kopf{width:84px;text-align:center;font-size:13px}
+      .kopf img,.kopf .leer{width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;background:var(--p2);margin-bottom:6px}
+      .kopf div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .koepfe{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 12px}
+      .koepfe .kopf{width:auto}
+      .koepfe .kopf img,.koepfe .kopf .leer{width:100%;height:auto;aspect-ratio:1}
+      .jahre{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+      .jahr{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:16/10;background:var(--p2)}
+      .jahr img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+      .jahr:hover img{transform:scale(1.04)}
+      .jahr b{position:absolute;left:16px;bottom:10px;font-size:40px;font-weight:800;letter-spacing:-.03em;z-index:1;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+      .jahr:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.5),transparent 55%)}
+      .monat{font-size:18px;font-weight:700;margin:22px 0 8px;position:sticky;top:calc(60px + var(--top));z-index:5;padding:4px 0;background:var(--bg)}
+      .monat small{color:var(--mute);font-weight:500;font-size:14px;margin-left:8px}
+      .reihe{display:flex;gap:3px;margin-bottom:3px}
+      .kachel{position:relative;overflow:hidden;background:var(--p2);border-radius:3px;cursor:pointer}
+      .kachel img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .35s}
+      .kachel img.da{opacity:1}
+      .kachel .vid{position:absolute;right:6px;bottom:5px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:3px;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+      .kachel .herz{position:absolute;left:6px;bottom:5px;color:#fff;width:15px;height:15px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+      .zahlen{display:flex;gap:10px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin:2px 0 6px}
+      .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+      .chip{padding:7px 14px;border-radius:99px;background:var(--p2);font-size:14px;font-weight:500}
+      .chip.an{background:var(--ink);color:var(--bg)}
+      .person-kopf{display:flex;align-items:center;gap:16px;margin:8px 0 6px}
+      .person-kopf img{width:92px;height:92px;border-radius:50%;object-fit:cover;background:var(--p2)}
+      .person-kopf input{background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:700 24px var(--f);width:100%;padding:2px 0;outline:none}
+      .person-kopf input:focus{border-color:var(--acc)}
+      .knopf{display:inline-flex;align-items:center;gap:7px;background:var(--p2);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px}
+      .knopf.gruen{background:var(--acc);color:#fff}
+      .knopf svg{width:17px;height:17px}
+      #karte{height:calc(100vh - 190px - var(--top) - var(--unten));border-radius:18px;overflow:hidden;background:var(--p1)}
+      .leaflet-container{background:#1a1a1d;font-family:var(--f)}
+      .pin{width:46px;height:46px;border-radius:12px;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.5);background-size:cover;background-position:center;position:relative}
+      .pin span{position:absolute;top:-8px;right:-8px;background:var(--acc);color:#fff;font:700 11px var(--f);border-radius:99px;padding:2px 6px;border:2px solid #fff}
+      .suchfeld{display:none;margin:0 18px 6px;position:sticky;top:calc(64px + var(--top));z-index:19}
+      .suchfeld input{width:100%;background:var(--p2);border:0;border-radius:12px;padding:12px 14px;color:var(--ink);font:16px var(--f);outline:none}
+      .leerhin{color:var(--mute);text-align:center;padding:50px 10px}
+      .lade{height:60px;display:grid;place-items:center;color:var(--mute)}
+      #viewer{position:fixed;inset:0;z-index:50;background:#000;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+      #viewer .buehne{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
+      #viewer img,#viewer video{max-width:100%;max-height:100%;object-fit:contain;transition:transform .25s}
+      #viewer .oben,#viewer .unten{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(12px + var(--top)) 16px 12px;background:linear-gradient(rgba(0,0,0,.6),transparent);transition:opacity .25s;z-index:2}
+      #viewer .unten{bottom:0;top:auto;padding:12px 16px calc(14px + var(--unten));background:linear-gradient(transparent,rgba(0,0,0,.7))}
+      #viewer .titel{text-align:center;font-size:14px;line-height:1.25}
+      #viewer .titel small{display:block;color:rgba(255,255,255,.7);font-size:12px}
+      #viewer.ruhig .oben,#viewer.ruhig .unten{opacity:0;pointer-events:none}
+      #viewer .rund{background:rgba(255,255,255,.14)}
+      #viewer .info{position:absolute;left:0;right:0;bottom:0;z-index:3;background:var(--p1);border-radius:20px 20px 0 0;padding:18px 20px calc(20px + var(--unten));transform:translateY(105%);transition:transform .3s;max-height:60vh;overflow:auto}
+      #viewer .info.auf{transform:none}
+      .info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px}
+      .info dt{color:var(--mute)}
+      .info dd{margin:0}
+      #schau{position:fixed;inset:0;z-index:60;background:#000;display:none}
+      #schau .bild{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.6s ease}
+      #schau .bild.zu{background-size:contain;background-repeat:no-repeat}
+      #schau .bild.an{opacity:1;animation:schaukb 7s linear forwards}
+      @keyframes schaukb{from{transform:scale(1.02)}to{transform:scale(1.13)}}
+      #schau .titel{position:absolute;left:28px;bottom:calc(34px + var(--unten));z-index:2;text-shadow:0 2px 16px rgba(0,0,0,.7)}
+      #schau .titel small{font-size:13px;text-transform:uppercase;letter-spacing:.1em;opacity:.85}
+      #schau .titel b{display:block;font-size:34px;letter-spacing:-.02em}
+      #schau .zu-knopf{position:absolute;top:calc(14px + var(--top));right:16px;z-index:3}
+      #schau .balken{position:absolute;top:calc(6px + var(--top));left:16px;right:70px;display:flex;gap:3px;z-index:3}
+      #schau .balken i{flex:1;height:2px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden}
+      #schau .balken i b{display:block;height:100%;width:0;background:#fff}
+      #einricht{max-width:520px;margin:40px auto;background:var(--p1);border-radius:20px;padding:22px}
+      #einricht input{width:100%;background:var(--p2);border:0;border-radius:12px;padding:12px;color:var(--ink);font:15px var(--f);margin:12px 0}
+      #meldung{position:fixed;left:50%;bottom:calc(90px + var(--unten));transform:translateX(-50%);background:var(--p2);padding:10px 16px;border-radius:12px;display:none;z-index:70;font-size:14px}
+      </style></head><body>
+      <header>
+       <div style="min-width:0">
+        <button class="zurueck" id="zurueck" onclick="history.back()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>Zurück</button>
+        <small id="unter"></small><h1 id="titel">Für dich</h1>
+       </div>
+       <button class="rund" onclick="sucheAuf()" aria-label="Suchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+      </header>
+      <div class="suchfeld" id="suchfeld"><input id="suchtext" type="search" placeholder="Strand, Hund, Geburtstag …" enterkeyhint="search"></div>
+      <main id="inhalt"></main>
+      <nav>
+       <a href="#/" data-t="start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3.2L7 19l1.4-6.2L4 9l5.8-.7z"/></svg>Für dich</a>
+       <a href="#/mediathek" data-t="mediathek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>Mediathek</a>
+       <a href="#/personen" data-t="personen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.3c2.4.2 4 1.8 4.5 4.7"/></svg>Personen</a>
+       <a href="#/orte" data-t="orte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Orte</a>
+      </nav>
+
+      <div id="viewer">
+       <div class="buehne" id="buehne"></div>
+       <div class="oben">
+        <button class="rund" onclick="viewerZu()" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <div class="titel" id="vTitel"></div>
+        <a class="rund" id="vLaden" download aria-label="Original laden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+       </div>
+       <div class="unten">
+        <button class="rund" id="vFav" onclick="favUmschalten()" aria-label="Favorit"></button>
+        <button class="rund" onclick="infoUmschalten()" aria-label="Info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+       </div>
+       <div class="info" id="vInfo"></div>
+      </div>
+
+      <div id="schau">
+       <div class="balken" id="sBalken"></div>
+       <button class="rund zu-knopf" onclick="schauZu()" aria-label="Schließen" style="background:rgba(255,255,255,.18)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+       <div class="titel" id="sTitel"></div>
+      </div>
+      <div id="meldung"></div>
+
+      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+      <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+      <script>
+      var MONATE=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+      var HERZ='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-8-4.9-8-11A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9c0 6.1-8 11-8 11z"/></svg>';
+      var HERZ_LEER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-8-4.9-8-11A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9c0 6.1-8 11-8 11z"/></svg>';
+      var PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+      var el=function(id){return document.getElementById(id)};
+      var inhalt=el("inhalt");
+      var START=null, LISTE=[], POS=0, KARTE=null, LADER=null, ANSICHT="";
+
+      function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+      function melden(t){var m=el("meldung");m.textContent=t;m.style.display="block";clearTimeout(m.t);m.t=setTimeout(function(){m.style.display="none"},3000)}
+      function holen(url){return fetch(url).then(function(r){if(r.status===401){einrichten();throw new Error("schluessel")}return r.json()})}
+      function senden(url,d){return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d||{})}).then(function(r){return r.json()})}
+      function datum(z,lang){if(!z)return"";var d=new Date(z);if(isNaN(d))return"";return lang?d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):d.toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})}
+      function dauer(s){if(!s)return"";var t=s.split(":");if(t.length<3)return"";var m=parseInt(t[1],10)+parseInt(t[0],10)*60,sek=Math.round(parseFloat(t[2]));return m+":"+(sek<10?"0":"")+sek}
+      function kopfzeile(titel,unter,zurueck){el("titel").textContent=titel;el("unter").textContent=unter||"";el("zurueck").style.display=zurueck?"flex":"none";document.title=titel+" · Galerie"}
+      function tab(t){var a=document.querySelectorAll("nav a");for(var i=0;i<a.length;i++)a[i].classList.toggle("an",a[i].getAttribute("data-t")===t)}
+      function bildLaden(img){img.onload=function(){img.classList.add("da")};if(img.complete&&img.naturalWidth)img.classList.add("da")}
+
+      function einrichten(){
+       kopfzeile("Galerie verbinden","Einmalig",false);
+       inhalt.innerHTML='<div id="einricht"><b style="font-size:18px">Immich-Schlüssel fehlt</b><p style="color:var(--mute)">In Immich: Profilbild → Kontoeinstellungen → API-Schlüssel → „Neuer API-Schlüssel“ mit allen Berechtigungen. Den Schlüssel hier einfügen.</p><input id="key" type="password" autocomplete="off" placeholder="API-Schlüssel"><button class="knopf gruen" onclick="schluesselSpeichern()">Verbinden</button></div>';
+      }
+      function schluesselSpeichern(){senden("/api/schluessel",{api_key:el("key").value}).then(function(j){melden(j.text);if(j.ok){START=null;route()}})}
+
+      /* ---------- Für dich ---------- */
+      function startSeite(){
+       kopfzeile("Für dich",new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"}),false);tab("start");
+       if(!START)inhalt.innerHTML='<div class="lade">Lade Erinnerungen …</div>';
+       (START?Promise.resolve(START):holen("/api/start")).then(function(s){
+        START=s;if(ANSICHT!=="start")return;
+        var h="";
+        if(s.rueckblicke.length){
+         var r0=s.rueckblicke[0],titel=r0.fotos.filter(function(f){return!f.video&&f.seite>=1})[0]||r0.fotos[0];
+         h+='<a class="held" href="javascript:schau(0)"><img src="/bild/'+titel.id+'?g=gross" alt=""><div class="schleier"></div><div class="text"><div><small>'+esc(r0.titel)+'</small><b>'+esc(datum(titel.zeit))+'</b></div><span class="spiel">'+PLAY+'Abspielen</span></div></a>';
+         if(s.rueckblicke.length>1){h+='<h2>Weitere Rückblicke</h2><div class="leiste">';
+          s.rueckblicke.slice(1).forEach(function(r,i){var t=r.fotos.filter(function(f){return!f.video})[0]||r.fotos[0];h+='<a class="rb" href="javascript:schau('+(i+1)+')"><img src="/bild/'+t.id+'" loading="lazy" alt=""><span>'+esc(r.titel)+'</span></a>'});h+='</div>'}
+        } else if(s.neu.length){
+         var n0=s.neu.filter(function(f){return!f.video})[0]||s.neu[0];
+         h+='<a class="held" href="javascript:schauNeu()"><img src="/bild/'+n0.id+'?g=gross" alt=""><div class="schleier"></div><div class="text"><div><small>Zuletzt aufgenommen</small><b>'+esc(datum(n0.zeit))+'</b></div><span class="spiel">'+PLAY+'Abspielen</span></div></a>';
+        }
+        var benannt=s.personen.filter(function(p){return p.name});
+        if(benannt.length){h+='<h2>Personen <a href="#/personen">Alle</a></h2><div class="leiste">';
+         benannt.forEach(function(p){h+='<a class="kopf" href="#/person/'+p.id+'"><img src="/gesicht/'+p.id+'" loading="lazy" alt=""><div>'+esc(p.name)+'</div></a>'});h+='</div>'}
+        else if(s.personen.length){h+='<h2>Personen <a href="#/personen">Benennen</a></h2><div class="leiste">';
+         s.personen.slice(0,12).forEach(function(p){h+='<a class="kopf" href="#/person/'+p.id+'"><img src="/gesicht/'+p.id+'" loading="lazy" alt=""><div style="color:var(--mute)">Name?</div></a>'});h+='</div>'}
+        if(s.jahre.length){h+='<h2>Deine Jahre</h2><div class="jahre">';
+         s.jahre.forEach(function(j){h+='<a class="jahr" href="#/jahr/'+j.jahr+'"><img src="/bild/'+j.titel.id+'?g=gross" loading="lazy" alt=""><b>'+j.jahr+'</b></a>'});h+='</div>'}
+        if(s.neu.length){h+='<h2>Zuletzt hinzugefügt <a href="#/mediathek">Mediathek</a></h2><div id="neuRaster"></div>'}
+        if(!h)h='<div class="leerhin">Noch keine Fotos in Immich. Sobald das Fotowerk importiert hat, erscheint hier alles.</div>';
+        var st=s.statistik||{};if(st.fotos!=null)h+='<div class="leerhin" style="padding:30px 0 0;font-size:13px">'+Number(st.fotos).toLocaleString("de-DE")+' Fotos · '+Number(st.videos||0).toLocaleString("de-DE")+' Videos</div>';
+        inhalt.innerHTML=h;
+        if(s.neu.length){var box=el("neuRaster");raster(box,s.neu,s.neu,false)}
+       }).catch(function(e){if(e.message!=="schluessel")inhalt.innerHTML='<div class="leerhin">Immich ist gerade nicht erreichbar.</div>'});
+      }
+
+      /* ---------- Raster (Blocksatz-Zeilen wie in Apple Fotos) ---------- */
+      function zeilenHoehe(){var b=inhalt.clientWidth;return b<500?118:b<900?160:210}
+      function raster(box,fotos,liste,monate){
+       var breite=box.clientWidth||inhalt.clientWidth,ziel=zeilenHoehe(),gruppen=[];
+       if(monate){fotos.forEach(function(f){var d=new Date(f.zeit),k=d.getFullYear()+"-"+d.getMonth();var g=gruppen[gruppen.length-1];if(!g||g.k!==k){g={k:k,titel:MONATE[d.getMonth()]+" "+d.getFullYear(),fotos:[]};gruppen.push(g)}g.fotos.push(f)})}
+       else gruppen=[{titel:"",fotos:fotos}];
+       var frag=document.createDocumentFragment();
+       gruppen.forEach(function(g){
+        if(monate&&box.getAttribute("data-k")!==g.k){box.setAttribute("data-k",g.k);var m=document.createElement("div");m.className="monat";m.innerHTML=esc(g.titel);frag.appendChild(m)}
+        var zeile=[],summe=0;
+        function setzen(ende){
+         if(!zeile.length)return;var platz=breite-3*(zeile.length-1),h=ende&&summe*ziel<platz*.8?ziel:platz/summe;
+         var r=document.createElement("div");r.className="reihe";
+         zeile.forEach(function(f){var s=f.seite||1;var k=document.createElement("div");k.className="kachel";k.style.width=(s*h)+"px";k.style.height=h+"px";if(ende&&summe*ziel<platz*.8)k.style.flex="none";else k.style.flex=s+" 1 0";
+          k.innerHTML='<img loading="lazy" decoding="async" src="/bild/'+f.id+'" alt="">'+(f.video?'<span class="vid">'+PLAY.replace('<svg','<svg width="12" height="12"')+esc(dauer(f.dauer))+'</span>':'')+(f.fav?'<span class="herz">'+HERZ+'</span>':'');
+          bildLaden(k.firstChild);k.onclick=function(){oeffnen(liste,liste.indexOf(f))};r.appendChild(k)});
+         frag.appendChild(r);zeile=[];summe=0}
+        g.fotos.forEach(function(f){var s=Math.min(Math.max(f.seite||1,.5),2.6);f.seite=s;zeile.push(f);summe+=s;if(summe*ziel>=breite)setzen(false)});
+        setzen(true);
+       });
+       box.appendChild(frag);
+      }
+
+      /* ---------- Mediathek / Jahr / Person / Suche: endlos nachladen ---------- */
+      function endlos(box,url,leerText){
+       var liste=[],seite=1,laeuft=false,fertig=false,marke=document.createElement("div");marke.className="lade";box.after(marke);
+       if(LADER)LADER.disconnect();
+       function mehr(){if(laeuft||fertig)return;laeuft=true;marke.textContent="Lade …";
+        holen(url+(url.indexOf("?")<0?"?":"&")+"seite="+seite).then(function(r){
+         laeuft=false;if(!r.fotos)throw new Error(r.text);liste.push.apply(liste,r.fotos);raster(box,r.fotos,liste,true);seite++;
+         if(!r.weiter){fertig=true;marke.textContent=liste.length?"":leerText;if(LADER)LADER.disconnect()}else{marke.textContent="";if(marke.getBoundingClientRect().top<innerHeight*2)mehr()}
+        }).catch(function(e){laeuft=false;marke.textContent=e.message==="schluessel"?"":"Konnte nicht laden"})}
+       LADER=new IntersectionObserver(function(e){if(e[0].isIntersecting)mehr()},{rootMargin:"1200px"});LADER.observe(marke);mehr();
+       return liste;
+      }
+      function mediathek(filter){
+       kopfzeile("Mediathek","",false);tab("mediathek");
+       var f=filter||"";
+       inhalt.innerHTML='<div class="chips"><a class="chip'+(f?"":" an")+'" href="#/mediathek">Alle</a><a class="chip'+(f==="fav"?" an":"")+'" href="#/mediathek/fav">Favoriten</a><a class="chip'+(f==="video"?" an":"")+'" href="#/mediathek/video">Videos</a></div><div id="raster"></div>';
+       endlos(el("raster"),"/api/mediathek"+(f?"?"+f+"=1":""),"Noch keine Fotos.");
+      }
+      function jahrSeite(j){
+       kopfzeile(String(j),"Jahresrückblick",true);tab("start");
+       inhalt.innerHTML='<div class="reihe" style="gap:10px;margin:4px 0 10px"><button class="knopf gruen" onclick="schauJahr('+j+')">'+PLAY.replace('<svg','<svg width="16" height="16"')+'Diashow</button></div><div id="raster"></div>';
+       endlos(el("raster"),"/api/mediathek?jahr="+j,"Keine Fotos in diesem Jahr.");
+      }
+      function suchSeite(q){
+       kopfzeile("Suche","„"+q+"“",true);tab("");
+       inhalt.innerHTML='<div id="raster"></div>';
+       endlos(el("raster"),"/api/suche?q="+encodeURIComponent(q),"Nichts gefunden.");
+      }
+      function sucheAuf(){var s=el("suchfeld");s.style.display=s.style.display==="block"?"none":"block";if(s.style.display==="block")el("suchtext").focus()}
+      el("suchtext").onkeydown=function(e){if(e.key==="Enter"&&this.value.trim()){location.hash="#/suche/"+encodeURIComponent(this.value.trim());el("suchfeld").style.display="none";this.blur()}};
+
+      /* ---------- Personen ---------- */
+      function personenSeite(alle){
+       kopfzeile("Personen","",false);tab("personen");
+       inhalt.innerHTML='<div class="lade">Lade …</div>';
+       holen("/api/personen").then(function(p){
+        var benannt=p.filter(function(x){return x.name}),rest=p.filter(function(x){return!x.name});
+        benannt.sort(function(a,b){return(b.fav-a.fav)||a.name.localeCompare(b.name,"de")});
+        var h="";
+        if(benannt.length){h+='<div class="koepfe">';benannt.forEach(function(x){h+='<a class="kopf" href="#/person/'+x.id+'"><img src="/gesicht/'+x.id+'" loading="lazy" alt=""><div>'+(x.fav?"♥ ":"")+esc(x.name)+'</div></a>'});h+='</div>'}
+        if(rest.length){h+='<h2>Noch ohne Namen <small style="color:var(--mute);font-weight:500;font-size:14px">'+rest.length+'</small></h2><div class="koepfe">';
+         (alle?rest:rest.slice(0,24)).forEach(function(x){h+='<a class="kopf" href="#/person/'+x.id+'"><img src="/gesicht/'+x.id+'" loading="lazy" alt=""><div style="color:var(--mute)">Name?</div></a>'});h+='</div>';
+         if(!alle&&rest.length>24)h+='<div style="text-align:center;margin-top:16px"><a class="knopf" href="#/personen/alle">Alle '+rest.length+' zeigen</a></div>'}
+        if(!h)h='<div class="leerhin">Noch keine Gesichter erkannt. Immich braucht nach dem Import etwas Zeit.</div>';
+        inhalt.innerHTML=h;
+       }).catch(function(){});
+      }
+      function personSeite(id){
+       kopfzeile("Person","",true);tab("personen");
+       inhalt.innerHTML='<div class="person-kopf"><img src="/gesicht/'+id+'" alt=""><div style="flex:1;min-width:0"><input id="pName" placeholder="Namen eingeben" enterkeyhint="done"><div class="zahlen" id="pZahl"></div></div></div><div class="reihe" style="gap:10px;margin:8px 0 14px"><button class="knopf gruen" onclick="schauPerson(\''+id+'\')">'+PLAY.replace('<svg','<svg width="16" height="16"')+'Diashow</button><button class="knopf" id="pFav" onclick="personFav(\''+id+'\')"></button></div><div id="raster"></div>';
+       holen("/api/person/"+id).then(function(p){
+        el("pName").value=p.name;kopfzeile(p.name||"Unbekannte Person",p.anzahl!=null?p.anzahl.toLocaleString("de-DE")+" Fotos":"",true);
+        el("pFav").innerHTML=(p.fav?HERZ:HERZ_LEER).replace('<svg','<svg width="17" height="17"')+(p.fav?"Favorit":"Favorit");el("pFav").setAttribute("data-fav",p.fav?"1":"");
+        if(p.geburt){var g=new Date(p.geburt);el("pZahl").textContent="Geboren am "+g.toLocaleDateString("de-DE")}
+       });
+       var feld=el("pName");
+       function speichern(){var n=feld.value.trim();senden("/api/person/"+id,{name:n}).then(function(j){melden(j.ok?"Name gespeichert":j.text);START=null;kopfzeile(n||"Unbekannte Person",el("unter").textContent,true)})}
+       feld.onkeydown=function(e){if(e.key==="Enter")feld.blur()};feld.onchange=speichern;
+       endlos(el("raster"),"/api/mediathek?person="+id,"Keine Fotos.");
+      }
+      function personFav(id){var b=el("pFav"),an=!b.getAttribute("data-fav");senden("/api/person/"+id,{isFavorite:an}).then(function(){b.setAttribute("data-fav",an?"1":"");b.innerHTML=(an?HERZ:HERZ_LEER).replace('<svg','<svg width="17" height="17"')+"Favorit";START=null})}
+
+      /* ---------- Orte ---------- */
+      function orteSeite(){
+       kopfzeile("Orte","",false);tab("orte");
+       inhalt.innerHTML='<div id="karte"></div>';
+       if(KARTE){KARTE.remove();KARTE=null}
+       KARTE=L.map("karte",{zoomControl:false,attributionControl:true}).setView([51.2,10.4],5);
+       L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap © CARTO"}).addTo(KARTE);
+       holen("/api/orte").then(function(o){
+        if(!o.length){melden("Noch keine Fotos mit Ortsangabe");return}
+        var gruppe=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:60,iconCreateFunction:function(c){var m=c.getAllChildMarkers()[0];return L.divIcon({html:'<div class="pin" style="background-image:url(/bild/'+m.fid+')"><span>'+c.getChildCount()+'</span></div>',className:"",iconSize:[46,46]})}});
+        var liste=o.map(function(x){return{id:x[0],seite:1}});
+        o.forEach(function(x,i){var m=L.marker([x[1],x[2]],{icon:L.divIcon({html:'<div class="pin" style="background-image:url(/bild/'+x[0]+')"></div>',className:"",iconSize:[46,46]})});m.fid=x[0];m.on("click",function(){oeffnen(liste,i)});gruppe.addLayer(m)});
+        gruppe.on("clusterclick",function(e){var k=e.layer.getAllChildMarkers();if(KARTE.getZoom()>=17){var l=k.map(function(m){return{id:m.fid,seite:1}});oeffnen(l,0)}});
+        KARTE.addLayer(gruppe);KARTE.fitBounds(gruppe.getBounds(),{padding:[30,30],maxZoom:12});
+       });
+      }
+
+      /* ---------- Vollbild-Ansicht ---------- */
+      function oeffnen(liste,i){LISTE=liste;POS=Math.max(0,i);el("viewer").style.display="block";document.body.style.overflow="hidden";zeigen();if(location.hash.indexOf("#foto")<0)history.pushState({foto:1},"",location.hash+"#foto")}
+      function viewerZu(){if(location.hash.indexOf("#foto")>=0)history.back();else schliessen()}
+      function schliessen(){var v=el("viewer");v.style.display="none";el("buehne").innerHTML="";el("vInfo").classList.remove("auf");document.body.style.overflow=""}
+      function zeigen(){
+       var f=LISTE[POS];if(!f)return;var b=el("buehne");
+       if(f.video)b.innerHTML='<video src="/video/'+f.id+'" poster="/bild/'+f.id+'?g=gross" controls autoplay playsinline></video>';
+       else{b.innerHTML='<img src="/bild/'+f.id+'" alt="">';var gross=new Image();gross.onload=function(){var i=b.querySelector("img");if(i&&LISTE[POS]===f)i.src=gross.src};gross.src="/bild/"+f.id+"?g=gross"}
+       el("vTitel").innerHTML=esc(f.ort||datum(f.zeit))+(f.ort?"<small>"+esc(datum(f.zeit))+"</small>":"");
+       el("vLaden").href="/original/"+f.id;el("vFav").innerHTML=f.fav?HERZ:HERZ_LEER;el("vFav").style.color=f.fav?"#ff4d6d":"";
+       [POS-1,POS+1].forEach(function(n){var x=LISTE[n];if(x&&!x.video)new Image().src="/bild/"+x.id+"?g=gross"});
+       if(el("vInfo").classList.contains("auf"))infoLaden();
+      }
+      function blaettern(d){var n=POS+d;if(n<0||n>=LISTE.length)return;POS=n;zeigen()}
+      function favUmschalten(){var f=LISTE[POS];f.fav=!f.fav;zeigen();senden("/api/favorit/"+f.id,{fav:f.fav})}
+      function infoUmschalten(){var i=el("vInfo");i.classList.toggle("auf");if(i.classList.contains("auf"))infoLaden()}
+      function infoLaden(){var f=LISTE[POS],i=el("vInfo");i.innerHTML='<div class="lade">…</div>';
+       holen("/api/foto/"+f.id).then(function(d){var h='<div style="font-weight:700;font-size:17px;margin-bottom:12px">'+esc(datum(d.zeit,true))+'</div><dl>';
+        if(d.ort)h+='<dt>Ort</dt><dd>'+esc(d.ort)+'</dd>';
+        if(d.personen.length)h+='<dt>Personen</dt><dd>'+d.personen.map(function(p){return'<a style="color:var(--acc2)" href="#/person/'+p.id+'" onclick="schliessen()">'+esc(p.name)+'</a>'}).join(", ")+'</dd>';
+        if(d.kamera)h+='<dt>Kamera</dt><dd>'+esc(d.kamera)+'</dd>';if(d.objektiv)h+='<dt>Aufnahme</dt><dd>'+esc(d.objektiv)+'</dd>';
+        h+='<dt>Datei</dt><dd>'+esc(d.name)+'</dd></dl>';
+        if(d.lat!=null)h+='<a class="knopf" style="margin-top:14px" target="_blank" rel="noopener" href="https://maps.apple.com/?ll='+d.lat+','+d.lon+'&q=Foto">Auf Karte öffnen</a>';
+        i.innerHTML=h})}
+      (function(){var v=el("viewer"),x0=0,y0=0,t0=0,zug=false;
+       v.addEventListener("touchstart",function(e){if(e.touches.length!==1||e.target.closest(".info"))return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();zug=true},{passive:true});
+       v.addEventListener("touchmove",function(e){if(!zug)return;var dx=e.touches[0].clientX-x0,dy=e.touches[0].clientY-y0,m=el("buehne").firstChild;if(m&&m.tagName==="IMG")m.style.transform="translate("+(Math.abs(dx)>Math.abs(dy)?dx:0)+"px,"+(dy>0&&Math.abs(dy)>Math.abs(dx)?dy:0)+"px)"},{passive:true});
+       v.addEventListener("touchend",function(e){if(!zug)return;zug=false;var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0,m=el("buehne").firstChild;if(m&&m.style)m.style.transform="";
+        if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy))blaettern(dx<0?1:-1);else if(dy>110&&dy>Math.abs(dx))viewerZu();else if(dy<-70)infoUmschalten();else if(Math.abs(dx)<8&&Math.abs(dy)<8&&Date.now()-t0<300&&!e.target.closest("button,a,video"))v.classList.toggle("ruhig")});
+       v.addEventListener("click",function(e){if(e.target.id==="buehne"||e.target.tagName==="IMG"){if(!("ontouchstart" in window))v.classList.toggle("ruhig")}});
+       document.addEventListener("keydown",function(e){if(el("schau").style.display==="block"){if(e.key==="Escape")schauZu();return}if(v.style.display!=="block")return;if(e.key==="ArrowRight")blaettern(1);if(e.key==="ArrowLeft")blaettern(-1);if(e.key==="Escape")viewerZu();if(e.key==="i")infoUmschalten()});
+      })();
+
+      /* ---------- Diashow mit Überblendung ---------- */
+      var SCHAU={liste:[],i:0,uhr:null,ebene:0};
+      function schau(n){var r=START.rueckblicke[n];schauStart(r.fotos,r.titel,datum(r.fotos[0].zeit))}
+      function schauNeu(){schauStart(START.neu,"Zuletzt aufgenommen","")}
+      function schauJahr(j){holen("/api/mediathek?jahr="+j).then(function(r){var f=r.fotos.slice();for(var i=f.length-1;i>0;i--){var k=Math.floor(Math.random()*(i+1)),t=f[i];f[i]=f[k];f[k]=t}schauStart(f.slice(0,60).sort(function(a,b){return a.zeit<b.zeit?-1:1}),"Dein Jahr",String(j))})}
+      function schauPerson(id){holen("/api/mediathek?person="+id).then(function(r){schauStart(r.fotos.slice(0,60).reverse(),el("pName").value||"Person","")})}
+      function schauStart(fotos,titel,unter){
+       var l=fotos.filter(function(f){return!f.video});if(!l.length)return melden("Keine Fotos für eine Diashow");
+       SCHAU.liste=l.slice(0,50);SCHAU.i=-1;var s=el("schau");s.style.display="block";document.body.style.overflow="hidden";
+       s.querySelectorAll(".bild").forEach(function(b){b.remove()});
+       for(var k=0;k<2;k++){var d=document.createElement("div");d.className="bild";s.insertBefore(d,s.firstChild)}
+       el("sTitel").innerHTML="<small>"+esc(titel)+"</small><b>"+esc(unter||"")+"</b>";
+       el("sBalken").innerHTML=SCHAU.liste.length<=40?SCHAU.liste.map(function(){return"<i><b></b></i>"}).join(""):"";
+       try{if(s.requestFullscreen&&innerWidth>900)s.requestFullscreen().catch(function(){})}catch(e){}
+       schauWeiter();
+      }
+      function schauWeiter(){
+       clearTimeout(SCHAU.uhr);SCHAU.i++;if(SCHAU.i>=SCHAU.liste.length)return schauZu();
+       var f=SCHAU.liste[SCHAU.i],bilder=el("schau").querySelectorAll(".bild"),neu=bilder[SCHAU.ebene],alt=bilder[1-SCHAU.ebene],img=new Image();
+       img.onload=img.onerror=function(){neu.className="bild"+(f.seite&&f.seite<1&&innerWidth>innerHeight?" zu":"");neu.style.backgroundImage="url(/bild/"+f.id+"?g=gross)";void neu.offsetWidth;neu.classList.add("an");alt.classList.remove("an");SCHAU.ebene=1-SCHAU.ebene;
+        var balken=el("sBalken").querySelectorAll("i b");for(var k=0;k<balken.length;k++){balken[k].style.transition="none";balken[k].style.width=k<SCHAU.i?"100%":"0"}
+        if(balken[SCHAU.i]){void balken[SCHAU.i].offsetWidth;balken[SCHAU.i].style.transition="width 5s linear";balken[SCHAU.i].style.width="100%"}
+        if(SCHAU.i===1)el("sTitel").style.opacity="0";
+        SCHAU.uhr=setTimeout(schauWeiter,5000)};
+       img.src="/bild/"+f.id+"?g=gross";
+       var n=SCHAU.liste[SCHAU.i+1];if(n)new Image().src="/bild/"+n.id+"?g=gross";
+      }
+      function schauZu(){clearTimeout(SCHAU.uhr);el("schau").style.display="none";el("sTitel").style.opacity="";document.body.style.overflow="";try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}}
+      el("schau").addEventListener("click",function(e){if(e.target.closest(".zu-knopf"))return;if(e.clientX<innerWidth/3){SCHAU.i=Math.max(-1,SCHAU.i-2)}schauWeiter()});
+
+      /* ---------- Navigation ---------- */
+      function route(){
+       var h=location.hash.replace(/^#/,"");
+       if(h.indexOf("#foto")>=0)return;
+       schliessen();if(LADER){LADER.disconnect();LADER=null}
+       var t=h.split("/").filter(Boolean),neu=t[0]||"start";
+       ANSICHT=neu;scrollTo(0,0);
+       var alt=document.querySelectorAll("main + .lade, #inhalt ~ .lade");for(var i=0;i<alt.length;i++)alt[i].remove();
+       if(neu==="mediathek")mediathek(t[1]);
+       else if(neu==="personen")personenSeite(t[1]==="alle");
+       else if(neu==="person")personSeite(t[1]);
+       else if(neu==="jahr")jahrSeite(parseInt(t[1],10));
+       else if(neu==="orte")orteSeite();
+       else if(neu==="suche")suchSeite(decodeURIComponent(t[1]||""));
+       else{ANSICHT="start";startSeite()}
+      }
+      addEventListener("hashchange",function(){if(location.hash.indexOf("#foto")<0&&el("viewer").style.display==="block"){schliessen();return}route()});
+      addEventListener("popstate",function(){if(location.hash.indexOf("#foto")<0&&el("viewer").style.display==="block")schliessen()});
+      var breiteAlt=innerWidth;addEventListener("resize",function(){if(Math.abs(innerWidth-breiteAlt)>80&&ANSICHT!=="orte"){breiteAlt=innerWidth;route()}});
+      if(location.hash.indexOf("#foto")>=0)history.replaceState(null,"",location.hash.split("#foto")[0]||"#/");
+      route();
+      </script>
+      </body></html>

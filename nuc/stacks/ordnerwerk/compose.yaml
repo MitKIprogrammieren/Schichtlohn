@@ -1,0 +1,35 @@
+name: ordnerwerk
+# Der Code liegt in /opt/stacks/ordnerwerk/code (server.py und index.html) – Änderungen kommen als geprüfter Patch dorthin.
+# Das Label „ordnerwerk.code“ trägt die Prüfsumme des Codes; ändert es sich, legt Compose den Container neu an.
+services:
+  ordnerwerk:
+    image: python:3.12-alpine
+    command: ["python", "-u", "/srv/server.py"]
+    network_mode: bridge
+    ports:
+      - "8086:8086"
+    volumes:
+      - /opt/stacks/ordnerwerk/daten:/data
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8086
+      - ORDNERWERK_REMOTES=DsCLoud=http://192.168.1.4:8095,DS1819=http://192.168.1.2:8095
+      - ORDNERWERK_CACHE=/data/cache.sqlite
+      - ORDNERWERK_TOKEN=${ORDNERWERK_TOKEN}
+    labels:
+      - ordnerwerk.code=320df88c-99c31a7c
+    configs:
+      - source: server
+        target: /srv/server.py
+      - source: seite
+        target: /srv/index.html
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 5g
+    restart: unless-stopped
+
+configs:
+  server:
+    file: ./code/server.py
+  seite:
+    file: ./code/index.html

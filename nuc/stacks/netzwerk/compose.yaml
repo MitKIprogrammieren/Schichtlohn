@@ -1,0 +1,706 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "no"]
+    volumes:
+      - ./daten/redis:/data
+  ntopng:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ntop/ntopng:latest
+        RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates && rm -rf /var/lib/apt/lists/*
+    image: netzwerk-ntopng:lokal
+    pull_policy: build
+    restart: unless-stopped
+    depends_on: [redis]
+    entrypoint: ["python3", "-u", "/app/fritzcap.py"]
+    environment:
+      FB_URL: http://192.168.1.1
+      FB_IFACE: ${FB_IFACE:-1-lan}
+      FB_USER: ${FB_USER:-}
+      FB_PASS: ${FB_PASS:-}
+      NTOP_ARGS: ${NTOP_ARGS:-}
+      TZ: Europe/Berlin
+    configs:
+      - source: fritzcap
+        target: /app/fritzcap.py
+    volumes:
+      - ./daten/ntopng:/var/lib/ntopng
+      - ./daten/status:/status
+  netzwerk:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    depends_on: [ntopng]
+    ports:
+      - "8098:8098"
+    command: ["python", "-u", "/app/server.py"]
+    environment:
+      NTOP_URL: http://ntopng:3000
+      AG_URL: http://192.168.1.34
+      AG_USER: ${AG_USER:-}
+      AG_PASS: ${AG_PASS:-}
+      HA_WEBHOOK: http://192.168.1.66:8123/api/webhook/netzwerk_warnung_f5faeb75bcee6a7a10ef30e0
+      WARN_GB_PRO_STUNDE: ${WARN_GB_PRO_STUNDE:-5}
+      TZ: Europe/Berlin
+    configs:
+      - source: server
+        target: /app/server.py
+      - source: seite
+        target: /app/index.html
+    volumes:
+      - ./daten/netzwerk:/daten
+      - ./daten/status:/status:ro
+configs:
+  fritzcap:
+    content: |
+      import hashlib, json, os, re, struct, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+      FB = os.environ.get("FB_URL", "http://192.168.1.1").rstrip("/")
+      USER = os.environ.get("FB_USER", "")
+      PASS = os.environ.get("FB_PASS", "")
+      IFACE = os.environ.get("FB_IFACE", "1-lan")
+      STATUS = "/status/fritz.json"
+      FIFO = "/tmp/fritz.pcap"
+      NTOP = ["ntopng"] + (os.environ.get("NTOP_ARGS") or "-r redis:6379 -w 3000 -d /var/lib/ntopng -m 192.168.1.0/24 --disable-login 1 -s").split()
+
+
+      def status(zustand, text=""):
+          try:
+              with open(STATUS, "w") as f:
+                  json.dump({"zustand": zustand, "text": text, "ts": int(time.time()), "iface": IFACE}, f)
+          except OSError:
+              pass
+          print(f"[fritzcap] {zustand} {text}", flush=True)
+
+
+      def sid():
+          with urllib.request.urlopen(f"{FB}/login_sid.lua?version=2", timeout=15) as r:
+              x = r.read().decode()
+          ch = re.search(r"<Challenge>(.*?)</Challenge>", x).group(1)
+          if ch.startswith("2$$"):
+              _, i1, s1, i2, s2 = ch.split("$$")
+              h1 = hashlib.pbkdf2_hmac("sha256", PASS.encode(), bytes.fromhex(s1), int(i1))
+              h2 = hashlib.pbkdf2_hmac("sha256", h1, bytes.fromhex(s2), int(i2))
+              antwort = f"{s2}$${h2.hex()}"
+          else:
+              antwort = ch + "-" + hashlib.md5(f"{ch}-{PASS}".encode("utf-16le")).hexdigest()
+          daten = urllib.parse.urlencode({"username": USER, "response": antwort}).encode()
+          with urllib.request.urlopen(f"{FB}/login_sid.lua?version=2", data=daten, timeout=15) as r:
+              x = r.read().decode()
+          s = re.search(r"<SID>(.*?)</SID>", x).group(1)
+          if set(s) == {"0"}:
+              raise RuntimeError("Anmeldung an der FritzBox abgelehnt – Benutzer/Passwort oder Rechte prüfen")
+          return s
+
+
+      def lesen(strom, n):
+          b = b""
+          while len(b) < n:
+              x = strom.read(n - len(b))
+              if not x:
+                  raise EOFError("Mitschnitt beendet")
+              b += x
+          return b
+
+
+      if not USER or not PASS:
+          status("wartet", "Keine FritzBox-Zugangsdaten – ntopng läuft ohne Mitschnitt")
+          os.execvp("sh", ["sh", "-c", " ".join(NTOP + ["-i", "eth0"]) + " 2>&1 | cat"])
+
+      for alt in (FIFO, "/var/run/ntopng.pid"):
+          if os.path.exists(alt):
+              os.remove(alt)
+      os.mkfifo(FIFO)
+      ziel = os.fdopen(os.open(FIFO, os.O_RDWR), "wb", buffering=262144)
+      ntop = subprocess.Popen(["sh", "-c", " ".join(NTOP + ["-i", FIFO]) + " 2>&1 | cat"])
+      time.sleep(8)
+      pause = 5
+      gestartet = False
+      while True:
+          if ntop.poll() is not None:
+              status("fehler", f"ntopng beendet ({ntop.returncode}) – Neustart")
+              sys.exit(1)
+          try:
+              s = sid()
+              strom = None
+              for ep in ("capture_notimeout", "capture_notimeddown"):
+                  try:
+                      strom = urllib.request.urlopen(f"{FB}/cgi-bin/{ep}?ifaceorminor={IFACE}&snaplen=1600&capture=Start&sid={s}", timeout=300)
+                      break
+                  except urllib.error.HTTPError as e:
+                      print(f"[fritzcap] {ep}: {e}", flush=True)
+              if strom is None:
+                  raise RuntimeError("FritzBox bietet keinen Mitschnitt an (404)")
+              with strom:
+                  erst = lesen(strom, 32)
+                  print("[fritzcap] Kopf:", erst.hex(), flush=True)
+                  ziel.write(erst)
+                  gestartet = True
+                  status("aktiv", f"FritzBox-Mitschnitt auf {IFACE}")
+                  pause = 5
+                  letzt = time.time()
+                  while True:
+                      stueck = strom.read(65536)
+                      if not stueck:
+                          break
+                      ziel.write(stueck)
+                      if time.time() - letzt > 0.5:
+                          ziel.flush()
+                          letzt = time.time()
+                  ziel.flush()
+              status("neustart", "Mitschnitt beendet – starte neu")
+              sys.exit(1)
+          except BrokenPipeError:
+              status("fehler", "ntopng hat den Mitschnitt geschlossen – Neustart")
+              sys.exit(1)
+          except Exception as e:
+              status("fehler", str(e))
+              if gestartet:
+                  sys.exit(1)
+              pause = min(pause * 2, 300)
+          time.sleep(pause)
+  server:
+    content: |
+      import base64, datetime, http.server, json, os, socketserver, sqlite3, threading, time, urllib.parse, urllib.request
+
+      NTOP = os.environ.get("NTOP_URL", "http://ntopng:3000").rstrip("/")
+      AG = os.environ.get("AG_URL", "http://192.168.1.34").rstrip("/")
+      AG_AUTH = (os.environ.get("AG_USER", ""), os.environ.get("AG_PASS", ""))
+      try:
+          _ag = json.load(open("/daten/adguard.json"))
+          AG_AUTH = (_ag["user"], _ag["pass"])
+      except Exception:
+          pass
+      HOOK = os.environ.get("HA_WEBHOOK", "")
+      GRENZE = float(os.environ.get("WARN_GB_PRO_STUNDE", "5")) * 1e9
+      NETZ = os.environ.get("NETZ", "192.168.1.")
+      DB = "/daten/netzwerk.db"
+      STATUS = "/status/fritz.json"
+      START = time.time()
+      LOCK = threading.Lock()
+      ROH = {}
+
+      # Feste Namen für bekannte Geräte (eigene Namen aus „Geräte benennen“ haben Vorrang)
+      FEST = {
+          "192.168.1.1": "FRITZ!Box",
+          "192.168.1.2": "DS1819+",
+          "192.168.1.3": "USV Zinto 1000",
+          "192.168.1.4": "DsCLoud",
+          "192.168.1.9": "Apple TV 4K",
+          "192.168.1.10": "Zigbee-Stick",
+          "192.168.1.16": "X1C links",
+          "192.168.1.18": "X1C rechts",
+          "192.168.1.20": "Shelly Plug S",
+          "192.168.1.22": "Filamentwaage",
+          "192.168.1.23": "LG-Fernseher",
+          "192.168.1.25": "iMac (Windows)",
+          "192.168.1.27": "Alexa",
+          "192.168.1.28": "Proxmox",
+          "192.168.1.30": "NUC SchichtLohn",
+          "192.168.1.31": "iPhone 11 Pro Max",
+          "192.168.1.32": "WLED Bett",
+          "192.168.1.34": "AdGuard",
+          "192.168.1.55": "Mac mini",
+          "192.168.1.59": "Bambu H2S",
+          "192.168.1.66": "Home Assistant",
+          "192.168.1.81": "Mac",
+          "192.168.1.91": "iPhone 15 Pro Max",
+          "192.168.1.92": "iPhone 17 Pro Max",
+          "192.168.1.99": "BT-Proxy",
+          "192.168.1.140": "NextcloudPi",
+          "192.168.1.250": "Pi-hole",
+      }
+      # Frühere feste Namen – werden ersetzt, solange sie niemand von Hand geändert hat
+      FRUEHER = {"192.168.1.27": "Amazon-Gerät"}
+
+
+      def jetzt():
+          return datetime.datetime.now()
+
+
+      def db():
+          c = sqlite3.connect(DB, timeout=30)
+          c.row_factory = sqlite3.Row
+          return c
+
+
+      def init():
+          with db() as c:
+              c.executescript("""
+              CREATE TABLE IF NOT EXISTS minute (ts INTEGER PRIMARY KEY, rx INTEGER, tx INTEGER);
+              CREATE TABLE IF NOT EXISTS stunde (stunde TEXT, ip TEXT, rx INTEGER, tx INTEGER, PRIMARY KEY(stunde, ip));
+              CREATE TABLE IF NOT EXISTS geraete (ip TEXT PRIMARY KEY, name TEXT, eigener_name TEXT, mac TEXT, erstmals INTEGER, zuletzt INTEGER);
+              CREATE TABLE IF NOT EXISTS warnungen (ts INTEGER, art TEXT, ip TEXT, text TEXT);
+              CREATE TABLE IF NOT EXISTS dns (ts TEXT, ip TEXT, domain TEXT, blockiert INTEGER, grund TEXT);
+              CREATE TABLE IF NOT EXISTS fest (ip TEXT PRIMARY KEY, name TEXT);
+              CREATE INDEX IF NOT EXISTS dns_ts ON dns(ts);
+              CREATE INDEX IF NOT EXISTS stunde_ip ON stunde(ip);
+              """)
+              t = int(time.time())
+              for ip, n in FEST.items():
+                  r = c.execute("SELECT name FROM fest WHERE ip=?", (ip,)).fetchone()
+                  alt = r["name"] if r else FRUEHER.get(ip, n)
+                  c.execute("INSERT INTO geraete VALUES (?,?,?,?,?,?) ON CONFLICT(ip) DO NOTHING", (ip, "", n, "", t, 0))
+                  c.execute("UPDATE geraete SET eigener_name=? WHERE ip=? AND (eigener_name IS NULL OR eigener_name=?)", (n, ip, alt))
+                  c.execute("INSERT INTO fest VALUES (?,?) ON CONFLICT(ip) DO UPDATE SET name=excluded.name", (ip, n))
+
+
+      def holen(url, auth=None, timeout=10):
+          req = urllib.request.Request(url)
+          if auth and auth[0]:
+              req.add_header("Authorization", "Basic " + base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode())
+          with urllib.request.urlopen(req, timeout=timeout) as r:
+              return json.loads(r.read())
+
+
+      def wert(e, *pfade):
+          for p in pfade:
+              x = e
+              for k in p.split("/"):
+                  if isinstance(x, dict) and k in x:
+                      x = x[k]
+                  else:
+                      x = None
+                      break
+              if x is not None:
+                  return x
+          return None
+
+
+      def melden(art, ip, titel, text):
+          with db() as c:
+              c.execute("INSERT INTO warnungen VALUES (?,?,?,?)", (int(time.time()), art, ip, text))
+          if HOOK:
+              try:
+                  req = urllib.request.Request(HOOK, data=json.dumps({"art": art, "ip": ip, "titel": titel, "text": text}).encode(),
+                                               headers={"Content-Type": "application/json"})
+                  urllib.request.urlopen(req, timeout=10).read()
+              except Exception as e:
+                  print("Webhook-Fehler:", e, flush=True)
+
+
+      IFID = None
+      LETZTE = {}
+      GEMELDET = set()
+
+
+      def ifid():
+          global IFID
+          if IFID is None:
+              d = holen(f"{NTOP}/lua/rest/v2/get/ntopng/interfaces.lua")
+              ROH["interfaces"] = d
+              liste = d.get("rsp") or []
+              kand = [x for x in liste if "fritz" in str(x.get("ifname", ""))] or [x for x in liste if not str(x.get("ifname", "")).startswith("__")] or liste
+              IFID = kand[-1].get("ifid", 0) if kand else 0
+              print("ntopng-Schnittstellen:", [(x.get("ifid"), x.get("ifname")) for x in liste], "->", IFID, flush=True)
+          return IFID
+
+
+      def hosts():
+          d = holen(f"{NTOP}/lua/rest/v2/get/host/active.lua?ifid={ifid()}&mode=local&perPage=1000&currentPage=1")
+          ROH["hosts"] = d
+          rsp = d.get("rsp") or {}
+          liste = rsp.get("data") if isinstance(rsp, dict) else rsp
+          if liste and not ROH.get("gezeigt"):
+              ROH["gezeigt"] = 1
+              print("Beispiel-Host:", json.dumps(liste[0], default=str)[:1500], flush=True)
+          return liste or []
+
+
+      def ip_von(e):
+          ip = wert(e, "ip", "host", "column_ip")
+          if isinstance(ip, str):
+              ip = ip.split("@")[0].strip()
+              if "<" in ip:
+                  import re
+                  m = re.search(r"(\d+\.\d+\.\d+\.\d+)", ip)
+                  ip = m.group(1) if m else None
+          return ip
+
+
+      def runde():
+          liste = hosts()
+          t = int(time.time())
+          minute = t - t % 60
+          stunde = jetzt().strftime("%Y-%m-%d %H")
+          summe_rx = summe_tx = 0
+          with db() as c:
+              for e in liste:
+                  ip = ip_von(e)
+                  if not ip or not ip.startswith(NETZ):
+                      continue
+                  tx = wert(e, "bytes/sent", "bytes.sent", "bytes_sent") or 0
+                  rx = wert(e, "bytes/recvd", "bytes/rcvd", "bytes.rcvd", "bytes.recvd", "bytes_rcvd") or 0
+                  try:
+                      tx, rx = int(tx), int(rx)
+                  except (TypeError, ValueError):
+                      continue
+                  alt = LETZTE.get(ip)
+                  LETZTE[ip] = (tx, rx)
+                  if alt is None:
+                      dtx = drx = 0
+                  else:
+                      dtx = tx - alt[0] if tx >= alt[0] else tx
+                      drx = rx - alt[1] if rx >= alt[1] else rx
+                  name = wert(e, "name", "column_name") or ""
+                  mac = wert(e, "mac", "mac_address") or ""
+                  if not isinstance(name, str) or "<" in name:
+                      name = ""
+                  vorher = c.execute("SELECT ip FROM geraete WHERE ip=?", (ip,)).fetchone()
+                  if vorher is None:
+                      c.execute("INSERT INTO geraete VALUES (?,?,?,?,?,?)", (ip, name, None, mac, t, t))
+                      if time.time() - START > 3600:
+                          threading.Thread(target=melden, args=("neu", ip, "Neues Gerät im Netz",
+                                           f"{name or ip} ({ip}) ist zum ersten Mal aufgetaucht."), daemon=True).start()
+                  elif dtx or drx:
+                      c.execute("UPDATE geraete SET zuletzt=?, name=CASE WHEN ?<>'' THEN ? ELSE name END, mac=CASE WHEN ?<>'' THEN ? ELSE mac END WHERE ip=?",
+                                (t, name, name, mac, mac, ip))
+                  if dtx or drx:
+                      c.execute("INSERT INTO stunde VALUES (?,?,?,?) ON CONFLICT(stunde, ip) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
+                                (stunde, ip, drx, dtx))
+                      summe_rx += drx
+                      summe_tx += dtx
+                      s = c.execute("SELECT rx+tx AS g FROM stunde WHERE stunde=? AND ip=?", (stunde, ip)).fetchone()
+                      key = (stunde, ip)
+                      if s and s["g"] > GRENZE and key not in GEMELDET:
+                          GEMELDET.add(key)
+                          n = c.execute("SELECT COALESCE(eigener_name, NULLIF(name,''), ip) n FROM geraete WHERE ip=?", (ip,)).fetchone()["n"]
+                          threading.Thread(target=melden, args=("viel", ip, "Viel Datenverkehr",
+                                           f"{n} hat in dieser Stunde schon {s['g']/1e9:.1f} GB übertragen."), daemon=True).start()
+              if summe_rx or summe_tx:
+                  c.execute("INSERT INTO minute VALUES (?,?,?) ON CONFLICT(ts) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
+                            (minute, summe_rx, summe_tx))
+
+
+      LETZTE_DNS = ""
+
+
+      def dns_runde():
+          global LETZTE_DNS
+          if not AG_AUTH[0]:
+              return
+          d = holen(f"{AG}/control/querylog?limit=500", AG_AUTH)
+          neu = []
+          for e in d.get("data", []):
+              ts = e.get("time", "")
+              if ts <= LETZTE_DNS:
+                  break
+              grund = e.get("reason", "")
+              block = 1 if grund.startswith("Filtered") or grund == "RewriteRule" else 0
+              neu.append((ts, e.get("client", ""), (e.get("question") or {}).get("name", ""), block, grund))
+          if neu:
+              LETZTE_DNS = neu[0][0]
+              with db() as c:
+                  c.executemany("INSERT INTO dns VALUES (?,?,?,?,?)", reversed(neu))
+
+
+      def schleife():
+          global LETZTE_DNS
+          with db() as c:
+              r = c.execute("SELECT MAX(ts) m FROM dns").fetchone()
+              LETZTE_DNS = r["m"] or ""
+          n = 0
+          while True:
+              try:
+                  runde()
+                  ROH.pop("fehler_ntop", None)
+              except Exception as e:
+                  if ROH.get("fehler_ntop") != str(e):
+                      print("ntopng:", e, flush=True)
+                  ROH["fehler_ntop"] = str(e)
+              if n % 2 == 0:
+                  try:
+                      dns_runde()
+                      ROH.pop("fehler_dns", None)
+                  except Exception as e:
+                      if ROH.get("fehler_dns") != str(e):
+                          print("AdGuard:", e, flush=True)
+                      ROH["fehler_dns"] = str(e)
+              n += 1
+              time.sleep(30)
+
+
+      def stand(ip_filter=""):
+          t = int(time.time())
+          heute = jetzt().strftime("%Y-%m-%d")
+          monat = jetzt().strftime("%Y-%m")
+          try:
+              st = json.load(open(STATUS))
+          except Exception:
+              st = {"zustand": "unbekannt", "text": "ntopng startet"}
+          with db() as c:
+              namen = {r["ip"]: (r["eigener_name"] or r["name"] or r["ip"]) for r in c.execute("SELECT * FROM geraete")}
+              letzte = c.execute("SELECT ts, rx, tx FROM minute WHERE ts>=? ORDER BY ts", (t - 86400,)).fetchall()
+              aktuell = c.execute("SELECT rx, tx FROM minute WHERE ts>=? ORDER BY ts DESC LIMIT 2", (t - 180,)).fetchall()
+              live = aktuell[1] if len(aktuell) > 1 else (aktuell[0] if aktuell else None)
+              tag = c.execute("SELECT ip, SUM(rx) rx, SUM(tx) tx FROM stunde WHERE stunde LIKE ? GROUP BY ip ORDER BY SUM(rx+tx) DESC", (heute + "%",)).fetchall()
+              mon = c.execute("SELECT ip, SUM(rx) rx, SUM(tx) tx FROM stunde WHERE stunde LIKE ? GROUP BY ip ORDER BY SUM(rx+tx) DESC", (monat + "%",)).fetchall()
+              online = c.execute("SELECT COUNT(*) n FROM geraete WHERE zuletzt>=?", (t - 300,)).fetchone()["n"]
+              warn = c.execute("SELECT * FROM warnungen ORDER BY ts DESC LIMIT 20").fetchall()
+              if ip_filter:
+                  dns = c.execute("SELECT * FROM dns WHERE ip=? ORDER BY ts DESC LIMIT 100", (ip_filter,)).fetchall()
+              else:
+                  dns = c.execute("SELECT * FROM dns ORDER BY ts DESC LIMIT 100").fetchall()
+              geraete = c.execute("SELECT * FROM geraete ORDER BY zuletzt DESC").fetchall()
+          bins = {}
+          for r in letzte:
+              b = r["ts"] - r["ts"] % 600
+              x = bins.setdefault(b, [0, 0])
+              x[0] += r["rx"]
+              x[1] += r["tx"]
+          verlauf = [{"ts": b, "down": v[0] * 8 / 600, "up": v[1] * 8 / 600} for b, v in sorted(bins.items())]
+
+          def liste(rows):
+              return [{"ip": r["ip"], "name": namen.get(r["ip"], r["ip"]), "rx": r["rx"], "tx": r["tx"]} for r in rows]
+          return {
+              "status": st,
+              "live": {"down": (live["rx"] * 8 / 60) if live else 0, "up": (live["tx"] * 8 / 60) if live else 0},
+              "heute": sum(r["rx"] + r["tx"] for r in tag),
+              "monat_gesamt": sum(r["rx"] + r["tx"] for r in mon),
+              "online": online,
+              "verlauf": verlauf,
+              "tag": liste(tag[:10]),
+              "monat": liste(mon),
+              "warnungen": [dict(r) | {"name": namen.get(r["ip"], r["ip"])} for r in warn],
+              "dns": [dict(r) | {"name": namen.get(r["ip"], r["ip"])} for r in dns],
+              "dns_aktiv": bool(AG_AUTH[0]) and "fehler_dns" not in ROH,
+              "geraete": [{"ip": r["ip"], "name": namen.get(r["ip"]), "mac": r["mac"], "zuletzt": r["zuletzt"]} for r in geraete],
+              "grenze_gb": GRENZE / 1e9,
+              "fehler": {k: v for k, v in ROH.items() if k.startswith("fehler")},
+          }
+
+
+      HTML = open("/app/index.html", "rb").read()
+
+
+      class R(http.server.BaseHTTPRequestHandler):
+          def senden(self, code, body, typ):
+              self.send_response(code)
+              self.send_header("Content-Type", typ)
+              self.send_header("Cache-Control", "no-store")
+              self.send_header("Content-Length", str(len(body)))
+              self.end_headers()
+              self.wfile.write(body)
+
+          def do_GET(self):
+              u = urllib.parse.urlparse(self.path)
+              q = urllib.parse.parse_qs(u.query)
+              if u.path == "/api/stand":
+                  self.senden(200, json.dumps(stand(q.get("ip", [""])[0])).encode(), "application/json")
+              elif u.path == "/api/roh":
+                  self.senden(200, json.dumps(ROH, default=str)[:200000].encode(), "application/json")
+              elif u.path == "/api/export.csv":
+                  with db() as c:
+                      rows = c.execute("SELECT s.stunde, s.ip, COALESCE(g.eigener_name, g.name, s.ip), s.rx, s.tx FROM stunde s LEFT JOIN geraete g ON g.ip=s.ip ORDER BY s.stunde").fetchall()
+                  body = "stunde;ip;name;download_bytes;upload_bytes\n" + "".join(";".join(str(x) for x in r) + "\n" for r in rows)
+                  self.senden(200, body.encode(), "text/csv; charset=utf-8")
+              else:
+                  self.senden(200, HTML, "text/html; charset=utf-8")
+
+          def do_POST(self):
+              global AG_AUTH
+              if self.path == "/api/adguard":
+                  d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                  neu = (d.get("user", "").strip(), d.get("pass", ""))
+                  try:
+                      holen(f"{AG}/control/status", neu)
+                  except Exception as e:
+                      self.senden(200, json.dumps({"ok": False, "fehler": str(e)}).encode(), "application/json")
+                      return
+                  json.dump({"user": neu[0], "pass": neu[1]}, open("/daten/adguard.json", "w"))
+                  AG_AUTH = neu
+                  ROH.pop("fehler_dns", None)
+                  self.senden(200, b'{"ok":true}', "application/json")
+              elif self.path == "/api/name":
+                  d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                  with db() as c:
+                      c.execute("UPDATE geraete SET eigener_name=? WHERE ip=?", (d.get("name") or None, d.get("ip")))
+                  self.senden(200, b'{"ok":true}', "application/json")
+              else:
+                  self.senden(404, b"{}", "application/json")
+
+          def log_message(self, *a):
+              pass
+
+
+      init()
+      threading.Thread(target=schleife, daemon=True).start()
+      socketserver.ThreadingTCPServer.allow_reuse_address = True
+      socketserver.ThreadingTCPServer(("", 8098), R).serve_forever()
+  seite:
+    content: |
+      <!DOCTYPE html>
+      <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+      <meta name="theme-color" content="#121211" media="(prefers-color-scheme:dark)"><meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme:light)">
+      <title>Netzwerk</title>
+      <style>
+      :root{--bg:#f4f4f1;--karte:#fff;--rand:rgba(0,0,0,.07);--text:#1b1b1a;--leise:#7a7871;--feld:#efeee9;--blau:#3B8BEB;--gruen:#22A97F;--orange:#E9962A;--rot:#E5534B;--lila:#8B7BE8;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+      @media (prefers-color-scheme:dark){:root{--bg:#121211;--karte:#1c1b1a;--rand:rgba(255,255,255,.07);--text:#f2f1ec;--leise:#9a9892;--feld:#272624}}
+      *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+      body{margin:0 auto;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px 14px calc(28px + env(safe-area-inset-bottom));max-width:900px}
+      h1{font-size:24px;font-weight:700;margin:0;letter-spacing:-.01em;line-height:1.1}
+      h2{font-size:12px;font-weight:600;margin:0;text-transform:uppercase;letter-spacing:.07em;color:var(--leise)}
+      .kopf{display:flex;align-items:center;gap:11px;margin:4px 2px 16px}
+      .logo{flex:none;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--blau),var(--lila));display:grid;place-items:center;color:#fff}
+      .kopf small{display:block;color:var(--leise);font-size:12px;margin-top:2px}
+      .badge{margin-left:auto;font-size:12px;font-weight:600;padding:5px 11px 5px 9px;border-radius:999px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+      .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+      .ok{background:rgba(34,169,127,.14);color:var(--gruen)}.ok::before{animation:puls 2s infinite}
+      .warte{background:rgba(233,150,42,.16);color:var(--orange)}.err{background:rgba(229,83,75,.15);color:var(--rot)}
+      @keyframes puls{50%{opacity:.3}}
+      .raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}@media(min-width:640px){.raster{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      .kachel{background:var(--karte);border:1px solid var(--rand);border-radius:16px;padding:12px 14px}
+      .kachel small{display:flex;align-items:center;gap:6px;color:var(--leise);font-size:12px;font-weight:500}
+      .kachel small i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+      .kachel b{display:block;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:3px;letter-spacing:-.02em;white-space:nowrap}
+      .kachel b span{font-size:13px;color:var(--leise);font-weight:500;margin-left:3px}
+      .karte{background:var(--karte);border:1px solid var(--rand);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+      .kz{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;min-height:22px}
+      .leise{color:var(--leise)}.klein{font-size:12px}
+      .legende{display:flex;gap:12px;font-size:12px;color:var(--leise)}.legende i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle;background:var(--c)}
+      .leer{color:var(--leise);font-size:14px;padding:6px 0}
+      /* Geräte-Zeilen */
+      .gz{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 11px;align-items:center;padding:8px 0;border-top:1px solid var(--rand)}
+      .gz:first-child{border-top:0;padding-top:0}
+      .av{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:650;font-size:14px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);grid-row:span 2}
+      .gn{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .gi{font-size:12px;color:var(--leise);font-family:var(--mono)}
+      .gw{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+      .gu{font-size:12px;color:var(--leise);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+      .balken{grid-column:2/4;height:5px;background:var(--feld);border-radius:3px;overflow:hidden;margin-top:4px}.balken div{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--blau),var(--lila))}
+      .mehr{display:block;width:100%;margin-top:8px;background:var(--feld);border:0;border-radius:10px;padding:9px;color:var(--blau);font-weight:550}
+      /* Warnungen */
+      .wz{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:0 11px;align-items:center;padding:9px 0;border-top:1px solid var(--rand)}
+      .wz:first-child{border-top:0;padding-top:0}
+      .wi{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);font-weight:700}
+      .wt{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws{font-size:12px;color:var(--leise);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .wd{font-size:12px;color:var(--leise);text-align:right;white-space:nowrap;line-height:1.3;font-variant-numeric:tabular-nums}
+      .hinweis{font-size:12px;color:var(--leise);margin:12px 0 0;padding-top:10px;border-top:1px solid var(--rand)}
+      /* Protokoll */
+      .seg{display:flex;gap:4px;background:var(--feld);border-radius:11px;padding:3px;margin-bottom:10px}
+      .seg button{flex:1;background:transparent;color:var(--leise);font-size:13px;font-weight:600;padding:6px 8px;border-radius:8px}
+      .seg button.an{background:var(--karte);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+      .seg button span{font-variant-numeric:tabular-nums;opacity:.7;margin-left:4px}
+      .log{max-height:460px;overflow:auto;margin:0 -16px;padding:0 16px 4px;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(#000 92%,transparent)}
+      .lmin{position:sticky;top:0;z-index:1;background:var(--karte);display:flex;align-items:center;gap:8px;font:600 11px var(--mono);color:var(--leise);padding:10px 0 6px;letter-spacing:.04em}
+      .lmin::after{content:"";flex:1;height:1px;background:var(--rand)}
+      .lz{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:0 11px;align-items:center;padding:6px 8px;margin:0 -8px;border-radius:12px}
+      .lz:active{background:var(--feld)}
+      .fav{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+      .fav svg{position:absolute;right:-4px;bottom:-4px;background:var(--karte);border-radius:50%;padding:1px}
+      .lt{min-width:0}
+      .ldom{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .lsub{font-size:12px;color:var(--leise);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+      .lr{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+      .chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .pill{font-size:11px;font-weight:600;color:var(--leise);font-variant-numeric:tabular-nums}
+      .lz.blockiert .fav{--c:var(--rot)!important}.lz.blockiert .ldom{color:var(--rot);text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--rot) 50%,transparent)}
+      /* Formulare */
+      select,input,button{font:inherit;font-size:16px;color:var(--text);background:var(--feld);border:1px solid transparent;border-radius:11px;padding:9px 12px;min-width:0;outline:none}
+      select:focus,input:focus{border-color:var(--blau)}
+      select{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+      .kz select{font-size:14px;padding:6px 30px 6px 11px;max-width:58%;text-overflow:ellipsis}
+      button{cursor:pointer;background:var(--blau);color:#fff;font-weight:600;border:0}
+      .form{display:grid;gap:8px}.form .zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+      a{color:var(--blau);text-decoration:none}.link{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:550;margin-top:10px}
+      #graph text{font-size:11px;fill:currentColor;opacity:.5}
+      </style></head><body>
+      <div class="kopf"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg></div>
+      <div><h1>Netzwerk</h1><small id="stand">Heimnetz · 192.168.1.0/24</small></div><span id="badge" class="badge warte">lädt …</span></div>
+      <div class="raster">
+      <div class="kachel" style="--c:var(--blau)"><small><i></i>Download</small><b id="down">–</b></div>
+      <div class="kachel" style="--c:var(--gruen)"><small><i></i>Upload</small><b id="up">–</b></div>
+      <div class="kachel" style="--c:var(--lila)"><small><i></i>Heute gesamt</small><b id="heute">–</b></div>
+      <div class="kachel" style="--c:var(--orange)"><small><i></i>Geräte online</small><b id="online">–</b></div>
+      </div>
+      <div class="karte"><div class="kz"><h2>Durchsatz 24 h</h2><div class="legende"><span style="--c:var(--blau)"><i></i>Down</span><span style="--c:var(--gruen)"><i></i>Up</span></div></div>
+      <svg id="graph" viewBox="0 0 600 180" width="100%" style="display:block;height:auto"></svg></div>
+      <div class="karte"><div class="kz"><h2>Top-Geräte heute</h2></div><div id="top" class="leer">Noch keine Daten</div></div>
+      <div class="karte"><div class="kz"><h2>Monat pro Gerät</h2><span class="leise klein" id="monatSumme"></span></div><div id="monat"></div>
+      <a class="link" href="api/export.csv"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Stundenwerte als CSV</a></div>
+      <div class="karte"><div class="kz"><h2>Warnungen</h2><span class="leise klein" id="warnZahl"></span></div><div id="warn" class="leer">Keine Warnungen</div><p class="hinweis" id="grenze"></p></div>
+      <div class="karte"><div class="kz"><h2>Protokoll</h2><select id="filter"><option value="">Alle Geräte</option></select></div><div class="seg"><button class="an" data-a="">Alle<span id="nAlle"></span></button><button data-a="b">Blockiert<span id="nBlock"></span></button></div><div id="log" class="log"></div></div>
+      <div class="karte" id="agKarte" style="display:none"><div class="kz"><h2>AdGuard-Zugang</h2></div><p class="leise klein" style="margin:-4px 0 10px">Damit das Protokoll die aufgerufenen Seiten zeigt.</p><div class="form"><input id="agU" placeholder="Benutzername" autocomplete="off"><div class="zeile"><input id="agP" type="password" placeholder="Passwort"><button id="agOk">Verbinden</button></div></div><p class="leise klein" id="agMsg"></p></div>
+      <div class="karte"><div class="kz"><h2>Geräte benennen</h2></div><div class="form"><select id="nIp"></select><div class="zeile"><input id="nName" placeholder="Neuer Name"><button id="nOk">Speichern</button></div></div><p class="leise klein" id="nMsg" style="margin:8px 0 0"></p></div>
+      <script>
+      const $$=id=>document.getElementById(id);
+      const zahl=(x,n)=>x.toFixed(n).replace('.',',');
+      const gb=b=>b>=1e9?zahl(b/1e9,1)+' GB':b>=1e6?zahl(b/1e6,0)+' MB':zahl(b/1e3,0)+' kB';
+      const mbit=b=>zahl(b/1e6,b>=1e8?0:1);
+      const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const FARBEN=['--blau','--gruen','--lila','--orange','--rot'];
+      const farbe=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return 'var('+FARBEN[Math.abs(h)%FARBEN.length]+')'};
+      // lesbare Namen für AdGuard-Clients ohne Namen
+      function kurz(n){n=String(n||'');
+       if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(n))return 'Client '+n.slice(0,4);
+       if(/^100\.\d+\.\d+\.\d+$$/.test(n))return 'Tailscale ·'+n.split('.').pop();
+       return n}
+      function initial(n){const k=kurz(n).replace(/^[^A-Za-zÄÖÜäöü0-9]+/,'');return (k[0]||'?').toUpperCase()}
+      function geraet(r,liste,wert,unter){const name=kurz(r.name),dopp=r.name!==r.ip&&liste.filter(x=>x.name===r.name).length>1;
+       return `<div class="gz"><div class="av" style="--c:$${farbe(r.ip)}">$${esc(initial(r.name))}</div><div class="gn">$${esc(name)}$${dopp?' <span class="leise">·'+esc(r.ip.split('.').pop())+'</span>':''}</div><div class="gw">$${wert}</div><div class="gi">$${esc(r.ip)}</div><div class="gu">$${unter||''}</div></div>`}
+      function teile(d){d=String(d||'');const t=d.split('.');const n=t.length>2&&/^(co|com|org|net|gov|ac)$$/.test(t[t.length-2])?3:2;return [t.slice(-n).join('.'),t.length>n?t.slice(0,-n).join('.'):'']}
+      const SCHILD='<svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="var(--rot)"/><path d="M8.5 8.5l7 7m0-7-7 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
+      let filterWert='',ansicht='',monatAlle=false,letzte=null;
+      function graph(v){const s=$$('graph');const H=150,B=600;
+       if(!v.length){s.innerHTML=`<text x="300" y="90" text-anchor="middle" style="font-size:13px">Daten sammeln sich …</text>`;return}
+       const t1=Math.floor(Date.now()/1000),t0=t1-86400,max=Math.max(1e6,...v.map(p=>Math.max(p.down,p.up)))*1.1;
+       const x=t=>((t-t0)/86400*B).toFixed(1),y=b=>(H-b/max*(H-14)).toFixed(1);
+       const linie=k=>v.map((p,i)=>(i?'L':'M')+x(p.ts)+','+y(p[k])).join(' ');
+       const flaeche=k=>linie(k)+` L$${x(v[v.length-1].ts)},$${H} L$${x(v[0].ts)},$${H} Z`;
+       const std=h=>{const d=new Date((t0+h*3600)*1000);return String(d.getHours()).padStart(2,'0')+':00'};
+       let gitter='';for(let i=1;i<=3;i++){const yy=(H-(H-14)*i/3).toFixed(1);gitter+=`<line x1="0" y1="$${yy}" x2="$${B}" y2="$${yy}" stroke="currentColor" opacity=".07" stroke-dasharray="3 4"/><text x="$${B}" y="$${yy-4}" text-anchor="end">$${mbit(max/1.1*i/3*1.1)}</text>`}
+       s.innerHTML=`<defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--blau)" stop-opacity=".35"/><stop offset="1" stop-color="var(--blau)" stop-opacity="0"/></linearGradient><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--gruen)" stop-opacity=".3"/><stop offset="1" stop-color="var(--gruen)" stop-opacity="0"/></linearGradient></defs>
+       $${gitter}<line x1="0" y1="$${H}" x2="$${B}" y2="$${H}" stroke="currentColor" opacity=".15"/>
+       <path d="$${flaeche('down')}" fill="url(#gb)"/><path d="$${flaeche('up')}" fill="url(#gg)"/>
+       <path d="$${linie('down')}" fill="none" stroke="var(--blau)" stroke-width="2" stroke-linejoin="round"/><path d="$${linie('up')}" fill="none" stroke="var(--gruen)" stroke-width="2" stroke-linejoin="round"/>
+       <text x="2" y="12">Mbit/s</text>
+       <text x="0" y="172">$${std(0)}</text><text x="150" y="172" text-anchor="middle">$${std(6)}</text><text x="300" y="172" text-anchor="middle">$${std(12)}</text><text x="450" y="172" text-anchor="middle">$${std(18)}</text><text x="600" y="172" text-anchor="end">jetzt</text>`}
+      function datum(ts){const d=new Date(ts*1000),h=new Date();const z=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+       if(d.toDateString()===h.toDateString())return 'heute<br>'+z;h.setDate(h.getDate()-1);if(d.toDateString()===h.toDateString())return 'gestern<br>'+z;
+       return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+'<br>'+z}
+      function protokoll(d){
+       if(!d.dns_aktiv)return '<div class="leer">Für das Protokoll fehlt noch der AdGuard-Zugang (unten eintragen).</div>';
+       $$('nAlle').textContent=d.dns.length;$$('nBlock').textContent=d.dns.filter(e=>e.blockiert).length;
+       const liste=ansicht==='b'?d.dns.filter(e=>e.blockiert):d.dns;
+       if(!liste.length)return '<div class="leer">'+(ansicht==='b'?'Nichts blockiert':'Noch keine Einträge')+'</div>';
+       const g=[];for(const e of liste){const z=new Date(e.ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});const l=g[g.length-1];
+        if(l&&l.z===z&&l.e.ip===e.ip&&l.e.domain===e.domain&&l.e.blockiert===e.blockiert)l.n++;else g.push({z,e,n:1})}
+       let out='',zuletzt='';
+       for(const {z,e,n} of g){if(z!==zuletzt){out+=`<div class="lmin">$${z}</div>`;zuletzt=z}
+        const [basis,sub]=teile(e.domain),dev=kurz(e.name);
+        out+=`<div class="lz$${e.blockiert?' blockiert':''}" title="$${esc(e.domain)}"><div class="fav" style="--c:$${farbe(basis)}">$${esc((basis[0]||'?').toUpperCase())}$${e.blockiert?SCHILD:''}</div><div class="lt"><div class="ldom">$${esc(basis)}</div>$${sub?'<div class="lsub">'+esc(sub)+'</div>':''}</div><div class="lr">$${filterWert?'':'<span class="chip" style="--c:'+farbe(e.ip||dev)+'">'+esc(dev)+'</span>'}$${n>1?'<span class="pill">'+n+'×</span>':''}</div></div>`}
+       return out}
+      function zeichnen(d){
+       const b=$$('badge'),z=d.status.zustand;b.className='badge '+(z==='aktiv'?'ok':z==='fehler'?'err':'warte');b.textContent=z==='aktiv'?'Live':z==='wartet'?'wartet auf FritzBox':z==='fehler'?'Fehler':'startet';b.title=d.status.text||'';
+       $$('stand').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+       $$('down').innerHTML=mbit(d.live.down)+'<span>Mbit/s</span>';$$('up').innerHTML=mbit(d.live.up)+'<span>Mbit/s</span>';
+       const [hz,he]=gb(d.heute).split(' ');$$('heute').innerHTML=hz+'<span>'+he+'</span>';$$('online').textContent=d.online;
+       graph(d.verlauf);
+       const m=Math.max(1,...d.tag.map(r=>r.rx+r.tx));
+       $$('top').className=d.tag.length?'':'leer';
+       $$('top').innerHTML=d.tag.length?d.tag.slice(0,6).map(r=>geraet(r,d.tag,gb(r.rx+r.tx),'↓ '+gb(r.rx)+'  ↑ '+gb(r.tx)).replace(/<\/div>$$/,`<div class="balken"><div style="width:$${Math.max(2,(r.rx+r.tx)/m*100)}%"></div></div></div>`)).join(''):'Noch keine Daten';
+       const mon=monatAlle?d.monat:d.monat.slice(0,8);
+       $$('monat').innerHTML=d.monat.length?mon.map(r=>geraet(r,d.monat,gb(r.rx+r.tx),'↓ '+gb(r.rx)+'  ↑ '+gb(r.tx))).join('')+(d.monat.length>8?`<button class="mehr" id="mehrBtn">$${monatAlle?'Weniger zeigen':'Alle '+d.monat.length+' Geräte zeigen'}</button>`:''):'<div class="leer">Noch keine Daten</div>';
+       if($$('mehrBtn'))$$('mehrBtn').onclick=()=>{monatAlle=!monatAlle;zeichnen(letzte)};
+       $$('monatSumme').textContent=gb(d.monat_gesamt);
+       $$('warn').className=d.warnungen.length?'':'leer';
+       $$('warnZahl').textContent=d.warnungen.length?d.warnungen.length:'';
+       $$('warn').innerHTML=d.warnungen.length?d.warnungen.slice(0,8).map(w=>{const neu=w.art==='neu';
+        const titel=neu?'Neues Gerät':'Viel Datenverkehr',unter=neu?esc(kurz(w.name))+(w.name!==w.ip?' · '+esc(w.ip):''):esc(String(w.text).replace(/(\d)\.(\d)/g,'$$1,$$2'));
+        return `<div class="wz"><div class="wi" style="--c:var($${neu?'--blau':'--orange'})">$${neu?'+':'!'}</div><div style="min-width:0"><div class="wt">$${titel}</div><div class="ws">$${unter}</div></div><div class="wd">$${datum(w.ts)}</div></div>`}).join(''):'Keine Warnungen';
+       $$('grenze').textContent=`Meldung aufs iPhone ab $${String(d.grenze_gb).replace('.',',')} GB pro Stunde und Gerät sowie bei neuen Geräten.`;
+       $$('agKarte').style.display=d.dns_aktiv?'none':'';
+       $$('log').innerHTML=protokoll(d);
+       const opts=d.geraete.map(g=>`<option value="$${esc(g.ip)}">$${esc(kurz(g.name))}$${g.name!==g.ip?' · '+esc(g.ip):''}</option>`).join('');
+       const f=$$('filter');if(f.options.length-1!==d.geraete.length){f.innerHTML='<option value="">Alle Geräte</option>'+opts;f.value=filterWert}
+       const n=$$('nIp');if(n.options.length!==d.geraete.length){const alt=n.value;n.innerHTML=opts;if(alt)n.value=alt}}
+      async function laden(){try{letzte=await (await fetch('api/stand?ip='+encodeURIComponent(filterWert))).json();zeichnen(letzte)}
+       catch(e){$$('badge').className='badge err';$$('badge').textContent='keine Verbindung'}}
+      document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ansicht=b.dataset.a;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('an',x===b));if(letzte)$$('log').innerHTML=protokoll(letzte)});
+      $$('filter').onchange=e=>{filterWert=e.target.value;laden()};
+      $$('nOk').onclick=async()=>{const name=$$('nName').value.trim();await fetch('api/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:$$('nIp').value,name})});$$('nMsg').textContent=name?'Gespeichert.':'Eigener Name entfernt.';$$('nName').value='';$$('nIp').innerHTML='';laden()};
+      $$('agOk').onclick=async()=>{$$('agMsg').textContent='Prüfe …';const r=await (await fetch('api/adguard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:$$('agU').value,pass:$$('agP').value})})).json();$$('agMsg').textContent=r.ok?'Verbunden.':'Anmeldung abgelehnt: '+r.fehler;if(r.ok){$$('agP').value='';laden()}};
+      laden();setInterval(laden,10000);
+      </script></body></html>

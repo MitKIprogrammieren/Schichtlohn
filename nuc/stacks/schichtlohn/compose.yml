@@ -1,0 +1,21 @@
+name: schichtlohn
+services:
+  schichtlohn:
+    image: ghcr.io/mitkiprogrammieren/schichtlohn-server:latest
+    ports:
+      - "8093:8093"
+    volumes:
+      - /opt/schichtlohn:/daten
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Schichtfotos und Zeitraffer auf der DsCLoud (Freigabe Fotos) – bleiben alle erhalten
+      - /mnt/fotos/Schichtfotos:/schichtfotos
+      # Nächtliche Sicherung der Datenbank auf die DsCLoud (Freigabe Backup, Ordner SchichtLohn)
+      - /mnt/backup:/backup
+    environment:
+      - TZ=Europe/Berlin
+      - SCHICHTFOTOS_ORDNER=/schichtfotos
+      - SICHERUNG_ORDNER=/backup/SchichtLohn
+    init: true
+    stop_grace_period: 5s
+    restart: unless-stopped
+    mem_limit: 2g

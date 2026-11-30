@@ -1,0 +1,11 @@
+services:
+  skizze-zeichnung:
+    image: ghcr.io/mitkiprogrammieren/skizze-zeichnung:latest
+    ports:
+      - "8095:8095"
+    volumes:
+      - /opt/stacks/skizze-zeichnung/daten:/daten
+    environment:
+      - TZ=Europe/Berlin
+    mem_limit: 256m
+    restart: unless-stopped

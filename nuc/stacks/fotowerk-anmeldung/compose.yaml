@@ -1,0 +1,21 @@
+name: fotowerk-anmeldung
+# Nur zum Anmelden bei Google starten und danach wieder stoppen.
+# Browser-Desktop unter http://192.168.1.30:6080, Benutzer "abc", Passwort aus der .env (ANMELDE_PASSWORT).
+services:
+  anmeldung:
+    build:
+      context: https://github.com/spraot/gphotos-sync.git#f07f6839a9b73cb78c00bcd58d6e6c4ee3474879:auth
+    image: gphotos-anmeldung:f07f683
+    ports:
+      - "6080:80"
+    volumes:
+      - /opt/stacks/fotowerk-google/profil:/profile
+      - /opt/stacks/fotowerk-anmeldung/desktop:/home/abc/Desktop
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - RESOLUTION=1440x900
+      - HTTP_PASSWORD=${ANMELDE_PASSWORT}
+      - VNC_PASSWORD=${ANMELDE_PASSWORT}
+    shm_size: 1gb
+    restart: "no"

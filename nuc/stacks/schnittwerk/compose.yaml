@@ -1,0 +1,19 @@
+name: schnittwerk
+services:
+  schnittwerk:
+    build:
+      context: https://${GITHUB_TOKEN}@github.com/MitKIprogrammieren/mesh2step.git#main
+      dockerfile: schnittwerk/Dockerfile
+    image: schnittwerk:069b6cc
+    network_mode: host
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8062
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8062/gesund"]
+      interval: 60s
+      timeout: 5s
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 3g
+    restart: unless-stopped

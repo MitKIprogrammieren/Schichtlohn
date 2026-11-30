@@ -1,0 +1,14 @@
+name: tracefinity
+services:
+  tracefinity:
+    image: ghcr.io/tracefinity/tracefinity:latest
+    ports:
+      - "8087:3000"
+    volumes:
+      - /opt/stacks/tracefinity/daten:/app/storage
+    environment:
+      - TZ=Europe/Berlin
+      - TRACERS=isnet
+      - STL_RETENTION_HOURS=0
+    mem_limit: 3g
+    restart: unless-stopped

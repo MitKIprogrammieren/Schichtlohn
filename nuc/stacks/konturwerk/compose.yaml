@@ -1,0 +1,23 @@
+name: konturwerk
+services:
+  konturwerk:
+    build:
+      context: https://github.com/MitKIprogrammieren/Schichtlohn.git#konturwerk:konturwerk
+    image: konturwerk:464b763
+    ports:
+      - "8089:8089"
+    volumes:
+      - /opt/stacks/konturwerk/daten:/data
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8089
+      - KONTURWERK_DATA=/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8089"]
+      interval: 60s
+      timeout: 5s
+      start_period: 20s
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 4g
+    restart: unless-stopped

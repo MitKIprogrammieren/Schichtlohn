@@ -1,0 +1,6 @@
+services:
+  sicherung:
+    image: python:3.12-alpine
+    restart: "no"
+    network_mode: host
+    command: ["python3", "-c", "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8180/api/status').read().decode());print(urllib.request.urlopen('http://127.0.0.1:8180/System/Info/Public').read().decode()[:120])"]

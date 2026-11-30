@@ -1,0 +1,14 @@
+name: fraeswerk
+services:
+  fraeswerk:
+    build:
+      context: https://github.com/MitKIprogrammieren/fraeswerk.git#main
+    image: fraeswerk:3b3092f
+    network_mode: host
+    environment:
+      - PORT=8071
+      - TZ=Europe/Berlin
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 1g
+    restart: unless-stopped

@@ -1,0 +1,19 @@
+name: wolkenwerk
+services:
+  wolkenwerk:
+    build:
+      context: https://github.com/MitKIprogrammieren/wolkenwerk.git#main
+    image: wolkenwerk:6f191c8
+    network_mode: host
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8070
+      - WOLKENWERK_PASSWORT=${WOLKENWERK_PASSWORT:-}
+      - WOLKENWERK_LINK_FOTOS=http://192.168.1.30:8083
+    volumes:
+      - /opt/stacks/wolkenwerk/daten:/data
+      - /mnt:/mnt
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 1g
+    restart: unless-stopped

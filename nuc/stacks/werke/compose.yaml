@@ -1,0 +1,115 @@
+services:
+  werke:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    labels:
+      - werke.nginx=v5-server
+    volumes:
+      - /opt/stacks/werke/html:/usr/share/nginx/html
+    # Holt beim Start die aktuelle Startseite aus dem Schichtlohn-Repo (werke/index.html).
+    # Ohne Internet bleibt der zuletzt geladene Stand.
+    command: ["sh", "-c", "wget -q -T 20 -O /tmp/i.html https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/werke/index.html && grep -q Werke /tmp/i.html && cp /tmp/i.html /usr/share/nginx/html/index.html; exec nginx -g 'daemon off;'"]
+    configs:
+      - source: nginx_v5
+        target: /etc/nginx/conf.d/default.conf
+
+  # Server-Verwaltung (früher Schaltwerk): Container, Stacks, Proxmox, Netz und die Claude-Schnittstelle (/mcp)
+  # Kein eigener Port – nur über nginx erreichbar. Heimnetz (X-Real-IP) braucht kein Passwort.
+  # Erweiterungen (werke/server/ im Schichtlohn-Repo) werden beim Start geholt und nach server/zusatz gelegt.
+  # Ohne Internet läuft der zuletzt geladene Stand, ohne den Lader der bisherige start.py.
+  server:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache -q docker-cli docker-cli-compose docker-cli-buildx
+        Z=/opt/stacks/werke/server/zusatz
+        R=https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/werke/server
+        T=/tmp/zusatz
+        rm -rf $$T && mkdir -p $$T/erweiterungen
+        if wget -q -T 20 -O $$T/dateien.txt $$R/dateien.txt; then
+          ok=1
+          for f in $$(cat $$T/dateien.txt); do wget -q -T 20 -O $$T/$$f $$R/$$f || ok=0; done
+          if [ $$ok = 1 ]; then rm -rf $$Z && cp -r $$T $$Z; fi
+        fi
+        python3 -u $$Z/lader.py || python3 -u /app/start.py || exec python3 -u /app/schaltwerk.py
+    environment:
+      - NAME=Werke
+      - PASSWORT=${PASSWORT}
+      - TZ=Europe/Berlin
+      - PVE_URL=${PVE_URL:-https://192.168.1.5:8006}
+      - PVE_NODE=${PVE_NODE:-pxx}
+      - PVE_TOKEN=${PVE_TOKEN}
+      - MCP_SCHLUESSEL=${MCP_SCHLUESSEL}
+      - SELBST_VMID=${SELBST_VMID:-100}
+      - STACKS=/opt/stacks
+      - HEIMNETZ=192.168.1.0/24
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt:/opt:ro
+      - /opt/stacks:/opt/stacks
+      - /root/schichtlohn:/root/schichtlohn
+      - /opt/stacks/werke/server/schaltwerk.py:/app/schaltwerk.py:ro
+      - /opt/stacks/werke/server/start.py:/app/start.py:ro
+      - /opt/stacks/werke/server/pve_werkzeuge.py:/app/pve_werkzeuge.py:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/gesund"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+
+configs:
+  nginx_v5:
+    content: |
+      server {
+        listen 80;
+        root /usr/share/nginx/html;
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $$srv http://server:8080;
+        client_max_body_size 20m;
+
+        location / {
+          add_header Cache-Control "no-cache";
+          try_files $$uri /index.html;
+        }
+        # Alte Server-Seite: alles ist jetzt auf der Startseite
+        location /server { return 302 /; }
+        location /api/ {
+          proxy_pass $$srv;
+          proxy_set_header Host $$host;
+          proxy_set_header X-Real-IP $$remote_addr;
+          proxy_buffering off;
+          proxy_read_timeout 900s;
+        }
+        location = /gesund { proxy_pass $$srv; }
+        # Claude-Schnittstelle (öffentlich über Tailscale Funnel, eigener Schlüssel)
+        location /mcp/ {
+          proxy_pass $$srv;
+          proxy_set_header Host $$host;
+          proxy_set_header X-Real-IP "";
+          proxy_http_version 1.1;
+          proxy_buffering off;
+          proxy_read_timeout 900s;
+          proxy_send_timeout 900s;
+        }
+        # Raspberry Pis: Piwerk läuft im Host-Netz des Docker-LXC
+        location /pi/ {
+          proxy_pass http://192.168.1.30:8085/;
+          proxy_buffering off;
+          proxy_read_timeout 120s;
+        }
+        # Terminal im Browser (WebSocket)
+        location /pi/api/terminal/ {
+          proxy_pass http://192.168.1.30:8085/api/terminal/;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $$http_upgrade;
+          proxy_set_header Connection "upgrade";
+          proxy_buffering off;
+          proxy_read_timeout 1d;
+          proxy_send_timeout 1d;
+        }
+      }

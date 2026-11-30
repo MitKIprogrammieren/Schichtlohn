@@ -1,0 +1,848 @@
+name: fotowerk
+services:
+  fotowerk:
+    image: python:3.12-alpine
+    command: ["sh", "-c", "apk add --no-cache rclone >/dev/null && exec python -u /srv/server.py"]
+    ports:
+      - "8083:8083"
+    volumes:
+      - /opt/stacks/fotowerk/daten:/daten
+      - /mnt/fotos:/fotos
+      - type: bind
+        source: "/mnt/ds2-cloud/DropBox/Apps/Google Download Your Data"
+        target: /quellen
+        read_only: true
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8083
+      - IMMICH_URL=http://192.168.1.30:2283
+      - IMMICH_EXTERN=http://192.168.1.30:2283
+      - ICLOUD_PFAD=/icloud
+      - QUELLEN=/quellen
+      - FOTOWERK_STAND=ausgeblendet-3
+    configs:
+      - source: server
+        target: /srv/server.py
+      - source: seite
+        target: /srv/index.html
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8083/gesund',timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+    init: true
+    stop_grace_period: 10s
+    mem_limit: 1g
+    restart: unless-stopped
+
+configs:
+  server:
+    content: |
+      """Fotowerk – Import-Zentrale für Immich auf dem NUC.
+
+      - Google Fotos: Takeout-ZIPs aus /fotos/takeout/eingang (per Netzwerkfreigabe, Browser-Upload
+        oder automatisch aus Google Drive per rclone) werden mit immich-go in Immich importiert.
+      - iCloud: der icloudpd-Ordner wird als externe Bibliothek (schreibgeschützt) in Immich eingebunden.
+      - iCloud „Ausgeblendet“: alle Fotos aus /fotos/icloud-ausgeblendet kommen in Immich in den
+        gesperrten Ordner – auch wenn sie schon über die normale Mediathek (DsCLoud) in der Zeitleiste stehen.
+      """
+      import hashlib, json, os, re, shutil, subprocess, tarfile, threading, time, urllib.error, urllib.request, io, uuid
+      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+      PORT = int(os.environ.get("PORT", "8083"))
+      IMMICH = os.environ.get("IMMICH_URL", "http://192.168.1.30:2283").rstrip("/")
+      IMMICH_EXTERN = os.environ.get("IMMICH_EXTERN", "http://192.168.1.30:2283")
+      DATEN = os.environ.get("DATEN", "/daten")
+      FOTOS = os.environ.get("FOTOS", "/fotos")
+      EINGANG = os.path.join(FOTOS, "takeout", "eingang")
+      ERLEDIGT = os.path.join(FOTOS, "takeout", "erledigt")
+      ICLOUD_PFAD = os.environ.get("ICLOUD_PFAD", "/icloud")   # Pfad, wie ihn der Immich-Server sieht
+      IG_VERSION = os.environ.get("IMMICH_GO_VERSION", "v0.32.0")
+      IG = os.path.join(DATEN, "bin", "immich-go")
+      RCLONE_CONF = os.path.join(DATEN, "rclone.conf")
+      EINST = os.path.join(DATEN, "einstellungen.json")
+      VERLAUF = os.path.join(DATEN, "verlauf.json")
+      ARCHIV_ENDUNGEN = (".zip", ".tgz", ".tar.gz")
+      QUELLEN = os.environ.get("QUELLEN", "/quellen")   # vorhandene Takeouts, nur lesen
+      SATZ_RE = re.compile(r"^(takeout-\d{8}T\d{6}Z)-(\d+)\.(zip|tgz)$$", re.I)
+      SCAN = {"zeit": 0, "saetze": []}
+
+      SPERRE = threading.Lock()
+      LAUF = {"aktiv": False, "art": "", "start": 0, "zeilen": [], "dateien": [], "proc": None}
+      STATUS = {"drive_letzt": 0, "drive_text": "", "icloud_letzt": 0, "icloud_text": "", "fehler": "",
+                "aus_letzt": 0, "aus_text": ""}
+
+
+      def lesen_json(pfad, standard):
+          try:
+              with open(pfad, encoding="utf-8") as f:
+                  return json.load(f)
+          except (OSError, ValueError):
+              return standard
+
+
+      def schreiben_json(pfad, daten):
+          tmp = pfad + ".tmp"
+          with open(tmp, "w", encoding="utf-8") as f:
+              json.dump(daten, f, ensure_ascii=False, indent=1)
+          os.replace(tmp, pfad)
+
+
+      def einst():
+          e = {"api_key": "", "drive_ordner": "Takeout", "drive_an": False, "zips_loeschen": False,
+               "icloud_bibliothek": "", "intervall_min": 30}
+          e.update(lesen_json(EINST, {}))
+          return e
+
+
+      def log(text):
+          zeile = time.strftime("%H:%M:%S ") + text
+          print(zeile, flush=True)
+          LAUF["zeilen"].append(zeile)
+          del LAUF["zeilen"][:-400]
+
+
+      # ---------------- Immich-API ----------------
+      def immich(methode, pfad, daten=None, key=None):
+          key = key or einst()["api_key"]
+          kopf = {"x-api-key": key, "Accept": "application/json"}
+          body = None
+          if daten is not None:
+              body = json.dumps(daten).encode()
+              kopf["Content-Type"] = "application/json"
+          req = urllib.request.Request(IMMICH + "/api" + pfad, data=body, method=methode, headers=kopf)
+          with urllib.request.urlopen(req, timeout=30) as r:
+              roh = r.read()
+              return json.loads(roh) if roh else {}
+
+
+      def immich_status():
+          e = einst()
+          s = {"erreichbar": False, "schluessel": bool(e["api_key"]), "fotos": None, "videos": None, "version": ""}
+          try:
+              req = urllib.request.Request(IMMICH + "/api/server/ping")
+              with urllib.request.urlopen(req, timeout=5):
+                  s["erreichbar"] = True
+              v = json.loads(urllib.request.urlopen(IMMICH + "/api/server/version", timeout=5).read())
+              s["version"] = f"v{v.get('major')}.{v.get('minor')}.{v.get('patch')}"
+          except Exception:
+              return s
+          if e["api_key"]:
+              try:
+                  st = immich("GET", "/assets/statistics")
+                  s["fotos"], s["videos"] = st.get("images"), st.get("videos")
+              except Exception as ex:
+                  s["schluessel_fehler"] = str(getattr(ex, "code", ex))
+          return s
+
+
+      def icloud_einrichten():
+          """Externe Bibliothek für den icloudpd-Ordner anlegen (einmalig) und scannen."""
+          e = einst()
+          if not e["api_key"]:
+              return "API-Schlüssel fehlt"
+          ich = immich("GET", "/users/me")
+          lib_id = e.get("icloud_bibliothek")
+          libs = immich("GET", "/libraries")
+          if not any(l.get("id") == lib_id for l in libs):
+              lib_id = next((l["id"] for l in libs if ICLOUD_PFAD in (l.get("importPaths") or [])), "")
+          if not lib_id:
+              lib = immich("POST", "/libraries", {"ownerId": ich["id"], "name": "iCloud Fotos",
+                                                   "importPaths": [ICLOUD_PFAD], "exclusionPatterns": ["**/@eaDir/**", "**/.*"]})
+              lib_id = lib["id"]
+              log("Externe Bibliothek „iCloud Fotos“ angelegt")
+          e["icloud_bibliothek"] = lib_id
+          schreiben_json(EINST, e)
+          immich("POST", f"/libraries/{lib_id}/scan")
+          STATUS["icloud_letzt"] = time.time()
+          STATUS["icloud_text"] = "Abgleich gestartet"
+          return "ok"
+
+
+      def icloud_info():
+          e = einst()
+          if not (e["api_key"] and e.get("icloud_bibliothek")):
+              return {"eingerichtet": False}
+          try:
+              st = immich("GET", f"/libraries/{e['icloud_bibliothek']}/statistics")
+              return {"eingerichtet": True, "fotos": st.get("photos"), "videos": st.get("videos")}
+          except Exception as ex:
+              return {"eingerichtet": False, "fehler": str(getattr(ex, "code", ex))}
+
+
+      # ---------------- iCloud „Ausgeblendet“ → gesperrter Ordner ----------------
+      AUSGEBLENDET = os.path.join(FOTOS, "icloud-ausgeblendet")
+      AUS_CACHE = os.path.join(DATEN, "ausgeblendet.json")
+      SPERRE_AUS = threading.Lock()
+
+
+      def sha1_datei(pfad):
+          h = hashlib.sha1()
+          with open(pfad, "rb") as f:
+              for stueck in iter(lambda: f.read(1 << 20), b""):
+                  h.update(stueck)
+          return h.hexdigest()
+
+
+      def gesperrt_hochladen(pfad, key):
+          """Datei direkt in den gesperrten Ordner von Immich hochladen (gestreamt, ohne alles in den RAM zu laden)."""
+          name = os.path.basename(pfad).replace('"', "_")
+          st = os.stat(pfad)
+          zeit = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(st.st_mtime))
+          grenze = "fotowerk" + uuid.uuid4().hex
+          felder = {"deviceAssetId": "fotowerk-" + hashlib.sha1(pfad.encode()).hexdigest()[:16], "deviceId": "fotowerk",
+                    "fileCreatedAt": zeit, "fileModifiedAt": zeit, "visibility": "locked"}
+          vorne = b"".join(f'--{grenze}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in felder.items())
+          vorne += f'--{grenze}\r\nContent-Disposition: form-data; name="assetData"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+          hinten = f"\r\n--{grenze}--\r\n".encode()
+
+          def strom():
+              yield vorne
+              with open(pfad, "rb") as f:
+                  for stueck in iter(lambda: f.read(1 << 20), b""):
+                      yield stueck
+              yield hinten
+
+          req = urllib.request.Request(IMMICH + "/api/assets", data=strom(), method="POST", headers={
+              "x-api-key": key, "Accept": "application/json", "Content-Length": str(len(vorne) + st.st_size + len(hinten)),
+              "Content-Type": "multipart/form-data; boundary=" + grenze})
+          with urllib.request.urlopen(req, timeout=600) as r:
+              return json.loads(r.read() or b"{}")
+
+
+      def sperren(ids):
+          if ids:
+              immich("PUT", "/assets", {"ids": list(ids), "visibility": "locked"})
+
+
+      def ausgeblendet_sperren():
+          e = einst()
+          if not e["api_key"]:
+              return "API-Schlüssel fehlt"
+          if not os.path.isdir(AUSGEBLENDET):
+              log("Ausgeblendet: Ordner icloud-ausgeblendet fehlt")
+              return "Ordner icloud-ausgeblendet fehlt"
+          if not SPERRE_AUS.acquire(blocking=False):
+              return "läuft schon"
+          try:
+              log("Ausgeblendet: lese Ordner und berechne Prüfsummen …")
+              STATUS["aus_text"] = "prüft …"
+              cache = lesen_json(AUS_CACHE, {})
+              dateien = []
+              for wurzel, ordner, namen in os.walk(AUSGEBLENDET):
+                  ordner[:] = [o for o in ordner if not o.startswith((".", "@", "#"))]
+                  for n in namen:
+                      if n.startswith("."):
+                          continue
+                      p = os.path.join(wurzel, n)
+                      try:
+                          st = os.stat(p)
+                      except OSError:
+                          continue
+                      sig = f"{st.st_size}:{int(st.st_mtime)}"
+                      c = cache.get(p)
+                      if not c or c.get("sig") != sig:
+                          c = {"sig": sig, "sha1": sha1_datei(p)}
+                          cache[p] = c
+                          time.sleep(0.02)
+                      dateien.append(p)
+              schreiben_json(AUS_CACHE, cache)
+              # „uebersprungen“: Immich verweigert das Sperren dauerhaft (z. B. Foto im Immich-Papierkorb) – nicht jedes Mal neu versuchen
+              offen = [p for p in dateien if not cache[p].get("gesperrt") and not cache[p].get("uebersprungen")]
+              log(f"Ausgeblendet: {len(dateien)} Dateien, davon {len(offen)} noch offen")
+              gesperrt = neu = fehler = 0
+              for i in range(0, len(offen), 200):
+                  block = offen[i:i + 200]
+                  r = immich("POST", "/assets/bulk-upload-check",
+                             {"assets": [{"id": p, "checksum": cache[p]["sha1"]} for p in block]})
+                  vorhanden, fehlt = {}, []
+                  for x in r.get("results", []):
+                      if x.get("assetId"):
+                          vorhanden[x["id"]] = x["assetId"]
+                      elif x.get("action") == "accept":
+                          fehlt.append(x["id"])
+                  if vorhanden:
+                      try:
+                          sperren(vorhanden.values())
+                          for p in vorhanden:
+                              cache[p]["gesperrt"] = True
+                          gesperrt += len(vorhanden)
+                      except urllib.error.HTTPError as ex:
+                          log(f"Ausgeblendet: Paket mit {len(vorhanden)} Fotos abgelehnt ({ex.code}) – sperre einzeln")
+                          for p, aid in vorhanden.items():
+                              try:
+                                  sperren([aid])
+                                  cache[p]["gesperrt"] = True
+                                  gesperrt += 1
+                              except urllib.error.HTTPError as ex2:
+                                  cache[p]["uebersprungen"] = True
+                                  log(f"Ausgeblendet: {os.path.basename(p)} übersprungen ({ex2.code})")
+                                  fehler += 1
+                  for p in fehlt:
+                      try:
+                          antwort = gesperrt_hochladen(p, e["api_key"])
+                          if antwort.get("status") == "duplicate" and antwort.get("id"):
+                              try:
+                                  sperren([antwort["id"]])
+                              except urllib.error.HTTPError as ex2:
+                                  cache[p]["uebersprungen"] = True
+                                  log(f"Ausgeblendet: {os.path.basename(p)} übersprungen ({ex2.code})")
+                                  fehler += 1
+                                  continue
+                          cache[p]["gesperrt"] = True
+                          neu += 1
+                      except urllib.error.HTTPError as ex:
+                          log(f"Ausgeblendet: {os.path.basename(p)} nicht hochgeladen ({ex.code}) {ex.read()[:200]!r}")
+                          fehler += 1
+                      except Exception as ex:
+                          log(f"Ausgeblendet: {os.path.basename(p)} nicht hochgeladen: {ex}")
+                          fehler += 1
+                  schreiben_json(AUS_CACHE, cache)
+                  STATUS["aus_text"] = f"{min(i + 200, len(offen))} von {len(offen)} geprüft"
+              fertig = sum(1 for p in dateien if cache[p].get("gesperrt"))
+              weg = sum(1 for p in dateien if cache[p].get("uebersprungen") and not cache[p].get("gesperrt"))
+              text = (f"{len(dateien)} ausgeblendet, {fertig} im gesperrten Ordner, {weg} übersprungen"
+                      f" (jetzt {gesperrt} aus der Zeitleiste geholt, {neu} neu hochgeladen"
+                      + (f", {fehler} Fehler)" if fehler else ")"))
+              STATUS["aus_letzt"] = time.time()
+              STATUS["aus_text"] = text
+              log("Ausgeblendet: " + text)
+              return text
+          finally:
+              SPERRE_AUS.release()
+
+
+      def ausgeblendet_sicher():
+          try:
+              ausgeblendet_sperren()
+          except Exception as ex:
+              STATUS["aus_text"] = f"Fehler: {ex}"
+              log(f"Ausgeblendet: Fehler {ex}")
+
+
+      # ---------------- Werkzeuge ----------------
+      def immich_go_holen():
+          if os.path.exists(IG):
+              return
+          os.makedirs(os.path.dirname(IG), exist_ok=True)
+          url = f"https://github.com/simulot/immich-go/releases/download/{IG_VERSION}/immich-go_Linux_x86_64.tar.gz"
+          log(f"Lade immich-go {IG_VERSION} …")
+          roh = urllib.request.urlopen(url, timeout=120).read()
+          with tarfile.open(fileobj=io.BytesIO(roh)) as t:
+              m = next(x for x in t.getmembers() if x.name.endswith("immich-go"))
+              with t.extractfile(m) as q, open(IG + ".neu", "wb") as z:
+                  shutil.copyfileobj(q, z)
+          os.chmod(IG + ".neu", 0o755)
+          os.replace(IG + ".neu", IG)
+          log("immich-go bereit")
+
+
+      def archive_im_eingang():
+          try:
+              namen = [n for n in os.listdir(EINGANG) if n.lower().endswith(ARCHIV_ENDUNGEN) and not n.startswith(".")]
+          except OSError:
+              return []
+          return sorted(os.path.join(EINGANG, n) for n in namen)
+
+
+      def quellen_saetze(neu=False):
+          """Takeout-Sätze unter QUELLEN finden: takeout-<zeit>-001.zip, -002.zip … gehören zusammen."""
+          if not neu and time.time() - SCAN["zeit"] < 120:
+              return SCAN["saetze"]
+          saetze = {}
+          for wurzel, ordner, namen in os.walk(QUELLEN):
+              ordner[:] = [o for o in ordner if not o.startswith((".", "@", "#"))]
+              for n in namen:
+                  m = SATZ_RE.match(n)
+                  if m:
+                      s = saetze.setdefault(m.group(1), {"name": m.group(1), "dateien": [], "teile": []})
+                      s["dateien"].append(os.path.join(wurzel, n))
+                      s["teile"].append(int(m.group(2)))
+          importiert = einst().get("importiert", [])
+          liste = []
+          for s in saetze.values():
+              s["dateien"].sort()
+              s["teile"].sort()
+              s["luecken"] = [i for i in range(1, max(s["teile"]) + 1) if i not in s["teile"]]
+              s["gb"] = round(groesse(s["dateien"]) / 1e9, 1)
+              s["ordner"] = os.path.relpath(os.path.dirname(s["dateien"][0]), QUELLEN)
+              s["importiert"] = s["name"] in importiert
+              liste.append(s)
+          liste.sort(key=lambda s: s["name"])
+          SCAN.update(zeit=time.time(), saetze=liste)
+          return liste
+
+
+      def groesse(pfade):
+          s = 0
+          for p in pfade:
+              try:
+                  s += os.path.getsize(p)
+              except OSError:
+                  pass
+          return s
+
+
+      # ---------------- Abläufe ----------------
+      def drive_abholen():
+          e = einst()
+          if not (e["drive_an"] and os.path.exists(RCLONE_CONF)):
+              return
+          ordner = e.get("drive_ordner") or "Takeout"
+          log(f"Google Drive: prüfe Ordner „{ordner}“ …")
+          cmd = ["rclone", "--config", RCLONE_CONF, "move", f"gdrive:{ordner}", EINGANG,
+                 "--include", "takeout-*.zip", "--include", "takeout-*.tgz", "--min-age", "15m",
+                 "--drive-acknowledge-abuse", "--transfers", "2", "--stats", "60s", "--stats-one-line", "-v"]
+          p = subprocess.run(cmd, capture_output=True, text=True)
+          zeilen = [z for z in (p.stdout + p.stderr).splitlines() if z.strip()]
+          for z in zeilen[-15:]:
+              log("rclone: " + z[-220:])
+          STATUS["drive_letzt"] = time.time()
+          STATUS["drive_text"] = "ok" if p.returncode == 0 else f"Fehler (Code {p.returncode})"
+
+
+      def import_starten(art="automatisch", satz=None):
+          with SPERRE:
+              if LAUF["aktiv"]:
+                  return "läuft schon"
+              if satz:
+                  s = next((x for x in quellen_saetze(True) if x["name"] == satz), None)
+                  if not s:
+                      return "Takeout nicht gefunden"
+                  dateien = s["dateien"]
+              else:
+                  dateien = archive_im_eingang()
+              if not dateien:
+                  return "keine Takeout-Dateien im Eingang"
+              e = einst()
+              if not e["api_key"]:
+                  return "API-Schlüssel fehlt"
+              LAUF.update(aktiv=True, art=art, start=time.time(), dateien=dateien, zeilen=[])
+          threading.Thread(target=import_laufen, args=(dateien, e, satz), daemon=True).start()
+          return "gestartet"
+
+
+      def import_laufen(dateien, e, satz=None):
+          code = -1
+          try:
+              immich_go_holen()
+              log(f"Importiere {len(dateien)} Takeout-Datei(en), {groesse(dateien) / 1e9:.1f} GB")
+              cmd = [IG, "upload", "from-google-photos", "--no-ui", "--server", IMMICH, "--api-key", e["api_key"],
+                     "--include-unmatched", "--on-errors", "continue", "--concurrent-tasks", "4",
+                     "--manage-heic-jpeg", "StackCoverHeic", "--manage-burst", "Stack",
+                     "--log-file", os.path.join(DATEN, "immich-go.log")] + dateien
+              proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+              LAUF["proc"] = proc
+              for zeile in proc.stdout:
+                  zeile = zeile.rstrip()
+                  if zeile:
+                      log(zeile[-300:])
+              code = proc.wait()
+          except Exception as ex:
+              log(f"Abbruch: {ex}")
+          finally:
+              ok = code == 0
+              if ok and satz:
+                  e2 = einst()
+                  e2["importiert"] = sorted(set(e2.get("importiert", [])) | {satz})
+                  schreiben_json(EINST, e2)
+                  SCAN["zeit"] = 0
+              elif ok:
+                  os.makedirs(ERLEDIGT, exist_ok=True)
+                  for d in dateien:
+                      try:
+                          if einst()["zips_loeschen"]:
+                              os.remove(d)
+                          else:
+                              shutil.move(d, os.path.join(ERLEDIGT, os.path.basename(d)))
+                      except OSError as ex:
+                          log(f"Konnte {os.path.basename(d)} nicht verschieben: {ex}")
+              v = lesen_json(VERLAUF, [])
+              v.insert(0, {"zeit": time.time(), "dauer": round(time.time() - LAUF["start"]), "ok": ok,
+                           "dateien": [os.path.basename(d) for d in dateien], "gb": round(groesse(dateien) / 1e9, 2),
+                           "zusammenfassung": zusammenfassung(LAUF["zeilen"])})
+              schreiben_json(VERLAUF, v[:50])
+              log("Import fertig" if ok else f"Import beendet mit Code {code}")
+              LAUF.update(aktiv=False, proc=None)
+
+
+      def zusammenfassung(zeilen):
+          """Die Abschlusszählung von immich-go herausziehen (z. B. 'uploaded : 1234')."""
+          werte = {}
+          for z in zeilen[-120:]:
+              m = re.search(r"([A-Za-z][A-Za-z \-]{2,40}?)\s*:\s*([0-9][0-9 ,.]*)\s*$$", z)
+              if m:
+                  werte[m.group(1).strip().lower()] = m.group(2).strip()
+          nuetzlich = {k: v for k, v in werte.items() if any(w in k for w in ("upload", "duplic", "server has", "discard", "error", "album", "metadata"))}
+          return nuetzlich or werte
+
+
+      def schleife():
+          for d in (EINGANG, ERLEDIGT):
+              os.makedirs(d, exist_ok=True)
+          try:
+              immich_go_holen()
+          except Exception as ex:
+              log(f"immich-go konnte nicht geladen werden: {ex}")
+          letzter_icloud = 0
+          while True:
+              try:
+                  if not LAUF["aktiv"]:
+                      drive_abholen()
+                      dateien = archive_im_eingang()
+                      # erst importieren, wenn seit 20 Minuten keine neue Datei mehr dazugekommen ist
+                      if dateien and time.time() - max(os.path.getmtime(d) for d in dateien) > 1200:
+                          import_starten("automatisch")
+                  if einst()["api_key"] and time.time() - letzter_icloud > 6 * 3600:
+                      letzter_icloud = time.time()
+                      threading.Thread(target=ausgeblendet_sicher, daemon=True).start()
+                      icloud_einrichten()
+                  STATUS["fehler"] = ""
+              except Exception as ex:
+                  STATUS["fehler"] = str(ex)
+                  log(f"Fehler in der Schleife: {ex}")
+              time.sleep(max(5, einst()["intervall_min"]) * 60)
+
+
+      # ---------------- Web ----------------
+      def zustand():
+          dateien = archive_im_eingang()
+          try:
+              erledigt = [n for n in os.listdir(ERLEDIGT) if n.lower().endswith(ARCHIV_ENDUNGEN)]
+          except OSError:
+              erledigt = []
+          try:
+              du = shutil.disk_usage(FOTOS)
+              platz = {"frei_gb": round(du.free / 1e9), "gesamt_gb": round(du.total / 1e9)}
+          except OSError:
+              platz = {}
+          e = einst()
+          return {
+              "immich": immich_status(), "immich_url": IMMICH_EXTERN,
+              "icloud": dict(icloud_info(), letzt=STATUS["icloud_letzt"], text=STATUS["icloud_text"]),
+              "ausgeblendet": {"letzt": STATUS["aus_letzt"], "text": STATUS["aus_text"]},
+              "drive": {"verbunden": os.path.exists(RCLONE_CONF), "an": e["drive_an"], "ordner": e["drive_ordner"],
+                        "letzt": STATUS["drive_letzt"], "text": STATUS["drive_text"]},
+              "eingang": [{"name": os.path.basename(d), "gb": round(groesse([d]) / 1e9, 2)} for d in dateien],
+              "erledigt_anzahl": len(erledigt), "platz": platz,
+              "quellen": [{k: s[k] for k in ("name", "teile", "luecken", "gb", "ordner", "importiert")} for s in quellen_saetze()],
+              "lauf": {"aktiv": LAUF["aktiv"], "art": LAUF["art"], "start": LAUF["start"],
+                       "dateien": [os.path.basename(d) for d in LAUF["dateien"]], "zeilen": LAUF["zeilen"][-60:]},
+              "verlauf": lesen_json(VERLAUF, [])[:10],
+              "einst": {"zips_loeschen": e["zips_loeschen"], "intervall_min": e["intervall_min"]},
+              "fehler": STATUS["fehler"], "immich_go": IG_VERSION,
+          }
+
+
+      class H(BaseHTTPRequestHandler):
+          protocol_version = "HTTP/1.1"
+
+          def log_message(self, *a):
+              pass
+
+          def senden(self, code, body, typ="application/json; charset=utf-8"):
+              if not isinstance(body, (bytes, str)):
+                  body = json.dumps(body, ensure_ascii=False)
+              if isinstance(body, str):
+                  body = body.encode("utf-8")
+              self.send_response(code)
+              self.send_header("Content-Type", typ)
+              self.send_header("Content-Length", str(len(body)))
+              self.send_header("Cache-Control", "no-store")
+              self.end_headers()
+              self.wfile.write(body)
+
+          def json_body(self):
+              n = int(self.headers.get("Content-Length") or 0)
+              if n > 1_000_000:
+                  raise ValueError("zu groß")
+              return json.loads(self.rfile.read(n) or b"{}")
+
+          def do_GET(self):
+              p = self.path.split("?")[0]
+              if p == "/gesund":
+                  return self.senden(200, {"ok": True})
+              if p == "/api/zustand":
+                  return self.senden(200, zustand())
+              if p in ("/", "/index.html"):
+                  with open(os.path.join(os.path.dirname(__file__), "index.html"), encoding="utf-8") as f:
+                      return self.senden(200, f.read(), "text/html; charset=utf-8")
+              self.senden(404, {"ok": False, "text": "Nicht gefunden"})
+
+          def do_POST(self):
+              p, _, q = self.path.partition("?")
+              try:
+                  if p == "/api/hochladen":
+                      return self.hochladen(q)
+                  d = self.json_body()
+                  e = einst()
+                  if p == "/api/schluessel":
+                      key = (d.get("api_key") or "").strip()
+                      immich("GET", "/users/me", key=key)   # prüft den Schlüssel
+                      e["api_key"] = key
+                      schreiben_json(EINST, e)
+                      threading.Thread(target=icloud_einrichten, daemon=True).start()
+                      return self.senden(200, {"ok": True, "text": "Schlüssel gespeichert, iCloud-Bibliothek wird eingerichtet"})
+                  if p == "/api/drive":
+                      token = (d.get("token") or "").strip()
+                      if token:
+                          json.loads(token)  # muss gültiges JSON aus "rclone authorize" sein
+                          with open(RCLONE_CONF, "w") as f:
+                              f.write(f"[gdrive]\ntype = drive\nscope = drive\ntoken = {token}\n")
+                      e["drive_an"] = bool(d.get("an", True))
+                      if d.get("ordner"):
+                          e["drive_ordner"] = d["ordner"].strip().strip("/")
+                      schreiben_json(EINST, e)
+                      if e["drive_an"]:
+                          threading.Thread(target=drive_abholen, daemon=True).start()
+                      return self.senden(200, {"ok": True, "text": "Google Drive gespeichert"})
+                  if p == "/api/einstellungen":
+                      if "zips_loeschen" in d:
+                          e["zips_loeschen"] = bool(d["zips_loeschen"])
+                      if "intervall_min" in d:
+                          e["intervall_min"] = max(5, int(d["intervall_min"]))
+                      schreiben_json(EINST, e)
+                      return self.senden(200, {"ok": True, "text": "Gespeichert"})
+                  if p == "/api/import":
+                      return self.senden(200, {"ok": True, "text": import_starten("von Hand")})
+                  if p == "/api/import_satz":
+                      return self.senden(200, {"ok": True, "text": import_starten("NAS-Takeout " + str(d.get("name")), d.get("name"))})
+                  if p == "/api/quellen_neu":
+                      quellen_saetze(True)
+                      return self.senden(200, {"ok": True, "text": "Neu eingelesen"})
+                  if p == "/api/abbrechen":
+                      if LAUF.get("proc"):
+                          LAUF["proc"].terminate()
+                      return self.senden(200, {"ok": True, "text": "Abbruch angefordert"})
+                  if p == "/api/icloud":
+                      return self.senden(200, {"ok": True, "text": icloud_einrichten()})
+                  if p == "/api/ausgeblendet":
+                      threading.Thread(target=ausgeblendet_sicher, daemon=True).start()
+                      return self.senden(200, {"ok": True, "text": "Ausgeblendete werden in den gesperrten Ordner gelegt"})
+                  if p == "/api/drive_jetzt":
+                      threading.Thread(target=drive_abholen, daemon=True).start()
+                      return self.senden(200, {"ok": True, "text": "Drive wird geprüft"})
+              except urllib.error.HTTPError as ex:
+                  return self.senden(400, {"ok": False, "text": f"Immich meldet {ex.code} – Schlüssel prüfen"})
+              except Exception as ex:
+                  return self.senden(400, {"ok": False, "text": str(ex)})
+              self.senden(404, {"ok": False, "text": "Nicht gefunden"})
+
+          def hochladen(self, q):
+              name = urllib.parse.unquote(dict(x.split("=", 1) for x in q.split("&") if "=" in x).get("name", ""))
+              name = os.path.basename(name)
+              if not name.lower().endswith(ARCHIV_ENDUNGEN):
+                  return self.senden(400, {"ok": False, "text": "Nur Takeout-ZIP oder TGZ"})
+              rest = int(self.headers.get("Content-Length") or 0)
+              ziel = os.path.join(EINGANG, name)
+              tmp = os.path.join(EINGANG, "." + name + ".teil")
+              with open(tmp, "wb") as f:
+                  while rest > 0:
+                      stueck = self.rfile.read(min(rest, 4 << 20))
+                      if not stueck:
+                          break
+                      f.write(stueck)
+                      rest -= len(stueck)
+              if rest:
+                  os.remove(tmp)
+                  return self.senden(400, {"ok": False, "text": "Upload unvollständig"})
+              os.replace(tmp, ziel)
+              log(f"Hochgeladen: {name}")
+              self.senden(200, {"ok": True, "text": f"{name} liegt im Eingang"})
+
+
+      import urllib.parse  # noqa: E402
+
+      if __name__ == "__main__":
+          threading.Thread(target=schleife, daemon=True).start()
+          print(f"Fotowerk läuft auf Port {PORT}, Immich unter {IMMICH}", flush=True)
+          ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+
+  seite:
+    content: |
+      <!doctype html>
+      <html lang="de"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+      <meta name="apple-mobile-web-app-capable" content="yes">
+      <meta name="theme-color" content="#1b1b1d">
+      <title>Fotowerk</title>
+      <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10.5' fill='%231d1f23'/%3E%3Crect x='9' y='13' width='30' height='23' rx='4' fill='none' stroke='%2300ae42' stroke-width='3'/%3E%3Ccircle cx='18' cy='21' r='3' fill='%2300ae42'/%3E%3Cpath d='M11 34l9-8 6 5 5-4 7 7' fill='none' stroke='%2300ae42' stroke-width='3'/%3E%3C/svg%3E">
+      <style>
+      :root{--bg:#232326;--panel:#2c2c30;--ink:#e8e8ea;--mute:#a7a7ae;--line:#3c3c42;--accent:#00ae42;--warn:#e0a33a;--err:#e5534b;--feld:#1f1f22;
+       --f:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+      *{box-sizing:border-box}
+      body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f);-webkit-font-smoothing:antialiased}
+      header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:#1b1b1d;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+      .brand{display:flex;align-items:center;gap:12px}
+      .brand svg{width:40px;height:40px}
+      .brand h1{margin:0;font:700 26px/1.1 "Chakra Petch","Segoe UI",sans-serif}
+      .brand span{display:block;font:500 11px/1 var(--f);color:#7c7c84;letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
+      main{max-width:1100px;margin:0 auto;padding:16px}
+      .zahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+      .zahl{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+      .zahl small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+      .zahl b{font-size:26px;font-weight:600}
+      .raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px}
+      .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+      .panel h2{margin:0 0 6px;font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .mute{color:var(--mute);font-size:13px}
+      .chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#38383d;color:var(--mute);white-space:nowrap}
+      .chip.ok{background:rgba(0,174,66,.2);color:#3fd27a}.chip.warn{background:rgba(224,163,58,.18);color:var(--warn)}.chip.err{background:rgba(229,83,75,.18);color:var(--err)}
+      .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#38383d;color:var(--ink);border-radius:12px;padding:9px 14px;font:600 14px var(--f);cursor:pointer;text-decoration:none}
+      .btn:hover{border-color:#4c4c53}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+      .reihe{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+      input[type=text],input[type=password],input[type=number],textarea{width:100%;background:var(--feld);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:9px 12px;font:14px var(--f)}
+      textarea{min-height:70px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+      label{font-size:13px;color:var(--mute);display:block;margin:10px 0 4px}
+      .drop{border:2px dashed #4c4c53;border-radius:14px;padding:18px;text-align:center;color:var(--mute);margin-top:10px;cursor:pointer}
+      .drop.hover{border-color:var(--accent);color:var(--ink)}
+      .balken{height:6px;background:var(--feld);border-radius:3px;overflow:hidden;margin:6px 0}
+      .balken i{display:block;height:100%;background:var(--accent);width:0}
+      .liste{list-style:none;margin:8px 0 0;padding:0}
+      .liste li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+      pre{background:var(--feld);border-radius:12px;padding:10px;font-size:11.5px;line-height:1.45;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+      details summary{cursor:pointer;color:var(--mute);font-size:13px;margin-top:8px}
+      code{background:var(--feld);padding:1px 6px;border-radius:6px;font-size:12.5px}
+      #meldung{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#38383d;border:1px solid var(--line);padding:10px 16px;border-radius:12px;display:none;z-index:9}
+      </style></head><body>
+      <header>
+       <div class="brand"><svg viewBox="0 0 48 48"><rect x="7" y="11" width="34" height="27" rx="5" fill="none" stroke="#00ae42" stroke-width="3.5"/><circle cx="17" cy="20" r="3.5" fill="#19d36b"/><path d="M9 35l10-9 7 6 6-5 8 8" fill="none" stroke="#19d36b" stroke-width="3.5" stroke-linejoin="round"/></svg>
+       <div><h1>Fotowerk</h1><span>iCloud · Google Fotos · Immich</span></div></div>
+       <a class="btn" id="immichLink" target="_blank" rel="noopener">Immich öffnen ↗</a>
+      </header>
+      <main>
+       <div class="zahlen">
+        <div class="zahl"><small>Fotos in Immich</small><b id="zFotos">–</b></div>
+        <div class="zahl"><small>Videos in Immich</small><b id="zVideos">–</b></div>
+        <div class="zahl"><small>Aus iCloud</small><b id="zIcloud">–</b></div>
+        <div class="zahl"><small>Takeouts erledigt</small><b id="zErledigt">–</b></div>
+        <div class="zahl"><small>Freier Platz</small><b id="zPlatz">–</b></div>
+       </div>
+
+       <div class="panel" id="einrichtung" style="margin-bottom:14px;display:none">
+        <h2>Immich verbinden <span class="chip warn">Einmalig</span></h2>
+        <div class="mute">In Immich: Profilbild → Kontoeinstellungen → API-Schlüssel → „Neuer API-Schlüssel“ mit allen Berechtigungen. Schlüssel hier einfügen.</div>
+        <label>API-Schlüssel</label><input type="password" id="apiKey" autocomplete="off">
+        <div class="reihe"><button class="btn primary" onclick="schluessel()">Speichern und prüfen</button></div>
+       </div>
+
+       <div class="raster">
+        <div class="panel">
+         <h2>iCloud Fotos <span class="chip" id="icChip">–</span></h2>
+         <div class="mute">icloudpd → <code>Backup/icloudfotos</code> · in Immich als externe Bibliothek (nur lesen), Abgleich alle 6 Stunden</div>
+         <div style="margin-top:8px;font-size:14px" id="icText">–</div>
+         <div class="reihe"><button class="btn" onclick="post('/api/icloud')">Jetzt abgleichen</button></div>
+        </div>
+
+        <div class="panel">
+         <h2>Google Fotos <span class="chip" id="gChip">Takeout</span></h2>
+         <div class="mute">Takeout-ZIPs in <code>Fotos/takeout/eingang</code> legen (Netzlaufwerk), hier hineinziehen oder automatisch aus Google Drive holen lassen.</div>
+         <div class="drop" id="drop">takeout-*.zip hier ablegen oder klicken<input type="file" id="datei" multiple accept=".zip,.tgz" hidden></div>
+         <div id="upl"></div>
+         <ul class="liste" id="eingang"></ul>
+         <div class="reihe"><button class="btn primary" id="impBtn" onclick="post('/api/import')">Jetzt importieren</button>
+          <span class="mute">Automatisch 20 Min. nach der letzten neuen Datei</span></div>
+        </div>
+       </div>
+
+       <div class="panel" style="margin-bottom:14px">
+        <h2>Vorhandene Takeouts auf der NAS <span class="chip" id="qChip">–</span></h2>
+        <div class="mute">DS1819 · <code>Cloud/DropBox/Apps/Google Download Your Data</code> · wird nur gelesen, nichts wird verschoben. Alle Teile eines Exports werden zusammen importiert.</div>
+        <ul class="liste" id="quellen"></ul>
+        <div class="reihe"><button class="btn" onclick="post('/api/quellen_neu')">Neu einlesen</button></div>
+       </div>
+
+       <div class="panel" style="margin-bottom:14px">
+        <h2>Laufender Import <span class="chip" id="lChip">Leerlauf</span></h2>
+        <div class="mute" id="lText">Kein Import aktiv.</div>
+        <pre id="log" style="display:none"></pre>
+        <div class="reihe" id="abbr" style="display:none"><button class="btn" onclick="if(confirm('Import abbrechen?'))post('/api/abbrechen')">Abbrechen</button></div>
+       </div>
+
+       <div class="raster">
+        <div class="panel">
+         <h2>Google Drive <span class="chip" id="dChip">Nicht verbunden</span></h2>
+         <div class="mute">In Takeout als Ziel „Zu Drive hinzufügen“ und „Alle 2 Monate für 1 Jahr“ wählen. Fotowerk verschiebt die fertigen ZIPs aus Drive hierher (gibt dort Speicher frei).</div>
+         <details><summary>Verbinden (einmalig)</summary>
+          <div class="mute" style="margin-top:8px">Auf dem Mac im Terminal: <code>brew install rclone</code>, dann <code>rclone authorize "drive"</code>. Im Browser mit Google anmelden. Den ausgegebenen Text zwischen den Pfeilen <code>{"access_token":…}</code> hier einfügen.</div>
+          <label>Token</label><textarea id="token"></textarea>
+          <label>Ordner in Drive</label><input type="text" id="ordner" value="Takeout">
+          <div class="reihe"><button class="btn primary" onclick="drive(true)">Speichern</button></div>
+         </details>
+         <div style="font-size:14px;margin-top:8px" id="dText"></div>
+         <div class="reihe"><button class="btn" onclick="post('/api/drive_jetzt')">Jetzt prüfen</button><button class="btn" id="dAus" onclick="drive(false)">Ausschalten</button></div>
+        </div>
+
+        <div class="panel">
+         <h2>Verlauf</h2>
+         <ul class="liste" id="verlauf"><li class="mute">Noch keine Importe.</li></ul>
+         <label><input type="checkbox" id="loeschen" onchange="einst()"> ZIPs nach erfolgreichem Import löschen (sonst nach <code>takeout/erledigt</code>)</label>
+        </div>
+       </div>
+       <div class="mute" style="text-align:center;margin:20px 0" id="fuss"></div>
+      </main>
+      <div id="meldung"></div>
+      <script>
+      const $$=id=>document.getElementById(id);
+      const zahl=n=>n==null?'–':Number(n).toLocaleString('de-DE');
+      const zeit=t=>t?new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'nie';
+      const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      function melden(t){const m=$$('meldung');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',3500)}
+      async function post(url,daten){try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(daten||{})});const j=await r.json();melden(j.text||(j.ok?'OK':'Fehler'));laden();return j}catch(e){melden('Keine Verbindung')}}
+      function chip(el,text,art){el.textContent=text;el.className='chip '+(art||'')}
+      async function laden(){
+       let s;try{s=await (await fetch('/api/zustand')).json()}catch(e){return}
+       const im=s.immich;$$('immichLink').href=s.immich_url;
+       $$('zFotos').textContent=zahl(im.fotos);$$('zVideos').textContent=zahl(im.videos);
+       $$('zIcloud').textContent=s.icloud.eingerichtet?zahl((s.icloud.fotos||0)+(s.icloud.videos||0)):'–';
+       $$('zErledigt').textContent=s.erledigt_anzahl;
+       $$('zPlatz').textContent=s.platz.frei_gb!=null?(s.platz.frei_gb>=1000?(s.platz.frei_gb/1000).toFixed(1)+' TB':s.platz.frei_gb+' GB'):'–';
+       $$('einrichtung').style.display=(!im.schluessel||im.schluessel_fehler)?'block':'none';
+       if(!im.erreichbar)chip($$('icChip'),'Immich offline','err');
+       else if(s.icloud.eingerichtet)chip($$('icChip'),'Verbunden','ok');else chip($$('icChip'),'Nicht eingerichtet','warn');
+       $$('icText').textContent=s.icloud.eingerichtet?`$${zahl(s.icloud.fotos)} Fotos, $${zahl(s.icloud.videos)} Videos · letzter Abgleich $${zeit(s.icloud.letzt)}`:'Wird eingerichtet, sobald der API-Schlüssel gespeichert ist.';
+       $$('eingang').innerHTML=s.eingang.length?s.eingang.map(d=>`<li><span>$${esc(d.name)}</span><span class="mute">$${d.gb.toLocaleString('de-DE')} GB</span></li>`).join(''):'<li class="mute">Eingang ist leer.</li>';
+       chip($$('gChip'),s.eingang.length?s.eingang.length+' wartend':'Takeout',s.eingang.length?'warn':'');
+       const q=s.quellen||[];
+       chip($$('qChip'),q.length?q.filter(x=>x.importiert).length+' von '+q.length+' importiert':'Keine gefunden',q.length&&q.every(x=>x.importiert)?'ok':'');
+       $$('quellen').innerHTML=q.length?q.map(x=>{const d=x.name.match(/(\d{4})(\d{2})(\d{2})/);const datum=d?`$${d[3]}.$${d[2]}.$${d[1]}`:x.name;
+        const warn=x.luecken.length?`<br><span style="color:var(--warn);font-size:13px">Teil $${x.luecken.map(n=>String(n).padStart(3,'0')).join(', ')} fehlt – Fotos daraus fehlen sonst</span>`:'';
+        return `<li><span>Export vom $${datum} · $${x.teile.length} Teil(e), $${x.gb.toLocaleString('de-DE')} GB$${warn}</span>`+
+         (x.importiert?'<span class="chip ok">Importiert</span>':`<button class="btn primary" onclick="if(confirm('Diesen Takeout importieren? Das kann einige Stunden dauern.'))post('/api/import_satz',{name:'$${x.name}'})">Importieren</button>`)+'</li>'}).join(''):'<li class="mute">Keine Takeouts gefunden – ist die Freigabe eingebunden?</li>';
+       const l=s.lauf;
+       if(l.aktiv){chip($$('lChip'),'Läuft','ok');$$('lText').textContent=`$${l.dateien.length} Datei(en) · seit $${zeit(l.start)} · $${l.art}`;}
+       else{chip($$('lChip'),'Leerlauf');$$('lText').textContent='Kein Import aktiv.';}
+       $$('log').style.display=l.zeilen.length?'block':'none';
+       const unten=$$('log').scrollTop+$$('log').clientHeight>=$$('log').scrollHeight-20;
+       $$('log').textContent=l.zeilen.join('\n');if(unten)$$('log').scrollTop=1e9;
+       $$('abbr').style.display=l.aktiv?'flex':'none';$$('impBtn').disabled=l.aktiv;
+       const d=s.drive;
+       chip($$('dChip'),d.verbunden?(d.an?'Aktiv':'Aus'):'Nicht verbunden',d.verbunden&&d.an?'ok':'');
+       $$('dText').textContent=d.verbunden?`Ordner „$${d.ordner}“ · zuletzt geprüft $${zeit(d.letzt)} $${d.text?'· '+d.text:''}`:'';
+       $$('dAus').style.display=d.verbunden&&d.an?'':'none';
+       $$('verlauf').innerHTML=s.verlauf.length?s.verlauf.map(v=>{const z=Object.entries(v.zusammenfassung||{}).slice(0,4).map(([k,w])=>esc(k)+': '+esc(w)).join(' · ');
+        return `<li><span>$${zeit(v.zeit)} · $${v.dateien.length} Datei(en), $${v.gb} GB<br><span class="mute">$${z}</span></span><span class="chip $${v.ok?'ok':'err'}">$${v.ok?'Fertig':'Fehler'}</span></li>`}).join(''):'<li class="mute">Noch keine Importe.</li>';
+       $$('loeschen').checked=s.einst.zips_loeschen;
+       $$('fuss').textContent=`Immich $${im.version||'offline'} · immich-go $${s.immich_go}`+(s.fehler?' · '+s.fehler:'');
+      }
+      function schluessel(){post('/api/schluessel',{api_key:$$('apiKey').value}).then(j=>{if(j&&j.ok)$$('apiKey').value=''})}
+      function drive(an){post('/api/drive',{an,token:an?$$('token').value:'',ordner:$$('ordner').value}).then(j=>{if(j&&j.ok)$$('token').value=''})}
+      function einst(){post('/api/einstellungen',{zips_loeschen:$$('loeschen').checked})}
+      const drop=$$('drop');
+      drop.onclick=()=>$$('datei').click();
+      drop.ondragover=e=>{e.preventDefault();drop.classList.add('hover')};
+      drop.ondragleave=()=>drop.classList.remove('hover');
+      drop.ondrop=e=>{e.preventDefault();drop.classList.remove('hover');hoch([...e.dataTransfer.files])};
+      $$('datei').onchange=e=>hoch([...e.target.files]);
+      async function hoch(dateien){
+       for(const f of dateien){
+        const box=document.createElement('div');box.innerHTML=`<div class="mute">$${esc(f.name)}</div><div class="balken"><i></i></div>`;$$('upl').appendChild(box);
+        await new Promise(ok=>{const x=new XMLHttpRequest();x.open('POST','/api/hochladen?name='+encodeURIComponent(f.name));
+         x.upload.onprogress=e=>{if(e.lengthComputable)box.querySelector('i').style.width=(e.loaded/e.total*100).toFixed(1)+'%'};
+         x.onload=()=>{try{melden(JSON.parse(x.responseText).text)}catch(e){}box.remove();ok()};x.onerror=()=>{melden('Upload fehlgeschlagen');box.remove();ok()};x.send(f)});
+       }
+       laden();
+      }
+      laden();setInterval(laden,4000);
+      </script>
+      </body></html>
