@@ -18,8 +18,8 @@ Passwörter und Schlüssel stehen **nicht** hier, die liegen nur in den `.env`-D
 |---|---|---|
 | Modell | NUC8i5BEK2 (mit Lüfter) | NUC10i7FNK im Akasa-Passivgehäuse |
 | CPU | i5-8259U | i7-10710U (BIOS: 15 W dauerhaft / 25 W kurz) |
-| RAM | 8 + 32 GB | 16 GB (zweiter Steckplatz frei), Memtest ohne Fehler |
-| SSD | ca. 256 GB | Samsung 256 GB NVMe |
+| RAM | 8 + 32 GB | 16 GB, Memtest ohne Fehler – zweiter 16-GB-Riegel DDR4 SO-DIMM geplant (32 GB) |
+| SSD | ca. 256 GB | Samsung 256 GB NVMe – Tausch gegen 1 TB NVMe M.2 2280 geplant (Slot: PCIe 3.0 x4) |
 | IP Proxmox | 192.168.1.5 | erst 192.168.1.6, nach dem Umzug .5 |
 
 ## Aufteilung auf dem neuen NUC
@@ -37,6 +37,7 @@ Jede Gruppe bekommt einen eigenen LXC mit Docker. Werke steuert alle von einer S
 | **wolkenwerk** | wolkenwerk |
 | **netzwerk** | netzwerk, headscale |
 | adguard, jdownloader, plex | aus den Proxmox-Sicherungen vom 30.11.2026 wiederherstellen |
+| **home-assistant** (VM) | Home Assistant OS, 2 Kerne, 4 GB RAM, 32 GB Disk, feste IP `192.168.1.66` – Umzug per HA-Sicherung; Zigbee (SLZB) hängt am LAN, nichts durchzureichen |
 
 ## Ablauf
 
@@ -50,7 +51,9 @@ Jede Gruppe bekommt einen eigenen LXC mit Docker. Werke steuert alle von einer S
    Danach Tailscale anmelden (Befehl steht am Ende der Ausgabe) und die Claude-Schnittstelle in claude.ai eintragen.
 4. Ab hier übernimmt Claude über Werke: NFS-Speicher anlegen, LXCs anlegen, Stacks Gruppe für Gruppe
    mit Daten vom alten NUC umziehen. Der alte NUC läuft so lange unverändert weiter.
-5. Zum Schluss bekommt der neue NUC die IP `.5`, der alte wird abgeschaltet.
+5. Home Assistant: VM anlegen, letzte HA-Sicherung einspielen, alten HA-Server ausschalten, VM übernimmt `.66`.
+   Der alte HA-Server bleibt als Notfall-Gerät liegen.
+6. Zum Schluss bekommt der neue NUC die IP `.5`, der alte wird abgeschaltet.
 
 ## Noch offen
 
