@@ -18,7 +18,7 @@ Passwörter und Schlüssel stehen **nicht** hier, die liegen nur in den `.env`-D
 |---|---|---|
 | Modell | NUC8i5BEK2 (mit Lüfter) | NUC10i7FNK im Akasa-Passivgehäuse |
 | CPU | i5-8259U | i7-10710U (BIOS: 15 W dauerhaft / 25 W kurz) |
-| RAM | 8 + 32 GB | 16 GB, Memtest ohne Fehler – zweiter 16-GB-Riegel DDR4 SO-DIMM geplant (32 GB) |
+| RAM | 8 + 32 GB | 16 GB, Memtest ohne Fehler – nach dem Umzug kommt der 32-GB-Riegel aus dem alten NUC dazu (48 GB), danach Memtest |
 | SSD | ca. 256 GB | Samsung 256 GB NVMe – Tausch gegen 1 TB NVMe M.2 2280 geplant (Slot: PCIe 3.0 x4) |
 | IP Proxmox | 192.168.1.5 | erst 192.168.1.6, nach dem Umzug .5 |
 
