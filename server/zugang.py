@@ -304,8 +304,18 @@ def _bambu_posten(name, var, code):
         if re.search(rx, name, re.I):
             material, bes = m, list(b)
             break
-    teile = [x.strip() for x in var.split("/")]
-    farbe = re.sub(r"\s*\(\d{5}\)", "", teile[0] if teile else "").strip()
+    # Die Farbe steht je nach Bestelljahr an anderer Stelle: „Gelb (41400) / Filament mit Spule / 1 kg“ (neu),
+    # „Refill / 1kg / Matte Lemon Yellow (11400)“ oder „Filament with spool / 1 kg / Black (HEX Code #000000)“ (2023/24)
+    teile = [x.strip() for x in var.split("/") if x.strip()]
+    sonst = re.compile(r"^(filament\s+(with|mit)\s+spo?o?le?|refill|nachfüll\w*|spool|spule|\d+(?:[.,]\d+)?\s?kg|\d+\s?kg\s?\*\s?\d+)$", re.I)
+    farbteil = next((t for t in teile if re.search(r"\(\d{5}\)|\(hex code", t, re.I)), None) or next((t for t in teile if not sonst.match(t)), "")
+    m = re.search(r"\((\d{5})\)", farbteil)
+    if m and not code:
+        code = m.group(1)
+    farbe = re.sub(r"\s*\((\d{5}|hex code[^)]*)\)", "", farbteil, flags=re.I).strip()
+    farbe = re.sub(r"^(matte|matt)\s+", "", farbe, flags=re.I).strip()  # „Matte Lemon Yellow“ → im Lager „PLA Matt · Lemon Yellow“
+    if material and re.match(re.escape(material.split("-")[0]) + r"\s+", farbe, re.I):
+        farbe = farbe[len(material.split("-")[0]):].strip()  # „ABS Black“ → „Black“
     refill = bool(re.search(r"refill|nachfüll", var, re.I))
     g = re.search(r"(\d+(?:[.,]\d+)?)\s?kg", var)
     return {"hersteller": "Bambu Lab", "material": material, "besonderheiten": bes, "farbe": farbe,

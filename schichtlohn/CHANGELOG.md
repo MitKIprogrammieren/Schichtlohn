@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.40.1 – 01.12.2026
+- Bambu-Rechnungen von 2023 und Anfang 2024 werden richtig gelesen. Dort steht die Farbe hinten („Refill / 1kg / Matte Lemon Yellow“), bisher wurde „Filament with spool“ als Farbe genommen. Der Abgleich Rechnungen ↔ Lager ordnet diese Rollen jetzt ihrer Sorte zu. Am Bestand ändert sich nichts.
+
 ## 3.40.0 – 01.12.2026
 - Die Waage kann eine Sorte jetzt direkt auf die Einkaufsliste setzen, wenn eine Rolle fast leer ist.
 - Im Lager steht bei Sorten mit anderem Namen auf der Rolle ein kleines Schildchen, z. B. „PolyTerra“ bei Panchroma Matte.

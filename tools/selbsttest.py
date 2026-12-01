@@ -340,6 +340,15 @@ def server_pruefen(basis, nas):
     pruefe("Rechnung eingetragen: neue Sorte mit Prüf-Vermerk", c == 200 and neu.get("spulen") == 2 and "prüfen" in str(neu.get("pruefen")), neu or d)
     pruefe("Rechnung eingetragen: Preis je kg (20,99 € je 1-kg-Spule)", neu.get("preis") == 20.99, neu.get("preis"))
     pruefe("Rechnung eingetragen: vorhandene Sorte +1 Spule", (eintr.get("eSUN PLA · Bone White") or {}).get("spulen") == 2, eintr.get("eSUN PLA · Bone White"))
+    # Alte Bambu-Rechnungen (2023/24): Farbe steht hinten („Refill / 1kg / Matte Lemon Yellow (11400)“)
+    anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Bambu Lab PLA Matt · Lemon Yellow", "description": json.dumps(
+        {"v": 2, "hersteller": "Bambu Lab", "material": "PLA", "besonderheiten": ["Matt"], "farbe": "Lemon Yellow", "spulen": 1, "gewicht": 1000})}})
+    rb = {"o": "BAMBU-ALT", "d": "2024-01-07", "items": [["PLA Matte", "Refill / 1kg / Matte Lemon Yellow (11400)", 2, 55.98],
+                                                         ["ASA", "Filament with spool / 1kg / Gray (45102)", 1, 31.99]]}
+    anfrage(basis, "POST", "/api/listen/rechnungen_bambu", {"service": "add_item", "data": {"item": "2024-01-07 · BAMBU-ALT", "description": json.dumps(rb)}})
+    c, d = anfrage(basis, "POST", "/api/lagerzugang/abgleich", {"quelle": "bambu", "probe": True})
+    pruefe("Alte Bambu-Rechnung: Farbe hinten erkannt", c == 200 and [x["lager"] for x in d.get("dazu") or []] == ["Bambu Lab PLA Matt · Lemon Yellow"]
+           and [x["sorte"] for x in d.get("neu") or []] == ["Bambu Lab ASA · Gray"] and not d.get("unklar"), d)
     c, d = anfrage(basis, "GET", "/api/lagerzugang")
     pruefe("Zugang-Stand abrufbar", c == 200 and "auto" in d, (c, d))
     # Bambu-Chip von der Waage: unbekannte Rolle anlegen, gleicher Chip nicht doppelt, andere Rolle derselben Farbe zuordnen
