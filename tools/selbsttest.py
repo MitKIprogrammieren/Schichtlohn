@@ -409,6 +409,8 @@ def browser_pruefen(basis):
             pruefe(f"App ({name}) mit Server verbunden", srv is True, srv)
             if name == "Desktop":
                 umbuchen_pruefen(pg, basis)
+            stil = pg.evaluate("()=>{designSetzen({stil:'waage',modus:'dunkel'});const r=getComputedStyle(document.documentElement);const w=[r.getPropertyValue('--bg').trim(),r.getPropertyValue('--f-body').includes('Montserrat')];designSetzen({stil:'',modus:'auto'});return w}")
+            pruefe(f"Stil „Waage“ ({name}) wird angewendet", stil == ["#0e1014", True], stil)
             for tab in pg.evaluate("()=>[...document.querySelectorAll('[data-tab]')].map(e=>e.dataset.tab)"):
                 pg.evaluate("t=>{const e=document.querySelector(`[data-tab='${t}']`);if(e)e.click()}", tab)
                 pg.wait_for_timeout(500)
