@@ -8927,7 +8927,10 @@ document.addEventListener("input",e=>{if(e.target&&e.target.id==="eb_q"){suche=e
 document.addEventListener("click",e=>{const t=e.target.closest("[data-tab]");if(t&&t.dataset.tab==="einstellungen"&&S.tab==="einstellungen"){akt=null;suche="";try{sessionStorage.removeItem("sl_einst_bereich")}catch(x){}}},true);
 /* Druckerstatus für die Kachel */
 async function drStatus(){if(!(S.srv&&window.SRV))return;try{const d=await SRV.req("GET","/api/drucker");window.__einDR=d.drucker||[];if(S.tab==="einstellungen"&&!akt)ordnen()}catch(e){}}
-let t=0;const m=document.getElementById("main");new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{ordnen();if(S.tab==="einstellungen"&&!window.__einDRt){window.__einDRt=1;drStatus();setTimeout(()=>{window.__einDRt=0},30000)}},0)}).observe(m,{childList:true,subtree:true});
+let t=0;const m=document.getElementById("main");new MutationObserver(()=>{
+  /* Frisch gezeichnete Einstellungen sofort ordnen (noch vor dem Bildaufbau), sonst blitzt kurz die lange Liste auf */
+  if(S.tab==="einstellungen"){const st=document.querySelector("#main>.stack");if(st&&!st.querySelector(":scope>.eb-ov"))try{ordnen()}catch(e){}}
+  clearTimeout(t);t=setTimeout(()=>{ordnen();if(S.tab==="einstellungen"&&!window.__einDRt){window.__einDRt=1;drStatus();setTimeout(()=>{window.__einDRt=0},30000)}},0)}).observe(m,{childList:true,subtree:true});
 window.__einOrdnen=ordnen;ordnen()})();</script>
 <script>/* Lager-Einstellungen (Warnungen, Leere Spulen, Sortierung) speichern sich selbst – kein „Übernehmen“ mehr */
 (()=>{let t=0;const los=()=>{clearTimeout(t);t=setTimeout(()=>{const b=document.querySelector("[data-act=lgEinSave]");if(b&&document.querySelector("[data-lge]"))b.click()},500)};
