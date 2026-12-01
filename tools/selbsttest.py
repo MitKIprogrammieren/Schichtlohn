@@ -407,6 +407,52 @@ def umbuchen_pruefen(pg, basis):
     pruefe("Verbrauch auf andere Sorte umbuchen", erg == [501, 599, 1], erg)  # Reste: ganze Gramm
 
 
+def notizen_pruefen(pg, basis):
+    """Notizen im Lager: anlegen (Enter), abhaken, löschen – alles landet auf dem Server unter daten/notizen."""
+    def notizen():
+        try:
+            with urllib.request.urlopen(basis + "/api/daten/notizen", timeout=5) as r:
+                return (json.loads(r.read()).get("wert") or {}).get("liste") or []
+        except Exception:
+            return []
+    pg.evaluate("()=>{const e=document.querySelector(`[data-tab='lager']`);if(e)e.click()}")
+    pg.wait_for_timeout(1500)
+    knopf = pg.query_selector("[data-act=lgNotizen]")
+    if not knopf:
+        pruefe("Notizen: Knopf im Lager", False, "kein Knopf")
+        return
+    knopf.click()
+    pg.wait_for_selector("#nzText", timeout=5000)
+    pg.fill("#nzText", "Selbsttest-Notiz")
+    pg.press("#nzText", "Enter")
+    pg.wait_for_timeout(800)
+    l = notizen()
+    pruefe("Notizen: neue Notiz gespeichert", any(n.get("text") == "Selbsttest-Notiz" and not n.get("erledigt") for n in l), l)
+    pg.click("[data-act=lgNzErl]")
+    pg.wait_for_timeout(800)
+    l = notizen()
+    pruefe("Notizen: abhaken", any(n.get("text") == "Selbsttest-Notiz" and n.get("erledigt") for n in l), l)
+    pg.click("details.nz-erl summary")
+    pg.click("[data-act=lgNzWeg]")
+    pg.wait_for_timeout(800)
+    l = notizen()
+    pruefe("Notizen: löschen", not any(n.get("text") == "Selbsttest-Notiz" for n in l), l)
+    pg.evaluate("()=>{if(typeof closeModal==='function')closeModal()}")
+    # Einkaufsliste: Gruppen „Leer“/„Fast leer“, „Kaufen“ klappt die Shops auf
+    anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Selbsttest · leer", "description": json.dumps(
+        {"v": 2, "hersteller": "Testmarke", "material": "PLA", "farbe": "Leer", "hex": "#888888", "spulen": 0, "gewicht": 1000})}})
+    pg.evaluate("()=>{const e=document.querySelector(`[data-tab='lager']`);if(e)e.click()}")
+    pg.wait_for_timeout(2500)
+    pg.evaluate("()=>{const b=document.querySelector('[data-act=lgEinkauf]');if(b)b.click()}")
+    pg.wait_for_timeout(1000)
+    gr = pg.evaluate("()=>[...document.querySelectorAll('#lgEk .ekn-g')].map(x=>x.textContent.trim())")
+    pg.evaluate("()=>{const b=document.querySelector('[data-act=lgEkKaufen]');if(b)b.click()}")
+    pg.wait_for_timeout(500)
+    links = pg.evaluate("()=>document.querySelectorAll('#lgEk .ekn-ang a').length")
+    pruefe("Einkaufsliste: Gruppe „Leer“ und Shops unter „Kaufen“", any(g.startswith("Leer") for g in gr) and links >= 2, (gr, links))
+    pg.evaluate("()=>{if(typeof closeModal==='function')closeModal()}")
+
+
 def browser_pruefen(basis):
     try:
         from playwright.sync_api import sync_playwright
@@ -427,6 +473,7 @@ def browser_pruefen(basis):
             pruefe(f"App ({name}) mit Server verbunden", srv is True, srv)
             if name == "Desktop":
                 umbuchen_pruefen(pg, basis)
+                notizen_pruefen(pg, basis)
             stil = pg.evaluate("()=>{designSetzen({stil:'waage',modus:'dunkel'});const r=getComputedStyle(document.documentElement);const w=[r.getPropertyValue('--bg').trim(),r.getPropertyValue('--f-body').includes('Montserrat')];designSetzen({stil:'',modus:'auto'});return w}")
             pruefe(f"Stil „Waage“ ({name}) wird angewendet", stil == ["#0e1014", True], stil)
             for tab in pg.evaluate("()=>[...document.querySelectorAll('[data-tab]')].map(e=>e.dataset.tab)"):
