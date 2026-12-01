@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.40.0 – 01.12.2026
+- Die Waage kann eine Sorte jetzt direkt auf die Einkaufsliste setzen, wenn eine Rolle fast leer ist.
+- Im Lager steht bei Sorten mit anderem Namen auf der Rolle ein kleines Schildchen, z. B. „PolyTerra“ bei Panchroma Matte.
+- Die Einstellungen zeigen gleich die Kacheln, ohne dass vorher kurz die lange Liste aufblitzt.
+
 ## 3.39.3 – 29.11.2026
 - Handy-Meldungen gehen nicht mehr an Alexa-Geräte. Stand in den Home-Assistant-Einstellungen bei „Benachrichtigungen“ ein Echo (alexa_media…) oder der Sammeldienst notify.notify, hat der Echo jede Meldung laut vorgelesen – auch nachts. Ansagen kommen nur noch über die Alexa-Einstellungen von SchichtLohn, mit Ruhezeit.
 

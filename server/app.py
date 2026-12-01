@@ -34,6 +34,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/druck/vorschau?pre=…     Vorschaubild des laufenden Drucks (Bambu-Cloud) → Adresse fürs Bild
   GET  /api/druck/vorschaubild?pre=… das Bild selbst (vom Server vorgehalten)
   POST /api/alexa/probe               Probe-Ansage {art} mit dem laufenden Druck (sonst Beispielwerten)
+  POST /api/einkauf_merken            Sorte von der Waage auf die Einkaufsliste setzen ({"uid", "an"})
   POST /api/waage/drucken             Etikett (1-Bit-Raster) an die Filamentwaage weiterreichen
   POST /api/werte_ergaenzen           leere Druckwerte (Düse, Bett, Flow, K, Vol.) aus Slicerprofilen ergänzen
   GET  /api/waage/drucker             Etikettendrucker, die die Waage in Home Assistant hat (M20 Pro, M110 …)
@@ -84,7 +85,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.39.3"
+VERSION = "3.40.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -531,6 +532,24 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(b, dict) and isinstance(b.get("tag"), dict):
                 leerspule_tag_merken(b["tag"].get("uid"), b["tag"].get("name"))
             return self._json(200, {"leerspulen": leerspulen_liste(), "je_tag": leerspulen_je_tag()})
+        if teile == ["einkauf_merken"] and methode == "POST":
+            # Von der Waage: Sorte auf die Einkaufsliste setzen ({"uid", "an": true}) oder wieder davon nehmen ("an": false)
+            b = self._json_rumpf() or {}
+            uid = str(b.get("uid") or "") if isinstance(b, dict) else ""
+            if not uid or not any(i["uid"] == uid for i in liste_lesen(ENT)):
+                raise Fehler(404, "Sorte nicht gefunden")
+            ek = daten_lesen("einkauf")[0]
+            ek = ek if isinstance(ek, dict) else {}
+            mark, aus = (ek.get("mark") if isinstance(ek.get("mark"), dict) else {}), (ek.get("aus") if isinstance(ek.get("aus"), dict) else {})
+            an = b.get("an", True) is not False
+            if an:
+                mark[uid] = 1
+                aus.pop(uid, None)
+            else:
+                mark.pop(uid, None)
+            ek.update({"mark": mark, "aus": aus})
+            daten_schreiben("einkauf", ek, "waage")
+            return self._json(200, {"ok": True, "text": "Auf die Einkaufsliste gesetzt" if an else "Von der Einkaufsliste genommen"})
         if teile == ["bambu_chip"] and methode == "POST":
             b = self._json_rumpf() or {}
             if not isinstance(b, dict):

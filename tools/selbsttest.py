@@ -258,6 +258,15 @@ def server_pruefen(basis, nas):
     c, _ = anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Test PLA", "description": json.dumps({"rest": 500})}})
     c2, d = anfrage(basis, "GET", "/api/listen/todo.filament")
     pruefe("Lager: Eintrag anlegen/lesen", c == 200 and c2 == 200 and "Test PLA" in json.dumps(d, ensure_ascii=False), (c, c2, d))
+    # Waage setzt eine Sorte auf die Einkaufsliste
+    uid_t = next((i.get("uid") for i in (d.get("items") or d.get("eintraege") or []) if i.get("summary") == "Test PLA"), "") if isinstance(d, dict) else ""
+    if not uid_t:
+        _, dl = anfrage(basis, "POST", "/api/services/todo/get_items?return_response", {"entity_id": "todo.filament"})
+        uid_t = next((i["uid"] for i in json.loads(json.dumps(dl)).get("service_response", {}).get("todo.filament", {}).get("items", []) if i.get("summary") == "Test PLA"), "")
+    c, _ = anfrage(basis, "POST", "/api/einkauf_merken", {"uid": uid_t})
+    c2, d2 = anfrage(basis, "GET", "/api/daten/einkauf")
+    c3, _ = anfrage(basis, "POST", "/api/einkauf_merken", {"uid": "gibtsnicht"})
+    pruefe("Waage: Sorte auf die Einkaufsliste", bool(uid_t) and c == 200 and ((d2.get("wert") or {}).get("mark") or {}).get(uid_t) == 1 and c3 == 404, (uid_t, c, d2, c3))
     # Sicherung und Zurückspielen
     c, d = anfrage(basis, "POST", "/api/sicherungen/jetzt")
     pruefe("Sicherung anlegen", c == 200 and d.get("ort") == "nas", (c, d))
