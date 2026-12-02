@@ -368,21 +368,21 @@ function zeichneDetail(){
  const a=$('ablage');
  if(a){a.ondragover=e=>{e.preventDefault();a.classList.add('drueber')};a.ondragleave=()=>a.classList.remove('drueber');a.ondrop=e=>{e.preventDefault();a.classList.remove('drueber');hochladen(e.dataTransfer.files,REITER)}}
 }
-function profilKarte(i){const p=i.profile||[];if(!p.length)return '';const mw=DETAIL&&DETAIL.plattform==='MakerWorld';return `<div class="karte2"><h3>Druckprofile (${p.length})</h3>${p.slice(0,30).map(x=>`<div class="prof"><span>${((i.aenderungen||{}).neue_profile||[]).includes(String(x.id||x.titel))?'<span class="mk neu">NEU</span>':''}${esc(x.titel)}</span><span>${[x.stunden?String(x.stunden).replace('.',',')+' h':'',x.platten?x.platten+(x.platten===1?' Platte':' Platten'):'',x.gewicht?x.gewicht+' g':''].filter(Boolean).join(' · ')}${mw&&x.id?`<button class="klein" onclick="profilLaden(${Number(x.id)},this)">3MF</button>`:''}</span></div>`).join('')}${p.length>30?`<div class="nebeninfo">+ ${p.length-30} weitere</div>`:''}${mw&&!p.some(x=>x.id)?'<div class="nebeninfo">Für 3MF-Knöpfe einmal über ••• → „Neu einlesen“.</div>':''}</div>`}
+function profilKarte(i){const p=i.profile||[];if(!p.length)return '';const mw=DETAIL&&DETAIL.plattform==='MakerWorld';const offen=mw?p.filter(x=>x.id&&!(i.geladen||{})[String(x.id)]).length:0;return `<div class="karte2"><h3>Druckprofile (${p.length})${offen>1?` <button class="klein" onclick="profilLaden('alle',this)">Alle 3MF laden (${offen})</button>`:''}</h3>${p.slice(0,30).map(x=>`<div class="prof"><span>${((i.aenderungen||{}).neue_profile||[]).includes(String(x.id||x.titel))?'<span class="mk neu">NEU</span>':''}${esc(x.titel)}</span><span>${[x.stunden?String(x.stunden).replace('.',',')+' h':'',x.platten?x.platten+(x.platten===1?' Platte':' Platten'):'',x.gewicht?x.gewicht+' g':''].filter(Boolean).join(' · ')}${mw&&x.id?`<button class="klein" onclick="profilLaden(${Number(x.id)},this)">3MF</button>`:''}</span></div>`).join('')}${p.length>30?`<div class="nebeninfo">+ ${p.length-30} weitere</div>`:''}${mw&&!p.some(x=>x.id)?'<div class="nebeninfo">Für 3MF-Knöpfe einmal über ••• → „Neu einlesen“.</div>':''}</div>`}
 async function profilLaden(id,knopf){
  if(KONTEN&&!KONTEN.makerworld.verbunden){toast('Erst MakerWorld unter „Konten“ verbinden');return kontenAuf()}
  knopf.disabled=true;knopf.textContent='…';
  try{const a=await post('/api/profil_laden',{p:DETAIL.plattform,m:DETAIL.name,id});
   while(true){await new Promise(r=>setTimeout(r,1500));const j=(await api('/api/auftraege')).find(x=>x.id===a.id);
-   if(!j||j.status==='läuft')continue;toast(j.schritt);if(j.status==='fertig'){await ladeBaum();oeffne(DETAIL.plattform,DETAIL.name,'dateien')}else{knopf.disabled=false;knopf.textContent='3MF'}break}
- }catch(e){toast(e.message);knopf.disabled=false;knopf.textContent='3MF'}
+   if(!j||j.status==='läuft')continue;toast(j.schritt);if(j.status==='fertig'){await ladeBaum();oeffne(DETAIL.plattform,DETAIL.name,'dateien')}else{knopf.disabled=false;knopf.textContent=id==='alle'?'Alle 3MF laden':'3MF'}break}
+ }catch(e){toast(e.message);knopf.disabled=false;knopf.textContent=id==='alle'?'Alle 3MF laden':'3MF'}
 }
 let KONTEN=null;
 async function kontenAuf(){KONTEN=await api('/api/konten');zeichneKonten();$('dKonten').classList.add('auf')}
 function zeichneKonten(){
  const mw=KONTEN.makerworld;
  $('kInhalt').innerHTML=`<div class="konto"><div class="k1">MakerWorld <span class="pille ${mw.verbunden?'ja':'nein'}">${mw.verbunden?'Verbunden':'Nicht verbunden'}</span></div>
- ${mw.verbunden?`<div class="hinweis">als „${esc(mw.name)}“ · geprüft ${esc(mw.geprueft)}<br>Beim Import wird das Standardprofil als 3MF mitgeladen, weitere Profile per „3MF“-Knopf in der Übersicht.</div><div style="margin-top:10px;display:flex;gap:8px"><button class="klein" onclick="kontoTrennen('makerworld')">Trennen</button></div>`
+ ${mw.verbunden?`<div class="hinweis">als „${esc(mw.name)}“ · geprüft ${esc(mw.geprueft)}<br>Beim Import werden alle Druckprofile (z. B. mit und ohne AMS) als 3MF mitgeladen.</div><div style="margin-top:10px;display:flex;gap:8px"><button class="klein" onclick="kontoTrennen('makerworld')">Trennen</button></div>`
  :`<div id="kSchritt1"><label>E-Mail deines Bambu-Kontos</label><input type="text" id="kMail" inputmode="email" autocomplete="username" autocapitalize="off" placeholder="du@mail.de">
  <label>Passwort</label><input type="password" id="kPw" autocomplete="current-password">
  <div style="margin-top:10px"><button class="haupt" onclick="kontoAnmelden()">Anmelden</button></div></div>

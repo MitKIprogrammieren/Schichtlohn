@@ -535,13 +535,12 @@ def importieren(aid, url, p=None, m=None):
                 text += " – Bauanleitung nicht geladen: " + str(e)
         profile = info_lesen(pfad(p, m)).get("profile") or []
         o = pfad(p, m)
-        if p == "MakerWorld" and profile and profile[0].get("id") and (konten_lesen().get("makerworld") or {}).get("token") \
-                and not dateien(os.path.join(o, "Daten")):
-            a["schritt"] = "Standardprofil (3MF) wird geladen …"
-            try:
-                text += " + " + mw_profil_laden(o, profile[0]["id"])
-            except Exception as e:
-                text += " – 3MF nicht geladen: " + str(e)
+        if p == "MakerWorld" and any(x.get("id") for x in profile) and (konten_lesen().get("makerworld") or {}).get("token"):
+            namen, fehler = mw_alle_laden(o, a)
+            if namen:
+                text += f" + {len(namen)} Druckprofil{'e' if len(namen) != 1 else ''} (3MF)"
+            if fehler:
+                text += " – nicht geladen: " + "; ".join(fehler)
         a.update(status="fertig", schritt=text, plattform=p, modell=m)
     except Exception as e:
         a.update(status="fehler", schritt=str(e))
@@ -1918,6 +1917,10 @@ def mw_profil_laden(o, profil_id):
         name += ".3mf"
     ziel = os.path.join(o, "Daten")
     os.makedirs(ziel, exist_ok=True)
+    # Gleicher Dateiname bei verschiedenen Profilen (z. B. AMS / ohne AMS) → Profil-ID anhängen statt überschreiben
+    belegt = {n: k for k, n in (info_lesen(o).get("geladen") or {}).items()}
+    if name in belegt and belegt[name] != str(int(profil_id)):
+        name = name[:-4] + f"_{int(profil_id)}.3mf"
     datei = os.path.join(ziel, name)
     req = urllib.request.Request(d["url"], headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=300) as r, open(datei + ".laden", "wb") as f:
@@ -1933,9 +1936,35 @@ def mw_profil_laden(o, profil_id):
     return name
 
 
+def mw_alle_laden(o, a=None):
+    """Alle Druckprofile (z. B. „No AMS“ und „AMS“) als 3MF laden, die noch nicht im Ordner sind."""
+    i = info_lesen(o)
+    schon = set((i.get("geladen") or {}).keys())
+    offen = [x for x in i.get("profile") or [] if x.get("id") and str(int(x["id"])) not in schon]
+    namen, fehler = [], []
+    for k, x in enumerate(offen, 1):
+        if a is not None:
+            a["schritt"] = f"Druckprofil {k} von {len(offen)} (3MF): {x.get('titel') or x['id']} …"
+        try:
+            namen.append(mw_profil_laden(o, x["id"]))
+        except Exception as e:
+            fehler.append(f"{x.get('titel') or x['id']}: {e}")
+            if "neu verbinden" in str(e) or "nicht verbunden" in str(e):
+                break
+    return namen, fehler
+
+
 def profil_auftrag(aid, p, m, profil_id):
     a = AUFTRAEGE[aid]
     try:
+        if str(profil_id) == "alle":
+            namen, fehler = mw_alle_laden(pfad(p, m), a)
+            if not namen and fehler:
+                raise RuntimeError("; ".join(fehler))
+            text = (f"{len(namen)} Druckprofil{'e' if len(namen) != 1 else ''} gespeichert" if namen else "Alle Druckprofile sind schon geladen")
+            if fehler:
+                text += " – nicht geladen: " + "; ".join(fehler)
+            return a.update(status="fertig", schritt=text, plattform=sauber(p), modell=sauber(m))
         a["schritt"] = "3MF wird geladen …"
         name = mw_profil_laden(pfad(p, m), profil_id)
         a.update(status="fertig", schritt=f"{name} gespeichert", plattform=sauber(p), modell=sauber(m))
