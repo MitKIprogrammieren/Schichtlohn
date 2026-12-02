@@ -298,7 +298,9 @@ def daten_aus_html(html):
                 platten = i.get("plates") or ((i.get("extention") or {}).get("modelInfo") or {}).get("plates") or []
                 d["profile"].append({"id": i.get("id"), "titel": titel_sauber(i.get("title")) or "Profil", "stunden": round(zeit / 3600, 1) if zeit else 0,
                                      "platten": len(platten) if isinstance(platten, list) else int(platten or 0),
-                                     "gewicht": round(i.get("weight") or 0), "drucker": (i.get("compatibility") or {}).get("devModelName", "")})
+                                     "gewicht": round(i.get("weight") or 0), "drucker": (i.get("compatibility") or {}).get("devModelName", ""),
+                                     "bild_url": i.get("cover") or "", "downloads": int(i.get("downloadCount") or 0),
+                                     "drucke": int(i.get("printCount") or 0)})
             d["tags"] = [t if isinstance(t, str) else t.get("name", "") for t in (de.get("tags") or [])][:20]
             d["stand"] = str(de.get("updateTime") or de.get("updatedAt") or "")
             break
@@ -435,6 +437,39 @@ def bilder_ziehen(html, ziel, min_bytes=25000):
     return n
 
 
+def profilbilder_laden(o, profile):
+    """Vorschaubild je Druckprofil nach .profile/<id>.<endung> laden (für die Auswahl im Reiter „Dateien“)."""
+    ziel = os.path.join(o, ".profile")
+    for x in profile or []:
+        u, pid = x.get("bild_url"), x.get("id")
+        if not u or not pid:
+            continue
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": UA, "Accept": "image/*"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                roh = r.read(8 * 1024 * 1024 + 1)
+                typ = r.headers.get("Content-Type", "")
+            if len(roh) > 8 * 1024 * 1024 or len(roh) < 500:
+                continue
+            endung = {"image/webp": "webp", "image/png": "png", "image/gif": "gif"}.get(typ.split(";")[0], "jpg")
+            os.makedirs(ziel, exist_ok=True)
+            name = f"{int(pid)}.{endung}"
+            with open(os.path.join(ziel, name), "wb") as f:
+                f.write(roh)
+            x["bild"] = name
+        except Exception as e:
+            print("Profilbild nicht ladbar:", u, e, flush=True)
+
+
+def profil_dateien(o, pid):
+    """Dateinamen in „Daten“, die zu einem geladenen Druckprofil gehören: die 3MF und die daraus erzeugten STLs."""
+    name = (info_lesen(o).get("geladen") or {}).get(str(pid))
+    if not name:
+        return []
+    stamm = os.path.splitext(name)[0] + " - "
+    return [d["name"] for d in dateien(os.path.join(o, "Daten")) if d["name"] == name or d["name"].startswith(stamm)]
+
+
 def seite_ablegen(html_bytes, p=None, m=None, url=""):
     """Gespeicherte Seite einsortieren: Ordner, seite.html, Galerie, info.json."""
     html = html_bytes.decode("utf-8", "replace")
@@ -463,6 +498,7 @@ def seite_ablegen(html_bytes, p=None, m=None, url=""):
     anzahl = bilder_laden(d["galerie"], bild_ordner) if d["galerie"] else 0
     if anzahl == 0:
         anzahl = bilder_ziehen(html, bild_ordner)
+    profilbilder_laden(o, d["profile"])
     info_schreiben(o, url=url, titel=d["titel"] or m, autor=d["autor"], beschreibung=d["beschreibung"],
                    profile=d["profile"], tags=d["tags"], gespeichert=time.strftime("%Y-%m-%d %H:%M"), stand=d["stand"],
                    anleitung=d.get("anleitung"), changelog=d.get("changelog"), version=d.get("version"),
@@ -2306,8 +2342,8 @@ class H(BaseHTTPRequestHandler):
         self.senden(401, {"ok": False, "anmelden": True, "text": "Bitte anmelden"})
         return False
 
-    def zip_senden(self, o, name):
-        dat = dateien(os.path.join(o, "Daten"))
+    def zip_senden(self, o, name, nur=None):
+        dat = [d for d in dateien(os.path.join(o, "Daten")) if nur is None or d["name"] in nur]
         with tempfile.TemporaryFile(dir=os.path.join(DATEN, ".tmp")) as tmp:
             with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
                 for d in dat:
@@ -2392,6 +2428,12 @@ class H(BaseHTTPRequestHandler):
                         if v in (".", "..") or "/" in v or not os.path.isdir(os.path.join(o, "Versionen", v)):
                             return self.senden(404, {"ok": False})
                         return self.zip_senden(os.path.join(o, "Versionen", v), sauber(teile[1]) + " – Version " + v)
+                    if q.get("profil"):
+                        nur = profil_dateien(o, q["profil"])
+                        if not nur:
+                            return self.senden(404, {"ok": False})
+                        titel = next((x.get("titel") for x in info_lesen(o).get("profile") or [] if str(x.get("id")) == q["profil"]), q["profil"])
+                        return self.zip_senden(o, sauber(teile[1]) + " – " + sauber(titel or q["profil"]), set(nur))
                     return self.zip_senden(o, sauber(teile[1]))
                 f = os.path.join(o, "Daten", sauber(teile[2]) if len(teile) > 2 else "")
                 if not os.path.isfile(f):
