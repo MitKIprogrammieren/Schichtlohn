@@ -34,6 +34,8 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/druck/vorschau?pre=…     Vorschaubild des laufenden Drucks (Bambu-Cloud) → Adresse fürs Bild
   GET  /api/druck/vorschaubild?pre=… das Bild selbst (vom Server vorgehalten)
   POST /api/alexa/probe               Probe-Ansage {art} mit dem laufenden Druck (sonst Beispielwerten)
+  GET  /api/abgleich                  Rechnungen ↔ Lager: fehlende Sorten, Posten ohne Farbe, weniger Rollen als gekauft
+  POST /api/abgleich                  {"key", "aktion": "ist_da"|"verbraucht"|"ignorieren"}
   POST /api/einkauf_merken            Sorte von der Waage auf die Einkaufsliste setzen ({"uid", "an"})
   POST /api/waage/drucken             Etikett (1-Bit-Raster) an die Filamentwaage weiterreichen
   POST /api/werte_ergaenzen           leere Druckwerte (Düse, Bett, Flow, K, Vol.) aus Slicerprofilen ergänzen
@@ -85,7 +87,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.40.1"
+VERSION = "3.41.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -750,6 +752,17 @@ class Handler(BaseHTTPRequestHandler):
         if teile == ["lagerzugang"] and methode == "GET":
             st = zugang_stand()
             return self._json(200, {"seit": st.get("seit"), "laeufe": st.get("laeufe") or [], "auto": einstellungen().get("zugang_auto", True)})
+        if teile == ["abgleich"] and methode == "GET":
+            # Rechnungen ↔ Lager: was gekauft wurde, aber nicht (mehr) im Lager steht
+            return self._json(200, abgleich_offen())
+        if teile == ["abgleich"] and methode == "POST":
+            b = self._json_rumpf() or {}
+            try:
+                return self._json(200, {"ok": True, "text": abgleich_aktion(str(b.get("key") or ""), str(b.get("aktion") or ""))})
+            except ValueError as e:
+                raise Fehler(400, str(e))
+            except KeyError as e:
+                raise Fehler(404, str(e).strip("'"))
         if teile == ["lagerzugang", "abgleich"] and methode == "POST":
             b = self._json_rumpf()
             q = b.get("quelle")

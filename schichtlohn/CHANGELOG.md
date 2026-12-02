@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.41.0 – 02.12.2026
+- Neu im Lager: „Abgleich“ vergleicht alle Rechnungen mit dem Lager. Er zeigt, was gekauft wurde, aber fehlt, Posten ohne Farbe und Sorten mit weniger Rollen als gekauft. Pro Posten: „Ist da“ (ins Lager übernehmen), „Verbraucht“ oder ausblenden.
+- Notizen: neue Notiz direkt im Sortenfenster. Offene Notizen zur Sorte stehen dort oben.
+- Neu im Lager: „Notizen“ für freie Erinnerungen, auch zu einer Sorte. Rollen mit Prüf-Vermerk stehen gleich mit drin.
+- Einkaufsliste übersichtlicher: „Leer“ und „Fast leer“ getrennt, eine Zeile pro Sorte, „Kaufen“ klappt die Shops mit Preisen auf.
+
 ## 3.40.1 – 01.12.2026
 - Bambu-Rechnungen von 2023 und Anfang 2024 werden richtig gelesen. Dort steht die Farbe hinten („Refill / 1kg / Matte Lemon Yellow“), bisher wurde „Filament with spool“ als Farbe genommen. Der Abgleich Rechnungen ↔ Lager ordnet diese Rollen jetzt ihrer Sorte zu. Am Bestand ändert sich nichts.
 

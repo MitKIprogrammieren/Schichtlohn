@@ -349,6 +349,29 @@ def server_pruefen(basis, nas):
     c, d = anfrage(basis, "POST", "/api/lagerzugang/abgleich", {"quelle": "bambu", "probe": True})
     pruefe("Alte Bambu-Rechnung: Farbe hinten erkannt", c == 200 and [x["lager"] for x in d.get("dazu") or []] == ["Bambu Lab PLA Matt · Lemon Yellow"]
            and [x["sorte"] for x in d.get("neu") or []] == ["Bambu Lab ASA · Gray"] and not d.get("unklar"), d)
+    # Abgleich Rechnungen ↔ Lager: fehlende Sorte → „Ist da“ legt sie an, „Verbraucht“ blendet aus
+    anfrage(basis, "POST", "/api/listen/rechnungen_amazon", {"service": "add_item", "data": {"item": "2025-01-01 · AB-1", "description": json.dumps(
+        {"o": "AB-1", "d": "2025-01-01", "items": [["SUNLU PETG Filament 1.75mm Grün 1kg", "Amazon.de", 2, 39.98, "B0AB1", 0],
+                                                    ["JAYO PLA Filament 1,75 mm 5 Rollen Set 1,1 kg", "Amazon.de", 1, 59.99, "B0AB2", 0]]})}})
+    c, d = anfrage(basis, "GET", "/api/abgleich")
+    f = next((x for x in d.get("fehlt") or [] if "Sunlu PETG" in x.get("sorte", "") and "Grün" in x.get("sorte", "")), None) if c == 200 else None
+    u = next((x for x in d.get("unklar") or [] if "JAYO PLA" in x.get("titel", "")), None) if c == 200 else None
+    c1, r1 = anfrage(basis, "POST", "/api/abgleich", {"key": (f or {}).get("key", ""), "aktion": "ist_da"})
+    c2, _ = anfrage(basis, "POST", "/api/abgleich", {"key": (u or {}).get("key", ""), "aktion": "verbraucht"})
+    c3, d3 = anfrage(basis, "GET", "/api/abgleich")
+    _, dl = anfrage(basis, "POST", "/api/services/todo/get_items?return_response", {"entity_id": "todo.filament"})
+    neu = [i for i in dl.get("service_response", {}).get("todo.filament", {}).get("items", []) if i.get("summary") == (f or {}).get("sorte")]
+    pruefe("Abgleich: fehlende Sorte erkannt und übernommen, Posten ohne Farbe ausblendbar",
+           bool(f and u) and c1 == 200 and c2 == 200 and len(neu) == 1 and json.loads(neu[0]["description"]).get("spulen") == 2
+           and not any(x["key"] in ((f or {}).get("key"), (u or {}).get("key")) for x in (d3.get("fehlt") or []) + (d3.get("unklar") or []))
+           and anfrage(basis, "POST", "/api/abgleich", {"key": "x", "aktion": "quatsch"})[0] == 400, (f, u, r1, d3))
+    # Posten ohne Farbe, zu dem schon eine Sorte mit dieser Bestellung im Lager steht, ist erledigt
+    anfrage(basis, "POST", "/api/listen/rechnungen_aliexpress", {"service": "add_item", "data": {"item": "2025-12-18 · AB-2", "description": json.dumps(
+        {"o": "AB-2", "d": "2025-12-18", "items": [["JAYO PA-Nylonfilament 1,75 mm 1 kg/Rolle", "3DJAYO Online Store", 4, 220.0, "1005", 0]]})}})
+    anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Jayo PA · Sorte unklar", "description": json.dumps(
+        {"v": 2, "hersteller": "Jayo", "material": "PA", "farbe": "Sorte unklar", "spulen": 4, "gekauft": {"bestellung": "AB-2"}})}})
+    c, d = anfrage(basis, "GET", "/api/abgleich")
+    pruefe("Abgleich: von Hand angelegte Sorte deckt den Posten ab", c == 200 and not any("AB-2" in x["key"] for x in d.get("unklar") or []), d.get("unklar"))
     c, d = anfrage(basis, "GET", "/api/lagerzugang")
     pruefe("Zugang-Stand abrufbar", c == 200 and "auto" in d, (c, d))
     # Bambu-Chip von der Waage: unbekannte Rolle anlegen, gleicher Chip nicht doppelt, andere Rolle derselben Farbe zuordnen

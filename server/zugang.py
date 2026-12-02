@@ -504,6 +504,129 @@ def _bericht(erg):
             "_bestellungen": erg["bestellungen"]}
 
 
+# ---------------------------------------------------------------- Abgleich Rechnungen ↔ Lager (Ansicht in SL)
+ABGLEICH_KEY = "abgleich_erledigt"
+
+
+def _abgleich_erledigt():
+    d, _ = daten_lesen(ABGLEICH_KEY)
+    return d if isinstance(d, dict) else {}
+
+
+def _abgleich_rechnen():
+    """Alle Rechnungen gegen das Lager halten: fehlende Sorten, Posten ohne Farbe, Sorten mit weniger Rollen als gekauft."""
+    lager = _lager()
+    fehlt, unklar, gekauft, posten_je, passend = {}, {}, {}, {}, 0
+    # Bestellungen, auf die schon eine Lager-Sorte verweist (z. B. von Hand angelegt „Farbe nachtragen“)
+    im_lager = {str((_desc(i).get("gekauft") or {}).get("bestellung") or "") for i in liste_lesen(ENT)} - {""}
+    for q in RECHNUNG_QUELLEN_ALLE:
+        for it in liste_lesen("rechnungen_" + q):
+            r = _desc(it)
+            if not r.get("o"):
+                continue
+            for e in posten_erkennen(q, r):
+                kurz = f"{e['datum']} · {e['shop'] or q} · {e['titel'][:80]}"
+                if not (e["hersteller"] and e["material"] and e["farbe"]):
+                    if str(r["o"]) in im_lager:
+                        continue
+                    k = f"unklar:{q}:{r['o']}:{_mk_schluessel(e['titel'])[:60]}"
+                    u = unklar.setdefault(k, {"key": k, "typ": "unklar", "titel": e["titel"][:120], "anzahl": 0, "e": e,
+                                              "posten": [], "fehlt": [n for n, w in (("Hersteller", e["hersteller"]), ("Material", e["material"]), ("Farbe", e["farbe"])) if not w]})
+                    u["anzahl"] += e["anzahl"]
+                    u["posten"].append(kurz)
+                    continue
+                l = abgleichen(e, lager)
+                if l:
+                    passend += 1
+                    gekauft[l["uid"]] = gekauft.get(l["uid"], 0) + e["anzahl"]
+                    posten_je.setdefault(l["uid"], []).append(kurz)
+                    continue
+                k = "fehlt:" + "|".join([_mk_schluessel(e["hersteller"]), str(e["material"]).upper(), ",".join(sorted(e["besonderheiten"])),
+                                         farb_schluessel(e["farbe"]), str(e["gewicht"])])
+                n = fehlt.setdefault(k, {"key": k, "typ": "fehlt", "e": e, "spulen": 0, "refills": 0, "posten": []})
+                n["spulen"] += e["anzahl"]
+                n["refills"] += e["anzahl"] if e["refill"] else 0
+                n["posten"].append(kurz)
+                if e["datum"] >= n["e"]["datum"]:
+                    n["e"] = e
+    weniger = []
+    for it in liste_lesen(ENT):
+        if it["uid"] not in gekauft:
+            continue
+        d = _desc(it)
+        im_lager = int(_zahl(d.get("spulen"), 0))
+        if gekauft[it["uid"]] > im_lager:
+            k = f"weniger:{it['uid']}:{gekauft[it['uid']]}"  # neue Käufe öffnen den Posten wieder
+            weniger.append({"key": k, "typ": "weniger", "uid": it["uid"], "sorte": it["summary"], "gekauft": gekauft[it["uid"]],
+                            "lager": im_lager, "posten": sorted(posten_je[it["uid"]], reverse=True)})
+    return fehlt, unklar, weniger, passend
+
+
+def abgleich_offen():
+    fehlt, unklar, weniger, passend = _abgleich_rechnen()
+    erl = _abgleich_erledigt()
+    raus = lambda x: {k: v for k, v in x.items() if k != "e"}
+    f = []
+    for n in fehlt.values():
+        d = _neuer_eintrag(n["e"], n)
+        f.append(dict(raus(n), sorte=_summary(d), hex=d.get("hex", ""), posten=sorted(n["posten"], reverse=True)[:6]))
+    u = [dict(raus(x), posten=sorted(x["posten"], reverse=True)[:6], hersteller=x["e"]["hersteller"], material=x["e"]["material"]) for x in unklar.values()]
+    offen = lambda l: [x for x in l if x["key"] not in erl]
+    return {"fehlt": sorted(offen(f), key=lambda x: x["sorte"].lower()), "unklar": sorted(offen(u), key=lambda x: x["posten"][0], reverse=True),
+            "weniger": sorted(offen(weniger), key=lambda x: x["posten"][0], reverse=True), "passend": passend,
+            "erledigt": {"verbraucht": sum(1 for v in erl.values() if v.get("s") == "verbraucht"),
+                         "ignoriert": sum(1 for v in erl.values() if v.get("s") == "ignoriert")}}
+
+
+def abgleich_aktion(key, was):
+    """was: „ist_da“ (ins Lager übernehmen), „verbraucht“ oder „ignorieren“. Gibt einen Satz für die Meldung zurück."""
+    if was not in ("ist_da", "verbraucht", "ignorieren"):
+        raise ValueError("Unbekannte Aktion")
+    heute = time.strftime("%d.%m.%Y")
+    text = "Erledigt"
+    if was == "ist_da":
+        fehlt, unklar, weniger, _ = _abgleich_rechnen()
+        if key in fehlt:
+            n = fehlt[key]
+            d = _neuer_eintrag(n["e"], n)
+            d.update(pruefen="Aus dem Rechnungsabgleich übernommen – beim Verwenden prüfen", pruefen_seit=heute)
+            liste_aendern(ENT, "add_item", {"item": _summary(d), "description": json.dumps(d, ensure_ascii=False)})
+            text = f"{_summary(d)}: {n['spulen']} {'Rolle' if n['spulen'] == 1 else 'Rollen'} ins Lager übernommen"
+        elif key in unklar:
+            u = unklar[key]
+            e = u["e"]
+            d = {"v": 2, "hersteller": e["hersteller"] or "Unbekannt", "material": e["material"] or "?", "besonderheiten": e["besonderheiten"],
+                 "farbe": "Farbe nachtragen", "hex": "#9e9e9e", "gewicht": e["gewicht"] or 1000, "spulen": u["anzahl"], "refills": 0, "reste": [],
+                 "codes": [], "codes_refill": [], "durchmesser": 1.75, "ausfuehrung": "refill" if e["refill"] else "spule",
+                 "gekauft": {"shop": e["shop"], "datum": e["datum"], "bestellung": e["bestellung"], "artikel": e["titel"][:160]},
+                 "pruefen": f"{u['anzahl']} {'Rolle' if u['anzahl'] == 1 else 'Rollen'} aus der Rechnung vom {_datum_de(e['datum'])} – "
+                            f"{', '.join(u['fehlt'])} stand nicht auf der Rechnung. Bitte nachtragen.", "pruefen_seit": heute}
+            if e.get("preis"):
+                d.update(preis=_je_kg(e["preis"], d["gewicht"]), preis_datum=e["datum"], preis_quelle=f"{e['shop']}-Rechnung")
+            liste_aendern(ENT, "add_item", {"item": _summary(d), "description": json.dumps(d, ensure_ascii=False)})
+            text = f"{_summary(d)} angelegt – Farbe bitte nachtragen"
+        else:
+            w = next((x for x in weniger if x["key"] == key), None)
+            if not w:
+                raise KeyError("Posten nicht mehr offen")
+            it = next((i for i in liste_lesen(ENT) if i["uid"] == w["uid"]), None)
+            if not it:
+                raise KeyError("Sorte nicht gefunden")
+            d = _desc(it)
+            d["spulen"] = w["gekauft"]
+            d.update(pruefen=f"Laut Rechnungen {w['gekauft']} Rollen – im Abgleich als vorhanden bestätigt, beim Verwenden prüfen", pruefen_seit=heute)
+            liste_aendern(ENT, "update_item", {"item": it["uid"], "description": json.dumps(d, ensure_ascii=False)})
+            text = f"{it['summary']}: jetzt {w['gekauft']} Rollen"
+    elif was == "verbraucht":
+        text = "Als verbraucht vermerkt"
+    else:
+        text = "Ausgeblendet"
+    erl = _abgleich_erledigt()
+    erl[key] = {"s": {"ist_da": "da", "verbraucht": "verbraucht", "ignorieren": "ignoriert"}[was], "t": time.strftime("%Y-%m-%d %H:%M")}
+    daten_schreiben(ABGLEICH_KEY, erl, "abgleich")
+    return text
+
+
 # ---------------------------------------------------------------- Automatisch bei neuen Rechnungen
 def zugang_stand():
     s, _ = daten_lesen(RECHNUNG_ZUGANG_KEY)
