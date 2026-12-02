@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.42.0 – 02.12.2026
+- Verbrauch: neuer Bereich „Reicht noch“. Aus dem Verbrauch der letzten 90 Tage rechnet SL hoch, wie lange der Bestand jeder Sorte noch reicht. Die knappsten stehen oben.
+- Einkaufsliste: Wählst du oben einen Shop, kommen mit „Alle in den Warenkorb“ alle Sorten dieses Shops auf einmal in den Warenkorb.
+
 ## 3.41.0 – 02.12.2026
 - Neu im Lager: „Abgleich“ vergleicht alle Rechnungen mit dem Lager. Er zeigt, was gekauft wurde, aber fehlt, Posten ohne Farbe und Sorten mit weniger Rollen als gekauft. Pro Posten: „Ist da“ (ins Lager übernehmen), „Verbraucht“ oder ausblenden.
 - Notizen: neue Notiz direkt im Sortenfenster. Offene Notizen zur Sorte stehen dort oben.

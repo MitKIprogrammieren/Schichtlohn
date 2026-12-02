@@ -7268,6 +7268,7 @@ try{G.ekAus=JSON.parse(localStorage.getItem("sl_ek_aus")||"[]")}catch(x){G.ekAus
 function einkauf(){const E=ein();const ign=new Set(G.ekAus||[]);return entries().filter(e=>!ign.has(e.uid)).map(e=>({e,t:total(e)})).filter(({e,t})=>e.spulen<=0||(E.knapp_g>0?t<E.knapp_g:t<e.gewicht))
   .sort((a,b)=>(a.e.spulen>0)-(b.e.spulen>0)||a.t-b.t||summary(a.e).localeCompare(summary(b.e),"de"))}
 function einkaufModal(){const alle=einkauf();const E=ein();
+  if(!EK.d&&srv())ekLaden().then(()=>{if(document.querySelector("#modal #lgEk"))einkaufModal()}).catch(()=>{});
   const such=e=>encodeURIComponent([e.hersteller,e.material,...(e.besonderheiten||[]),e.farbe,"Filament",e.gewicht>=1000?(e.gewicht/1000).toString().replace(".",",")+" kg":e.gewicht+" g"].filter(Boolean).join(" "));
   /* Alle Kaufmöglichkeiten einer Sorte: mit Preis zuerst (günstigster oben), dann Suchen ohne Preis */
   const angebote=e=>{const o=[];const i=fdbFuer(e);const a=i==null?[]:fdbAng(i);const r=e.ausfuehrung==="refill";
@@ -7296,7 +7297,10 @@ function einkaufModal(){const alle=einkauf();const E=ein();
   const info=`<span class="ekn-info" title="${E.knapp_g>0?`Aufgebraucht oder weniger als ${kg(E.knapp_g)} übrig`:"Aufgebraucht oder weniger als eine volle Rolle übrig"} – Grenze unter Lager-Einstellungen → „Bestand knapp unter“">ⓘ</span>`;let erste=true;
   const gruppe=(titel,kl,arr)=>arr.length?`<div class="ekn-g ${kl}">${titel} <b>${arr.length}</b>${erste?(erste=false,info):""}</div><div class="ekn-l">${arr.map(zeile).join("")}</div>`:"";
   const h=`<div class="lgform" id="lgEk">
-    ${alle.length?`${shops.length>1?`<div class="ekn-kopf"><div class="ekn-f"><button type="button" class="chip${f?"":" on"}" data-act="lgEkF" data-f="">Alle</button>${shops.map(x=>`<button type="button" class="chip${f===x?" on":""}" data-act="lgEkF" data-f="${esc(x)}">${esc(shopName[x]||x)}</button>`).join("")}</div></div>`:""}
+    ${alle.length?`${shops.length>1?`<div class="ekn-kopf"><div class="ekn-f"><button type="button" class="chip${f?"":" on"}" data-act="lgEkF" data-f="">Alle</button>${shops.map(x=>`<button type="button" class="chip${f===x?" on":""}" data-act="lgEkF" data-f="${esc(x)}">${esc(shopName[x]||x)}</button>`).join("")}</div>${(()=>{
+        /* Shop gewählt: alle Sorten dieses Shops auf einmal in den Warenkorb (wie unter „In den Warenkorb …“) */
+        if(!f||!EK.d||!fnAn("einkauf"))return "";let z=null;try{z=ekZiel(f,l.map(({e})=>({e,shop:f,q:1})),[])}catch(e){}
+        return z?`<a class="btn sm pri" href="${esc(z.url)}" target="_blank" rel="noopener" title="${z.lz?"Im Shop dann auf das Lesezeichen „SL → Warenkorb“ tippen":""}">${SV_KORB} Alle in den Warenkorb${z.n<l.length?` (${z.n})`:""}</a>`:""})()}</div>`:""}
       ${gruppe("Leer","bad",leer)}${gruppe("Fast leer","warn",knapp)}${!l.length?`<div class="lghint">Für diesen Shop steht nichts auf der Liste.</div>`:""}`
       :`<div class="panel empty">Alles gut gefüllt – nichts nachzukaufen.</div>`}</div>`;
   const b=document.querySelector("#modal #lgEk");if(b){b.outerHTML=h;return}
@@ -7319,6 +7323,11 @@ function statModal(){const zr=G.statZeit||"12m";const daten0=G.meta.map(i=>desc(
       return `<div class="lgsh"><span>${titel}</span></div><div class="lgsl lgbars">${rows.map(([n,v])=>`<div class="lgbr"><span class="n" title="${esc(n)}">${farbe&&v.hex?`<i style="background:${esc(v.hex)}"></i>`:""}${esc(n)}</span><div class="bk"><div style="width:${Math.max(2,Math.round(v.g/max*100))}%"></div></div><span class="w">${kg(v.g)}${v.k>0?" · "+eur(v.k):""}</span></div>`).join("")}</div>`};
     const monat=d=>{const t=new Date(d.zeit);return t.toLocaleDateString("de-DE",{month:"short",year:"numeric"})};const mkey=d=>{const t=new Date(d.zeit);return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}`};
     const mm={};daten.forEach(d=>{mm[mkey(d)]=monat(d)});
+    /* Reicht noch: Verbrauch der letzten 90 Tage hochgerechnet auf den Bestand (Sorten mit Verbrauch, die knappsten zuerst) */
+    {const ab90=Date.now()-90*864e5,je={};daten0.forEach(d=>{const t=Date.parse(d.zeit);if(!isNaN(t)&&t>=ab90&&d.uid)je[d.uid]=(je[d.uid]||0)+(Number(d.gramm)||0)});
+      const dauer=t=>t<1?"weniger als 1 Tag":t<14?`ca. ${Math.round(t)} Tage`:t<60?`ca. ${Math.round(t/7)} Wochen`:t<730?`ca. ${Math.round(t/30)} Monate`:"über 2 Jahre";
+      const rows=Object.entries(je).map(([uid,g])=>{const e=entries().find(x=>x.uid===uid);if(!e||g<=0)return null;const proTag=g/90,b=total(e);return {e,proMonat:proTag*30,tage:b/proTag,b}}).filter(Boolean).sort((x,y)=>x.tage-y.tage).slice(0,10);
+      if(rows.length)h+=`<div class="lgsh"><span>Reicht noch</span><span class="sp"></span><small>nach dem Verbrauch der letzten 90 Tage</small></div><div class="lgsl lgreicht">${rows.map(r=>`<div class="lgrz"><span class="n" title="${esc(summary(r.e))}"><i style="background:${esc(r.e.hex||"#888")}"></i>${esc(summary(r.e))}</span><span class="m">${kg(r.proMonat)}/Monat</span><b class="${r.b<=0?"bad":r.tage<30?"warn":""}">${r.b<=0?"aufgebraucht":dauer(r.tage)}</b></div>`).join("")}</div>`}
     h+=block("Pro Monat",d=>mkey(d),true).replace(/title="(\d{4}-\d{2})">([^<]*)<\/span>/g,(x,k)=>`title="${mm[k]||k}">${mm[k]||k}</span>`);
     h+=block("Pro Drucker",d=>d.drucker);h+=block("Pro Material",d=>d.material);h+=block("Pro Farbe",d=>d.hex?((window.farbName&&window.farbName(d.hex))||d.hex):"",false,true);h+=block("Meistgenutzte Sorten",d=>d.sorte,false,true);
     /* Jede Abbuchung nachvollziehbar: je Druck (Auftrag) Datei, Drucker, Zeit, Fächer und Sorten */
@@ -9576,6 +9585,8 @@ body.rx-einfach #mbar{display:none!important}
 .nz-h{font-size:13px;font-weight:600;color:var(--fg-2);display:flex;align-items:center;gap:6px;margin-top:4px}.nz-h b{background:var(--warn,#f5a623);color:#000;border-radius:999px;padding:0 6px;font-size:11px;line-height:17px}
 .nz-p{cursor:pointer;border-radius:10px}.nz-p:hover{background:var(--sunken)}.nz-p .hz-t small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .nz-erl summary{cursor:pointer;font-size:13px;color:var(--fg-3)}
+.lgreicht{display:flex;flex-direction:column;gap:2px}.lgrz{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:5px 2px;font-size:13px}.lgrz+.lgrz{border-top:1px solid var(--line)}
+.lgrz .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:8px}.lgrz .n i{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--line)}.lgrz .m{color:var(--fg-3);font-size:12px}.lgrz b{font-weight:600;white-space:nowrap}.lgrz b.warn{color:var(--warn,#f5a623)}.lgrz b.bad{color:var(--bad)}
 #lgAb{display:flex;flex-direction:column;gap:8px}.ab-kopf{display:flex;gap:6px;flex-wrap:wrap}.ab-kopf .chip{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--sunken);color:var(--fg-2)}.ab-kopf .chip.bad{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}.ab-kopf .chip.ok{color:var(--ok,#4caf50)}
 .ab-z{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px}.ab-z+.ab-z{border-top:1px solid var(--line)}
 .ab-i{width:34px;height:34px;display:grid;place-items:center}.ab-i .lgspool,.ab-i>span{width:34px!important;height:34px!important;margin:0}.ab-d{width:18px!important;height:18px!important;border-radius:50%;border:1px solid var(--line)}.ab-q{display:grid;place-items:center;font-size:12px;color:var(--fg-3)}
