@@ -41,6 +41,7 @@ let S = (() => {
   return grundzustand();
 })();
 if (!FORMEN[S.form.id]) S.form.id = 'stern';
+if (S.formen.fase === undefined) S.formen.fase = 1;
 if (S.form.art === 'datei') S.form.art = 'fertig';
 let seite = 'vorne', offenesEl = 0, modus = 'flach';
 let eigeneForm = null; // Ringe aus SVG/Bild (Form „Aus Datei“)
@@ -284,7 +285,7 @@ const REGLER = {
   dichte: R('platte.dichte', 10, 60, 1, pz), dicke: R('platte.dicke', 0.4, 1.6, 0.1, mm()), designDicke: R('platte.designDicke', 0.2, 2, 0.1, mm()), designDichte: R('platte.designDichte', 10, 90, 1, pz),
   randBreite: R('platte.randBreite', 1, 4, 0.1, mm()), randHoehe: R('platte.randHoehe', 1.5, 8, 0.5, mm()),
   tiefe: R('wand.tiefe', 3, 30, 0.5, mm()), rundung: R('wand.rundung', 3, 40, 0.5, mm()), steil: R('wand.steil', 0, 100, 1, pz), sanft: R('wand.sanft', 0, 100, 1, pz),
-  fWand: R('formen.wand', 3, 12, 0.5, mm()), fBoden: R('formen.boden', 0.6, 4, 0.1, mm()), fSockel: R('formen.sockel', 1.5, 8, 0.5, mm()), fPlatte: R('formen.plattenSpiel', 0, 0.5, 0.05, mm(2)), fRand: R('formen.randSpiel', 0.05, 0.6, 0.05, mm(2)),
+  fWand: R('formen.wand', 3, 12, 0.5, mm()), fBoden: R('formen.boden', 0.6, 4, 0.1, mm()), fSockel: R('formen.sockel', 1.5, 8, 0.5, mm()), fPlatte: R('formen.plattenSpiel', 0, 0.5, 0.05, mm(2)), fRand: R('formen.randSpiel', 0.05, 0.6, 0.05, mm(2)), fFase: R('formen.fase', 0, 3, 0.25, mm(2)),
 };
 const holen = (p) => p.split('.').reduce((o, k) => o[k], S);
 const setzen = (p, v) => { const k = p.split('.'); const l = k.pop(); k.reduce((o, x) => o[x], S)[l] = v; };

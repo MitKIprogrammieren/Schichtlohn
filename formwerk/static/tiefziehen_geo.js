@@ -14,7 +14,7 @@ export const VORGABEN = {
   verschluss: { art: 'schraube', schraubeL: 5.5, schraubeD: 9, steigung: 2, kappe: 'oese', mutterSpiel: 0.2, clipSpiel: 0.15, seitenClips: false, magnetD: 6, magnetH: 2, magnetN: 4 },
   platte: { muster: 'gyroid', dichte: 25, dicke: 0.8, designDicke: 0.8, designGitter: false, designDichte: 50, randBreite: 1.8, randHoehe: 4 },
   wand: { tiefe: 16, rundung: 16, form: 'klassisch', steil: 55, sanft: 0 },
-  formen: { an: true, eigene: true, angleichen: true, wand: 6, boden: 1.1, sockel: 3, plattenSpiel: 0.1, randSpiel: 0.2 },
+  formen: { an: true, eigene: true, angleichen: true, wand: 6, boden: 1.1, sockel: 3, plattenSpiel: 0.1, randSpiel: 0.2, fase: 1 },
 };
 
 export const MUSTER = {
@@ -333,6 +333,23 @@ export function abstandsFeld(polys, breite, prof, g = 0.5) {
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v;
   };
   return { h, x0, y0, nx, ny, g, prof: pr, d, dmax };
+}
+
+// Prisma mit Fase an der Außenkante unten und/oder oben (feine Stufen von 0,1 mm – druckt wie eine glatte Schräge)
+function faseKoerper(M, cs, hoehe, fase, unten = true, oben = true) {
+  const c = Math.max(0, Math.min(fase || 0, hoehe / 2 - 0.05));
+  if (c < 0.05) return cs.extrude(hoehe);
+  const n = Math.max(2, Math.round(c / 0.1)), teile = [];
+  const z0 = unten ? c : 0, z1 = oben ? hoehe - c : hoehe;
+  teile.push(cs.extrude(z1 - z0).translate([0, 0, z0]));
+  for (let i = 0; i < n; i++) {
+    const h = c / n, einzug = c - (i + 0.5) * c / n;
+    const ring = cs.offset(-einzug, 'Round', 2, 40);
+    if (ring.isEmpty()) continue;
+    if (unten) teile.push(ring.extrude(h + 0.001).translate([0, 0, i * h]));
+    if (oben) teile.push(ring.extrude(h + 0.001).translate([0, 0, hoehe - (i + 1) * h]));
+  }
+  return M.Manifold.union(teile);
 }
 
 // Exakter Abstand zur Kontur (positiv innen), mit Raster-Beschleunigung der Kanten
@@ -711,7 +728,7 @@ export function bauen(M, S, fonts, icons, opt = {}) {
       const lipZ = Zt - pd - FO.plattenSpiel;
       const huelle = M.CrossSection.union([h.O2, ...(h.oeseH ? [h.oeseH] : []), ...zungen.map((z, i) => h.seite === 'hinten' ? z.cs.mirror([1, 0]) : z.cs)]);
       const Fu = m(huelle).offset(FO.randSpiel + FO.wand, 'Round', 2, 40);
-      let unter = Fu.extrude(Zt);
+      let unter = faseKoerper(M, Fu, Zt, FO.fase, true, true);
       const tasche = m(huelle).offset(FO.plattenSpiel, 'Round').extrude(pd + FO.plattenSpiel + 2).translate([0, 0, lipZ]);
       let nutCS = h.randRing; if (h.sockelCS) nutCS = M.CrossSection.union([nutCS, h.sockelCS]);
       const nut = m(nutCS).offset(FO.randSpiel, 'Round').extrude(rh + FO.randSpiel + 2).translate([0, 0, Zt - rh - FO.randSpiel]);
@@ -726,7 +743,7 @@ export function bauen(M, S, fonts, icons, opt = {}) {
       // Oberform: wird zum Pressen umgedreht → im Druck nicht gespiegelt
       const innenS = h.wBereich.offset(-pd, 'Round');
             const Fo = huelle.offset(FO.randSpiel + FO.wand, 'Round', 2, 40);
-      const ober = M.Manifold.union([Fo.extrude(FO.sockel), kuppel(M, innenS, Math.max(1, T - pd - dd * 0.5), Math.max(1, W.rundung - pd), profil(W)).translate([0, 0, FO.sockel])]);
+      const ober = M.Manifold.union([faseKoerper(M, Fo, FO.sockel, Math.min(FO.fase, FO.sockel * 0.45), true, true), kuppel(M, innenS, Math.max(1, T - pd - dd * 0.5), Math.max(1, W.rundung - pd), profil(W)).translate([0, 0, FO.sockel])]);
       pressformen.push({ name: 'Unterform' + titel, rolle: 'formen', m: unter });
       pressformen.push({ name: 'Oberform' + titel, rolle: 'formen', m: ober });
     };
