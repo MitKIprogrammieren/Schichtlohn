@@ -302,7 +302,7 @@ def server_pruefen(basis, nas):
                 "/api/ha/notify", "/api/drucke", "/api/drucke/verpasst", "/api/drucke/archiv", "/api/platte",
                 "/api/drucker/steckdosen", "/api/drucker/module", "/api/bambu_fm", "/api/bambu_fm/cloud", "/api/cloud/zugang",
                 "/api/abdruecke", "/api/app", "/api/states", "/api/nfc_auftrag", "/api/waage/drucker", "/api/waagen",
-                "/api/schichtfotos", "/api/update", "/api/rechnungen/abholen", "/api/alexa/personen", "/api/druck/vorschau?pre=x"]
+                "/api/schichtfotos", "/api/update", "/api/rechnungen/abholen", "/api/alexa/personen", "/api/druck/vorschau?pre=x", "/api/studio_profile"]
     abgestuerzt = []
     for pfad in rundgang:
         c, d = anfrage(basis, "GET", pfad)
@@ -569,6 +569,27 @@ def browser_pruefen(basis):
     pruefe("Keine JavaScript-Fehler in der App", not fehler, "; ".join(fehler[:5]))
 
 
+def studio_profile_pruefen():
+    """Eigene Studio-Profile: je filament_id genau ein Eintrag, Name ohne „@Drucker“, Listenfelder entpackt."""
+    print("Studio-Profile")
+    sys.path.insert(0, os.path.join(REPO, "server"))
+    try:
+        import bambu_fm
+    except Exception as e:
+        return pruefe("bambu_fm lädt", False, e)
+    alt = bambu_fm._anfrage
+    bambu_fm._anfrage = lambda c, m, p, r=None, timeout=25: {"filament": {"private": [
+        {"filament_id": "P1a", "name": "Flashforge PLA Pro @BBL H2S", "filament_type": ["PLA"], "filament_vendor": ["Flashforge"]},
+        {"filament_id": "P1a", "name": "Flashforge PLA Pro @BBL A1M", "filament_type": ["PLA"]},
+        {"filament_id": "", "name": "ohne id"}, {"filament_id": "P2b", "name": "Jayo PETG", "filament_type": "PETG"}]}}
+    try:
+        l = bambu_fm.studio_profile({"token": "x"}, neu=True)
+    finally:
+        bambu_fm._anfrage = alt
+    pruefe("Studio-Profile: eins je ID, Name ohne @Drucker", [(x["id"], x["name"], x["typ"]) for x in l] ==
+           [("P1a", "Flashforge PLA Pro", "PLA"), ("P2b", "Jayo PETG", "PETG")], l)
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
@@ -579,6 +600,7 @@ def main():
     gewicht_pruefen()
     meldewerk_alexa_pruefen()
     pulswerk_strom_pruefen()
+    studio_profile_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

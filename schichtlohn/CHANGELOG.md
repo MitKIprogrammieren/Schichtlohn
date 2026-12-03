@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.43.0 – 03.12.2026
+- Sorten bearbeiten: neues Feld „Studio-Profil“ unter „Weitere Angaben“. Dort wählst du eins deiner eigenen Filamentprofile aus Bambu Studio, zum Beispiel „Flashforge PLA Pro“. SL trägt die Rollen dann mit diesem Profil statt „Generic PLA“ in den Filament Manager ein. In Studio und in der Bambu-App passen Profil und Rolle damit zusammen, und am Drucker wählst du einfach dasselbe Profil.
+
 ## 3.42.0 – 02.12.2026
 - Verbrauch: neuer Bereich „Reicht noch“. Aus dem Verbrauch der letzten 90 Tage rechnet SL hoch, wie lange der Bestand jeder Sorte noch reicht. Die knappsten stehen oben.
 - Einkaufsliste: Wählst du oben einen Shop, kommen mit „Alle in den Warenkorb“ alle Sorten dieses Shops auf einmal in den Warenkorb.

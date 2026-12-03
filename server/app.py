@@ -48,6 +48,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/drucker                   verbundene Bambu-Drucker (MQTT) mit AMS-Fächern
   GET  /api/faecher                   alle AMS-Fächer mit Prüfung gegen das Lager (zugeordnet / offen)
   GET/POST /api/bambu_fm             Filament Manager in Bambu Studio: Modus aus|ams|lager, Stand, „Jetzt abgleichen“
+  GET  /api/studio_profile[?neu=1]   eigene Filamentprofile aus Bambu Studio (für die Bambu-ID einer Sorte)
 
 Wie Home Assistant (damit Waage und Lager-Ansicht unverändert arbeiten):
   POST /api/services/todo/get_items|update_item|add_item|remove_item
@@ -87,7 +88,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.42.0"
+VERSION = "3.43.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -831,6 +832,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._senden(200, ha_anfrage("/api/template", {"template": t}, roh=True), "text/plain; charset=utf-8", "no-store")
             raise Fehler(400, "Vorlagen gehen nur mit eingetragenem Home Assistant")
         # --- Einstellungen, Drucker, App
+        if teile == ["studio_profile"] and methode == "GET":
+            c = einstellungen()["cloud"]
+            if not c.get("token"):
+                raise Fehler(409, "Erst unter Bambu-Cloud anmelden")
+            neu = "neu=1" in (urllib.parse.urlsplit(self.path).query or "")
+            try:
+                return self._json(200, {"profile": bambu_fm.studio_profile(c, neu)})
+            except bambu_fm.CloudFehler as e:
+                raise Fehler(502, str(e))
         if teile == ["bambu_fm"]:
             if methode == "POST":
                 b = self._json_rumpf() if int(self.headers.get("Content-Length") or 0) else {}

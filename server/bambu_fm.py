@@ -82,6 +82,41 @@ def _id_aus(antwort):
     return None
 
 
+_PROFILE = {"zeit": 0.0, "liste": None}
+
+
+def _erstes(x):
+    """Studio speichert manche Profilfelder als Liste mit einem Eintrag."""
+    if isinstance(x, list):
+        x = x[0] if x else ""
+    return str(x or "").strip()
+
+
+def studio_profile(c, neu=False):
+    """Die eigenen Filamentprofile aus Bambu Studio (Profil-Sync im Bambu-Konto), eins je filament_id.
+
+    Die filament_id (z. B. „P4a1b2c3“) kommt als Bambu-ID in die Sorte – Filament Manager, Studio und das AMS
+    ordnen die Rolle dann diesem Profil zu statt „Generic PLA“. Eine Stunde zwischengespeichert."""
+    if not neu and _PROFILE["liste"] is not None and time.time() - _PROFILE["zeit"] < 3600:
+        return _PROFILE["liste"]
+    roh = _anfrage(c, "GET", "/v1/iot-service/api/slicer/setting?version=1.10.0.89")
+    fil = roh.get("filament") if isinstance(roh, dict) else None
+    privat = fil.get("private") if isinstance(fil, dict) else None
+    gesehen = {}
+    for e in privat or []:
+        if not isinstance(e, dict):
+            continue
+        fid = _erstes(e.get("filament_id"))
+        if not fid or fid in gesehen:  # ein Profil gibt es je Drucker/Düse einmal („… @BBL H2S“), alle mit derselben id
+            continue
+        name = _erstes(e.get("name")).split(" @")[0].strip() or fid
+        gesehen[fid] = {"id": fid, "name": name, "hersteller": _erstes(e.get("filament_vendor")),
+                        "typ": _erstes(e.get("filament_type"))}
+    _PROFILE["liste"] = sorted(gesehen.values(), key=lambda x: x["name"].lower())
+    _PROFILE["zeit"] = time.time()
+    return _PROFILE["liste"]
+
+
 def anlegen(c, rumpf):
     return _id_aus(_anfrage(c, "POST", PFAD, rumpf))
 

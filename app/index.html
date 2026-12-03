@@ -6534,8 +6534,8 @@ function formModal(e,prefill){
       ${kachel("Trocknen",kin("lf_tc",v(f.trocknen_c),"°C","","numeric"))}${kachel("Trocknen",kin("lf_th",v(f.trocknen_h),"h"))}`))}
     ${abschnitt("Druckprofil",raster(`${kachel("Flow-Ratio",kin("lf_fl",kom(f.flow),"","0,98"))}${kachel("Max. Volumenstrom",kin("lf_mvs",v(f.mvs),"mm³/s","21"))}
       ${kachel("K-Wert",kin("lf_k",kom(f.k),"","0,018"))}${kachel("TD",kin("lf_td",kom(f.td),"","4"))}`),"steht so auf dem Etikett")}
-    <details class="lgx lfab lfmehr"${(f.bambu_id||f.preis||f.fcode||f.sku||f.schwund||f.buegeln_tempo||f.ams!=null)?" open":""}><summary><h3>Weitere Angaben<small>Bambu-ID, Preis, Leerspule, AMS</small></h3></summary>
-      ${raster(`${kachel("Bambu-ID",txt("lf_bid",v(f.bambu_id),"GFG02"))}${kachel("Preis je kg",kin("lf_p",f.preis==null?"":kom(f.preis),"€","19,99"))}
+    <details class="lgx lfab lfmehr"${(f.bambu_id||f.preis||f.fcode||f.sku||f.schwund||f.buegeln_tempo||f.ams!=null)?" open":""}><summary><h3>Weitere Angaben<small>Studio-Profil, Preis, Leerspule, AMS</small></h3></summary>
+      ${raster(`${kachel("Studio-Profil",`<select id="lf_sp" data-bid="${v(f.bambu_id)}"><option value="">${srv()?"wird geladen …":"nur mit SL-Server"}</option></select>`,true)}${kachel("Bambu-ID",txt("lf_bid",v(f.bambu_id),"GFG02"))}${kachel("Preis je kg",kin("lf_p",f.preis==null?"":kom(f.preis),"€","19,99"))}
       ${kachel("Davon Refill",kin("lf_rf",v(f.refills),"Stk","","numeric"))}
       ${kachel("Filament-Code",txt("lf_fc",v(f.fcode)))}${kachel("Schwund",kin("lf_sw",kom(f.schwund),"%"))}
       ${kachel("Bügeln Tempo",kin("lf_bt",v(f.buegeln_tempo),"mm/s","","numeric"))}${kachel("Bügeln Flow",kin("lf_bf",v(f.buegeln_flow),"%","","numeric"))}
@@ -6571,6 +6571,19 @@ function lfSpuleSetzen(val,g){const h=document.getElementById("lf_lsp"),l=docume
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-act=lfSpule]");if(!b)return;e.preventDefault();e.stopPropagation();lfSpuleSetzen(b.dataset.v,Number(b.dataset.g)||0)},true);
 document.addEventListener("input",e=>{const t=e.target;if(!t||t.id!=="lf_leer")return;const h=document.getElementById("lf_lsp");if(!h)return;const on=document.querySelector(".lfsp.on");
   if(!t.value.trim()){if(h.value==="__eigen__")lfSpuleSetzen("",0)}else if(!(on&&on.dataset.g&&on.dataset.g===t.value.trim())&&h.value!=="__eigen__")lfSpuleSetzen("__eigen__",0)});
+/* Studio-Profil im Bearbeiten-Fenster: eigene Filamentprofile aus Bambu Studio (über den SL-Server aus dem Bambu-Konto).
+   Die Wahl schreibt die Profil-ID als Bambu-ID in die Sorte – Filament Manager, Studio und AMS-Zuordnung nehmen dann dieses Profil statt „Generic“. */
+const SPROF={l:null,f:null};
+async function lfStudioProfile(){const sel=document.getElementById("lf_sp");if(!sel||!srv())return;
+  if(!SPROF.l){try{SPROF.l=((await SRV.req("GET","/api/studio_profile"))||{}).profile||[];SPROF.f=null}catch(e){SPROF.f=String(e.message||e)}}
+  const el=document.getElementById("lf_sp");if(!el)return;const bid=(document.getElementById("lf_bid")||{}).value||el.dataset.bid||"";
+  if(SPROF.f){el.innerHTML=`<option value="">${esc(/anmelden/i.test(SPROF.f)?"Erst unter Bambu-Cloud anmelden":"Profile nicht ladbar")}</option>`;el.title=SPROF.f;return}
+  const L=SPROF.l||[];const drin=L.some(p=>p.id===bid);
+  el.innerHTML=`<option value="">${L.length?"– kein eigenes Profil –":"Keine eigenen Profile in Studio"}</option>`+(bid&&!drin?`<option value="${esc(bid)}" selected>Bambu-ID ${esc(bid)}</option>`:"")+
+    L.map(p=>`<option value="${esc(p.id)}"${p.id===bid?" selected":""}>${esc(p.name)}${p.typ&&!p.name.toUpperCase().includes(p.typ.toUpperCase())?" · "+esc(p.typ):""}</option>`).join("")}
+document.addEventListener("change",e=>{const t=e.target;if(!t||t.id!=="lf_sp")return;const b=document.getElementById("lf_bid");if(b)b.value=t.value});
+document.addEventListener("input",e=>{const t=e.target;if(!t||t.id!=="lf_bid")return;const el=document.getElementById("lf_sp");if(el&&SPROF.l){el.dataset.bid=t.value.trim();lfStudioProfile()}});
+new MutationObserver(()=>{const el=document.getElementById("lf_sp");if(el&&!el.dataset.geladen){el.dataset.geladen="1";lfStudioProfile()}}).observe(document.documentElement,{childList:true,subtree:true});
 /* Kopf im Bearbeiten-Fenster mitziehen: Name, Farbe, Rolle */
 document.addEventListener("input",e=>{const t=e.target;if(!t||!t.id||!/^lf_(f|hex|hx6)$/.test(t.id))return;const kf=document.getElementById("lf_kf");if(t.id==="lf_f"&&kf)kf.textContent=t.value.trim()||"Farbe noch ohne Namen";
   if(/^lf_(hex|hx6)$/.test(t.id)){const h=String(t.value||"").trim();if(/^#[0-9a-f]{6}$/i.test(h)){const r=document.getElementById("lf_rolle");const sv=(document.getElementById("lf_lsp")||{}).value;if(r&&G.form)r.innerHTML=spool(h,"lgsw",G.form.besonderheiten,sv===undefined?G.form:Object.assign({},G.form,{_spuleZeigen:!!sv&&sv!=="__eigen__",raw:Object.assign({},G.form.raw||{},{leer_spule:sv==="__eigen__"?"":sv})}))}}});
