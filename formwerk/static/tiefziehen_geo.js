@@ -140,10 +140,10 @@ function kappenForm(M, id) {
       return U(P(pts), R(-2.4, -0.5, 2.4, 2.5)).subtract(loch(0, 6.6));
     }
     case 'krone': return U(P([[-6.5, 0], [6.5, 0], [6.5, 3], [7, 8], [3.5, 4.5], [0, 9], [-3.5, 4.5], [-7, 8], [-6.5, 3]]), C(-7, 8.4, 1.2, 20), C(0, 9.5, 1.3, 20), C(7, 8.4, 1.2, 20), R(-6.5, -0.5, 6.5, 0.5)).subtract(loch(0, 4.6, 1.1));
-    case 'hasenohren': return U(R(-5.5, -0.5, 5.5, 2.4), kapsel(-2.6, 2, -3.8, 10.5, 1.9), kapsel(2.6, 2, 3.8, 10.5, 1.9)).subtract(loch(0, 1.1, 0.9));
-    case 'geweih': return U(R(-3.5, -0.5, 3.5, 2.2),
-      strich([[-1.6, 1.5], [-4.5, 6], [-7, 10]], 1.5), strich([[-4.5, 6], [-2.5, 9.5]], 1.3), strich([[-5.8, 8], [-8.5, 7.5]], 1.2),
-      strich([[1.6, 1.5], [4.5, 6], [7, 10]], 1.5), strich([[4.5, 6], [2.5, 9.5]], 1.3), strich([[5.8, 8], [8.5, 7.5]], 1.2)).subtract(loch(0, 1.1, 0.8));
+    case 'hasenohren': return U(R(-5.5, -0.5, 5.5, 3.6), kapsel(-2.6, 3, -3.8, 11.5, 1.9), kapsel(2.6, 3, 3.8, 11.5, 1.9)).subtract(loch(0, 2.2, 0.9));
+    case 'geweih': return U(R(-3.8, -0.5, 3.8, 3.4),
+      strich([[-1.6, 2.6], [-4.5, 7], [-7, 11]], 1.5), strich([[-4.5, 7], [-2.5, 10.5]], 1.3), strich([[-5.8, 9], [-8.5, 8.5]], 1.2),
+      strich([[1.6, 2.6], [4.5, 7], [7, 11]], 1.5), strich([[4.5, 7], [2.5, 10.5]], 1.3), strich([[5.8, 9], [8.5, 8.5]], 1.2)).subtract(loch(0, 2.1, 0.85));
     case 'hexenhut': return rund(U(R(-7.5, -0.5, 7.5, 1.6), P([[-4.6, 1.4], [4.6, 1.4], [2.5, 8], [5.5, 11.5], [0.5, 9.5]])), 0.4).subtract(loch(0.3, 5, 1.0));
   }
   return kappenForm(M, 'oese');
@@ -679,7 +679,7 @@ export function bauen(M, S, fonts, icons, opt = {}) {
     const innenG = gewindeStab(M, r, V.steigung, L + 0.4, V.mutterSpiel).translate([0, 0, -0.01]);
     const fase = M.Manifold.cylinder(0.6, r + V.mutterSpiel + 0.5, r + V.mutterSpiel - 0.1, 48).translate([0, 0, -0.01]);
     mutter = mutter.subtract(innenG).subtract(fase);
-    const kappe = kappenForm(M, V.kappe).extrude(3, 1, 0, 1, true).rotate([90, 0, 0]).translate([0, 0, hoeheM - 0.6]);
+    const kappe = kappenForm(M, V.kappe).extrude(3, 1, 0, [1, 1], true).rotate([90, 0, 0]).translate([0, 0, hoeheM - 0.6]);
     extras.push({ name: 'Mutter', rolle: 'mutter', m: mutter });
     extras.push({ name: 'Kappe ' + (KAPPEN[V.kappe] || ''), rolle: 'kappe', m: kappe });
   }
