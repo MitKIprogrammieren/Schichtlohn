@@ -1,0 +1,27 @@
+# Stack „kraftwerk“ – Träger und Schrauben nachrechnen. Code im Schichtlohn-Repo (kraftwerk/).
+name: kraftwerk
+services:
+  kraftwerk:
+    image: python:3.12-alpine
+    command:
+      - sh
+      - -c
+      - |
+        wget -q -T 20 -O /tmp/s.py https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/kraftwerk/server.py && grep -q Kraftwerk /tmp/s.py && cp /tmp/s.py /daten/server.py
+        exec python3 -u /daten/server.py
+    ports:
+      - "8074:8074"
+    volumes:
+      - /opt/stacks/kraftwerk/daten:/daten
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8074
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8074/gesund',timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 128m
+    restart: unless-stopped

@@ -7,7 +7,7 @@ Passwörter und Schlüssel stehen **nicht** hier, die liegen nur in den `.env`-D
 
 | Ordner / Datei | Was |
 |---|---|
-| `stacks/<name>/compose.yaml` | Alle Docker-Stacks so, wie sie auf dem alten NUC laufen (Stand 30.11.2026, ohne Test-Stacks) |
+| `stacks/<name>/compose.yaml` | Alle Docker-Stacks so, wie sie auf dem alten NUC laufen (Stand 03.12.2026, ohne Test-Stacks) |
 | `../werke/server/kern/` | Der Werke-Server (früher Schaltwerk): `schaltwerk.py`, `start.py`, `pve_werkzeuge.py` |
 | `../werke/server/erweiterungen/` | Erweiterungen, die Werke beim Start von GitHub lädt |
 | `werke-lxc.sh` | Legt auf dem neuen Proxmox den LXC „werke“ an und startet Werke darin |
@@ -30,7 +30,7 @@ Jede Gruppe bekommt einen eigenen LXC mit Docker. Werke steuert alle von einer S
 |---|---|
 | **werke** | werke (Startseite, Server-Verwaltung, Claude-Schnittstelle), Tailscale |
 | **schichtlohn** | schichtlohn |
-| **werkstatt** | etikettwerk, gridwerk, formwerk, bauwerk, konturwerk, schnittwerk, fraeswerk, zeichnemichnach, skizze-zeichnung, modelbrowser, tracefinity, paketwerk, meldewerk, pulswerk, piwerk, ordnerwerk, galerie |
+| **werkstatt** | etikettwerk, gridwerk, formwerk, kraftwerk, bauwerk, konturwerk, schnittwerk, fraeswerk, zeichnemichnach, skizze-zeichnung, modelbrowser, tracefinity, paketwerk, meldewerk, pulswerk, piwerk, ordnerwerk, galerie |
 | **fotowerk** | fotowerk, fotowerk-gphotos, fotowerk-icloud, fotowerk-anmeldung, immich |
 | **spurwerk** | spurwerk, spurwerk-valhalla |
 | **kinowerk** | kinowerk, kinowerk-sicherung |
