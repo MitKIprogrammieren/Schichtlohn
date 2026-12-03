@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.43.1 – 03.12.2026
+- Behoben: „Zuletzt abgebucht“ im Reiter Drucker war auf dem Handy völlig übereinandergeschoben. Die Liste steht wieder sauber untereinander; auf dem Handy steht die Sorte oben, Menge, Restbestand und „Zurückbuchen“ darunter.
+
 ## 3.43.0 – 03.12.2026
 - Sorten bearbeiten: neues Feld „Studio-Profil“ unter „Weitere Angaben“. Dort wählst du eins deiner eigenen Filamentprofile aus Bambu Studio, zum Beispiel „Flashforge PLA Pro“. SL trägt die Rollen dann mit diesem Profil statt „Generic PLA“ in den Filament Manager ein. In Studio und in der Bambu-App passen Profil und Rolle damit zusammen, und am Drucker wählst du einfach dasselbe Profil.
 
