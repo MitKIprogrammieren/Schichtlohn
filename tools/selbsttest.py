@@ -244,7 +244,7 @@ s.subprocess.Popen = lambda a: aus.append(a)
 lage = {"nut": "OL", "fu": True, "ro": True}
 s.nut_lesen = lambda h, p, u: ("zinto", {"ups.status": lage["nut"], "ups.load": "17"})
 s.ping = lambda ip: ((lage["fu"] if ip == "fu" else lage["ro"]), 1.0)
-s.strom_konfig_setzen({"fuehler_ip": "fu", "router_ip": "ro", "wartezeit_min": 1})
+s.strom_konfig_setzen({"fuehler_ip": "fu", "router_ip": "ro", "wartezeit_min": 1, "snmp_host": "", "nut_host": "nut"})
 def tick():
     s.STROM_WECKER.set(); time.sleep(0.4)
 threading.Thread(target=s.waechter_schleife, daemon=True).start(); time.sleep(0.4)
@@ -268,6 +268,18 @@ try:
     p.strom_speichern({"geraete": [{"name": "A", "ort": "zinto:2"}, {"name": "B", "ort": "zinto:2"}]}); erg.append(False)
 except ValueError:
     erg.append(True)
+# SNMP: OID hin und zurück, USV-Werte aus der UPS-MIB
+erg.append(s._oid_text(s._ber_oid("1.3.6.1.2.1.33.1.4.4.1.5.1")[2:]) == "1.3.6.1.2.1.33.1.4.4.1.5.1")
+s.snmp_get = lambda h, c, o: {o[i]: v for i, v in enumerate(["ZINTO", 2, 0, 42, 100, 229, 5, 230, 0, 17, 900])}
+u = s.snmp_usv("x", "public")
+erg.append(u["batterie"] and u["watt"] == 153 and u["laufzeit_s"] == 2520 and u["akku"] == 100)
+# MQTT: Paketlänge und Zuordnung der Stecker (eingetragener Name oder gleicher Gerätename)
+erg.append(p._mqtt_paket(0x30, b"x" * 200)[:3] == bytes([0x30, 0xC8, 0x01]))
+p.MQTT.update(verbunden=True, geraete={"H2C": {"w": 31.0, "t": time.time()}, "Drucker-A1": {"w": 4.5, "t": time.time()}})
+w = p.mqtt_watt({"geraete": [{"id": "a", "name": "h2c"}, {"id": "b", "name": "A1 mini", "z2m": "Drucker-A1"}, {"id": "c", "name": "NUC"}]})
+erg.append(w == {"a": 31.0, "b": 4.5})
+p.strom_speichern({"mqtt_pass": "pw123"})
+erg.append("pw123" not in json.dumps(p.strom_daten()))
 print(erg, all(erg))
 """ % os.path.join(REPO, "pulswerk")
     tmp = tempfile.mkdtemp()

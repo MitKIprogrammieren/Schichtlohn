@@ -464,6 +464,7 @@ def werte():
 STROM_DATEI = os.path.join(DATEN, "strom.json")
 STROM_VERLAUF_DATEI = os.path.join(DATEN, "strom-verlauf.json")
 STROM_STANDARD = {
+    "mqtt_host": "192.168.1.66", "mqtt_port": 1883, "mqtt_user": "", "mqtt_pass": "", "mqtt_basis": "zigbee2mqtt",
     "ha_url": "http://192.168.1.66:8123", "ha_token": "", "preis_ct": 30,
     "usv": [{"id": "zinto", "name": "Zinto 1000", "dosen": 8, "akku": 8, "daten": "nut"},
             {"id": "es400", "name": "APC Back-UPS ES 400", "dosen": 8, "akku": 4, "daten": "keine"}],
@@ -472,7 +473,7 @@ STROM_STANDARD = {
         {"id": "h2c", "name": "H2C", "ort": "wand", "sensor": "sensor.h2c_power", "gruppe": "drucker"},
         {"id": "h2s", "name": "H2S", "ort": "wand", "sensor": "sensor.h2s_power", "gruppe": "drucker"},
         {"id": "x1c", "name": "X1C", "ort": "wand", "sensor": "sensor.x1c_power", "gruppe": "drucker"},
-        {"id": "a1", "name": "A1 mini", "ort": "wand", "sensor": "sensor.a1_power", "gruppe": "drucker"}]}
+        {"id": "a1", "name": "A1 mini", "ort": "wand", "sensor": "sensor.a1_power", "z2m": "A1", "gruppe": "drucker"}]}
 STROM_VERLAUF = []   # alle 5 Minuten: [zeit, zinto_watt, {geraet_id: watt}]
 STROM_EIMER = []     # Messungen der laufenden 5 Minuten
 STROM_LIVE = {"zeit": 0, "zinto": None, "waechter": None, "watt": {}, "fehler": {}}
@@ -497,6 +498,24 @@ def strom_speichern(neu):
         k["ha_url"] = u
     if neu.get("ha_token"):
         k["ha_token"] = str(neu["ha_token"]).strip()
+    if "mqtt_host" in neu:
+        h = str(neu["mqtt_host"]).strip()
+        if h and not re.fullmatch(r"[\w.\-]{1,64}", h):
+            raise ValueError("MQTT-Adresse sieht falsch aus")
+        k["mqtt_host"] = h
+    if "mqtt_port" in neu:
+        k["mqtt_port"] = max(1, min(65535, int(neu["mqtt_port"] or 1883)))
+    if "mqtt_user" in neu:
+        k["mqtt_user"] = str(neu["mqtt_user"]).strip()[:80]
+    if neu.get("mqtt_pass"):
+        k["mqtt_pass"] = str(neu["mqtt_pass"])[:200]
+    if "mqtt_basis" in neu:
+        b = str(neu["mqtt_basis"]).strip().strip("/") or "zigbee2mqtt"
+        if not re.fullmatch(r"[\w\-/]{1,60}", b):
+            raise ValueError("MQTT-Basisthema sieht falsch aus")
+        k["mqtt_basis"] = b
+    if any(x in neu for x in ("mqtt_host", "mqtt_port", "mqtt_user", "mqtt_pass", "mqtt_basis")):
+        MQTT_NEU.set()
     if neu.get("ha_token_loeschen"):
         k["ha_token"] = ""
     if "preis_ct" in neu:
@@ -519,7 +538,10 @@ def strom_speichern(neu):
             if sensor and not re.fullmatch(r"sensor\.[a-z0-9_]+", sensor):
                 raise ValueError("Messsteckdose muss eine sensor.…-Entität sein: " + sensor)
             ids.add(gid)
-            liste.append({"id": gid, "name": name, "ort": ort, "sensor": sensor, "fuehler": bool(g.get("fuehler")),
+            z2m = str(g.get("z2m") or "").strip()[:60]
+            if z2m and ("#" in z2m or "+" in z2m):
+                raise ValueError("Zigbee2MQTT-Name darf kein # oder + enthalten")
+            liste.append({"id": gid, "name": name, "ort": ort, "sensor": sensor, "z2m": z2m, "fuehler": bool(g.get("fuehler")),
                           "gruppe": "drucker" if g.get("gruppe") == "drucker" else ""})
         k["geraete"] = liste
     os.makedirs(DATEN, exist_ok=True)
@@ -529,11 +551,128 @@ def strom_speichern(neu):
     return k
 
 
+# ---------- MQTT direkt (Zigbee2MQTT), ohne Home Assistant – kleines MQTT-3.1.1 nur mit der Standardbibliothek ----------
+MQTT = {"verbunden": False, "fehler": "", "geraete": {}}   # geraete: Name → {"w": Watt, "t": Zeit}
+MQTT_NEU = threading.Event()
+
+
+def _mqtt_text(t):
+    b = t.encode()
+    return len(b).to_bytes(2, "big") + b
+
+
+def _mqtt_paket(typ, inhalt):
+    n, laenge = len(inhalt), b""
+    while True:
+        byte = n % 128
+        n //= 128
+        laenge += bytes([byte | (0x80 if n else 0)])
+        if not n:
+            return bytes([typ]) + laenge + inhalt
+
+
+def _mqtt_lesen(sock):
+    kopf = sock.recv(1)
+    if not kopf:
+        raise OSError("Broker hat die Verbindung beendet")
+    n, faktor = 0, 1
+    while True:
+        b = sock.recv(1)
+        if not b:
+            raise OSError("Broker hat die Verbindung beendet")
+        n += (b[0] & 0x7F) * faktor
+        faktor *= 128
+        if not b[0] & 0x80:
+            break
+    daten = b""
+    while len(daten) < n:
+        teil = sock.recv(n - len(daten))
+        if not teil:
+            raise OSError("Broker hat die Verbindung beendet")
+        daten += teil
+    return kopf[0], daten
+
+
+def mqtt_schleife():
+    import socket
+    while True:
+        k = strom_konfig()
+        MQTT_NEU.clear()
+        if not k.get("mqtt_host"):
+            MQTT.update(verbunden=False, fehler="")
+            MQTT_NEU.wait(30)
+            continue
+        basis = k.get("mqtt_basis") or "zigbee2mqtt"
+        try:
+            with socket.create_connection((k["mqtt_host"], int(k.get("mqtt_port") or 1883)), timeout=8) as s:
+                flags, nutz = 0x02, _mqtt_text("pulswerk-" + str(os.getpid()))
+                if k.get("mqtt_user"):
+                    flags |= 0x80
+                    nutz += _mqtt_text(k["mqtt_user"])
+                    if k.get("mqtt_pass"):
+                        flags |= 0x40
+                        nutz += _mqtt_text(k["mqtt_pass"])
+                s.sendall(_mqtt_paket(0x10, _mqtt_text("MQTT") + bytes([4, flags]) + (60).to_bytes(2, "big") + nutz))
+                typ, d = _mqtt_lesen(s)
+                if typ >> 4 != 2 or len(d) < 2 or d[1] != 0:
+                    code = d[1] if len(d) > 1 else -1
+                    raise OSError({4: "Benutzer oder Passwort falsch", 5: "Zugang verweigert – MQTT-Benutzer eintragen"}.get(code, f"Anmeldung abgelehnt ({code})"))
+                s.sendall(_mqtt_paket(0x82, (1).to_bytes(2, "big") + _mqtt_text(basis + "/+") + b"\x00"))
+                # aktuelle Werte der eingetragenen Stecker gleich anfragen (sonst erst beim nächsten Bericht)
+                for g in k.get("geraete", []):
+                    name = g.get("z2m") or g.get("name")
+                    if name and g.get("z2m"):
+                        s.sendall(_mqtt_paket(0x30, _mqtt_text(f"{basis}/{name}/get") + b'{"power":""}'))
+                MQTT.update(verbunden=True, fehler="")
+                s.settimeout(5)
+                letzter_ping = time.time()
+                while not MQTT_NEU.is_set():
+                    if time.time() - letzter_ping > 30:
+                        s.sendall(b"\xc0\x00")
+                        letzter_ping = time.time()
+                    try:
+                        typ, d = _mqtt_lesen(s)
+                    except socket.timeout:
+                        continue
+                    if typ >> 4 != 3:
+                        continue
+                    tl = int.from_bytes(d[:2], "big")
+                    thema = d[2:2 + tl].decode("utf-8", "replace")
+                    rest = d[2 + tl + (2 if (typ >> 1) & 3 else 0):]
+                    name = thema[len(basis) + 1:]
+                    if not name or name == "bridge":
+                        continue
+                    try:
+                        j = json.loads(rest)
+                    except ValueError:
+                        continue
+                    if isinstance(j, dict) and isinstance(j.get("power"), (int, float)):
+                        with SPERRE:
+                            MQTT["geraete"][name] = {"w": round(float(j["power"]), 1), "t": time.time()}
+        except Exception as e:
+            MQTT.update(verbunden=False, fehler=str(e) or e.__class__.__name__)
+        MQTT_NEU.wait(20)
+
+
+def mqtt_watt(k):
+    """Watt je Gerät aus Zigbee2MQTT. Ohne eingetragenen Namen wird der Gerätename versucht (H2C → H2C)."""
+    with SPERRE:
+        seen = dict(MQTT["geraete"])
+    klein = {n.lower(): n for n in seen}
+    erg = {}
+    for g in k["geraete"]:
+        name = g.get("z2m") or klein.get(g["name"].lower())
+        v = seen.get(name) if name else None
+        if v and (MQTT["verbunden"] or time.time() - v["t"] < 900):
+            erg[g["id"]] = v["w"]
+    return erg
+
+
 def ha_watt(k):
     """Holt die Leistung aller verknüpften Messsteckdosen aus Home Assistant (in Watt)."""
     sensoren = {g["sensor"] for g in k["geraete"] if g.get("sensor")}
     if not sensoren or not k.get("ha_token") or not k.get("ha_url"):
-        return {}, ("Kein Home-Assistant-Zugang eingetragen" if sensoren else None)
+        return {}, None   # Ersatzweg nicht eingerichtet – kein Fehler, die Dose zeigt dann „keine Daten“
     req = urllib.request.Request(k["ha_url"] + "/api/states", headers={"Authorization": "Bearer " + k["ha_token"]})
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
@@ -581,11 +720,17 @@ def strom_schleife():
         except Exception:
             waechter = None
         zinto = (waechter or {}).get("zinto")
-        werte, fehler = ha_watt(k)
-        je = {g["id"]: werte[g["sensor"]] for g in k["geraete"] if g.get("sensor") in werte}
+        per_mqtt = mqtt_watt(k)
+        fehlen = dict(k, geraete=[g for g in k["geraete"] if g["id"] not in per_mqtt])
+        werte, fehler = ha_watt(fehlen)
+        je = {g["id"]: werte[g["sensor"]] for g in fehlen["geraete"] if g.get("sensor") in werte}
+        quelle = {gid: "mqtt" for gid in per_mqtt} | {gid: "ha" for gid in je}
+        je.update(per_mqtt)
         jetzt = time.time()
         with SPERRE:
-            STROM_LIVE.update(zeit=round(jetzt), zinto=zinto, waechter=waechter, watt=je, fehler={"ha": fehler})
+            STROM_LIVE.update(zeit=round(jetzt), zinto=zinto, waechter=waechter, watt=je, quelle=quelle, fehler={"ha": fehler},
+                              mqtt={"verbunden": MQTT["verbunden"], "fehler": MQTT["fehler"],
+                                    "namen": sorted(MQTT["geraete"])})
             STROM_EIMER.append((jetzt, zinto.get("watt") if zinto and zinto.get("ok") else None, je))
             if int(jetzt) // 300 != int(STROM_EIMER[0][0]) // 300:
                 alt = STROM_EIMER[:-1]
@@ -625,8 +770,9 @@ def strom_daten():
     with SPERRE:
         live = json.loads(json.dumps(STROM_LIVE))
     zinto_kwh, je_kwh = strom_heute()
-    oeffentlich = {x: v for x, v in k.items() if x != "ha_token"}
+    oeffentlich = {x: v for x, v in k.items() if x not in ("ha_token", "mqtt_pass")}
     oeffentlich["ha_token_da"] = bool(k.get("ha_token"))
+    oeffentlich["mqtt_pass_da"] = bool(k.get("mqtt_pass"))
     return {"konfig": oeffentlich, "live": live, "heute": {"zinto_kwh": zinto_kwh, "je_kwh": je_kwh}}
 
 
@@ -760,6 +906,7 @@ if __name__ == "__main__":
     verlauf_laden()
     threading.Thread(target=verlauf_schleife, daemon=True).start()
     strom_verlauf_laden()
+    threading.Thread(target=mqtt_schleife, daemon=True).start()
     threading.Thread(target=strom_schleife, daemon=True).start()
     print(f"Pulswerk auf Port {PORT}, Messdienst {SENSOR}, Verlauf: {len(LANG)} Minuten", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()

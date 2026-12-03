@@ -359,14 +359,24 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
  <details style="margin-top:12px"><summary>Protokoll</summary><div id="sLog" style="margin-top:8px"></div></details>
 </div>
 <div class="karte">
- <h2>Home Assistant</h2>
- <div class="erkl" style="margin:-8px 0 10px">Von dort kommen die Watt der Messsteckdosen.</div>
- <input class="feld" id="sHaUrl" placeholder="http://192.168.1.66:8123">
- <input class="feld" id="sHaTok" type="password" placeholder="Langlebiger Zugangstoken" autocomplete="off">
+ <h2>Messsteckdosen</h2>
+ <div class="erkl" style="margin:-8px 0 10px">Direkt von Zigbee2MQTT – ohne Home Assistant.</div>
+ <div class="quelle" style="border:0;padding-top:0"><i id="sMqI" style="--c:#7c7c84"></i><div id="sMqT">MQTT</div><small id="sMqN"></small></div>
+ <div class="zweier"><input class="feld" id="sMqH" placeholder="Broker, z. B. 192.168.1.66"><input class="feld" id="sMqP" type="number" placeholder="1883"></div>
+ <div class="zweier"><input class="feld" id="sMqU" placeholder="MQTT-Benutzer" autocomplete="off"><input class="feld" id="sMqW" type="password" placeholder="Passwort" autocomplete="new-password"></div>
+ <input class="feld" id="sMqB" placeholder="Basisthema (zigbee2mqtt)">
  <div class="kopfz"><span class="erkl" style="margin:0">Strompreis (Cent je kWh)</span><input class="feld" id="sPreis" type="number" min="0" max="200" step="0.1" style="width:100px;margin:0"></div>
- <button class="knopf" id="sHaOk">Speichern</button>
- <div class="erkl" id="sHaMsg"></div>
+ <button class="knopf" id="sMqOk">Speichern</button>
+ <div class="erkl" id="sMqMsg"></div>
+ <details style="margin-top:12px"><summary>Ersatzweg über Home Assistant</summary>
+  <div class="erkl" style="margin:8px 0">Nur für Stecker, die nicht über Zigbee2MQTT laufen.</div>
+  <input class="feld" id="sHaUrl" placeholder="http://192.168.1.66:8123">
+  <input class="feld" id="sHaTok" type="password" placeholder="Langlebiger Zugangstoken" autocomplete="off">
+  <button class="knopf" id="sHaOk">Speichern</button>
+  <div class="erkl" id="sHaMsg"></div>
+ </details>
 </div>
+<datalist id="sZ2m"></datalist>
 </section>
 </main>
 <nav class="unten">
@@ -724,7 +734,8 @@ function stromZeigen(){
  const zk=(d.heute||{}).zinto_kwh;$('sHeute').textContent=zk?`Heute bisher ${kwh(zk)} über die Zinto · ≈ ${z(zk*k.preis_ct/100,2)} €`:'Verbrauch sammelt sich – alle 5 Minuten ein Punkt.';
  // Dosen
  const bel={};G.forEach(g=>bel[g.ort]=g);
- const mess=g=>g.sensor?(W[g.id]!=null?wf(W[g.id]):'keine Daten'):'ohne Messung';
+ const hat=g=>W[g.id]!=null||g.sensor||g.z2m;
+ const mess=g=>W[g.id]!=null?wf(W[g.id]):hat(g)?'keine Daten':'ohne Messung';
  const dose=(u,n)=>{const g=bel[u.id+':'+n],ak=n<=u.akku,col=g?(ak?'#00ae42':'#f2b84b'):'#4c4c53';
   return `<div class="dose${g&&g.id===sSel?' sel':''}" style="--f:${col}" data-ort="${u.id}:${n}"${g?` data-g="${esc(g.id)}"`:''}><b${g?'':' class="frei"'}>${g?esc(g.name):'frei'}</b><span>Dose ${n}${g?' · '+mess(g):''}</span></div>`};
  $('sDosen').innerHTML=(k.usv||[]).map(u=>`<h3 class="unter">${esc(u.name)}${u.daten==='nut'?' · per Netzwerk':' · ohne Datenleitung'}</h3>`
@@ -732,8 +743,8 @@ function stromZeigen(){
   +(u.dosen>u.akku?`<div class="dkopf">🛡️ Nur Überspannungsschutz – kein Akku</div><div class="dosen">${bereich(u.akku+1,u.dosen).map(n=>dose(u,n)).join('')}</div>`:'')).join('');
  // Listen
  const zeile=g=>`<div class="zeile2 sz${g.id===sSel?' sel':''}" data-g="${esc(g.id)}"><div class="av" style="--c:${g.fuehler?'#6aa9ff':g.gruppe==='drucker'?'#c58bff':'#19d36b'}">${esc(anfang(g.name))}</div>`
-  +`<div class="zn">${esc(g.name)}${g.fuehler?' <span class="chip" style="--c:#6aa9ff">Fühler</span>':''}</div><div class="zw">${g.sensor?wf(W[g.id]):'–'}</div>`
-  +`<div class="zu">${esc(ortName(g.ort,k))}${g.sensor?' · heute '+kwh(H[g.id]):' · ohne Messung'}</div><div class="zr"></div></div>`;
+  +`<div class="zn">${esc(g.name)}${g.fuehler?' <span class="chip" style="--c:#6aa9ff">Fühler</span>':''}</div><div class="zw">${hat(g)?wf(W[g.id]):'–'}</div>`
+  +`<div class="zu">${esc(ortName(g.ort,k))}${hat(g)?' · heute '+kwh(H[g.id])+((l.quelle||{})[g.id]==='ha'?' · über HA':''):' · ohne Messung'}</div><div class="zr"></div></div>`;
  const dr=G.filter(g=>g.gruppe==='drucker'),sum=dr.reduce((a,g)=>a+(W[g.id]||0),0);
  $('sDruck').innerHTML=dr.length?dr.map(zeile).join(''):'<div class="leer">Keine Drucker eingetragen.</div>';
  $('sDruckSum').textContent=dr.length?'zusammen '+wf(sum):'';
@@ -758,6 +769,14 @@ function stromZeigen(){
   $('sProbe').textContent=w.probe?'Probelauf abbrechen':'Probelauf (ohne Herunterfahren)';
   $('sLog').innerHTML=(w.log||[]).map(x=>`<div class="slog">${esc(x)}</div>`).join('')||'<div class="leer">Noch nichts passiert.</div>'}
  else $('sQuellen').innerHTML='<div class="leer">Einmal auf dem Proxmox-Host (Shell) ausführen, dann ist der Wächter da:</div><code class="code">bash &lt;(curl -fsSL https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/pulswerk/sensor-installieren.sh)</code>';
+ // MQTT
+ const mq=l.mqtt||{},nm=mq.namen||[];
+ $('sMqI').style.setProperty('--c',mq.verbunden?F.gut:k.mqtt_host?F.hoch:'#7c7c84');
+ $('sMqT').textContent=mq.verbunden?'Mit MQTT verbunden':k.mqtt_host?'Nicht verbunden'+(mq.fehler?' – '+mq.fehler:''):'MQTT nicht eingerichtet';
+ $('sMqN').textContent=mq.verbunden?nm.length+' Stecker gesehen':'';
+ $('sZ2m').innerHTML=nm.map(n=>`<option value="${esc(n)}">`).join('');
+ [['sMqH','mqtt_host'],['sMqP','mqtt_port'],['sMqU','mqtt_user'],['sMqB','mqtt_basis']].forEach(([i,f])=>{if(document.activeElement!==$(i))$(i).value=k[f]??''});
+ $('sMqW').placeholder=k.mqtt_pass_da?'Passwort gespeichert':'Passwort';
  // Home Assistant
  if(document.activeElement!==$('sHaUrl'))$('sHaUrl').value=k.ha_url||'';
  $('sHaTok').placeholder=k.ha_token_da?'Token gespeichert – leer lassen zum Behalten':'Langlebiger Zugangstoken';
@@ -784,23 +803,25 @@ function sEditZeigen(){const k=STROMD.konfig,orte=[['wand','Wandsteckdose (ohne 
  $('sEditL').innerHTML=sEdit.map((g,i)=>`<div class="ezeile" data-i="${i}"><button class="weg" data-weg="${i}">Entfernen</button>
   <input class="feld" data-f="name" value="${esc(g.name)}" placeholder="Name, z. B. NUC">
   <select class="feld" data-f="ort">${orte.map(([v,t])=>`<option value="${v}"${v===g.ort?' selected':''}>${esc(t)}</option>`).join('')}</select>
-  <input class="feld" data-f="sensor" value="${esc(g.sensor||'')}" placeholder="Messsteckdose, z. B. sensor.nuc_power (leer = ohne)">
+  <input class="feld" data-f="z2m" list="sZ2m" value="${esc(g.z2m||'')}" placeholder="Zigbee2MQTT-Stecker (leer = gleicher Name)">
+  <input class="feld" data-f="sensor" value="${esc(g.sensor||'')}" placeholder="oder Home-Assistant-Sensor, z. B. sensor.nuc_power">
   <label><input type="checkbox" data-f="gruppe"${g.gruppe==='drucker'?' checked':''}> Drucker</label><label><input type="checkbox" data-f="fuehler"${g.fuehler?' checked':''}> Fühler</label></div>`).join('')}
 function sEditLesen(){document.querySelectorAll('#sEditL .ezeile').forEach(e=>{const g=sEdit[+e.dataset.i];
  e.querySelectorAll('[data-f]').forEach(f=>{const n=f.dataset.f;if(n==='gruppe')g.gruppe=f.checked?'drucker':'';else if(n==='fuehler')g.fuehler=f.checked;else g[n]=f.value.trim()})})}
 function sEditAuf(neuOrt){if(!STROMD)return;sEdit=JSON.parse(JSON.stringify(STROMD.konfig.geraete||[]));
- if(neuOrt)sEdit.push({name:'',ort:neuOrt,sensor:'',gruppe:'',fuehler:false});
+ if(neuOrt)sEdit.push({name:'',ort:neuOrt,sensor:'',z2m:'',gruppe:'',fuehler:false});
  $('sEdit').hidden=false;$('sEditAuf').hidden=true;$('sEditMsg').textContent='';sEditZeigen();
  if(neuOrt){const l=document.querySelectorAll('#sEditL .ezeile');const e=l[l.length-1];e.scrollIntoView({block:'center'});e.querySelector('[data-f=name]').focus()}}
 $('sEditAuf').onclick=()=>sEditAuf();
-$('sNeu').onclick=()=>{sEditLesen();sEdit.push({name:'',ort:'wand',sensor:'',gruppe:'',fuehler:false});sEditZeigen()};
+$('sNeu').onclick=()=>{sEditLesen();sEdit.push({name:'',ort:'wand',sensor:'',z2m:'',gruppe:'',fuehler:false});sEditZeigen()};
 $('sEditL').onclick=e=>{const b=e.target.closest('[data-weg]');if(!b)return;sEditLesen();sEdit.splice(+b.dataset.weg,1);sEditZeigen()};
 async function stromSenden(url,daten,msg){$(msg).textContent='Speichere …';
  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(daten)}),j=await r.json();
   $(msg).textContent=j.ok?'Gespeichert.':'⚠️ '+(j.text||'Fehler');if(j.ok)setTimeout(stromHolen,700);return j.ok}
  catch(e){$(msg).textContent='⚠️ Nicht erreichbar';return false}}
 $('sEditOk').onclick=async()=>{sEditLesen();if(await stromSenden('api/strom/einstellungen',{geraete:sEdit.filter(g=>g.name)},'sEditMsg')){$('sEdit').hidden=true;$('sEditAuf').hidden=false}};
-$('sHaOk').onclick=()=>{stromSenden('api/strom/einstellungen',{ha_url:$('sHaUrl').value,ha_token:$('sHaTok').value,preis_ct:+$('sPreis').value||0},'sHaMsg');$('sHaTok').value=''};
+$('sHaOk').onclick=()=>{stromSenden('api/strom/einstellungen',{ha_url:$('sHaUrl').value,ha_token:$('sHaTok').value},'sHaMsg');$('sHaTok').value=''};
+$('sMqOk').onclick=()=>{stromSenden('api/strom/einstellungen',{mqtt_host:$('sMqH').value,mqtt_port:+$('sMqP').value||1883,mqtt_user:$('sMqU').value,mqtt_pass:$('sMqW').value,mqtt_basis:$('sMqB').value,preis_ct:+$('sPreis').value||0},'sMqMsg');$('sMqW').value=''};
 $('sWOk').onclick=()=>stromSenden('api/strom/waechter',{fuehler_ip:$('sFuIp').value,router_ip:$('sRoIp').value,wartezeit_min:+$('sWart').value},'sWMsg');
 $('sScharf').onclick=()=>{const an=!$('sScharf').classList.contains('an');
  if(an&&!confirm('Wächter scharf schalten?\n\nBei einem bestätigten Stromausfall fährt der NUC dann wirklich herunter. Vorher einen Probelauf machen.'))return;

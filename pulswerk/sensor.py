@@ -3,7 +3,7 @@
 
 Liefert unter http://<host>:9105/werte: CPU, RAM, Last, Netz, Temperaturen, Lüfter,
 Grafikauslastung (Intel Quick Sync über intel_gpu_top) und die Auslastung jedes Gasts.
-Unter /strom: Strom-Wächter (Zinto per NUT + Fühler). Nur wenn er „scharf“ geschaltet ist,
+Unter /strom: Strom-Wächter (Zinto direkt per SNMP, sonst NUT, + Fühler). Nur wenn er „scharf“ geschaltet ist,
 fährt er den Host bei bestätigtem Stromausfall herunter; sonst ändert der Dienst nichts am System."""
 import glob
 import json
@@ -235,12 +235,13 @@ def mess_schleife():
 
 
 # ---------- Strom-Wächter: fährt den Host bei Stromausfall sauber herunter ----------
-# Quellen: 1) Zinto per NUT (Status OB = auf Batterie, LB = Akku fast leer)
+# Quellen: 1) Zinto direkt per SNMP (Netzwerkkarte, UPS-MIB) – oder per NUT; auf Batterie / Akku leer zählt sofort
 #          2) Fühler ohne USV (z. B. BT-Proxy) – ist er weg, der Router aber da, fehlt Netzstrom.
 # "scharf" ist ab Werk AUS: dann wird nur beobachtet und protokolliert.
 STROM_DATEI = os.environ.get("STROM_DATEI", "/etc/pulswerk-strom.json")
-STROM_STANDARD = {"scharf": False, "fuehler_ip": "", "router_ip": "192.168.1.1", "nut_host": "192.168.1.3",
-                  "nut_port": 3493, "nut_ups": "", "wartezeit_min": 3}
+STROM_STANDARD = {"scharf": False, "fuehler_ip": "", "router_ip": "192.168.1.1",
+                  "snmp_host": "192.168.1.3", "snmp_community": "public",
+                  "nut_host": "", "nut_port": 3493, "nut_ups": "", "wartezeit_min": 3}
 INTERVALL = int(os.environ.get("STROM_INTERVALL", "30"))
 STROM = {"zustand": "start", "text": "Wächter startet …", "zaehler": 0, "grenze": 6, "probe": False,
          "zinto": None, "fuehler": None, "router": None, "zeit": None, "log": []}
@@ -271,7 +272,7 @@ def strom_konfig_setzen(neu):
                 raise ValueError("Wartezeit 1–30 Minuten")
         else:
             v = str(v).strip()
-            if x.endswith("_ip") or x == "nut_host":
+            if x.endswith("_ip") or x.endswith("_host"):
                 if v and not re.fullmatch(r"[0-9A-Za-z.\-]{1,64}", v):
                     raise ValueError("Ungültige Adresse: " + v)
         k[x] = v
@@ -348,6 +349,144 @@ def nut_lesen(host, port, ups=""):
         return ups, werte
 
 
+# --- SNMP v2c (RFC 1628 UPS-MIB) ohne Zusatzpakete: die Zinto-Netzwerkkarte direkt fragen ---
+UPS_MIB = {
+    "modell": "1.3.6.1.2.1.33.1.1.2.0",          # upsIdentModel
+    "akku_status": "1.3.6.1.2.1.33.1.2.1.0",     # 2 normal, 3 niedrig, 4 leer
+    "sek_batterie": "1.3.6.1.2.1.33.1.2.2.0",    # Sekunden auf Batterie
+    "min_rest": "1.3.6.1.2.1.33.1.2.3.0",        # geschätzte Restminuten
+    "akku": "1.3.6.1.2.1.33.1.2.4.0",            # Ladung in %
+    "ein_v": "1.3.6.1.2.1.33.1.3.3.1.3.1",       # Eingangsspannung
+    "quelle": "1.3.6.1.2.1.33.1.4.1.0",          # 3 normal, 4 bypass, 5 Batterie
+    "aus_v": "1.3.6.1.2.1.33.1.4.4.1.2.1",       # Ausgangsspannung
+    "aus_w": "1.3.6.1.2.1.33.1.4.4.1.4.1",       # Ausgangsleistung in W
+    "last": "1.3.6.1.2.1.33.1.4.4.1.5.1",        # Last in %
+    "nenn_w": "1.3.6.1.2.1.33.1.9.6.0",          # Nennleistung in W
+}
+
+
+def _ber_len(n):
+    if n < 128:
+        return bytes([n])
+    b = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([0x80 | len(b)]) + b
+
+
+def _ber(tag, inhalt):
+    return bytes([tag]) + _ber_len(len(inhalt)) + inhalt
+
+
+def _ber_int(n):
+    return _ber(0x02, n.to_bytes(max(1, (n.bit_length() + 8) // 8), "big", signed=True))
+
+
+def _ber_oid(oid):
+    t = [int(x) for x in oid.split(".")]
+    roh = bytes([40 * t[0] + t[1]])
+    for z in t[2:]:
+        teile = [z & 0x7F]
+        z >>= 7
+        while z:
+            teile.insert(0, 0x80 | (z & 0x7F))
+            z >>= 7
+        roh += bytes(teile)
+    return _ber(0x06, roh)
+
+
+def _ber_lesen(daten, pos):
+    tag = daten[pos]
+    n = daten[pos + 1]
+    pos += 2
+    if n & 0x80:
+        k = n & 0x7F
+        n = int.from_bytes(daten[pos:pos + k], "big")
+        pos += k
+    return tag, daten[pos:pos + n], pos + n
+
+
+def _oid_text(roh):
+    t = [roh[0] // 40, roh[0] % 40]
+    z = 0
+    for b in roh[1:]:
+        z = (z << 7) | (b & 0x7F)
+        if not b & 0x80:
+            t.append(z)
+            z = 0
+    return ".".join(map(str, t))
+
+
+def snmp_get(host, community, oids, port=int(os.environ.get("STROM_SNMP_PORT", "161")), zeit=3):
+    """Einfaches SNMP-v2c-GET über UDP. Gibt {oid: wert} zurück (None für fehlende Werte)."""
+    import random
+    import socket
+    rid = random.randint(1, 2 ** 30)
+    binds = b"".join(_ber(0x30, _ber_oid(o) + b"\x05\x00") for o in oids)
+    pdu = _ber(0xA0, _ber_int(rid) + _ber_int(0) + _ber_int(0) + _ber(0x30, binds))
+    nachricht = _ber(0x30, _ber_int(1) + _ber(0x04, community.encode()) + pdu)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(zeit)
+        for _ in range(2):
+            s.sendto(nachricht, (host, port))
+            try:
+                antwort, _ = s.recvfrom(65535)
+                break
+            except socket.timeout:
+                continue
+        else:
+            raise OSError("keine Antwort von " + host)
+    _, nachricht, _ = _ber_lesen(antwort, 0)
+    pos = 0
+    for _ in range(2):                       # Version, Community überspringen
+        _, _, pos = _ber_lesen(nachricht, pos)
+    tag, pdu, _ = _ber_lesen(nachricht, pos)
+    if tag != 0xA2:
+        raise OSError("unerwartete SNMP-Antwort")
+    pos = 0
+    werte = []
+    for _ in range(3):
+        _, v, pos = _ber_lesen(pdu, pos)
+        werte.append(int.from_bytes(v, "big", signed=True))
+    if werte[0] != rid:
+        raise OSError("SNMP-Antwort gehört nicht zur Anfrage")
+    if werte[1]:
+        raise OSError(f"SNMP-Fehler {werte[1]} (Community falsch?)")
+    _, binds, _ = _ber_lesen(pdu, pos)
+    erg, pos = {}, 0
+    while pos < len(binds):
+        _, bind, pos = _ber_lesen(binds, pos)
+        _, oid, p2 = _ber_lesen(bind, 0)
+        tag, v, _ = _ber_lesen(bind, p2)
+        if tag == 0x02:
+            w = int.from_bytes(v, "big", signed=True)
+        elif tag in (0x41, 0x42, 0x43, 0x46):
+            w = int.from_bytes(v, "big")
+        elif tag == 0x04:
+            w = v.decode("utf-8", "replace").strip()
+        else:
+            w = None                           # noSuchObject / noSuchInstance / NULL
+        erg[_oid_text(oid)] = w
+    return erg
+
+
+def snmp_usv(host, community):
+    roh = snmp_get(host, community, list(UPS_MIB.values()))
+    w = {name: roh.get(oid) for name, oid in UPS_MIB.items()}
+    zahl = lambda x: x if isinstance(x, int) else None
+    if zahl(w["quelle"]) is None and zahl(w["akku"]) is None:
+        raise OSError("Gerät antwortet, kennt aber die USV-Werte (UPS-MIB) nicht")
+    batterie = w["quelle"] == 5
+    leer = w["akku_status"] in (3, 4) and batterie
+    last = zahl(w["last"])
+    watt = zahl(w["aus_w"]) or None
+    if watt is None and last is not None:
+        watt = round(last / 100 * (zahl(w["nenn_w"]) or 900))
+    status = ["OB" if batterie else "OL" if w["quelle"] == 3 else "?"] + (["LB"] if leer else [])
+    return {"status": status, "am_netz": w["quelle"] in (3, 4, 6, 7), "batterie": batterie, "leer": leer,
+            "akku": zahl(w["akku"]), "laufzeit_s": zahl(w["min_rest"]) * 60 if zahl(w["min_rest"]) is not None else None,
+            "last": last, "watt": watt, "ein_v": zahl(w["ein_v"]), "aus_v": zahl(w["aus_v"]),
+            "modell": w["modell"] if isinstance(w["modell"], str) else None}
+
+
 def zinto_auswerten(werte):
     st = werte.get("ups.status", "").split()
     try:
@@ -374,12 +513,17 @@ def waechter_schleife():
         k = strom_konfig()
         grenze = max(1, round(k["wartezeit_min"] * 60 / INTERVALL))
         zinto = None
-        if k["nut_host"]:
+        if k["snmp_host"]:
+            try:
+                zinto = dict(snmp_usv(k["snmp_host"], k["snmp_community"]), quelle="SNMP", ok=True)
+            except Exception as e:
+                zinto = {"ok": False, "fehler": "SNMP: " + str(e)}
+        elif k["nut_host"]:
             try:
                 name, werte = nut_lesen(k["nut_host"], k["nut_port"], k["nut_ups"])
-                zinto = dict(zinto_auswerten(werte), name=name, ok=True)
+                zinto = dict(zinto_auswerten(werte), name=name, quelle="NUT", ok=True)
             except Exception as e:
-                zinto = {"ok": False, "fehler": str(e)}
+                zinto = {"ok": False, "fehler": "NUT: " + str(e)}
         fu, fu_ms = ping(k["fuehler_ip"])
         ro, _ = ping(k["router_ip"])
         with STROM_SPERRE:
