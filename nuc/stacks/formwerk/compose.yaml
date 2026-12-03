@@ -3,7 +3,7 @@ services:
   formwerk:
     build:
       context: https://github.com/MitKIprogrammieren/schichtlohn.git#formwerk:formwerk
-    image: formwerk:9df524b
+    image: formwerk:64c142a
     ports:
       - "8092:8092"
     volumes:
