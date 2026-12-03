@@ -169,45 +169,94 @@ input[type=color]{width:44px;height:44px;border:1px solid var(--ln2);border-radi
 .reiter a i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ln2);display:grid;place-items:center;font-style:normal;font-size:11.5px;flex:none}
 .reiter a.an{background:var(--gr-bg);color:var(--gr-t)}
 .reiter a.an i{background:var(--gr);border-color:var(--gr);color:#fff}
-.formen{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.formen button{border:1px solid var(--ln);background:var(--pn2);border-radius:12px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:550;color:var(--tx);min-width:0}
-.formen button svg{width:34px;height:34px}
-.formen button svg path{fill:var(--mu2)}
-.formen button.an{border:2px solid var(--gr);background:var(--gr-bg);color:var(--gr-t)}
-.formen button.an svg path{fill:var(--gr)}
-.regler{display:grid;grid-template-columns:96px 1fr 62px;align-items:center;gap:10px;margin:10px 0}
+.kacheln{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.kacheln.drei{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kacheln button{position:relative;border:1px solid var(--ln);background:var(--pn2);border-radius:12px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:550;color:var(--tx);min-width:0;line-height:1.2;text-align:center}
+.kacheln button svg{width:32px;height:32px;flex:none}
+.kacheln button svg path{fill:var(--mu2)}
+.kacheln button.an{border:2px solid var(--gr);background:var(--gr-bg);color:var(--gr-t)}
+.kacheln button.an svg path{fill:var(--gr)}
+.gruppe{border:1px solid var(--ln);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.gruppe>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;padding:10px 12px;font-weight:600;font-size:14px}
+.gruppe>summary::-webkit-details-marker{display:none}
+.gruppe>summary span{color:var(--mu);font-weight:500;font-size:12.5px}
+.gruppe>div{padding:0 8px 8px}
+.regler{display:grid;grid-template-columns:118px 1fr 64px;align-items:center;gap:10px;margin:9px 0}
 .regler span{font-size:13.5px}
 .regler output{font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .schalter{display:flex;align-items:center;gap:10px;padding:6px 0}
-.schalter .gr{flex:1}
-.schalter input{appearance:none;width:46px;height:28px;border-radius:99px;background:var(--ln2);position:relative;transition:background .15s;flex:none;cursor:pointer}
+.schalter .gr{flex:1;font-size:13.5px}
+.schalter input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:var(--ln2);position:relative;transition:background .15s;flex:none;cursor:pointer;margin:0}
 .schalter input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .schalter input:checked{background:var(--gr)}
 .schalter input:checked::after{left:21px}
-textarea.eing{font-family:inherit;height:auto;min-height:74px;padding:10px 12px;resize:vertical;font-size:16px;line-height:1.35}
-.farbzeile{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--ln)}
-.farbzeile:last-child{border-bottom:0}
-.farbzeile>span{width:58px;font-size:13.5px;flex:none}
-.farbzeile .dots{display:flex;flex-wrap:wrap;gap:7px}
-.farbzeile .dots button{width:28px;height:28px;border-radius:50%;border:1.5px solid rgba(0,0,0,.15);padding:0}
-.farbzeile .dots button.an{outline:2.5px solid var(--gr);outline-offset:2px}
-.farbzeile .slot{margin-left:auto;font-size:11.5px;color:var(--mu);white-space:nowrap}
-.ansicht .modus{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:4px;flex-wrap:wrap}
-.ansicht .modus button{border:1px solid var(--ln);background:var(--pn);border-radius:9px;height:30px;padding:0 10px;font-size:12px;font-weight:600;color:var(--mu)}
+textarea.eing{height:auto;min-height:64px;padding:10px 12px;resize:vertical;font-size:16px;line-height:1.35;font-family:inherit}
+.hinw2{font-size:12.5px;color:var(--mu);margin:6px 2px}
+.unter{font-size:11px;color:var(--mu);text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em;margin:14px 0 4px}
+/* Akkordeon */
+.schritt{background:var(--pn);border:1px solid var(--ln);border-radius:var(--r);margin-bottom:8px;box-shadow:var(--sh)}
+.schritt>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px}
+.schritt>summary::-webkit-details-marker{display:none}
+.schritt>summary i{width:24px;height:24px;border-radius:50%;background:var(--pn2);border:1px solid var(--ln2);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600;flex:none}
+.schritt[open]>summary i{background:var(--gr);border-color:var(--gr);color:#fff}
+.schritt>summary b{font-size:15.5px}
+.schritt>summary .wert{margin-left:auto;font-size:12.5px;color:var(--mu);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.schritt>summary::after{content:"+";font-size:18px;color:var(--mu);margin-left:6px}
+.schritt[open]>summary::after{content:"−"}
+.schritt>.inhalt{padding:0 14px 14px}
+/* Elemente */
+.design-kopf{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.add{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.add button{border:1.5px dashed var(--gr);background:var(--pn);color:var(--gr-t);border-radius:12px;padding:10px 4px;font-weight:600;font-size:14px}
+.element{border:1px solid var(--ln);border-radius:13px;margin-bottom:8px;background:var(--pn)}
+.element.an{border:1.5px solid var(--gr)}
+.element .ek{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
+.element .ek .typ{background:var(--gr-bg);color:var(--gr-t);border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+.element .ek .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.element .ek button{border:0;background:none;color:var(--mu);font-size:14px;padding:4px 6px}
+.element .eb{padding:0 12px 12px;border-top:1px solid var(--ln)}
+.dots{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dots button{width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(0,0,0,.18);padding:0;position:relative;font-size:10px;font-weight:700}
+.dots button.an{outline:2.5px solid var(--gr);outline-offset:2px}
+.dots button span{position:absolute;bottom:-15px;left:0;right:0;text-align:center;color:var(--mu);font-weight:500}
+.iconraster{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:8px;max-height:220px;overflow:auto}
+.iconraster button{aspect-ratio:1;border:1px solid var(--ln);background:var(--pn2);border-radius:9px;padding:4px;display:grid;place-items:center}
+.iconraster button.an{border:2px solid var(--gr);background:var(--gr-bg)}
+.iconraster svg{width:100%;height:100%}
+.iconraster svg path{fill:var(--tx)}
+.knopfreihe{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.knopfreihe .btn{padding:6px 11px;font-size:13px}
+.ansicht .modus{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 84px)}
+@media (max-width:420px){.ansicht .modus button{padding:0 7px;font-size:11.5px}}
+.ansicht .modus button,.ansicht .werk button{border:1px solid var(--ln);background:var(--pn);border-radius:9px;height:30px;padding:0 10px;font-size:12px;font-weight:600;color:var(--mu)}
 .ansicht .modus button.an{background:var(--tx);border-color:var(--tx);color:var(--pn)}
+.ansicht .werk{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.ansicht .werk button{width:34px;padding:0;font-size:15px;color:var(--tx)}
+.ansicht .werk button:disabled{opacity:.35}
 .ansicht .fuss{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:6px;font-size:11.5px;pointer-events:none}
 .ansicht .fuss span{background:var(--pn);border:1px solid var(--ln);border-radius:9px;padding:3px 8px}
 .ansicht .fuss .ok{color:var(--gr-t)}
 .ansicht .fuss .warn{color:var(--warn)}
+.ansicht .knoepfe2{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);display:flex;gap:4px}
+.profil{width:100%;height:120px;background:var(--pn2);border:1px solid var(--ln);border-radius:12px;display:block}
 .anleitung ol{margin:0;padding-left:20px;font-size:13.5px}
 .anleitung li{margin:5px 0}
 .leiste .knoepfe .btn{height:50px;border-radius:13px;font-size:13.5px;padding:0 12px}
+.palette{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}
+.palette .slot{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--mu)}
+.palette input[type=color]{width:40px;height:40px;border-radius:50%;padding:0;border:1.5px solid var(--ln2);overflow:hidden}
+.palette input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.palette input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.palette .plus{width:40px;height:40px;border-radius:50%;border:1.5px dashed var(--ln2);background:none;font-size:20px;color:var(--mu)}
+.zuord{padding:8px 0 16px;border-bottom:1px solid var(--ln)}
+.zuord:last-child{border-bottom:0}
+.zuord>b{display:block;font-size:13.5px;margin-bottom:6px;font-weight:600}
 @media (min-width:1000px){
-  .app{max-width:1180px;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:0 22px;align-items:start}
+  .app{max-width:1220px;display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:0 22px;align-items:start}
   .app>.kopf,.app>.reiter{grid-column:1/-1}
   .links{position:sticky;top:14px}
-  .links .ansicht{height:calc(100vh - 220px);min-height:420px}
-  .leiste .in{max-width:1180px}
+  .links .ansicht{height:calc(100vh - 230px);min-height:420px}
+  .leiste .in{max-width:1220px}
 }
 </style>
 </head>
@@ -219,15 +268,14 @@ textarea.eing{font-family:inherit;height:auto;min-height:74px;padding:10px 12px;
     <div class="sp"></div>
     <button class="rund" id="thema" aria-label="Hell oder dunkel"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
   </div>
-
   <nav class="reiter"><a href="/"><i>1</i>Druck&shy;vorbereitung</a><a href="/teilen"><i>2</i>Teilen</a><a class="an" href="/tiefziehen"><i>3</i>Tiefziehen</a></nav>
 
   <div class="links">
     <div class="ansicht" id="ansicht">
       <canvas id="cv"></canvas>
-      <div class="modus" id="modus">
-        <button data-m="flach" class="an">Flach</button><button data-m="geformt">Geformt</button><button data-m="zusammen">Zusammen</button><button data-m="formen">Pressformen</button>
-      </div>
+      <div class="modus" id="modus"><button data-m="flach" class="an">Flach</button><button data-m="geformt">Geformt</button><button data-m="zusammen">Zusammen</button><button data-m="formen">Formen</button></div>
+      <div class="werk"><button id="zurueck" aria-label="Rückgängig" title="Rückgängig">↶</button><button id="vor" aria-label="Wiederholen" title="Wiederholen">↷</button></div>
+      <div class="knoepfe2 werk" style="position:absolute;top:auto;right:auto"><button id="vAnsicht" title="Ansicht zurücksetzen">⟲</button><button id="vOben" title="Von oben">⬚</button><button id="vVorne" title="Von vorne">◉</button></div>
       <div class="fuss"><span id="mass">–</span><span id="pruef" class="ok">Rechnet …</span></div>
       <div class="warte" id="warte"><div><div class="spin"></div>Rechnet …</div></div>
     </div>
@@ -235,71 +283,91 @@ textarea.eing{font-family:inherit;height:auto;min-height:74px;padding:10px 12px;
   </div>
 
   <div class="rechts">
-    <div class="lbl">Form</div>
+    <div class="lbl">Dein Design</div>
     <div class="karte">
-      <div class="formen" id="formen"></div>
-      <div class="zwei" style="margin-top:10px">
-        <button class="btn" id="svgKnopf">Eigene Form (SVG)</button>
-        <button class="btn" id="svgWeg" hidden>Eigene Form entfernen</button>
+      <div class="klein" style="margin-bottom:8px">Text, Icons und Bilder werden zu farbigen Teilen auf der Platte.</div>
+      <div class="seg" id="seite"><button data-v="vorne" class="an">Vorne</button><button data-v="hinten">Hinten</button></div>
+      <div class="add"><button id="addText">+ Text</button><button id="addIcon">+ Icon</button><button id="addBild">+ Bild / SVG</button></div>
+      <input type="file" id="bildDatei" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp" hidden>
+      <input type="file" id="schriftDatei" accept=".ttf,.otf,.woff" hidden>
+      <div id="elemente"></div>
+      <details class="gruppe" id="vieleBox" style="border:1.5px solid var(--gr);margin-top:6px">
+        <summary>Viele Namen <span id="vieleInfo">aus</span></summary>
+        <div>
+          <label class="schalter"><span class="gr"><b>Viele Namen</b><div class=klein>Je Zeile ein Anhänger – ersetzt den ersten Text vorne</div></span><input type="checkbox" id="vieleAn"></label>
+          <textarea class="eing" id="vieleListe" rows="4" placeholder="Maja&#10;Felix&#10;Willi"></textarea>
+        </div>
+      </details>
+    </div>
+
+    <div class="lbl">Schritt für Schritt</div>
+    <details class="schritt" id="s1"><summary><i>1</i><b>Vorlage</b><span class="wert" id="w1"></span></summary><div class="inhalt" id="vorlagen"></div></details>
+
+    <details class="schritt" id="s2"><summary><i>2</i><b>Form</b><span class="wert" id="w2"></span></summary><div class="inhalt">
+      <div class="seg" id="formArt"><button data-v="fertig">Fertige Form</button><button data-v="design">Um das Design</button><button data-v="datei">Aus Datei</button></div>
+      <div id="formFertig" style="margin-top:10px"></div>
+      <div id="formDatei" hidden style="margin-top:10px"><button class="btn voll" id="formDateiKnopf">SVG oder Bild wählen</button><input type="file" id="formDateiInput" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp" hidden><div class="hinw2" id="formDateiInfo">Die Umrisslinie wird zur Form.</div></div>
+      <div class="regler"><span>Größe (längste Seite)</span><input type="range" id="groesse"><output id="groesseO"></output></div>
+      <label class="schalter"><span class="gr"><b>Breite und Höhe getrennt</b></span><input type="checkbox" id="getrennt"></label>
+      <div id="getrenntBox" hidden><div class="regler"><span>Breite</span><input type="range" id="breite"><output id="breiteO"></output></div><div class="regler"><span>Höhe</span><input type="range" id="hoeheF"><output id="hoeheFO"></output></div></div>
+      <label class="schalter"><span class="gr"><b>Design automatisch einpassen</b><div class=klein>Verkleinert das Design, bis es in die Form passt</div></span><input type="checkbox" id="einpassen"></label>
+      <div id="randDesignBox"><div class="regler"><span>Rand um das Design</span><input type="range" id="randUmDesign"><output id="randUmDesignO"></output></div></div>
+      <div class="regler"><span>Ecken abrunden</span><input type="range" id="ecken"><output id="eckenO"></output></div>
+    </div></details>
+
+    <details class="schritt" id="s3"><summary><i>3</i><b>Hälften verschließen</b><span class="wert" id="w3"></span></summary><div class="inhalt">
+      <div class="seg" id="vArt"><button data-v="magnete">Magnete</button><button data-v="clips">Clips</button><button data-v="schraube">Schraube &amp; Mutter</button></div>
+      <div class="hinw2" id="vText"></div>
+      <div id="vSchraube">
+        <div class="unter">Schraube</div>
+        <div class="regler"><span>Schraubenlänge</span><input type="range" id="schraubeL"><output id="schraubeLO"></output></div><div class="regler"><span>Schraubendicke</span><input type="range" id="schraubeD"><output id="schraubeDO"></output></div><div class="regler"><span>Gewindeschritt</span><input type="range" id="steigung"><output id="steigungO"></output></div>
+        <div class="unter">Deko-Kappe</div>
+        <div class="kacheln" id="kappen"></div>
       </div>
-      <input type="file" id="svgDatei" accept=".svg,image/svg+xml" hidden>
-    </div>
+      <div id="vMagnete"><div class="regler"><span>Magnet Ø</span><input type="range" id="magnetD"><output id="magnetDO"></output></div><div class="regler"><span>Magnet Höhe</span><input type="range" id="magnetH"><output id="magnetHO"></output></div><div class="regler"><span>Anzahl je Hälfte</span><input type="range" id="magnetN"><output id="magnetNO"></output></div></div>
+      <div class="unter">Passung</div>
+      <div id="mutterSpielBox"><div class="regler"><span>Spiel der Mutter</span><input type="range" id="mutterSpiel"><output id="mutterSpielO"></output></div></div>
+      <div id="clipBox"><div class="regler"><span>Spiel der Klammer</span><input type="range" id="clipSpiel"><output id="clipSpielO"></output></div><label class="schalter"><span class="gr"><b>Auch Clips an den Seiten</b></span><input type="checkbox" id="seitenClips"></label></div>
+    </div></details>
 
-    <div class="lbl">Namen</div>
-    <div class="karte">
-      <div class="feld"><span>Je Zeile eine Schale</span><textarea class="eing" id="namen" rows="3">Willi</textarea></div>
-      <div class="feld" style="margin-bottom:6px"><span>Schrift</span>
-        <div class="seg" id="schrift"><button data-v="lobster" class="an" style="font-family:cursive">Lobster</button><button data-v="pacifico" style="font-family:cursive">Pacifico</button><button data-v="standard">Schlicht</button><button data-v="eigen">Eigene …</button></div>
-        <input type="file" id="schriftDatei" accept=".ttf,.otf,.woff" hidden>
-      </div>
-      <div class="regler"><span>Texthöhe</span><input type="range" id="textHoehe" min="0" max="30" step="0.5" value="0"><output id="textHoeheO"></output></div>
-      <div class="regler"><span>Abstand</span><input type="range" id="abstand" min="-10" max="30" step="1" value="6"><output id="abstandO"></output></div>
-      <div class="regler"><span>Dicker</span><input type="range" id="dickerText" min="0" max="1" step="0.1" value="0"><output id="dickerTextO"></output></div>
-    </div>
+    <details class="schritt" id="s4"><summary><i>4</i><b>Platte, Rand &amp; Gitter</b><span class="wert" id="w4"></span></summary><div class="inhalt">
+      <div class="hinw2">Die Platte wird massiv ausgegeben, der Slicer macht das Gitter – Füllung ohne obere oder untere Schichten. Die Vorschau zeigt, wie es aussehen wird.</div>
+      <div class="unter">Gittermuster</div>
+      <div class="kacheln" id="muster"></div>
+      <div class="regler"><span>Gitterdichte</span><input type="range" id="dichte"><output id="dichteO"></output></div><div class="regler"><span>Plattendicke</span><input type="range" id="dicke"><output id="dickeO"></output></div><div class="regler"><span>Designdicke</span><input type="range" id="designDicke"><output id="designDickeO"></output></div><label class="schalter"><span class="gr"><b>Design als Gitter</b></span><input type="checkbox" id="designGitter"></label>
+      <div id="designDichteBox"><div class="regler"><span>Designdichte</span><input type="range" id="designDichte"><output id="designDichteO"></output></div></div>
+      <div class="unter">Rand</div>
+      <div class="regler"><span>Randbreite</span><input type="range" id="randBreite"><output id="randBreiteO"></output></div><div class="regler"><span>Randhöhe</span><input type="range" id="randHoehe"><output id="randHoeheO"></output></div>
+    </div></details>
 
-    <div class="lbl">Aussehen</div>
-    <div class="karte">
-      <div class="seg" id="muster"><button data-v="gitter" class="an">Gitter</button><button data-v="massiv">Massiv</button></div>
-      <div id="gitterBox">
-        <div class="regler"><span>Gitterweite</span><input type="range" id="gitterWeite" min="2.5" max="8" step="0.5" value="4"><output id="gitterWeiteO"></output></div>
-        <div class="regler"><span>Stegbreite</span><input type="range" id="gitterSteg" min="0.8" max="2.4" step="0.1" value="1.2"><output id="gitterStegO"></output></div>
-      </div>
-      <div style="margin-top:6px" id="farben"></div>
-    </div>
+    <details class="schritt" id="s5"><summary><i>5</i><b>Wölbung</b><span class="wert" id="w5"></span></summary><div class="inhalt">
+      <div class="regler"><span>Tiefe jeder Hälfte</span><input type="range" id="tiefe"><output id="tiefeO"></output></div><div class="regler"><span>Wandrundung</span><input type="range" id="rundung"><output id="rundungO"></output></div>
+      <div class="feld" style="margin-top:6px"><span>Wandform</span><select id="wandForm"><option value="klassisch">Abgerundet (klassisch)</option><option value="kugelig">Kugelig</option><option value="kissen">Kissen (weich)</option><option value="schraeg">Schräg (Kegel)</option></select></div>
+      <div class="regler"><span>Steilheit</span><input type="range" id="steil"><output id="steilO"></output></div><div class="regler"><span>Sanfter Rand</span><input type="range" id="sanft"><output id="sanftO"></output></div>
+      <svg class="profil" id="profil" viewBox="0 0 300 120" preserveAspectRatio="none"></svg>
+    </div></details>
 
-    <div class="lbl">Rückseite</div>
-    <div class="karte">
-      <label class="schalter"><span class="gr"><b>Rückseite dazu</b><div class="klein">Zwei Schalen zusammenkleben – ergibt einen hohlen Anhänger</div></span><input type="checkbox" id="hinten"></label>
-      <div id="hintenBox" hidden>
-        <div class="seg" id="hintenText" style="margin-top:8px"><button data-v="gleich" class="an">Gleicher Text</button><button data-v="eigen">Eigener Text</button><button data-v="ohne">Ohne Text</button></div>
-        <div class="feld" id="hintenNamenBox" hidden style="margin-top:10px"><span>Text hinten (je Zeile passend zu vorne)</span><textarea class="eing" id="hintenNamen" rows="2">Frohe Weihnachten</textarea></div>
-      </div>
-    </div>
+    <details class="schritt" id="s6"><summary><i>6</i><b>Pressformen</b><span class="wert" id="w6"></span></summary><div class="inhalt">
+      <label class="schalter"><span class="gr"><b>Formen mit ausgeben</b></span><input type="checkbox" id="formenAn"></label><label class="schalter"><span class="gr"><b>Eigene Formen für vorne / hinten</b><div class=klein>Nur bei unsymmetrischen Formen nötig</div></span><input type="checkbox" id="formenEigene"></label><label class="schalter"><span class="gr"><b>Fast symmetrischen Umriss angleichen</b><div class=klein>Dann reicht ein Formenpaar</div></span><input type="checkbox" id="formenAngleichen"></label><div class="regler"><span>Wand der Unterform</span><input type="range" id="fWand"><output id="fWandO"></output></div><div class="regler"><span>Boden der Vertiefung</span><input type="range" id="fBoden"><output id="fBodenO"></output></div><div class="regler"><span>Sockel der Oberform</span><input type="range" id="fSockel"><output id="fSockelO"></output></div><div class="regler"><span>Plattenspiel</span><input type="range" id="fPlatte"><output id="fPlatteO"></output></div><div class="regler"><span>Randspiel in der Nut</span><input type="range" id="fRand"><output id="fRandO"></output></div>
+    </div></details>
 
-    <div class="lbl">Maße &amp; Wölbung</div>
-    <div class="karte">
-      <div class="regler"><span>Größe</span><input type="range" id="groesse" min="40" max="160" step="1" value="80"><output id="groesseO"></output></div>
-      <div class="regler"><span>Rand</span><input type="range" id="rand" min="2" max="10" step="0.5" value="4"><output id="randO"></output></div>
-      <div class="regler"><span>Dicke</span><input type="range" id="dicke" min="0.4" max="1.2" step="0.1" value="0.6"><output id="dickeO"></output></div>
-      <div class="regler"><span>Wölbung</span><input type="range" id="woelbung" min="3" max="25" step="0.5" value="10"><output id="woelbungO"></output></div>
-      <div class="regler"><span>Rundung</span><input type="range" id="kissen" min="20" max="100" step="5" value="90"><output id="kissenO"></output></div>
-      <label class="schalter"><span class="gr"><b>Aufhänger</b><div class="klein">Öse oben zum Aufhängen</div></span><input type="checkbox" id="oese" checked></label>
-      <div class="regler" id="oeseBox"><span>Loch</span><input type="range" id="oeseD" min="1.5" max="6" step="0.5" value="3"><output id="oeseDO"></output></div>
-    </div>
+    <details class="schritt" id="s7"><summary><i>7</i><b>Filamente</b><span class="wert" id="w7"></span></summary><div class="inhalt">
+      <div class="palette" id="palette"></div>
+      <div id="zuordnung"></div>
+      <div class="hinw2">Formen am besten aus PETG (hitzebeständig) – 0,28-mm-Schichten und 10 % Füllung sind schon in der Datei eingestellt.</div>
+    </div></details>
 
-    <div class="lbl">Drucker</div>
-    <div class="karte"><div class="chips" id="drucker"></div></div>
+    <details class="schritt" id="s8"><summary><i>8</i><b>Drucker</b><span class="wert" id="w8"></span></summary><div class="inhalt"><div class="chips" id="drucker"></div></div></details>
 
-    <div class="lbl">So geht's</div>
-    <div class="karte anleitung">
+    <details class="schritt anleitung"><summary><i>?</i><b>So geht's</b></summary><div class="inhalt">
       <ol>
-        <li><b>Schalen drucken</b> – die Sichtseite liegt auf dem Druckbett (glatte oder strukturierte Platte gibt die Oberfläche). PETG oder PLA, 0,2 mm Schicht.</li>
-        <li><b>Pressformen drucken</b> – Matrize (Mulde) und Stempel (Kuppel), am besten mit 3–4 Wänden.</li>
-        <li><b>Erwärmen</b> – Schale mit der Sichtseite nach unten in die Tasche der Matrize legen und mit dem Heißluftföhn gleichmäßig weich machen.</li>
-        <li><b>Pressen</b> – Stempel mit der Kuppel nach unten fest hineindrücken und ca. 20 Sekunden halten, bis es abgekühlt ist.</li>
-        <li><b>Zusammenkleben</b> – mit Rückseite: beide Schalen am Rand verkleben, Band durch die Öse.</li>
+        <li><b>Schalen drucken</b> – Sichtseite oben, das Gitter macht der Slicer (Einstellungen stecken schon in der 3MF).</li>
+        <li><b>Formen drucken</b> – Unter- und Oberform, am besten PETG.</li>
+        <li><b>Einlegen</b> – Schale mit der Sichtseite nach unten in die Unterform, die Randwand sitzt in der Nut.</li>
+        <li><b>Erwärmen und pressen</b> – mit dem Heißluftföhn weich machen, Oberform mit der Kuppel nach unten fest hineindrücken, ca. 20 Sekunden halten.</li>
+        <li><b>Zusammensetzen</b> – beide Hälften Rücken an Rücken: Mutter auf die Schraube drehen bzw. Clips aufschieben oder Magnete einkleben.</li>
       </ol>
-    </div>
+    </div></details>
   </div>
 </div>
 
@@ -312,7 +380,6 @@ textarea.eing{font-family:inherit;height:auto;min-height:74px;padding:10px 12px;
   </div>
 </div></div>
 <div class="toast" id="toast"></div>
-
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 <script type="module" src="/js/tiefziehen_app.js"></script>
 </body>

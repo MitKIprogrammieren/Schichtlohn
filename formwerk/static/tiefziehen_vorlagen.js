@@ -1,0 +1,50 @@
+// Formwerk · Tiefziehen – Vorlagen (Form + Design + Farben)
+const T = (text, extra = {}) => ({ typ: 'text', text, schrift: 'lilita', abstand: 0, dicker: 0, fett: false, fil: 2, aussehen: 'massiv', x: 0, y: 0, dreh: 0, groesse: 100, hoehe: 0, ...extra });
+const I = (icon, extra = {}) => ({ typ: 'icon', icon, fil: 2, aussehen: 'massiv', x: 0, y: 0, dreh: 0, groesse: 100, hoehe: 0, ...extra });
+const zahlen = Array.from({ length: 24 }, (_, i) => String(i + 1)).join('\n');
+
+export const VORLAGEN = [
+  { gruppe: 'Weihnachten', id: 'frohe-weihnachten', name: 'Frohe Weihnachten', form: 'kugel', farbe: '#C8102E', vorne: [T('Frohe\nWeihnachten', { schrift: 'christmas', groesse: 90 })] },
+  { gruppe: 'Weihnachten', id: 'namensglocke', name: 'Namensglocke', form: 'glocke', farbe: '#2E7D32', vorne: [T('Willi', { schrift: 'lobster', groesse: 140 })], namen: true },
+  { gruppe: 'Weihnachten', id: 'tropfen-baum', name: 'Tropfen mit Baum', form: 'tropfen', farbe: '#1F4E9C', vorne: [I('pine-tree', { y: 8, groesse: 150 }), T('Maja', { schrift: 'lobster', y: -18 })], namen: true },
+  { gruppe: 'Weihnachten', id: 'erstes-weihnachten', name: 'Erstes Weihnachten', form: 'herz', farbe: '#C8102E', vorne: [T('Erstes\nWeihnachten', { schrift: 'lobster', y: 6, groesse: 75 }), T('2026', { y: -16, groesse: 70 })] },
+  { gruppe: 'Weihnachten', id: 'let-it-snow', name: 'Let it snow', form: 'kreis', farbe: '#1F4E9C', vorne: [I('snowflake', { y: 14, groesse: 110 }), T('Let it\nsnow', { schrift: 'lobster', y: -10, fil: 3 })] },
+  { gruppe: 'Weihnachten', id: 'stern', name: 'Stern', form: 'stern', farbe: '#F2B705', vorne: [I('snowflake', { y: 12, groesse: 70 }), T('Merry\nChristmas', { y: -8, groesse: 70 })] },
+  { gruppe: 'Weihnachten', id: 'joy-baum', name: 'Joy-Baum', form: 'baum', farbe: '#2E7D32', vorne: [T('JOY', { groesse: 120, y: -6, fil: 3 })] },
+  { gruppe: 'Weihnachten', id: 'geschenk', name: 'Geschenk', form: 'geschenk', farbe: '#C8102E', vorne: [T('Felix', { schrift: 'lobster', y: -8, groesse: 120, fil: 3 })], namen: true },
+  { gruppe: 'Weihnachten', id: 'lebkuchen', name: 'Lebkuchen', form: 'lebkuchen', farbe: '#8B5A2B', vorne: [T('Ben', { schrift: 'lobster', y: 0, groesse: 80, fil: 3 })], namen: true },
+  { gruppe: 'Weihnachten', id: 'schneemann', name: 'Schneemann', form: 'schneemann', farbe: '#4FC3F7', vorne: [T('Lea', { schrift: 'lobster', y: -16, groesse: 80 })], namen: true },
+  { gruppe: 'Weihnachten', id: 'engel', name: 'Engel', form: 'engel', farbe: '#F2F2EE', vorne: [T('Mia', { schrift: 'lobster', y: -12, groesse: 70 })], namen: true },
+  { gruppe: 'Weihnachten', id: 'faeustling', name: 'Fäustling', form: 'faeustling', farbe: '#C8102E', vorne: [T('Tom', { schrift: 'lobster', groesse: 90, fil: 3 })], namen: true },
+  { gruppe: 'Adventskalender', id: 'zahlen-1-24', name: 'Zahlen 1–24', form: 'kugel', farbe: '#C8102E', vorne: [T('1', { groesse: 220, fil: 3 })], namenListe: zahlen },
+  { gruppe: 'Adventskalender', id: 'sterne-zahlen', name: 'Sterne mit Zahlen', form: 'stern', farbe: '#F2B705', vorne: [T('1', { groesse: 200 })], namenListe: zahlen },
+  { gruppe: 'Adventskalender', id: 'geschenke-zahlen', name: 'Geschenke mit Zahlen', form: 'geschenk', farbe: '#2E7D32', vorne: [T('1', { groesse: 220, y: -8, fil: 3 })], namenListe: zahlen },
+  { gruppe: 'Valentinstag', id: 'love', name: 'Love', form: 'herz', farbe: '#E53950', vorne: [T('Love', { schrift: 'lobster', groesse: 140, y: 4, fil: 3 })] },
+  { gruppe: 'Valentinstag', id: 'zwei-namen', name: 'Zwei Namen', form: 'herz', farbe: '#FF6F91', vorne: [T('Anna\n&\nBen', { schrift: 'lobster', groesse: 80, y: 4, fil: 3 })] },
+  { gruppe: 'Valentinstag', id: 'be-mine', name: 'Be mine', form: 'kreis', farbe: '#C8102E', vorne: [T('Be\nmine', { schrift: 'pacifico', groesse: 110, fil: 3 })] },
+  { gruppe: 'Valentinstag', id: 'xoxo', name: 'XOXO', form: 'sprechblase', farbe: '#FF6F91', vorne: [T('XOXO', { groesse: 120 })] },
+  { gruppe: 'Ostern', id: 'frohe-ostern', name: 'Frohe Ostern', form: 'ei', farbe: '#7FD1B9', vorne: [T('Frohe\nOstern', { schrift: 'lobster', groesse: 90 })] },
+  { gruppe: 'Ostern', id: 'namens-ei', name: 'Namens-Ei', form: 'ei', farbe: '#B39DDB', vorne: [T('Emma', { schrift: 'lobster', groesse: 110 })], namen: true },
+  { gruppe: 'Ostern', id: 'fruehling', name: 'Frühling', form: 'kreis', farbe: '#FFD54F', vorne: [I('flower', { y: 12, groesse: 110 }), T('Frühling', { schrift: 'lobster', y: -14, groesse: 80 })] },
+  { gruppe: 'Ostern', id: 'hasenwolke', name: 'Hasenwolke', form: 'wolke', farbe: '#4FC3F7', vorne: [I('rabbit', { groesse: 130 })] },
+  { gruppe: 'Ostern', id: 'hase', name: 'Hase', form: 'hase', farbe: '#FF8FB1', vorne: [T('Paul', { schrift: 'lobster', y: -14, groesse: 80 })], namen: true },
+  { gruppe: 'Ostern', id: 'kueken', name: 'Küken', form: 'kueken', farbe: '#FFD54F', vorne: [T('Ida', { schrift: 'lobster', y: -6, groesse: 90 })], namen: true },
+  { gruppe: 'Halloween', id: 'suesses-saures', name: 'Süßes oder Saures', form: 'kuerbis', farbe: '#F57C00', vorne: [T('Süßes oder\nSaures', { groesse: 70, y: -2 })] },
+  { gruppe: 'Halloween', id: 'buh', name: 'Buh', form: 'geist', farbe: '#F2F2EE', vorne: [T('BUH!', { groesse: 120, y: 4 })] },
+  { gruppe: 'Halloween', id: 'fledermaeuse', name: 'Fledermäuse', form: 'kreis', farbe: '#5E35B1', vorne: [I('bat', { x: -14, y: 14, groesse: 70 }), I('bat', { x: 14, y: 18, groesse: 55, dreh: 12 }), T('Halloween', { y: -14, groesse: 70 })] },
+  { gruppe: 'Halloween', id: 'suessigkeiten', name: 'Süßigkeiten', form: 'bonbon', farbe: '#222222', vorne: [I('candy', { y: 14, groesse: 100, fil: 3 })] },
+  { gruppe: 'Halloween', id: 'schwarze-katze', name: 'Schwarze Katze', form: 'katze', farbe: '#222222', vorne: [T('Luna', { schrift: 'lobster', y: -8, groesse: 90, fil: 3 })], namen: true },
+  { gruppe: 'Halloween', id: 'totenkopf', name: 'Totenkopf', form: 'totenkopf', farbe: '#F2F2EE', vorne: [I('skull', { groesse: 150 })] },
+  { gruppe: 'Babyparty', id: 'babyflasche', name: 'Babyflasche', form: 'babyflasche', farbe: '#4FC3F7', vorne: [T('Noah', { schrift: 'lobster', groesse: 90, dreh: 0, y: -12 })], namen: true },
+  { gruppe: 'Babyparty', id: 'maedchen', name: 'Es ist ein Mädchen', form: 'ballon', farbe: '#FF6F91', vorne: [T('Es ist ein\nMädchen', { schrift: 'lobster', groesse: 75 })] },
+  { gruppe: 'Babyparty', id: 'junge', name: 'Es ist ein Junge', form: 'ballon', farbe: '#4FC3F7', vorne: [T('Es ist ein\nJunge', { schrift: 'lobster', groesse: 75 })] },
+  { gruppe: 'Babyparty', id: 'teddy', name: 'Teddy', form: 'baer', farbe: '#D2A679', vorne: [T('Lina', { schrift: 'lobster', y: -10, groesse: 90 })], namen: true },
+  { gruppe: 'Geburtstag', id: 'alles-gute', name: 'Alles Gute', form: 'ballon', farbe: '#7E57C2', vorne: [T('Alles\nGute', { schrift: 'lobster', groesse: 100, fil: 3 })] },
+  { gruppe: 'Geburtstag', id: 'gastgeschenk', name: 'Gastgeschenk', form: 'geschenk', farbe: '#4FC3F7', vorne: [T('Danke!', { groesse: 100, y: -8 })] },
+  { gruppe: 'Geburtstag', id: 'star', name: 'Star des Tages', form: 'stern', farbe: '#F2B705', vorne: [T('Star des\nTages', { groesse: 70, y: -4 })] },
+  { gruppe: 'Hochzeit', id: 'mr-mrs', name: 'Mr & Mrs', form: 'herz', farbe: '#F2F2EE', vorne: [T('Mr & Mrs', { schrift: 'christmas', groesse: 90, y: 4 })] },
+  { gruppe: 'Hochzeit', id: 'ringe', name: 'Ringe', form: 'kreis', farbe: '#F2F2EE', vorne: [I('ring', { y: 12, groesse: 90 }), T('Anna & Ben', { schrift: 'lobster', y: -14, groesse: 70 })] },
+  { gruppe: 'Hochzeit', id: 'danke', name: 'Danke', form: 'quadrat', farbe: '#C8102E', vorne: [T('Danke', { schrift: 'christmas', groesse: 130, fil: 3 })] },
+];
+
+export const NEU = { T, I };

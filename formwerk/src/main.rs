@@ -33,11 +33,16 @@ static TIEF: &str = include_str!("../static/tiefziehen.html");
 static TIEF_APP: &str = include_str!("../static/tiefziehen_app.js");
 static TIEF_GEO: &str = include_str!("../static/tiefziehen_geo.js");
 static TIEF_WORKER: &str = include_str!("../static/tiefziehen_worker.js");
+static TIEF_VORLAGEN: &str = include_str!("../static/tiefziehen_vorlagen.js");
 static MANIFOLD: &[u8] = include_bytes!("../static/vendor/manifold.js");
 static MANIFOLD_WASM: &[u8] = include_bytes!("../static/vendor/manifold.wasm");
 static SVG_LOADER: &[u8] = include_bytes!("../static/vendor/SVGLoader.js");
 static LOBSTER: &[u8] = include_bytes!("../static/vendor/lobster.woff");
 static PACIFICO: &[u8] = include_bytes!("../static/vendor/pacifico.woff");
+static LILITA: &[u8] = include_bytes!("../static/vendor/lilita.woff");
+static CHRISTMAS: &[u8] = include_bytes!("../static/vendor/christmas.woff");
+static FREDOKA: &[u8] = include_bytes!("../static/vendor/fredoka.woff");
+static ICONS: &[u8] = include_bytes!("../static/vendor/icons.json.gz");
 static OPENTYPE: &[u8] = include_bytes!("../static/vendor/opentype.min.js");
 static QRCODE: &[u8] = include_bytes!("../static/vendor/qrcode.js");
 static FONT: &[u8] = include_bytes!("../static/vendor/schrift.woff");
@@ -99,6 +104,10 @@ async fn vendor(Path(name): Path<String>) -> Response {
         "SVGLoader.js" => SVG_LOADER,
         "manifold.wasm" => return ([(header::CONTENT_TYPE, "application/wasm"), (header::CACHE_CONTROL, "public, max-age=604800")], MANIFOLD_WASM).into_response(),
         "lobster.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], LOBSTER).into_response(),
+        "lilita.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], LILITA).into_response(),
+        "christmas.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], CHRISTMAS).into_response(),
+        "fredoka.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], FREDOKA).into_response(),
+        "icons.json" => return ([(header::CONTENT_TYPE, "application/json"), (header::CONTENT_ENCODING, "gzip"), (header::CACHE_CONTROL, "public, max-age=604800")], ICONS).into_response(),
         "pacifico.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], PACIFICO).into_response(),
         "schrift.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], FONT).into_response(),
         _ => return StatusCode::NOT_FOUND.into_response(),
@@ -114,6 +123,7 @@ async fn js(Path(name): Path<String>) -> Response {
         "tiefziehen_app.js" => TIEF_APP,
         "tiefziehen_geo.js" => TIEF_GEO,
         "tiefziehen_worker.js" => TIEF_WORKER,
+        "tiefziehen_vorlagen.js" => TIEF_VORLAGEN,
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], body).into_response()

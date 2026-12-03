@@ -12,21 +12,29 @@
 
 ## Tiefziehen (`/tiefziehen`) – Anhänger mit Wölbung
 
-Flache Schalen mit Namen drucken, warm machen und in der eigenen Pressform zu gewölbten Anhängern formen
+Zwei flache Schalen drucken, warm machen, in der eigenen Pressform wölben und Rücken an Rücken verbinden
 (nach dem Vorbild des „Ultimate Thermoform Maker“ von MakerWorld):
 
-- **Formen:** Stern, Kugel, Glocke, Baum, Schneemann, Lebkuchen, Engel, Fäustling, Herz, Kreis, Oval, Wappen, Osterei, Wolke
-  oder eigene Form aus einer SVG
-- **Namen:** je Zeile eine Schale (viele Namen auf einmal), Schriften Lobster, Pacifico, Schlicht oder eigene Schrift (TTF/OTF/WOFF),
-  Texthöhe (automatisch passend), Buchstabenabstand, dickere Buchstaben
-- **Aussehen:** Fläche als Gitter oder massiv, drei Farben (Rand, Fläche, Text) → Filament 1–3 in der 3MF
-- **Rückseite:** zweite Schale zum Zusammenkleben (gleicher, eigener oder kein Text)
-- **Maße:** Größe, Randbreite, Dicke, Wölbung, Rundung, Aufhänger mit Loch
-- **Ansichten:** Flach, Geformt, Zusammen, Pressformen
-- **Pressformen:** Matrize (Mulde mit Tasche für den Rand) und Stempel (Kuppel) passend zur Form; bei unsymmetrischen Formen
-  mit Rückseite ein zweites Paar
-- **Export:** Bambu-3MF – Schalen auf der ersten Platte (Sichtseite unten), Pressformen auf der nächsten; „Nur Schalen“ / „Nur Formen“
-- Die Geometrie rechnet im Browser (Manifold, WebAssembly); der Server baut nur die 3MF.
+- **Aufbau wie das Vorbild:** Sichtseite oben, Platte massiv (das Gitter macht der Slicer: Füllung ohne obere/untere
+  Schichten), Randwand ringsum (innere Hälfte wahlweise in Plattenfarbe), Design erhaben auf der Platte
+- **Dein Design:** beliebig viele Texte, Icons (Material Design Icons, Suche auf Englisch) und Bilder (SVG oder
+  PNG/JPG mit Schwelle) je Seite – Filament, Massiv/Gitter, Verschieben, Drehen, Größe, Höhe über der Platte;
+  „Design automatisch einpassen“; **Viele Namen** (je Zeile ein Anhänger)
+- **Vorlagen:** Weihnachten, Adventskalender (1–24), Valentinstag, Ostern, Halloween, Babyparty, Geburtstag, Hochzeit
+- **Formen:** 32 fertige Formen in 4 Gruppen, „Um das Design herum“, „Aus Datei“ (SVG/Bild); Größe, Breite/Höhe getrennt,
+  Ecken abrunden
+- **Hälften verschließen:** Schraube & Mutter (halbe Gewindeschraube je Hälfte, Mutter mit Innengewinde, Deko-Kappe
+  Öse/Stern/Herz/Krone/Hasenohren/Geweih/Hexenhut, Clip unten, auf Wunsch an den Seiten), Clips, Magnete
+- **Platte & Gitter:** Gyroid, Waben, Raster, Dreiecke, Kubisch, 3D-Waben oder massiv; Dichte, Platten-/Designdicke,
+  Design als Gitter, Randbreite und -höhe
+- **Wölbung:** Tiefe, Wandrundung, Wandform (klassisch, kugelig, Kissen, schräg), Steilheit, sanfter Rand – mit Profilkurve
+- **Pressformen:** Unterform mit Tasche, Nut für die Randwand und Mulde; Oberform mit Sockel und Kuppel; eigene Formen
+  für vorne/hinten oder Umriss angleichen; Wand, Boden, Sockel, Plattenspiel, Randspiel
+- **Filamente:** eigene Palette, Zuordnung für Platte, Rand, Mutter/Clip, Kappe, Formen
+- **Export:** Bambu-3MF mit Filamentfarben und Objekt-Einstellungen – Schalen (Gitter über die Füllung), Mutter & Clip
+  (mit Rand), jede Pressform auf eigener Platte (0,28 mm, 10 %); „Nur Schalen“ / „Nur Formen“
+- Ansichten Flach, Geformt, Zusammen, Formen; Rückgängig/Wiederholen
+- Die Geometrie rechnet im Browser (Manifold, WebAssembly, im Web Worker); der Server baut nur die 3MF.
 
 ## Teilen (`/teilen`) – nach dem Vorbild von ModelSplitter
 

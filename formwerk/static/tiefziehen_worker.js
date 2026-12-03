@@ -1,49 +1,50 @@
 // Formwerk · Tiefziehen – Rechnen im Hintergrund (Manifold), damit die Oberfläche flüssig bleibt
 import Module from '/vendor/manifold.js';
 import opentype from '/vendor/opentype.min.js';
-import { bauen, formen, dreiecke, umriss, FORMEN } from '/js/tiefziehen_geo.js';
+import { bauen, formen, dreiecke, formUmriss, kappenUmriss, FORMEN, KAPPEN } from '/js/tiefziehen_geo.js';
 
 let M = null;
-const schriften = {};
-async function schrift(name, daten) {
-  if (daten) return (schriften['eigen'] = opentype.parse(daten));
-  if (name === 'eigen' && schriften.eigen) return schriften.eigen;
-  if (!schriften[name]) {
-    const datei = { lobster: 'lobster.woff', pacifico: 'pacifico.woff', standard: 'schrift.woff' }[name] || 'lobster.woff';
-    schriften[name] = opentype.parse(await (await fetch('/vendor/' + datei)).arrayBuffer());
-  }
-  return schriften[name];
+const SCHRIFTEN = { lobster: 'lobster.woff', pacifico: 'pacifico.woff', lilita: 'lilita.woff', christmas: 'christmas.woff', fredoka: 'fredoka.woff', standard: 'schrift.woff' };
+const fonts = {};
+async function bereit() {
+  if (!M) { M = await Module(); M.setup(); }
+  await Promise.all(Object.entries(SCHRIFTEN).filter(([k]) => !fonts[k]).map(async ([k, d]) => {
+    try { fonts[k] = opentype.parse(await (await fetch('/vendor/' + d)).arrayBuffer()); } catch { }
+  }));
 }
 
 self.onmessage = async (e) => {
-  if (e.data.typ === 'vorschauen') {
-    if (!M) { M = await Module(); M.setup(); }
-    const out = {};
-    for (const f of Object.keys(FORMEN)) out[f] = umriss(M, { form: f, groesse: 30 }).toPolygons();
-    self.postMessage({ typ: 'vorschauen', formen: out });
-    return;
-  }
-  const { id, p, namen, hintenNamen, hinten, mitFormen, geformtAlle, schriftName, schriftDaten, eigene } = e.data;
+  const a = e.data;
   try {
-    if (!M) { M = await Module(); M.setup(); }
-    const font = await schrift(schriftName, schriftDaten);
-    const r = bauen(M, p, font, namen, { hinten, hintenNamen, formen: mitFormen, eigene });
+    await bereit();
+    if (a.typ === 'vorschauen') {
+      const formen = {}, kappen = {};
+      for (const f of Object.keys(FORMEN)) formen[f] = formUmriss(M, f, 30);
+      for (const k of Object.keys(KAPPEN)) kappen[k] = kappenUmriss(M, k);
+      self.postMessage({ typ: 'vorschauen', formen, kappen });
+      return;
+    }
+    if (a.schriften) for (const [k, buf] of Object.entries(a.schriften)) { try { fonts[k] = opentype.parse(buf); } catch { } }
+    const r = bauen(M, a.S, fonts, null, { namen: a.namen, vorschau: a.vorschau, formen: a.formen, eigeneForm: a.eigeneForm });
     const transfer = [];
-    const t = (m) => { if (!m) return null; const a = dreiecke(m); transfer.push(a.buffer); return a; };
-    const schale = (s, i) => {
-      const o = { name: s.name, rand: t(s.rand), flaeche: t(s.flaeche), text: t(s.text) };
-      if (geformtAlle || i === 0) o.geformt = { rand: t(formen(s.rand, r.feld, p.woelbung)), flaeche: t(formen(s.flaeche, r.feld, p.woelbung)), text: t(formen(s.text, r.feld, p.woelbung)) };
-      return o;
-    };
-    const antwort = {
-      id, ok: true,
-      vorne: r.vorne.map(schale),
-      hinten: r.hinten.map(schale),
-      pressformen: r.pressformen.map(f => ({ name: f.name, matrize: t(f.matrize), stempel: t(f.stempel), hoehe: f.hoehe })),
-      masse: r.masse, symmetrisch: r.symmetrisch, umriss: r.umrissPolys,
-    };
-    self.postMessage(antwort, transfer);
+    const t = (m) => { if (!m || m.isEmpty()) return null; const x = dreiecke(m); transfer.push(x.buffer); return x; };
+    const tiefe = a.S.wand?.tiefe ?? 16;
+    const haelfte = (h, i) => ({
+      name: h.name, seite: h.seite,
+      teile: h.teile.map(tl => ({
+        name: tl.name, rolle: tl.rolle, fil: tl.fil, gitter: tl.gitter, el: tl.el,
+        pos: t(tl.m),
+        geformt: a.geformt && i === 0 ? t(formen(tl.m, h.feld, tiefe)) : null,
+      })),
+    });
+    self.postMessage({
+      id: a.id, ok: true,
+      vorne: r.vorne.map(haelfte), hinten: r.hinten.map(haelfte),
+      extras: r.extras.map(x => ({ name: x.name, rolle: x.rolle, pos: t(x.m), zunge: x.zunge ? { x: x.zunge.x, y: x.zunge.y, nx: x.zunge.nx, ny: x.zunge.ny } : null })),
+      pressformen: r.pressformen.map(x => ({ name: x.name, rolle: x.rolle, pos: t(x.m) })),
+      masse: r.masse, symmetrisch: r.symmetrisch, warnungen: r.warnungen, cx: r.cx, topY: r.topY, botY: r.botY,
+    }, transfer);
   } catch (err) {
-    self.postMessage({ id, ok: false, fehler: String(err && err.message || err) });
+    self.postMessage({ id: a.id, ok: false, fehler: String(err && err.message || err) });
   }
 };
