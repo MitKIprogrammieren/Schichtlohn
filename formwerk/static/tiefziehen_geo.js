@@ -337,7 +337,7 @@ export function abstandsFeld(polys, breite, prof, g = 0.5) {
 
 // Prisma mit Fase an der Außenkante unten und/oder oben (feine Stufen von 0,1 mm – druckt wie eine glatte Schräge)
 function faseKoerper(M, cs, hoehe, fase, unten = true, oben = true) {
-  const c = Math.max(0, Math.min(fase || 0, hoehe / 2 - 0.05));
+  const c = Math.max(0, Math.min(fase || 0, (unten && oben) ? hoehe / 2 - 0.05 : hoehe - 0.3));
   if (c < 0.05) return cs.extrude(hoehe);
   const n = Math.max(2, Math.round(c / 0.1)), teile = [];
   const z0 = unten ? c : 0, z1 = oben ? hoehe - c : hoehe;
@@ -743,7 +743,7 @@ export function bauen(M, S, fonts, icons, opt = {}) {
       // Oberform: wird zum Pressen umgedreht → im Druck nicht gespiegelt
       const innenS = h.wBereich.offset(-pd, 'Round');
             const Fo = huelle.offset(FO.randSpiel + FO.wand, 'Round', 2, 40);
-      const ober = M.Manifold.union([faseKoerper(M, Fo, FO.sockel, Math.min(FO.fase, FO.sockel * 0.45), true, true), kuppel(M, innenS, Math.max(1, T - pd - dd * 0.5), Math.max(1, W.rundung - pd), profil(W)).translate([0, 0, FO.sockel])]);
+      const ober = M.Manifold.union([faseKoerper(M, Fo, FO.sockel, Math.min(FO.fase, FO.sockel - 0.6), true, false), kuppel(M, innenS, Math.max(1, T - pd - dd * 0.5), Math.max(1, W.rundung - pd), profil(W)).translate([0, 0, FO.sockel])]);
       pressformen.push({ name: 'Unterform' + titel, rolle: 'formen', m: unter });
       pressformen.push({ name: 'Oberform' + titel, rolle: 'formen', m: ober });
     };
