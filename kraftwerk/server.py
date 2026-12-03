@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPO = os.environ.get("REPO", "MitKIprogrammieren/Schichtlohn")
 DATEI = "kraftwerk/index.html"
-PORT = int(os.environ.get("PORT", "8071"))
+PORT = int(os.environ.get("PORT", "8074"))
 DATEN = os.environ.get("DATEN", "/daten")
 CACHE = os.path.join(DATEN, "kraftwerk.html")
 PROJEKTE = os.path.join(DATEN, "projekte.json")
