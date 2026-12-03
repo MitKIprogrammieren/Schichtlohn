@@ -10,6 +10,24 @@
 3. **Drucken** – Druck-Check (beste Drucklage, Stützen, Rand, Farbwechsel, zu groß …), Schätzung von Zeit und Filament,
    Download als Bambu-3MF (Platten, Filament je Teil, Bemalung, Einstellungen je Objekt) oder STL je Platte
 
+## Tiefziehen (`/tiefziehen`) – Anhänger mit Wölbung
+
+Flache Schalen mit Namen drucken, warm machen und in der eigenen Pressform zu gewölbten Anhängern formen
+(nach dem Vorbild des „Ultimate Thermoform Maker“ von MakerWorld):
+
+- **Formen:** Stern, Kugel, Glocke, Baum, Schneemann, Lebkuchen, Engel, Fäustling, Herz, Kreis, Oval, Wappen, Osterei, Wolke
+  oder eigene Form aus einer SVG
+- **Namen:** je Zeile eine Schale (viele Namen auf einmal), Schriften Lobster, Pacifico, Schlicht oder eigene Schrift (TTF/OTF/WOFF),
+  Texthöhe (automatisch passend), Buchstabenabstand, dickere Buchstaben
+- **Aussehen:** Fläche als Gitter oder massiv, drei Farben (Rand, Fläche, Text) → Filament 1–3 in der 3MF
+- **Rückseite:** zweite Schale zum Zusammenkleben (gleicher, eigener oder kein Text)
+- **Maße:** Größe, Randbreite, Dicke, Wölbung, Rundung, Aufhänger mit Loch
+- **Ansichten:** Flach, Geformt, Zusammen, Pressformen
+- **Pressformen:** Matrize (Mulde mit Tasche für den Rand) und Stempel (Kuppel) passend zur Form; bei unsymmetrischen Formen
+  mit Rückseite ein zweites Paar
+- **Export:** Bambu-3MF – Schalen auf der ersten Platte (Sichtseite unten), Pressformen auf der nächsten; „Nur Schalen“ / „Nur Formen“
+- Die Geometrie rechnet im Browser (Manifold, WebAssembly); der Server baut nur die 3MF.
+
 ## Teilen (`/teilen`) – nach dem Vorbild von ModelSplitter
 
 Modelle frei zerteilen, mit Verbindern und eingravierten Nummern (Desktop/Tablet, läuft auf dem Server):

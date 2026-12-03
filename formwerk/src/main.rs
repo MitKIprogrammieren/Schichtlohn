@@ -7,6 +7,7 @@ mod prep;
 mod schnitt;
 mod section;
 mod teilen_api;
+mod tiefziehen;
 
 use axum::{
     Json, Router,
@@ -28,6 +29,15 @@ static TEILEN_APP: &str = include_str!("../static/teilen_app.js");
 static DRUCK: &str = include_str!("../static/druck.html");
 static DRUCK_APP: &str = include_str!("../static/druck_app.js");
 static DRUCK_GEST: &str = include_str!("../static/druck_gestalten.js");
+static TIEF: &str = include_str!("../static/tiefziehen.html");
+static TIEF_APP: &str = include_str!("../static/tiefziehen_app.js");
+static TIEF_GEO: &str = include_str!("../static/tiefziehen_geo.js");
+static TIEF_WORKER: &str = include_str!("../static/tiefziehen_worker.js");
+static MANIFOLD: &[u8] = include_bytes!("../static/vendor/manifold.js");
+static MANIFOLD_WASM: &[u8] = include_bytes!("../static/vendor/manifold.wasm");
+static SVG_LOADER: &[u8] = include_bytes!("../static/vendor/SVGLoader.js");
+static LOBSTER: &[u8] = include_bytes!("../static/vendor/lobster.woff");
+static PACIFICO: &[u8] = include_bytes!("../static/vendor/pacifico.woff");
 static OPENTYPE: &[u8] = include_bytes!("../static/vendor/opentype.min.js");
 static QRCODE: &[u8] = include_bytes!("../static/vendor/qrcode.js");
 static FONT: &[u8] = include_bytes!("../static/vendor/schrift.woff");
@@ -43,6 +53,8 @@ async fn main() {
         .route("/", get(|| async { Html(DRUCK) }))
         .route("/teilen", get(|| async { Html(TEILEN) }))
         .route("/teilen/klassisch", get(|| async { Html(INDEX) }))
+        .route("/tiefziehen", get(|| async { Html(TIEF) }))
+        .route("/api/tiefziehen/export", post(tief_export))
         .route("/api/teilen/laden", post(teilen_api::laden))
         .route("/api/teilen/{sid}/stand", get(teilen_api::stand))
         .route("/api/teilen/{sid}/teil/{nr}", get(teilen_api::teil_bin))
@@ -83,6 +95,11 @@ async fn vendor(Path(name): Path<String>) -> Response {
         "OrbitControls.js" => ORBIT,
         "opentype.min.js" => OPENTYPE,
         "qrcode.js" => QRCODE,
+        "manifold.js" => MANIFOLD,
+        "SVGLoader.js" => SVG_LOADER,
+        "manifold.wasm" => return ([(header::CONTENT_TYPE, "application/wasm"), (header::CACHE_CONTROL, "public, max-age=604800")], MANIFOLD_WASM).into_response(),
+        "lobster.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], LOBSTER).into_response(),
+        "pacifico.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], PACIFICO).into_response(),
         "schrift.woff" => return ([(header::CONTENT_TYPE, "font/woff"), (header::CACHE_CONTROL, "public, max-age=604800")], FONT).into_response(),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
@@ -94,9 +111,24 @@ async fn js(Path(name): Path<String>) -> Response {
         "druck_app.js" => DRUCK_APP,
         "druck_gestalten.js" => DRUCK_GEST,
         "teilen_app.js" => TEILEN_APP,
+        "tiefziehen_app.js" => TIEF_APP,
+        "tiefziehen_geo.js" => TIEF_GEO,
+        "tiefziehen_worker.js" => TIEF_WORKER,
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], body).into_response()
+}
+
+async fn tief_export(Json(a): Json<tiefziehen::Auftrag>) -> Response {
+    match tokio::task::spawn_blocking(move || tiefziehen::ausgeben(&a)).await {
+        Ok(Ok((name, data))) => (
+            [(header::CONTENT_TYPE, "application/vnd.ms-package.3dmanufacturing-3dmodel+xml".to_string()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\""))],
+            data,
+        )
+            .into_response(),
+        Ok(Err(e)) => err(e),
+        Err(_) => err("Die Ausgabe ist abgestürzt."),
+    }
 }
 
 fn err(msg: impl ToString) -> Response {
