@@ -335,35 +335,41 @@ export function abstandsFeld(polys, breite, prof, g = 0.5) {
   return { h, x0, y0, nx, ny, g, prof: pr, d, dmax };
 }
 
-// Kuppel als geschlossener Körper: unten z = -1, oben z = hoehe·Profil, auf den Bereich beschnitten
-function kuppel(M, bereich, feld, hoehe) {
-  const { x0, y0, nx, ny, g, prof } = feld;
-  const nv = nx * ny;
-  const vp = new Float32Array((2 * nv + 1) * 3);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i;
-    vp[3 * k] = x0 + i * g; vp[3 * k + 1] = y0 + j * g; vp[3 * k + 2] = hoehe * prof[k];
-    vp[3 * (nv + k)] = x0 + i * g; vp[3 * (nv + k) + 1] = y0 + j * g; vp[3 * (nv + k) + 2] = -1;
+// Exakter Abstand zur Kontur (positiv innen), mit Raster-Beschleunigung der Kanten
+function abstandsFunktion(polys) {
+  const seg = [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of polys) for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length];
+    seg.push([a[0], a[1], b[0], b[1]]);
+    x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[0]); y1 = Math.max(y1, a[1]);
   }
-  const mitte = 2 * nv;
-  vp[3 * mitte] = x0 + (nx - 1) * g / 2; vp[3 * mitte + 1] = y0 + (ny - 1) * g / 2; vp[3 * mitte + 2] = -1;
-  const tri = [];
-  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-    tri.push(a, b, d, a, d, c);
-  }
-  const randIdx = [];
-  for (let i = 0; i < nx - 1; i++) randIdx.push(i);
-  for (let j = 0; j < ny - 1; j++) randIdx.push(j * nx + nx - 1);
-  for (let i = nx - 1; i > 0; i--) randIdx.push((ny - 1) * nx + i);
-  for (let j = ny - 1; j > 0; j--) randIdx.push(j * nx);
-  for (let q = 0; q < randIdx.length; q++) {
-    const a = randIdx[q], b = randIdx[(q + 1) % randIdx.length];
-    tri.push(a, nv + a, nv + b, a, nv + b, b);
-    tri.push(mitte, nv + b, nv + a);
-  }
-  const roh = M.Manifold.ofMesh(new M.Mesh({ numProp: 3, vertProperties: vp, triVerts: new Uint32Array(tri) }));
-  const k = roh.intersect(bereich.extrude(hoehe + 2).translate([0, 0, -1]));
+  return (px, py) => {
+    let best = Infinity, inside = false;
+    for (let k = 0; k < seg.length; k++) {
+      const [ax, ay, bx, by] = seg[k];
+      if ((ay > py) !== (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) inside = !inside;
+      const ex = bx - ax, ey = by - ay;
+      let t = ((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey || 1);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = px - ax - t * ex, dy = py - ay - t * ey;
+      const q = dx * dx + dy * dy;
+      if (q < best) best = q;
+    }
+    return inside ? Math.sqrt(best) : 0;
+  };
+}
+
+// Kuppel als geschlossener Körper: unten z = -1, oben z = hoehe·Profil(Abstand/breite).
+// Die Grundfläche ist die echte Kontur (nicht ein Raster) – dadurch bleibt die Kante sauber.
+function kuppel(M, bereich, hoehe, breite, prof, kante = 0.6) {
+  const polys = bereich.toPolygons();
+  const dist = abstandsFunktion(polys);
+  let dmax = 0;
+  { const b = bereich.bounds(); for (let y = b.min[1]; y <= b.max[1]; y += 1) for (let x = b.min[0]; x <= b.max[0]; x += 1) dmax = Math.max(dmax, dist(x, y)); }
+  const W = Math.max(0.5, Math.min(breite, dmax));
+  const roh = bereich.extrude(1).translate([0, 0, -1]).refineToLength(kante);
+  const k = roh.warp((v) => { if (v[2] > -0.5) v[2] = hoehe * prof(dist(v[0], v[1]) / W); });
   roh.delete();
   return k;
 }
@@ -586,7 +592,9 @@ export function bauen(M, S, fonts, icons, opt = {}) {
       taschen = M.CrossSection.union(magH.map(m => C(m.x, m.y, V.magnetD / 2 + 0.15, 40)));
     }
     // Wölbungsbereich (ohne Sockel)
-    let wBereich = innenH.offset(-0.2, 'Round');
+    // Lippe zwischen Nut und Mulde: hier liegt die Platte in der Unterform auf (wie im Original ~2 mm)
+    let wBereich = innenH.offset(-(FO.randSpiel + 1.8), 'Round', 2, 40);
+    if (wBereich.isEmpty()) wBereich = innenH.offset(-0.4, 'Round');
     if (sockelCS) wBereich = wBereich.subtract(sockelCS.offset(1.2, 'Round'));
     const prof = profil(W);
     const feld = abstandsFeld(wBereich.toPolygons(), W.rundung, prof);
@@ -707,8 +715,7 @@ export function bauen(M, S, fonts, icons, opt = {}) {
       const tasche = m(huelle).offset(FO.plattenSpiel, 'Round').extrude(pd + FO.plattenSpiel + 2).translate([0, 0, lipZ]);
       let nutCS = h.randRing; if (h.sockelCS) nutCS = M.CrossSection.union([nutCS, h.sockelCS]);
       const nut = m(nutCS).offset(FO.randSpiel, 'Round').extrude(rh + FO.randSpiel + 2).translate([0, 0, Zt - rh - FO.randSpiel]);
-      const fB = abstandsFeld(m(h.wBereich).toPolygons(), W.rundung, profil(W));
-      const mulde = kuppel(M, m(h.wBereich), fB, T).mirror([0, 0, 1]).translate([0, 0, lipZ]);
+            const mulde = kuppel(M, m(h.wBereich), T, W.rundung, profil(W)).mirror([0, 0, 1]).translate([0, 0, lipZ]);
       unter = unter.subtract(tasche).subtract(nut).subtract(mulde);
       // Kanal für die halbe Schraube und Design-Teile am Rand
       if (h.halsH) {
@@ -718,9 +725,8 @@ export function bauen(M, S, fonts, icons, opt = {}) {
       }
       // Oberform: wird zum Pressen umgedreht → im Druck nicht gespiegelt
       const innenS = h.wBereich.offset(-pd, 'Round');
-      const fS = abstandsFeld(innenS.toPolygons(), Math.max(1, W.rundung - pd), profil(W));
-      const Fo = huelle.offset(FO.randSpiel + FO.wand, 'Round', 2, 40);
-      const ober = M.Manifold.union([Fo.extrude(FO.sockel), kuppel(M, innenS, fS, Math.max(1, T - pd - dd * 0.5)).translate([0, 0, FO.sockel])]);
+            const Fo = huelle.offset(FO.randSpiel + FO.wand, 'Round', 2, 40);
+      const ober = M.Manifold.union([Fo.extrude(FO.sockel), kuppel(M, innenS, Math.max(1, T - pd - dd * 0.5), Math.max(1, W.rundung - pd), profil(W)).translate([0, 0, FO.sockel])]);
       pressformen.push({ name: 'Unterform' + titel, rolle: 'formen', m: unter });
       pressformen.push({ name: 'Oberform' + titel, rolle: 'formen', m: ober });
     };
