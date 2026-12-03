@@ -460,6 +460,209 @@ def werte():
     return d
 
 
+# ---------- Strom: USVs, Steckdosen, Verbrauch aus Home Assistant, Verlauf ----------
+STROM_DATEI = os.path.join(DATEN, "strom.json")
+STROM_VERLAUF_DATEI = os.path.join(DATEN, "strom-verlauf.json")
+STROM_STANDARD = {
+    "ha_url": "http://192.168.1.66:8123", "ha_token": "", "preis_ct": 30,
+    "usv": [{"id": "zinto", "name": "Zinto 1000", "dosen": 8, "akku": 8, "daten": "nut"},
+            {"id": "es400", "name": "APC Back-UPS ES 400", "dosen": 8, "akku": 4, "daten": "keine"}],
+    "geraete": [
+        {"id": "btproxy", "name": "BT-Proxy", "ort": "wand", "sensor": "", "fuehler": True},
+        {"id": "h2c", "name": "H2C", "ort": "wand", "sensor": "sensor.h2c_power", "gruppe": "drucker"},
+        {"id": "h2s", "name": "H2S", "ort": "wand", "sensor": "sensor.h2s_power", "gruppe": "drucker"},
+        {"id": "x1c", "name": "X1C", "ort": "wand", "sensor": "sensor.x1c_power", "gruppe": "drucker"},
+        {"id": "a1", "name": "A1 mini", "ort": "wand", "sensor": "sensor.a1_power", "gruppe": "drucker"}]}
+STROM_VERLAUF = []   # alle 5 Minuten: [zeit, zinto_watt, {geraet_id: watt}]
+STROM_EIMER = []     # Messungen der laufenden 5 Minuten
+STROM_LIVE = {"zeit": 0, "zinto": None, "waechter": None, "watt": {}, "fehler": {}}
+SENSOR_STROM = SENSOR.rsplit("/", 1)[0] + "/strom"
+
+
+def strom_konfig():
+    try:
+        with open(STROM_DATEI) as f:
+            k = json.load(f)
+        return {**STROM_STANDARD, **k}
+    except (OSError, ValueError):
+        return json.loads(json.dumps(STROM_STANDARD))
+
+
+def strom_speichern(neu):
+    k = strom_konfig()
+    if "ha_url" in neu:
+        u = str(neu["ha_url"]).strip().rstrip("/")
+        if u and not re.match(r"^https?://[\w.\-:]+$", u):
+            raise ValueError("Home-Assistant-Adresse sieht falsch aus")
+        k["ha_url"] = u
+    if neu.get("ha_token"):
+        k["ha_token"] = str(neu["ha_token"]).strip()
+    if neu.get("ha_token_loeschen"):
+        k["ha_token"] = ""
+    if "preis_ct" in neu:
+        k["preis_ct"] = max(0.0, min(200.0, float(neu["preis_ct"])))
+    if "geraete" in neu:
+        orte = {"wand"} | {f'{u["id"]}:{n}' for u in k["usv"] for n in range(1, u["dosen"] + 1)}
+        liste, ids, belegt = [], set(), set()
+        for g in neu["geraete"][:80]:
+            name = str(g.get("name", "")).strip()[:40]
+            if not name:
+                continue
+            gid = re.sub(r"[^a-z0-9]+", "-", str(g.get("id") or name).lower()).strip("-")[:30] or "geraet"
+            while gid in ids:
+                gid += "x"
+            ort = g.get("ort") if g.get("ort") in orte else "wand"
+            if ort != "wand" and ort in belegt:
+                raise ValueError(f"Dose {ort} ist doppelt belegt")
+            belegt.add(ort)
+            sensor = str(g.get("sensor") or "").strip()
+            if sensor and not re.fullmatch(r"sensor\.[a-z0-9_]+", sensor):
+                raise ValueError("Messsteckdose muss eine sensor.…-Entität sein: " + sensor)
+            ids.add(gid)
+            liste.append({"id": gid, "name": name, "ort": ort, "sensor": sensor, "fuehler": bool(g.get("fuehler")),
+                          "gruppe": "drucker" if g.get("gruppe") == "drucker" else ""})
+        k["geraete"] = liste
+    os.makedirs(DATEN, exist_ok=True)
+    with open(STROM_DATEI + ".tmp", "w") as f:
+        json.dump(k, f, indent=1)
+    os.replace(STROM_DATEI + ".tmp", STROM_DATEI)
+    return k
+
+
+def ha_watt(k):
+    """Holt die Leistung aller verknüpften Messsteckdosen aus Home Assistant (in Watt)."""
+    sensoren = {g["sensor"] for g in k["geraete"] if g.get("sensor")}
+    if not sensoren or not k.get("ha_token") or not k.get("ha_url"):
+        return {}, ("Kein Home-Assistant-Zugang eingetragen" if sensoren else None)
+    req = urllib.request.Request(k["ha_url"] + "/api/states", headers={"Authorization": "Bearer " + k["ha_token"]})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            zustaende = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return {}, "Home Assistant lehnt ab (Token prüfen)" if e.code == 401 else f"Home Assistant: Fehler {e.code}"
+    except Exception:
+        return {}, "Home Assistant nicht erreichbar"
+    erg = {}
+    for z in zustaende:
+        if z.get("entity_id") in sensoren:
+            try:
+                w = float(z.get("state"))
+            except (TypeError, ValueError):
+                continue
+            einheit = (z.get("attributes") or {}).get("unit_of_measurement", "W")
+            erg[z["entity_id"]] = round(w * 1000 if einheit == "kW" else w, 1)
+    return erg, None
+
+
+def strom_verlauf_laden():
+    try:
+        with open(STROM_VERLAUF_DATEI) as f:
+            STROM_VERLAUF.extend(json.load(f)[-8640:])
+    except (OSError, ValueError):
+        pass
+
+
+def strom_verlauf_sichern():
+    try:
+        with open(STROM_VERLAUF_DATEI + ".tmp", "w") as f:
+            json.dump(STROM_VERLAUF, f, separators=(",", ":"))
+        os.replace(STROM_VERLAUF_DATEI + ".tmp", STROM_VERLAUF_DATEI)
+    except OSError:
+        pass
+
+
+def strom_schleife():
+    gesichert = time.time()
+    while True:
+        k = strom_konfig()
+        try:
+            with urllib.request.urlopen(SENSOR_STROM, timeout=4) as r:
+                waechter = json.loads(r.read())
+        except Exception:
+            waechter = None
+        zinto = (waechter or {}).get("zinto")
+        werte, fehler = ha_watt(k)
+        je = {g["id"]: werte[g["sensor"]] for g in k["geraete"] if g.get("sensor") in werte}
+        jetzt = time.time()
+        with SPERRE:
+            STROM_LIVE.update(zeit=round(jetzt), zinto=zinto, waechter=waechter, watt=je, fehler={"ha": fehler})
+            STROM_EIMER.append((jetzt, zinto.get("watt") if zinto and zinto.get("ok") else None, je))
+            if int(jetzt) // 300 != int(STROM_EIMER[0][0]) // 300:
+                alt = STROM_EIMER[:-1]
+                del STROM_EIMER[:-1]
+                if alt:
+                    zw = [x[1] for x in alt if x[1] is not None]
+                    summe = {}
+                    for _, _, d in alt:
+                        for gid, w in d.items():
+                            summe.setdefault(gid, []).append(w)
+                    STROM_VERLAUF.append([int(alt[0][0]) // 300 * 300, round(sum(zw) / len(zw)) if zw else None,
+                                          {gid: round(sum(v) / len(v), 1) for gid, v in summe.items()}])
+                    del STROM_VERLAUF[:-8640]
+        if jetzt - gesichert > 600:
+            strom_verlauf_sichern()
+            gesichert = jetzt
+        time.sleep(15)
+
+
+def strom_heute():
+    """kWh seit Mitternacht (aus den 5-Minuten-Mitteln) – gesamt Zinto und je Gerät."""
+    mitternacht = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+    zinto, je = 0.0, {}
+    with SPERRE:
+        for t, zw, d in STROM_VERLAUF:
+            if t < mitternacht:
+                continue
+            if zw is not None:
+                zinto += zw * 5 / 60 / 1000
+            for gid, w in d.items():
+                je[gid] = je.get(gid, 0.0) + w * 5 / 60 / 1000
+    return round(zinto, 3), {g: round(v, 3) for g, v in je.items()}
+
+
+def strom_daten():
+    k = strom_konfig()
+    with SPERRE:
+        live = json.loads(json.dumps(STROM_LIVE))
+    zinto_kwh, je_kwh = strom_heute()
+    oeffentlich = {x: v for x, v in k.items() if x != "ha_token"}
+    oeffentlich["ha_token_da"] = bool(k.get("ha_token"))
+    return {"konfig": oeffentlich, "live": live, "heute": {"zinto_kwh": zinto_kwh, "je_kwh": je_kwh}}
+
+
+def strom_verlauf(bereich):
+    sek = {"24h": 86400, "7t": 7 * 86400, "30t": 30 * 86400}.get(bereich, 86400)
+    grenze = time.time() - sek
+    with SPERRE:
+        daten = [x for x in STROM_VERLAUF if x[0] >= grenze]
+    n = max(1, len(daten) // 300)
+    erg = []
+    for i in range(0, len(daten), n):
+        stueck = daten[i:i + n]
+        zw = [x[1] for x in stueck if x[1] is not None]
+        summe = {}
+        for _, _, d in stueck:
+            for gid, w in d.items():
+                summe.setdefault(gid, []).append(w)
+        erg.append([stueck[0][0], round(sum(zw) / len(zw)) if zw else None,
+                    {g: round(sum(v) / len(v), 1) for g, v in summe.items()}])
+    return {"punkte": erg}
+
+
+def waechter_weiter(pfad, daten):
+    req = urllib.request.Request(SENSOR.rsplit("/", 1)[0] + pfad, data=daten, method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return 200, r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 404):
+            return e.code, json.dumps({"ok": False, "text": "Messdienst auf dem Host ist zu alt – bitte aktualisieren"}).encode()
+        return e.code, e.read()
+    except Exception:
+        return 502, json.dumps({"ok": False, "text": "Messdienst nicht erreichbar"}).encode()
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -476,6 +679,19 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/netz/"):
             n = int(self.headers.get("Content-Length") or 0)
             return self.senden(*netz_weiter("POST", self.path, self.rfile.read(min(n, 10000))))
+        pfad = self.path.split("?")[0]
+        if pfad in ("/api/strom/einstellungen", "/api/strom/waechter", "/api/strom/probe"):
+            n = int(self.headers.get("Content-Length") or 0)
+            roh = self.rfile.read(min(n, 50000))
+            if pfad == "/api/strom/waechter":
+                return self.senden(*waechter_weiter("/strom", roh), "application/json")
+            if pfad == "/api/strom/probe":
+                return self.senden(*waechter_weiter("/strom/probe", roh), "application/json")
+            try:
+                strom_speichern(json.loads(roh or b"{}"))
+                return self.senden(200, json.dumps({"ok": True, **strom_daten()}).encode(), "application/json")
+            except (ValueError, TypeError, KeyError, OSError) as e:
+                return self.senden(400, json.dumps({"ok": False, "text": str(e)}).encode(), "application/json")
         if self.path.split("?")[0] == "/api/turbo":
             n = int(self.headers.get("Content-Length") or 0)
             try:
@@ -493,6 +709,11 @@ class H(BaseHTTPRequestHandler):
         if pfad == "/api/verlauf":
             b = (self.path.split("bereich=")[1].split("&")[0] if "bereich=" in self.path else "1h")
             self.senden(200, json.dumps(verlauf(b)).encode(), "application/json")
+        elif pfad == "/api/strom":
+            self.senden(200, json.dumps(strom_daten()).encode(), "application/json")
+        elif pfad == "/api/strom/verlauf":
+            b = (self.path.split("bereich=")[1].split("&")[0] if "bereich=" in self.path else "24h")
+            self.senden(200, json.dumps(strom_verlauf(b)).encode(), "application/json")
         elif pfad == "/api/plan":
             self.senden(200, json.dumps(plan()).encode(), "application/json")
         elif pfad == "/api/werte":
@@ -538,5 +759,7 @@ class StillerServer(ThreadingHTTPServer):
 if __name__ == "__main__":
     verlauf_laden()
     threading.Thread(target=verlauf_schleife, daemon=True).start()
+    strom_verlauf_laden()
+    threading.Thread(target=strom_schleife, daemon=True).start()
     print(f"Pulswerk auf Port {PORT}, Messdienst {SENSOR}, Verlauf: {len(LANG)} Minuten", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()

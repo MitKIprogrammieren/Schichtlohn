@@ -227,6 +227,56 @@ def meldewerk_alexa_pruefen():
     pruefe("Handy- und WhatsApp-Meldungen lösen keine Alexa-Ansage aus", r.stdout.strip().endswith("True"), r.stdout[-600:] + r.stderr[-800:])
 
 
+def pulswerk_strom_pruefen():
+    """Strom-Wächter (Messdienst): Ausfall nur bei Zinto auf Batterie oder Fühler weg + Router da, Herunterfahren
+    nur scharf; Pulswerk-Server: Steckdosen-Belegung wird geprüft, Token nie ausgeliefert."""
+    print("Pulswerk Strom")
+    code = r"""
+import sys, os, threading, time, importlib.util, json
+tmp = sys.argv[1]
+os.environ.update(STROM_DATEI=os.path.join(tmp, "strom.json"), STROM_INTERVALL="1", DATEN=tmp)
+def laden(n):
+    spec = importlib.util.spec_from_file_location(n, os.path.join(%r, n + ".py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+s = laden("sensor")
+aus = []
+s.subprocess.Popen = lambda a: aus.append(a)
+lage = {"nut": "OL", "fu": True, "ro": True}
+s.nut_lesen = lambda h, p, u: ("zinto", {"ups.status": lage["nut"], "ups.load": "17"})
+s.ping = lambda ip: ((lage["fu"] if ip == "fu" else lage["ro"]), 1.0)
+s.strom_konfig_setzen({"fuehler_ip": "fu", "router_ip": "ro", "wartezeit_min": 1})
+def tick():
+    s.STROM_WECKER.set(); time.sleep(0.4)
+threading.Thread(target=s.waechter_schleife, daemon=True).start(); time.sleep(0.4)
+erg = []
+erg.append(s.STROM["zustand"] == "ok")
+lage.update(fu=False); tick(); erg.append(s.STROM["zustand"] == "ok")            # Zinto am Netz zählt mehr als der Fühler
+lage.update(nut="OB"); tick(); erg.append(s.STROM["zustand"] == "ausfall")
+lage.update(nut="OB LB"); tick(); erg.append(s.STROM["zustand"] == "nicht_scharf" and not aus)
+lage.update(nut="OL", fu=True); tick(); erg.append(s.STROM["zaehler"] == 0)
+s.nut_lesen = lambda h, p, u: (_ for _ in ()).throw(OSError("weg"))
+lage.update(fu=False, ro=False); tick(); erg.append(s.STROM["zustand"] == "unklar")
+try:
+    s.strom_konfig_setzen({"fuehler_ip": "1;rm -rf /"}); erg.append(False)
+except ValueError:
+    erg.append(True)
+p = laden("server")
+k = p.strom_speichern({"ha_token": "geheim", "geraete": [{"name": "NUC", "ort": "es400:1"}, {"name": "H2C", "sensor": "sensor.h2c_power", "gruppe": "drucker"}]})
+erg.append(k["geraete"][0]["ort"] == "es400:1" and k["geraete"][1]["ort"] == "wand")
+erg.append("geheim" not in json.dumps(p.strom_daten()))
+try:
+    p.strom_speichern({"geraete": [{"name": "A", "ort": "zinto:2"}, {"name": "B", "ort": "zinto:2"}]}); erg.append(False)
+except ValueError:
+    erg.append(True)
+print(erg, all(erg))
+""" % os.path.join(REPO, "pulswerk")
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code, tmp], capture_output=True, text=True, timeout=60)
+    shutil.rmtree(tmp, ignore_errors=True)
+    pruefe("Strom-Wächter entscheidet richtig und fährt nur scharf herunter", r.stdout.strip().endswith("True"),
+           r.stdout[-600:] + r.stderr[-800:])
+
+
 def server_pruefen(basis, nas):
     print("Server")
     c, d = anfrage(basis, "GET", "/")
@@ -516,6 +566,7 @@ def main():
     nachtrag_pruefen()
     gewicht_pruefen()
     meldewerk_alexa_pruefen()
+    pulswerk_strom_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

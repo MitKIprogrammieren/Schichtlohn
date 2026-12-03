@@ -165,6 +165,32 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 .pfeil::before{content:"↓";font-size:18px;color:var(--gruen2)}
 .mono{font:600 12px ui-monospace,Menlo,monospace}
 .nurheim{opacity:.45}
+/* Strom */
+.gross{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.kopfz{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.dkopf{font-size:12px;color:var(--txt3);margin:10px 0 5px}
+.dosen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.dose{background:var(--fl2);border-left:3px solid var(--f);border-radius:0 10px 10px 0;padding:7px 9px;cursor:pointer;min-width:0}
+.dose b{display:block;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dose b.frei{color:var(--txt3);font-weight:400}
+.dose span{font-size:12px;color:var(--txt3);white-space:nowrap}
+.dose.sel,.zeile2.sel{outline:1px solid var(--blau);outline-offset:2px;border-radius:10px}
+.zeile2.sz{cursor:pointer}
+#sKurve{height:180px}
+.balken{height:8px;border-radius:4px;background:var(--fl2);overflow:hidden;margin:10px 0 6px}
+.balken div{height:100%;background:var(--rot);transition:width .4s}
+.quelle{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--rand);font-size:14px}
+.quelle:first-child{border-top:0}
+.quelle i{width:10px;height:10px;border-radius:50%;background:var(--c);justify-self:center}
+.quelle small{color:var(--txt3);font-size:12px;text-align:right}
+.slog{font:12px ui-monospace,Menlo,monospace;color:var(--txt2);padding:3px 0;border-top:1px solid #34343a}
+.slog:first-child{border-top:0}
+.zweier{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ezeile{background:var(--fl2);border-radius:12px;padding:10px;margin-top:8px}
+.ezeile .feld{background:#1f1f22;margin-bottom:6px;font-size:15px;padding:9px 10px}
+.ezeile label{font-size:13px;color:var(--txt2);margin-right:14px;white-space:nowrap}
+.ezeile .weg{float:right;background:none;border:0;color:var(--rot);font:600 13px inherit;cursor:pointer;padding:4px 0}
+.code{display:block;font:12px ui-monospace,Menlo,monospace;background:#00000040;border-radius:8px;padding:8px;margin-top:8px;overflow-wrap:anywhere;user-select:all}
 </style>
 </head>
 <body>
@@ -285,11 +311,69 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
  <button class="knopf" id="pOk">Speichern</button><div class="erkl" id="pMsg"></div>
 </div>
 </section>
+
+<section id="s-strom" hidden>
+<div class="karte zustand"><div class="ampel" id="sAmpel">⚡</div><div><b id="sTitel">Strom wird geladen …</b><span id="sText"></span></div></div>
+<div class="karte">
+ <div class="kopfz"><h2 style="margin:0">Zinto 1000 · gesamt</h2><span class="gross" id="sZW">–</span></div>
+ <div class="erkl" id="sZD" style="margin:4px 0 12px"></div>
+ <div class="tabs" id="sTabs"><button data-b="24h" class="an">24 Std</button><button data-b="7t">7 Tage</button><button data-b="30t">30 Tage</button></div>
+ <div class="lg"><span style="--c:#00ae42">Zinto gesamt</span><span style="--c:#6aa9ff" id="sLg2">Gerät antippen</span></div>
+ <canvas id="sKurve"></canvas>
+ <div class="erkl" id="sHeute"></div>
+</div>
+<div class="karte">
+ <h2>Steckdosen</h2>
+ <div class="erkl" style="margin:-8px 0 4px">Belegte Dose antippen = Verlauf, freie Dose antippen = Gerät eintragen.</div>
+ <div id="sDosen"></div>
+</div>
+<div class="karte">
+ <div class="kopfz"><h2>Drucker</h2><span class="zr" id="sDruckSum"></span></div>
+ <div id="sDruck"></div>
+</div>
+<div class="karte">
+ <h2>Ohne USV</h2>
+ <div id="sWand"></div>
+</div>
+<div class="karte" id="sEditK">
+ <button class="mehr" id="sEditAuf" style="margin-top:0">Geräte und Dosen bearbeiten</button>
+ <div id="sEdit" hidden>
+  <div id="sEditL"></div>
+  <button class="mehr" id="sNeu">+ Gerät</button>
+  <button class="knopf" id="sEditOk">Speichern</button>
+  <div class="erkl" id="sEditMsg"></div>
+ </div>
+</div>
+<div class="karte">
+ <h2>Wächter</h2>
+ <div class="turbo"><div class="tx"><b>Scharf <span id="sScharfZ"></span></b><span id="sScharfT"></span></div><button class="schalter" id="sScharf" role="switch" aria-label="Wächter scharf"><i></i></button></div>
+ <div class="kopfz" style="margin-top:14px"><span class="erkl" style="margin:0">Stromausfall bestätigt nach</span><span class="mono" id="sZ">–</span></div>
+ <div class="balken"><div id="sBar" style="width:0"></div></div>
+ <div id="sQuellen"></div>
+ <h3 class="unter">Einstellungen</h3>
+ <div class="zweier"><input class="feld" id="sFuIp" placeholder="Fühler-IP (BT-Proxy)" inputmode="decimal"><input class="feld" id="sRoIp" placeholder="Router-IP" inputmode="decimal"></div>
+ <select class="feld" id="sWart"><option value="1">nach 1 Minute</option><option value="2">nach 2 Minuten</option><option value="3">nach 3 Minuten</option><option value="5">nach 5 Minuten</option><option value="10">nach 10 Minuten</option><option value="15">nach 15 Minuten</option></select>
+ <button class="knopf" id="sWOk">Wächter speichern</button>
+ <button class="mehr" id="sProbe">Probelauf (ohne Herunterfahren)</button>
+ <div class="erkl" id="sWMsg"></div>
+ <details style="margin-top:12px"><summary>Protokoll</summary><div id="sLog" style="margin-top:8px"></div></details>
+</div>
+<div class="karte">
+ <h2>Home Assistant</h2>
+ <div class="erkl" style="margin:-8px 0 10px">Von dort kommen die Watt der Messsteckdosen.</div>
+ <input class="feld" id="sHaUrl" placeholder="http://192.168.1.66:8123">
+ <input class="feld" id="sHaTok" type="password" placeholder="Langlebiger Zugangstoken" autocomplete="off">
+ <div class="kopfz"><span class="erkl" style="margin:0">Strompreis (Cent je kWh)</span><input class="feld" id="sPreis" type="number" min="0" max="200" step="0.1" style="width:100px;margin:0"></div>
+ <button class="knopf" id="sHaOk">Speichern</button>
+ <div class="erkl" id="sHaMsg"></div>
+</div>
+</section>
 </main>
 <nav class="unten">
  <button data-s="nuc" class="an"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>NUC</button>
  <button data-s="netz"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2"/></svg>Netzwerk</button>
  <button data-s="plan"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.2"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.2"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/></svg>Plan</button>
+ <button data-s="strom"><svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg>Strom</button>
  <button data-s="prot"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Protokoll</button>
 </nav>
 <script>
@@ -436,7 +520,7 @@ verlaufHolen();setInterval(()=>{if(BEREICH==='1h'||Date.now()%60000<10000)verlau
 
 // ================= Netzwerk & Protokoll =================
 let SEITE='nuc',NETZD=null,pFilter='',pAnsicht='',monAlle=false;
-const UNTER={nuc:"So geht's dem NUC",netz:'Heimnetz & Internet',plan:'Plan vom Heimnetz',prot:'Aufgerufene Seiten'};
+const UNTER={nuc:"So geht's dem NUC",netz:'Heimnetz & Internet',plan:'Plan vom Heimnetz',strom:'USVs, Steckdosen & Verbrauch',prot:'Aufgerufene Seiten'};
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const FARB=['#6aa9ff','#19d36b','#c58bff','#f2b84b','#ff8a6b'];
 const farbe=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))|0;return FARB[Math.abs(h)%FARB.length]};
@@ -444,9 +528,9 @@ const gross=b=>b>=1e9?z(b/1e9,1)+' GB':b>=1e6?z(b/1e6,0)+' MB':z(b/1e3,0)+' kB';
 const mbitS=b=>{const v=b/1e6;return v>=100?z(v,0)+' Mbit/s':v>=1?z(v,1)+' Mbit/s':z(b/1e3,0)+' kbit/s'};
 function kurzN(n){n=String(n||'');if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(n))return 'Gerät '+n.slice(0,4);if(/^100\.\d+\.\d+\.\d+$/.test(n))return 'Unterwegs ·'+n.split('.').pop();return n}
 const anfang=n=>(kurzN(n).replace(/^[^A-Za-zÄÖÜäöü0-9]+/,'')[0]||'?').toUpperCase();
-function seite(s){SEITE=s;['nuc','netz','plan','prot'].forEach(k=>$('s-'+k).hidden=k!==s);
+function seite(s){SEITE=s;['nuc','netz','plan','strom','prot'].forEach(k=>$('s-'+k).hidden=k!==s);
  document.querySelectorAll('nav.unten button').forEach(b=>b.classList.toggle('an',b.dataset.s===s));
- $('unterzeile').textContent=UNTER[s];scrollTo(0,0);if(s==='plan')planHolen();else if(s!=='nuc')netzHolen();else{zeichnen();netzZeichnen()}
+ $('unterzeile').textContent=UNTER[s];scrollTo(0,0);if(s==='plan')planHolen();else if(s==='strom'){stromHolen();stromVerlauf()}else if(s!=='nuc')netzHolen();else{zeichnen();netzZeichnen()}
  try{localStorage.setItem('pw_seite',s)}catch(e){}}
 document.querySelectorAll('nav.unten button').forEach(b=>b.onclick=()=>seite(b.dataset.s));
 function kaestchen(b,max){const n=b<=0?0:Math.max(1,Math.min(5,5-Math.round(Math.log2(max/b))));return `<div class="stufe">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'an b':''}"></i>`).join('')}</div>`}
@@ -610,6 +694,123 @@ async function planHolen(){if(SEITE!=='plan')return;
 setInterval(planHolen,15000);
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-ip]');if(!a||a.getAttribute('href')!=='#prot')return;e.preventDefault();
  const ip=a.dataset.ip.trim();pFilter=ip;const f=$('pFilter');if(ip&&![...f.options].some(o=>o.value===ip))f.add(new Option(ip,ip));f.value=ip;seite('prot');netzHolen()});
+
+// ================= Strom =================
+var STROMD=null,sBereich='24h',sSel=null,sVerl=[],sEdit=null;
+const wf=w=>w==null?'–':w>=1000?z(w/1000,2)+' kW':z(w,w<10?1:0)+' W';
+const kwh=v=>v==null?'–':z(v,v<1?2:1)+' kWh';
+const bereich=(a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(i);return r};
+async function stromHolen(){if(SEITE!=='strom')return;
+ try{STROMD=await (await fetch('api/strom',{cache:'no-store'})).json();stromZeigen()}
+ catch(e){$('sTitel').textContent='Pulswerk nicht erreichbar';$('sAmpel').style.setProperty('--f',F.hoch)}}
+async function stromVerlauf(){try{sVerl=(await (await fetch('api/strom/verlauf?bereich='+sBereich,{cache:'no-store'})).json()).punkte||[]}catch(e){sVerl=[]}stromKurve()}
+function sGeraet(id){return ((STROMD&&STROMD.konfig.geraete)||[]).find(g=>g.id===id)}
+function ortName(o,k){if(o==='wand')return 'Wandsteckdose';const [u,n]=o.split(':'),us=(k.usv||[]).find(x=>x.id===u);return (us?us.name:u)+' · Dose '+n}
+function stromZeigen(){
+ const d=STROMD,k=d.konfig,l=d.live||{},w=l.waechter,zi=l.zinto||(w&&w.zinto),G=k.geraete||[],W=l.watt||{},H=(d.heute||{}).je_kwh||{};
+ // Gesamtzustand
+ let f=F.gut,t='Netzstrom da',tx='';
+ if(!w){f=F.mittel;t='Wächter antwortet nicht';tx='Der Messdienst auf dem Proxmox-Host muss aktualisiert werden (siehe Wächter).'}
+ else{const zs=w.zustand;
+  if(zs==='ausfall'){f=F.hoch;t='Stromausfall?'}else if(zs==='herunterfahren'){f=F.hoch;t='NUC fährt herunter'}
+  else if(zs==='nicht_scharf'){f=F.hoch;t='Stromausfall – Wächter nicht scharf'}else if(zs==='unklar'){f=F.mittel;t='Lage unklar'}
+  else if(zs==='start'){f=F.mittel;t='Wächter startet'}else if(zs==='probe_fertig'){t='Probelauf beendet'}
+  tx=(w.text||'')+(w.konfig&&!w.konfig.scharf?' · Wächter beobachtet nur':'')}
+ $('sAmpel').style.setProperty('--f',f);$('sAmpel').textContent=f===F.gut?'⚡':'!';$('sTitel').textContent=t;$('sText').textContent=tx;
+ // Zinto
+ if(zi&&zi.ok){$('sZW').textContent=wf(zi.watt);
+  $('sZD').textContent=`Last ${z(zi.last)} % · Akku ${z(zi.akku)} %`+(zi.laufzeit_s?` · reicht ≈ ${Math.round(zi.laufzeit_s/60)} Min.`:'')+' · '+(zi.batterie?'auf Batterie!':zi.am_netz?'am Netz':(zi.status||[]).join(' '))}
+ else{$('sZW').textContent='–';$('sZD').textContent=zi?'Zinto nicht erreichbar: '+(zi.fehler||''):'Noch keine Daten von der Zinto'}
+ const zk=(d.heute||{}).zinto_kwh;$('sHeute').textContent=zk?`Heute bisher ${kwh(zk)} über die Zinto · ≈ ${z(zk*k.preis_ct/100,2)} €`:'Verbrauch sammelt sich – alle 5 Minuten ein Punkt.';
+ // Dosen
+ const bel={};G.forEach(g=>bel[g.ort]=g);
+ const mess=g=>g.sensor?(W[g.id]!=null?wf(W[g.id]):'keine Daten'):'ohne Messung';
+ const dose=(u,n)=>{const g=bel[u.id+':'+n],ak=n<=u.akku,col=g?(ak?'#00ae42':'#f2b84b'):'#4c4c53';
+  return `<div class="dose${g&&g.id===sSel?' sel':''}" style="--f:${col}" data-ort="${u.id}:${n}"${g?` data-g="${esc(g.id)}"`:''}><b${g?'':' class="frei"'}>${g?esc(g.name):'frei'}</b><span>Dose ${n}${g?' · '+mess(g):''}</span></div>`};
+ $('sDosen').innerHTML=(k.usv||[]).map(u=>`<h3 class="unter">${esc(u.name)}${u.daten==='nut'?' · per Netzwerk':' · ohne Datenleitung'}</h3>`
+  +(u.akku?`<div class="dkopf">🔋 Mit Akku</div><div class="dosen">${bereich(1,u.akku).map(n=>dose(u,n)).join('')}</div>`:'')
+  +(u.dosen>u.akku?`<div class="dkopf">🛡️ Nur Überspannungsschutz – kein Akku</div><div class="dosen">${bereich(u.akku+1,u.dosen).map(n=>dose(u,n)).join('')}</div>`:'')).join('');
+ // Listen
+ const zeile=g=>`<div class="zeile2 sz${g.id===sSel?' sel':''}" data-g="${esc(g.id)}"><div class="av" style="--c:${g.fuehler?'#6aa9ff':g.gruppe==='drucker'?'#c58bff':'#19d36b'}">${esc(anfang(g.name))}</div>`
+  +`<div class="zn">${esc(g.name)}${g.fuehler?' <span class="chip" style="--c:#6aa9ff">Fühler</span>':''}</div><div class="zw">${g.sensor?wf(W[g.id]):'–'}</div>`
+  +`<div class="zu">${esc(ortName(g.ort,k))}${g.sensor?' · heute '+kwh(H[g.id]):' · ohne Messung'}</div><div class="zr"></div></div>`;
+ const dr=G.filter(g=>g.gruppe==='drucker'),sum=dr.reduce((a,g)=>a+(W[g.id]||0),0);
+ $('sDruck').innerHTML=dr.length?dr.map(zeile).join(''):'<div class="leer">Keine Drucker eingetragen.</div>';
+ $('sDruckSum').textContent=dr.length?'zusammen '+wf(sum):'';
+ const wa=G.filter(g=>g.ort==='wand'&&g.gruppe!=='drucker');
+ $('sWand').innerHTML=wa.length?wa.map(zeile).join(''):'<div class="leer">Alles hängt an einer USV.</div>';
+ if(l.fehler&&l.fehler.ha)$('sDruck').insertAdjacentHTML('beforeend',`<div class="erkl">⚠️ ${esc(l.fehler.ha)}</div>`);
+ // Wächter
+ const kf=(w&&w.konfig)||{};
+ $('sScharf').classList.toggle('an',!!kf.scharf);$('sScharf').disabled=!w;
+ $('sScharfZ').textContent=kf.scharf?'an':'aus';$('sScharfZ').style.cssText=`color:${kf.scharf?F.gut:F.mittel}`;
+ $('sScharfT').textContent=!w?'Messdienst kennt den Wächter noch nicht':kf.scharf?`Fährt den NUC nach ${kf.wartezeit_min} Min. Stromausfall sauber herunter`:'Beobachtet nur – fährt nichts herunter';
+ if(w){$('sZ').textContent=`${w.zaehler} / ${w.grenze} Prüfungen`;$('sBar').style.width=Math.min(100,w.zaehler/Math.max(1,w.grenze)*100)+'%';
+  const q=(c,n,u,r)=>`<div class="quelle"><i style="--c:${c}"></i><div>${n}<div class="zu">${u}</div></div><small>${r}</small></div>`;
+  const fu=w.fuehler||{},ro=w.router||{};
+  $('sQuellen').innerHTML=
+   q(zi&&zi.ok?(zi.batterie?F.hoch:F.gut):F.mittel,'Zinto 1000','meldet selbst, ob Netzstrom da ist',zi&&zi.ok?(zi.batterie?'auf Batterie':zi.am_netz?'am Netz':'?'):'nicht erreichbar')
+   +q(!fu.ip?'#7c7c84':fu.ok?F.gut:F.hoch,'Fühler'+(fu.ip?' · '+esc(fu.ip):''),'ohne USV – fällt bei Stromausfall aus',!fu.ip?'nicht eingetragen':fu.ok?(fu.ms!=null?z(fu.ms)+' ms':'da'):'weg')
+   +q(ro.ok?F.gut:F.hoch,'Router · '+esc(ro.ip||''),'muss an einer USV hängen',ro.ok?'da':'weg');
+  if(document.activeElement!==$('sFuIp'))$('sFuIp').value=kf.fuehler_ip||'';
+  if(document.activeElement!==$('sRoIp'))$('sRoIp').value=kf.router_ip||'';
+  if(document.activeElement!==$('sWart')&&kf.wartezeit_min){if(![...$('sWart').options].some(o=>o.value==kf.wartezeit_min))$('sWart').add(new Option('nach '+kf.wartezeit_min+' Minuten',kf.wartezeit_min));$('sWart').value=kf.wartezeit_min}
+  $('sProbe').textContent=w.probe?'Probelauf abbrechen':'Probelauf (ohne Herunterfahren)';
+  $('sLog').innerHTML=(w.log||[]).map(x=>`<div class="slog">${esc(x)}</div>`).join('')||'<div class="leer">Noch nichts passiert.</div>'}
+ else $('sQuellen').innerHTML='<div class="leer">Einmal auf dem Proxmox-Host (Shell) ausführen, dann ist der Wächter da:</div><code class="code">bash &lt;(curl -fsSL https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/pulswerk/sensor-installieren.sh)</code>';
+ // Home Assistant
+ if(document.activeElement!==$('sHaUrl'))$('sHaUrl').value=k.ha_url||'';
+ $('sHaTok').placeholder=k.ha_token_da?'Token gespeichert – leer lassen zum Behalten':'Langlebiger Zugangstoken';
+ if(document.activeElement!==$('sPreis'))$('sPreis').value=k.preis_ct;
+ const sg=sGeraet(sSel);$('sLg2').textContent=sg?sg.name+(sg.sensor?'':' (ohne Messung)'):'Gerät antippen';
+}
+function stromKurve(){const c=$('sKurve'),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;
+ c.width=w*dpr;c.height=h*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);x.font='11px sans-serif';x.fillStyle='#7c7c84';
+ const P=sVerl;if(P.length<2){x.fillText('Wird aufgezeichnet … (alle 5 Minuten ein Punkt)',10,h/2);return}
+ const L=40,U=18,t0=P[0][0],t1=P[P.length-1][0],sp=Math.max(1,t1-t0),px=t=>L+(w-L)*(t-t0)/sp;
+ const wert=p=>sSel&&p[2]?p[2][sSel]:null;
+ const mx=Math.max(10,...P.map(p=>Math.max(p[1]||0,wert(p)||0)))*1.15,py=v=>h-U-(h-U-6)*v/mx;
+ [0.5,1].forEach(a=>{const v=mx/1.15*a,yy=py(v);x.strokeStyle='#3c3c42';x.beginPath();x.moveTo(L,yy);x.lineTo(w,yy);x.stroke();x.fillText(wf(v),2,yy+4)});
+ const lang=sBereich!=='24h';
+ for(let i=0;i<=3;i++){const t=t0+sp*i/3,dt=new Date(t*1000),tx=lang?dt.toLocaleDateString('de-DE',{weekday:'short',day:'numeric'}):dt.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),bw=x.measureText(tx).width;
+  x.fillText(tx,Math.min(w-bw,Math.max(L,px(t)-bw/2)),h-3)}
+ const linie=(g,col,strich)=>{x.strokeStyle=col;x.lineWidth=2;x.setLineDash(strich?[5,4]:[]);x.beginPath();let an=false;
+  P.forEach(p=>{const v=g(p);if(v==null){an=false;return}an?x.lineTo(px(p[0]),py(v)):x.moveTo(px(p[0]),py(v));an=true});x.stroke();x.setLineDash([])};
+ linie(p=>p[1],'#00ae42',false);if(sSel)linie(wert,'#6aa9ff',true);
+}
+// Bearbeiten
+function sEditZeigen(){const k=STROMD.konfig,orte=[['wand','Wandsteckdose (ohne USV)']];
+ (k.usv||[]).forEach(u=>bereich(1,u.dosen).forEach(n=>orte.push([u.id+':'+n,u.name+' · Dose '+n+(n<=u.akku?' 🔋':' 🛡️')])));
+ $('sEditL').innerHTML=sEdit.map((g,i)=>`<div class="ezeile" data-i="${i}"><button class="weg" data-weg="${i}">Entfernen</button>
+  <input class="feld" data-f="name" value="${esc(g.name)}" placeholder="Name, z. B. NUC">
+  <select class="feld" data-f="ort">${orte.map(([v,t])=>`<option value="${v}"${v===g.ort?' selected':''}>${esc(t)}</option>`).join('')}</select>
+  <input class="feld" data-f="sensor" value="${esc(g.sensor||'')}" placeholder="Messsteckdose, z. B. sensor.nuc_power (leer = ohne)">
+  <label><input type="checkbox" data-f="gruppe"${g.gruppe==='drucker'?' checked':''}> Drucker</label><label><input type="checkbox" data-f="fuehler"${g.fuehler?' checked':''}> Fühler</label></div>`).join('')}
+function sEditLesen(){document.querySelectorAll('#sEditL .ezeile').forEach(e=>{const g=sEdit[+e.dataset.i];
+ e.querySelectorAll('[data-f]').forEach(f=>{const n=f.dataset.f;if(n==='gruppe')g.gruppe=f.checked?'drucker':'';else if(n==='fuehler')g.fuehler=f.checked;else g[n]=f.value.trim()})})}
+function sEditAuf(neuOrt){if(!STROMD)return;sEdit=JSON.parse(JSON.stringify(STROMD.konfig.geraete||[]));
+ if(neuOrt)sEdit.push({name:'',ort:neuOrt,sensor:'',gruppe:'',fuehler:false});
+ $('sEdit').hidden=false;$('sEditAuf').hidden=true;$('sEditMsg').textContent='';sEditZeigen();
+ if(neuOrt){const l=document.querySelectorAll('#sEditL .ezeile');const e=l[l.length-1];e.scrollIntoView({block:'center'});e.querySelector('[data-f=name]').focus()}}
+$('sEditAuf').onclick=()=>sEditAuf();
+$('sNeu').onclick=()=>{sEditLesen();sEdit.push({name:'',ort:'wand',sensor:'',gruppe:'',fuehler:false});sEditZeigen()};
+$('sEditL').onclick=e=>{const b=e.target.closest('[data-weg]');if(!b)return;sEditLesen();sEdit.splice(+b.dataset.weg,1);sEditZeigen()};
+async function stromSenden(url,daten,msg){$(msg).textContent='Speichere …';
+ try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(daten)}),j=await r.json();
+  $(msg).textContent=j.ok?'Gespeichert.':'⚠️ '+(j.text||'Fehler');if(j.ok)setTimeout(stromHolen,700);return j.ok}
+ catch(e){$(msg).textContent='⚠️ Nicht erreichbar';return false}}
+$('sEditOk').onclick=async()=>{sEditLesen();if(await stromSenden('api/strom/einstellungen',{geraete:sEdit.filter(g=>g.name)},'sEditMsg')){$('sEdit').hidden=true;$('sEditAuf').hidden=false}};
+$('sHaOk').onclick=()=>{stromSenden('api/strom/einstellungen',{ha_url:$('sHaUrl').value,ha_token:$('sHaTok').value,preis_ct:+$('sPreis').value||0},'sHaMsg');$('sHaTok').value=''};
+$('sWOk').onclick=()=>stromSenden('api/strom/waechter',{fuehler_ip:$('sFuIp').value,router_ip:$('sRoIp').value,wartezeit_min:+$('sWart').value},'sWMsg');
+$('sScharf').onclick=()=>{const an=!$('sScharf').classList.contains('an');
+ if(an&&!confirm('Wächter scharf schalten?\n\nBei einem bestätigten Stromausfall fährt der NUC dann wirklich herunter. Vorher einen Probelauf machen.'))return;
+ stromSenden('api/strom/waechter',{scharf:an},'sWMsg')};
+$('sProbe').onclick=()=>{const w=STROMD&&STROMD.live&&STROMD.live.waechter;stromSenden('api/strom/probe',{an:!(w&&w.probe)},'sWMsg')};
+$('s-strom').addEventListener('click',e=>{const d=e.target.closest('[data-g],[data-ort]');if(!d||e.target.closest('#sEditK'))return;
+ if(d.dataset.g){sSel=sSel===d.dataset.g?null:d.dataset.g;stromZeigen();stromKurve()}else if(d.dataset.ort)sEditAuf(d.dataset.ort)});
+document.querySelectorAll('#sTabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#sTabs button').forEach(x=>x.classList.toggle('an',x===b));sBereich=b.dataset.b;stromVerlauf()});
+setInterval(stromHolen,5000);setInterval(()=>{if(SEITE==='strom')stromVerlauf()},60000);
+addEventListener('resize',()=>{if(SEITE==='strom')stromKurve()});
 </script>
 </body>
 </html>
