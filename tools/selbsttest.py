@@ -227,6 +227,32 @@ def meldewerk_alexa_pruefen():
     pruefe("Handy- und WhatsApp-Meldungen lösen keine Alexa-Ansage aus", r.stdout.strip().endswith("True"), r.stdout[-600:] + r.stderr[-800:])
 
 
+def kraftwerk_pruefen():
+    """Kraftwerk: Rechenkern liefert die Lehrbuchwerte (Träger je Lagerung, Streckenlast, Schrauben)."""
+    print("Kraftwerk")
+    code = r"""
+const fs = require("fs");
+const h = fs.readFileSync(process.argv[1], "utf8");
+const k = h.split("// RECHNUNG-START")[1].split("// RECHNUNG-ENDE")[0];
+const T = new Function(k + ";return {querschnitt, traeger, schraube};")();
+const q = T.querschnitt({art:"vkr", a:50, t:3}), EI = 210000*q.I, F = 1962, L = 2500;
+const nah = (a, b) => Math.abs(a-b) <= Math.abs(b)*0.005;
+const ss = T.traeger({L, EI, lager:"ss", lasten:[{x:L/2, F}]});
+const ka = T.traeger({L, EI, lager:"ka", lasten:[{x:L, F}]});
+const ee = T.traeger({L, EI, lager:"ee", lasten:[{x:L/2, F}]});
+const eg = T.traeger({L, EI, lager:"eg", lasten:[{x:L/2, F}]});
+const st = T.traeger({L, EI, lager:"ss", q:1});
+const s = T.schraube({m:"M10", klasse:"8.8", n:1, fugen:1, gewinde:true, Fz:0, Fv:1000, t:0});
+const ok = nah(q.I, 208492) && nah(ss.wmax, F*L**3/(48*EI)) && nah(ss.Mmax, F*L/4) && nah(ss.RA, F/2)
+  && nah(ka.wmax, F*L**3/(3*EI)) && nah(ka.MA, F*L) && nah(ee.Mmax, F*L/8) && nah(eg.RA, 11*F/16)
+  && nah(st.wmax, 5*L**4/(384*EI)) && nah(st.Mmax, L*L/8) && nah(s.FtRk, 0.9*800*58) && nah(s.FvRk, 0.6*800*58)
+  && s.MA > 40 && s.MA < 55;
+console.log(ok);
+"""
+    r = subprocess.run(["node", "-e", code, os.path.join(REPO, "kraftwerk", "index.html")], capture_output=True, text=True)
+    pruefe("Kraftwerk rechnet Träger und Schrauben richtig", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-800:])
+
+
 def pulswerk_strom_pruefen():
     """Strom-Wächter (Messdienst): Ausfall nur bei Zinto auf Batterie oder Fühler weg + Router da, Herunterfahren
     nur scharf; Pulswerk-Server: Steckdosen-Belegung wird geprüft, Token nie ausgeliefert."""
@@ -600,6 +626,7 @@ def main():
     gewicht_pruefen()
     meldewerk_alexa_pruefen()
     pulswerk_strom_pruefen()
+    kraftwerk_pruefen()
     studio_profile_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")

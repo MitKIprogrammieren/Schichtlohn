@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00a33e">
+<title>Kraftwerk – Träger und Schrauben nachrechnen</title>
+<style>
+:root{--gruen:#00a33e;--gruen2:#e6f6ec;--bg:#f4f5f3;--karte:#fff;--text:#1d1f1c;--grau:#6b716a;--linie:#e1e4df;--r:14px;--rot:#c62828;--gelb:#b45309;--blau:#2f6fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#141614;--karte:#1e211e;--text:#eef0ec;--grau:#9aa198;--linie:#2f332f;--gruen2:#183322;--rot:#ef6b6b;--gelb:#f0a640;--blau:#6ea0f0}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--karte);border-bottom:1px solid var(--linie);position:sticky;top:0;z-index:5;flex-wrap:wrap;padding-top:max(12px,env(safe-area-inset-top))}
+.logo{width:34px;height:34px;flex:0 0 34px}
+h1{font-size:18px;margin:0;font-weight:700}
+h1 small{display:block;font-size:12px;color:var(--grau);font-weight:500}
+.modus{display:flex;background:var(--bg);border-radius:11px;padding:3px;gap:2px;border:1px solid var(--linie)}
+.modus button{border:none;background:none;padding:6px 14px;border-radius:8px}
+.modus button.aktiv{background:var(--karte);color:var(--gruen);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rechts{margin-left:auto;display:flex;gap:8px}
+button{font:inherit;border:1px solid var(--linie);background:var(--karte);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;white-space:nowrap}
+button:hover{border-color:var(--gruen)}
+button.primaer{background:var(--gruen);border-color:var(--gruen);color:#fff}
+button.klein{padding:4px 10px;font-size:13px}
+button.gefahr{color:var(--rot)}
+main{display:grid;grid-template-columns:minmax(300px,410px) 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+@media (max-width:820px){main{grid-template-columns:1fr;padding:10px;gap:10px}header .modus{order:3;width:100%;justify-content:center}header .modus button{flex:1}}
+.spalte{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (max-width:820px){.spalte{gap:10px}}
+.karte{background:var(--karte);border:1px solid var(--linie);border-radius:var(--r);padding:14px 16px}
+.karte h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--grau);display:flex;align-items:center;gap:6px}
+.felder{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.felder .voll{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--grau);font-weight:600}
+label .kopf{display:flex;align-items:center;gap:5px}
+input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--linie);border-radius:9px;padding:8px 10px;width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid var(--gruen);outline-offset:-1px}
+.check{flex-direction:row;align-items:center;gap:8px;font-weight:600}
+.check input{width:auto}
+.i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1.4px solid var(--grau);color:var(--grau);font:italic 700 11px Georgia,serif;cursor:pointer;flex:0 0 17px;user-select:none;text-transform:none;letter-spacing:0}
+.i:hover{border-color:var(--gruen);color:var(--gruen)}
+.werte{font-size:12px;color:var(--grau);margin-top:10px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.werte b{color:var(--text);font-weight:600}
+.last{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.zahlen{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+@media (max-width:820px){.zahlen{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zahl{background:var(--bg);border-radius:11px;padding:10px 12px}
+.zahl p{margin:0}
+.zahl .l{font-size:12px;color:var(--grau);display:flex;align-items:center;gap:5px;font-weight:600}
+.zahl .w{font-size:21px;font-weight:700;margin-top:2px}
+.zahl .u{font-size:12px;color:var(--grau)}
+.gut{color:var(--gruen)}.knapp{color:var(--gelb)}.schlecht{color:var(--rot)}
+.hinweis{font-size:13px;border-radius:10px;padding:10px 12px;background:var(--gruen2);margin-top:12px}
+.hinweis.warn{background:rgba(180,83,9,.12)}.hinweis.boese{background:rgba(198,40,40,.12)}
+svg.bild{width:100%;height:auto;display:block}
+.legende{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--grau);margin-top:4px}
+.legende span.farben{display:flex;gap:2px}.legende span.farben i{width:16px;height:8px;display:inline-block;border-radius:2px}
+.balken{margin:10px 0 0}
+.balken .zeile{display:flex;justify-content:space-between;font-size:13px;font-weight:600;align-items:center;gap:8px}
+.balken .zeile > span{display:flex;align-items:center;gap:6px}
+.balken .spur{height:9px;background:var(--bg);border-radius:6px;overflow:hidden;margin:5px 0 2px}
+.balken .spur i{display:block;height:100%;border-radius:6px}
+.balken .unter{font-size:12px;color:var(--grau)}
+.schicht{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.schicht[hidden]{display:none}
+.blatt{background:var(--karte);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+@media (min-width:821px){.schicht{align-items:center}.blatt{border-radius:18px}}
+.blatt h2{margin:0 0 8px;font-size:18px}
+.blatt p{margin:0 0 10px;line-height:1.55}
+.projekt{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--linie)}
+.projekt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.projekt small{color:var(--grau)}
+[hidden]{display:none!important}
+.fuss{font-size:12px;color:var(--grau);text-align:center;padding:4px 16px 24px}
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 48 48"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19d36b"/><stop offset="1" stop-color="#00a845"/></linearGradient></defs><rect width="48" height="48" rx="10.5" fill="#1d1f23"/><path fill="url(#lg)" d="M20 6h8v11h6L24 27 14 17h6z"/><rect x="6" y="30" width="36" height="7" rx="2" fill="url(#lg)"/><path d="M9 41l4-4h0M35 41l4-4" stroke="#19d36b" stroke-width="2"/></svg>
+  <h1>Kraftwerk<small>Träger und Schrauben nachrechnen</small></h1>
+  <div class="modus" id="modus">
+    <button data-m="traeger" class="aktiv">Träger</button>
+    <button data-m="schraube">Schrauben</button>
+  </div>
+  <div class="rechts">
+    <button class="klein" id="oeffnen">Öffnen</button>
+    <button class="klein primaer" id="speichern">Speichern</button>
+  </div>
+</header>
+
+<!-- ============ TRÄGER ============ -->
+<main id="seite-traeger">
+  <div class="spalte">
+    <div class="karte">
+      <h3>Profil <span class="i" data-i="profil">i</span></h3>
+      <div class="felder">
+        <label class="voll">Art
+          <select id="art">
+            <option value="vkr">Vierkantrohr</option>
+            <option value="rkr">Rechteckrohr</option>
+            <option value="rr">Rundrohr</option>
+            <option value="rs">Rundstahl</option>
+            <option value="fl">Flachstahl</option>
+            <option value="norm">Normprofil (IPE, HEA, U)</option>
+            <option value="eigen">Eigene Werte</option>
+          </select>
+        </label>
+        <label data-fuer="vkr">Kante a (mm)<input id="a" type="number" value="50" min="1" step="1"></label>
+        <label data-fuer="rkr fl">Breite b (mm)<input id="b" type="number" value="40" min="1" step="1"></label>
+        <label data-fuer="rkr fl">Höhe h (mm)<input id="h" type="number" value="80" min="1" step="1"></label>
+        <label data-fuer="rr rs">Durchmesser D (mm)<input id="D" type="number" value="48.3" min="1" step="0.1"></label>
+        <label data-fuer="vkr rkr rr">Wandstärke t (mm)<input id="t" type="number" value="3" min="0.5" step="0.5"></label>
+        <label data-fuer="norm" class="voll">Profil<select id="norm"></select></label>
+        <label data-fuer="eigen">I (cm⁴)<input id="eI" type="number" value="20" min="0.01" step="any"></label>
+        <label data-fuer="eigen">W (cm³)<input id="eW" type="number" value="8" min="0.01" step="any"></label>
+        <label data-fuer="eigen">Fläche A (cm²)<input id="eA" type="number" value="5.6" min="0.01" step="any"></label>
+        <label class="voll"><span class="kopf">Werkstoff <span class="i" data-i="werkstoff">i</span></span><select id="wk"></select></label>
+      </div>
+      <div class="werte" id="qwerte"></div>
+    </div>
+
+    <div class="karte">
+      <h3>Länge und Lagerung <span class="i" data-i="lagerung">i</span></h3>
+      <div class="felder">
+        <label>Länge L (mm)<input id="L" type="number" value="2500" min="10" step="10"></label>
+        <label>Lagerung
+          <select id="lager">
+            <option value="ss">Beidseitig aufgelegt</option>
+            <option value="ka">Kragarm (links fest)</option>
+            <option value="eg">Links fest, rechts aufgelegt</option>
+            <option value="ee">Beidseitig fest eingespannt</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="karte">
+      <h3>Lasten</h3>
+      <div id="lasten"></div>
+      <button class="klein" id="lastDazu">+ Einzellast</button>
+      <div class="felder" style="margin-top:12px">
+        <label><span class="kopf">Streckenlast (kg/m) <span class="i" data-i="strecke">i</span></span><input id="q" type="number" value="0" min="0" step="1"></label>
+        <label><span class="kopf">Stoßfaktor <span class="i" data-i="stoss">i</span></span>
+          <select id="stoss">
+            <option value="1">1,0 – ruhende Last</option>
+            <option value="1.15">1,15 – sanft bewegt</option>
+            <option value="1.3">1,3 – Kettenzug langsam</option>
+            <option value="1.5">1,5 – Kettenzug zügig</option>
+            <option value="2">2,0 – ruckartig</option>
+          </select>
+        </label>
+        <label class="check voll"><input type="checkbox" id="eigen" checked> Eigengewicht mitrechnen <span class="i" data-i="eigengewicht">i</span></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="karte">
+      <h3>Träger unter Last <span class="i" data-i="farben">i</span></h3>
+      <svg class="bild" id="bildTraeger" viewBox="0 0 640 200"></svg>
+      <div class="legende"><span>wenig Spannung</span><span class="farben"><i style="background:#2f6fd6"></i><i style="background:#16a37a"></i><i style="background:#e0a100"></i><i style="background:#e0602b"></i><i style="background:#d32f2f"></i></span><span>an der Grenze</span></div>
+    </div>
+    <div class="karte">
+      <h3>Ergebnis</h3>
+      <div class="zahlen">
+        <div class="zahl"><p class="l">Sicherheit gegen Fließen <span class="i" data-i="sicherheit">i</span></p><p class="w" id="rSich">–</p><p class="u" id="rSichU"></p></div>
+        <div class="zahl"><p class="l">Biegespannung <span class="i" data-i="spannung">i</span></p><p class="w" id="rSig">–</p><p class="u" id="rSigU"></p></div>
+        <div class="zahl"><p class="l">Durchbiegung <span class="i" data-i="durchbiegung">i</span></p><p class="w" id="rF">–</p><p class="u" id="rFU"></p></div>
+        <div class="zahl"><p class="l">Biegemoment <span class="i" data-i="moment">i</span></p><p class="w" id="rM">–</p><p class="u" id="rMU"></p></div>
+        <div class="zahl"><p class="l">Auflager links <span class="i" data-i="auflager">i</span></p><p class="w" id="rA">–</p><p class="u" id="rAU"></p></div>
+        <div class="zahl"><p class="l">Auflager rechts <span class="i" data-i="auflager">i</span></p><p class="w" id="rB">–</p><p class="u" id="rBU"></p></div>
+      </div>
+      <div class="hinweis" id="rHinweis"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="klein" id="zuSchraube">Größte Auflagerkraft an Schrauben übergeben</button>
+      </div>
+    </div>
+    <div class="karte">
+      <h3>Momentenlinie <span class="i" data-i="momentlinie">i</span></h3>
+      <svg class="bild" id="bildMoment" viewBox="0 0 640 140"></svg>
+    </div>
+  </div>
+</main>
+
+<!-- ============ SCHRAUBEN ============ -->
+<main id="seite-schraube" hidden>
+  <div class="spalte">
+    <div class="karte">
+      <h3>Schraube</h3>
+      <div class="felder">
+        <label>Größe<select id="sM"></select></label>
+        <label><span class="kopf">Festigkeitsklasse <span class="i" data-i="klasse">i</span></span><select id="sK"></select></label>
+        <label>Anzahl Schrauben<input id="sN" type="number" value="2" min="1" step="1"></label>
+        <label><span class="kopf">Scherfugen <span class="i" data-i="fugen">i</span></span>
+          <select id="sFug"><option value="1">1 (zwei Teile)</option><option value="2">2 (Gabel, drei Teile)</option></select>
+        </label>
+        <label class="check voll"><input type="checkbox" id="sGew" checked> Gewinde liegt in der Scherfuge <span class="i" data-i="gewinde">i</span></label>
+      </div>
+    </div>
+    <div class="karte">
+      <h3>Belastung (alle Schrauben zusammen)</h3>
+      <div class="felder">
+        <label><span class="kopf">Zug (kg) <span class="i" data-i="zug">i</span></span><input id="sZ" type="number" value="0" min="0" step="1"></label>
+        <label><span class="kopf">Quer / Abscheren (kg) <span class="i" data-i="abscheren">i</span></span><input id="sV" type="number" value="200" min="0" step="1"></label>
+        <label class="voll"><span class="kopf">Stoßfaktor <span class="i" data-i="stoss">i</span></span>
+          <select id="sStoss">
+            <option value="1">1,0 – ruhende Last</option>
+            <option value="1.15">1,15 – sanft bewegt</option>
+            <option value="1.3">1,3 – Kettenzug langsam</option>
+            <option value="1.5">1,5 – Kettenzug zügig</option>
+            <option value="2">2,0 – ruckartig</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="karte">
+      <h3>Verschraubtes Teil <span class="i" data-i="lochleibung">i</span></h3>
+      <div class="felder">
+        <label>Dünnstes Teil t (mm)<input id="sT" type="number" value="3" min="0" step="0.5"></label>
+        <label><span class="kopf">Randabstand e₁ (mm) <span class="i" data-i="rand">i</span></span><input id="sE" type="number" value="25" min="1" step="1"></label>
+        <label class="voll">Werkstoff des Teils<select id="sW"></select></label>
+      </div>
+    </div>
+  </div>
+  <div class="spalte">
+    <div class="karte">
+      <h3>Verbindung</h3>
+      <svg class="bild" id="bildSchraube" viewBox="0 0 640 170"></svg>
+    </div>
+    <div class="karte">
+      <h3>Ergebnis</h3>
+      <div class="zahlen">
+        <div class="zahl"><p class="l">Sicherheit <span class="i" data-i="ssicherheit">i</span></p><p class="w" id="sSich">–</p><p class="u" id="sSichU"></p></div>
+        <div class="zahl"><p class="l">Trägt rechnerisch bis <span class="i" data-i="traglast">i</span></p><p class="w" id="sMax">–</p><p class="u" id="sMaxU"></p></div>
+        <div class="zahl"><p class="l">Anzugsmoment <span class="i" data-i="anzug">i</span></p><p class="w" id="sMA">–</p><p class="u" id="sMAU">Richtwert, leicht geölt</p></div>
+        <div class="zahl"><p class="l">Bohrung</p><p class="w" id="sBohr">–</p><p class="u">mittel, für Durchgang</p></div>
+      </div>
+      <div id="sBalken"></div>
+      <div class="hinweis" id="sHinweis"></div>
+    </div>
+  </div>
+</main>
+<p class="fuss">Rechnet nach einfacher Balkentheorie und vereinfachtem Eurocode 3 (ohne Teilsicherheitsbeiwerte). Ersetzt keine Prüfung durch einen Fachmann – besonders bei Hebezeugen.</p>
+
+<div class="schicht" id="schicht" hidden><div class="blatt" id="blatt"></div></div>
+
+<script>
+// RECHNUNG-START
+// Reiner Rechenkern ohne Oberfläche (wird im Selbsttest mit Node geprüft).
+const G = 9.81;
+const WERKSTOFFE = {
+  s235:  {n:"Stahl S235",                 E:210000, fy:235, fu:360, rho:7850},
+  s355:  {n:"Stahl S355",                 E:210000, fy:355, fu:490, rho:7850},
+  va:    {n:"Edelstahl 1.4301 (V2A)",     E:200000, fy:230, fu:540, rho:7900},
+  al6060:{n:"Alu 6060 T66",               E:70000,  fy:150, fu:195, rho:2700},
+  al6082:{n:"Alu 6082 T6",                E:70000,  fy:260, fu:310, rho:2700},
+  holz:  {n:"Holz C24",                   E:11000,  fy:24,  fu:24,  rho:420},
+  pla:   {n:"PLA, 3D-Druck (Richtwert)",  E:3000,   fy:40,  fu:40,  rho:1240},
+  petg:  {n:"PETG, 3D-Druck (Richtwert)", E:2000,   fy:35,  fu:35,  rho:1270},
+  pagf:  {n:"PA6-GF, 3D-Druck (Richtwert)",E:5000,  fy:70,  fu:70,  rho:1350},
+};
+// Normprofile, Biegung um die starke Achse: A cm², I cm⁴, W cm³
+const NORM = {
+  "IPE 80":[7.64,80.1,20.0], "IPE 100":[10.3,171,34.2], "IPE 120":[13.2,318,53.0], "IPE 140":[16.4,541,77.3],
+  "IPE 160":[20.1,869,109], "IPE 180":[23.9,1317,146], "IPE 200":[28.5,1943,194],
+  "HEA 100":[21.2,349,72.8], "HEA 120":[25.3,606,106], "HEA 140":[31.4,1033,155], "HEA 160":[38.8,1673,220],
+  "U 80":[11.0,106,26.5], "U 100":[13.5,206,41.2], "U 120":[17.0,364,60.7], "U 140":[20.4,605,86.4],
+};
+
+// Querschnittswerte in mm², mm⁴, mm³
+function querschnitt(p){
+  const n = v => Math.max(0, +v || 0);
+  let A=0, I=0, W=0, name="";
+  if(p.art==="vkr"){ const a=n(p.a), t=Math.min(n(p.t), a/2), i=a-2*t;
+    A=a*a-i*i; I=(a**4-i**4)/12; W=I/(a/2); name=`Vierkantrohr ${a}×${a}×${t}`; }
+  else if(p.art==="rkr"){ const b=n(p.b), h=n(p.h), t=Math.min(n(p.t), b/2, h/2);
+    A=b*h-(b-2*t)*(h-2*t); I=(b*h**3-(b-2*t)*(h-2*t)**3)/12; W=I/(h/2); name=`Rechteckrohr ${h}×${b}×${t} (hochkant ${h})`; }
+  else if(p.art==="rr"){ const D=n(p.D), t=Math.min(n(p.t), D/2), d=D-2*t;
+    A=Math.PI/4*(D*D-d*d); I=Math.PI/64*(D**4-d**4); W=I/(D/2); name=`Rundrohr ${D}×${t}`; }
+  else if(p.art==="rs"){ const D=n(p.D); A=Math.PI/4*D*D; I=Math.PI/64*D**4; W=I/(D/2); name=`Rundstahl Ø${D}`; }
+  else if(p.art==="fl"){ const b=n(p.b), h=n(p.h); A=b*h; I=b*h**3/12; W=I/(h/2); name=`Flachstahl ${b}×${h} (hochkant ${h})`; }
+  else if(p.art==="norm"){ const w=NORM[p.norm]||NORM["IPE 100"]; A=w[0]*100; I=w[1]*1e4; W=w[2]*1e3; name=p.norm; }
+  else { A=n(p.eA)*100; I=n(p.eI)*1e4; W=n(p.eW)*1e3; name="Eigene Werte"; }
+  return {A, I, W, name};
+}
+
+// Balken mit finiten Elementen (Hermite-Balken), w = Durchbiegung nach unten positiv.
+// e: {L mm, EI N·mm², q N/mm (gleichmäßig), lager: ss|ka|eg|ee, lasten:[{x mm, F N}]}
+function traeger(e){
+  const L = Math.max(1, e.L), EI = Math.max(1e-9, e.EI), q = e.q || 0;
+  const lasten = (e.lasten||[]).filter(l => isFinite(l.x) && isFinite(l.F) && l.F !== 0)
+    .map(l => ({x:Math.min(L, Math.max(0, l.x)), F:l.F}));
+  const N = 240;
+  let xs = Array.from({length:N+1}, (_,i) => i*L/N).concat(lasten.map(l => l.x));
+  xs.sort((a,b) => a-b);
+  xs = xs.filter((x,i) => i===0 || x - xs[i-1] > L*1e-7);
+  const n = xs.length, nd = 2*n, B = 4;                       // Bandbreite
+  const K = Array.from({length:nd}, () => new Float64Array(2*B+1));
+  const k = (i,j) => j - i + B;                               // Band-Speicher
+  const F = new Float64Array(nd);
+  for(let el=0; el<n-1; el++){
+    const le = xs[el+1]-xs[el], c = EI/le**3;
+    const ke = [[12,6*le,-12,6*le],[6*le,4*le*le,-6*le,2*le*le],[-12,-6*le,12,-6*le],[6*le,2*le*le,-6*le,4*le*le]];
+    const d = [2*el, 2*el+1, 2*el+2, 2*el+3];
+    for(let a=0;a<4;a++) for(let b=0;b<4;b++) K[d[a]][k(d[a],d[b])] += c*ke[a][b];
+    if(q){ F[d[0]] += q*le/2; F[d[1]] += q*le*le/12; F[d[2]] += q*le/2; F[d[3]] -= q*le*le/12; }
+  }
+  for(const l of lasten){ const i = xs.findIndex(x => Math.abs(x - l.x) <= L*1e-7); F[2*i] += l.F; }
+  let diag = 0; for(let i=0;i<nd;i++) diag = Math.max(diag, K[i][B]);
+  const P = diag * 1e9;
+  const fest = [];
+  const L0 = 0, R0 = 2*(n-1);
+  if(e.lager==="ss"){ fest.push(L0, R0); }
+  else if(e.lager==="ka"){ fest.push(L0, L0+1); }
+  else if(e.lager==="eg"){ fest.push(L0, L0+1, R0); }
+  else { fest.push(L0, L0+1, R0, R0+1); }
+  for(const f of fest) K[f][B] += P;
+  // Gauß-Elimination im Band
+  const M = K.map(r => Float64Array.from(r)), u = Float64Array.from(F);
+  for(let p=0;p<nd;p++){
+    const piv = M[p][B];
+    for(let i=p+1;i<=Math.min(nd-1,p+B);i++){
+      const fak = M[i][k(i,p)]/piv; if(!fak) continue;
+      for(let j=p;j<=Math.min(nd-1,p+B);j++) M[i][k(i,j)] -= fak*M[p][k(p,j)];
+      u[i] -= fak*u[p];
+    }
+  }
+  for(let p=nd-1;p>=0;p--){
+    let s = u[p];
+    for(let j=p+1;j<=Math.min(nd-1,p+B);j++) s -= M[p][k(p,j)]*u[j];
+    u[p] = s/M[p][B];
+  }
+  const w = xs.map((_,i) => u[2*i]);
+  // Biegemoment aus der Krümmung: M = -EI·w''  (positiv = Durchhängen)
+  const Mk = new Float64Array(n), cnt = new Float64Array(n);
+  for(let el=0; el<n-1; el++){
+    const le = xs[el+1]-xs[el], v1=u[2*el], t1=u[2*el+1], v2=u[2*el+2], t2=u[2*el+3];
+    const kr = xi => ((-6+12*xi)/le**2)*v1 + ((-4+6*xi)/le)*t1 + ((6-12*xi)/le**2)*v2 + ((-2+6*xi)/le)*t2;
+    Mk[el] += -EI*kr(0); cnt[el]++; Mk[el+1] += -EI*kr(1); cnt[el+1]++;
+  }
+  // Randmomente bei Einspannung genauer über das Gleichgewicht
+  const Mn = Array.from(Mk, (m,i) => m/cnt[i]);
+  const R = i => P*u[i];                                      // Auflagerkraft nach oben (N) bzw. Moment
+  const erg = {x:xs, w, M:Mn, RA:R(L0), RB:fest.includes(R0) ? R(R0) : 0,
+    MA: fest.includes(L0+1) ? Math.abs(R(L0+1)) : 0, MB: fest.includes(R0+1) ? Math.abs(R(R0+1)) : 0};
+  // Einspannmomente: genauer Wert aus den Reaktionen (Krümmung am Rand ist ungenauer)
+  if(erg.MA) Mn[0] = -erg.MA;
+  if(erg.MB) Mn[n-1] = -erg.MB;
+  erg.wmax = Math.max(...w.map(Math.abs));
+  erg.Mmax = Math.max(...Mn.map(Math.abs));
+  erg.iw = w.findIndex(v => Math.abs(v) === erg.wmax);
+  erg.iM = Mn.findIndex(v => Math.abs(v) === erg.Mmax);
+  return erg;
+}
+
+// Schrauben: Durchmesser d, Spannungsquerschnitt As (mm²), Steigung P (mm)
+const SCHRAUBEN = {M3:[3,5.03,0.5], M4:[4,8.78,0.7], M5:[5,14.2,0.8], M6:[6,20.1,1], M8:[8,36.6,1.25], M10:[10,58,1.5],
+  M12:[12,84.3,1.75], M14:[14,115,2], M16:[16,157,2], M20:[20,245,2.5], M24:[24,353,3]};
+// Festigkeitsklassen: Zugfestigkeit fub, Streckgrenze fyb (N/mm²)
+const KLASSEN = {"4.6":[400,240], "5.6":[500,300], "8.8":[800,640], "10.9":[1000,900], "12.9":[1200,1080], "A2-70":[700,450], "A4-80":[800,600]};
+
+// e: {m, klasse, n, fugen, gewinde (bool), Fz N, Fv N (gesamt), t mm, fu N/mm² (Teil), e1 mm}
+function schraube(e){
+  const [d, As, Pg] = SCHRAUBEN[e.m] || SCHRAUBEN.M10;
+  const [fub, fyb] = KLASSEN[e.klasse] || KLASSEN["8.8"];
+  const n = Math.max(1, Math.round(e.n||1)), fugen = Math.max(1, Math.round(e.fugen||1));
+  const A = Math.PI/4*d*d, d0 = d + (d <= 14 ? 1 : 2);
+  const FtRk = 0.9*fub*As;                                          // Zugtragfähigkeit je Schraube
+  const av = (e.gewinde && (e.klasse==="10.9" || e.klasse==="12.9")) ? 0.5 : 0.6;
+  const FvRk = av*fub*(e.gewinde ? As : A)*fugen;                    // Abschertragfähigkeit je Schraube
+  const t = Math.max(0, +e.t||0), e1 = Math.max(0, +e.e1||0), fu = e.fu || 360;
+  const ab = Math.min(1, fub/fu, e1/(3*d0));
+  const FbRk = t > 0 ? 2.5*ab*fu*d*t : Infinity;                    // Lochleibung je Schraube
+  const fz = (e.Fz||0)/n, fv = (e.Fv||0)/n;
+  const uZ = fz/FtRk, uV = fv/FvRk, uB = isFinite(FbRk) ? fv/FbRk : 0, uK = uV + uZ/1.4;
+  const u = Math.max(uZ, uV, uB, uK);
+  // Anzugsmoment-Richtwert (µ = 0,12, Vorspannung ≈ 75 % der Streckgrenze)
+  const d2 = d - 0.6495*Pg, FV = 0.75*fyb*As, mu = 0.12;
+  const MA = FV*(0.16*Pg + 0.58*mu*d2 + mu*1.35*d/2)/1000;
+  return {d, As, A, d0, FtRk, FvRk, FbRk, ab, uZ, uV, uB, uK, u, sicherheit: u > 0 ? 1/u : Infinity, MA, n,
+    maxZug: n*FtRk, maxQuer: n*Math.min(FvRk, FbRk)};
+}
+// RECHNUNG-ENDE
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const zahl = (v, s=0) => Number(v).toLocaleString("de-DE", {minimumFractionDigits:s, maximumFractionDigits:s});
+const kg = N => zahl(N/G, N/G < 10 ? 1 : 0) + " kg";
+const kN = N => zahl(N/1000, 2) + " kN";
+function bewertung(s, gut=2, knapp=1.5){ return s >= gut ? "gut" : s >= knapp ? "knapp" : "schlecht"; }
+function farbe(r){ return r < .2 ? "#2f6fd6" : r < .4 ? "#16a37a" : r < .6 ? "#e0a100" : r < .8 ? "#e0602b" : "#d32f2f"; }
+
+// ---------- Erklärungen ----------
+const INFO = {
+  profil: ["Profil", "Die Form des Querschnitts entscheidet, wie steif und tragfähig der Träger ist. Wichtig sind zwei Werte: Das Flächenträgheitsmoment I bestimmt die Durchbiegung, das Widerstandsmoment W die Spannung. Material weit weg von der Mitte zählt viel mehr – deshalb ist ein hochkant stehendes Rechteckrohr viel steifer als ein flach liegendes. Die Rundungen an den Ecken von Rohren lässt der Rechner weg; das macht das Ergebnis minimal günstiger als in echt."],
+  werkstoff: ["Werkstoff", "Jeder Werkstoff hat eine Streckgrenze (ab da verbiegt er bleibend) und einen Elastizitätsmodul E (wie steif er ist). Alu ist nur ein Drittel so steif wie Stahl und biegt sich deshalb dreimal so weit durch. Die 3D-Druck-Werte sind grobe Richtwerte für gut gedruckte Teile mit 100 % Füllung; Schichthaftung, Infill und Wärme machen echte Teile oft deutlich schwächer."],
+  lagerung: ["Lagerung", "Aufgelegt heißt: Der Träger liegt auf und darf sich am Ende verdrehen (wie ein Brett auf zwei Böcken). Fest eingespannt heißt: Das Ende ist steif verschweißt oder verschraubt und kann sich nicht verdrehen. Eingespannte Träger biegen sich weniger durch, dafür entsteht an der Einspannung ein großes Moment, das die Verbindung aushalten muss. Kragarm heißt: nur ein Ende ist befestigt, das andere hängt frei."],
+  strecke: ["Streckenlast", "Eine Last, die gleichmäßig über die ganze Länge verteilt ist, z. B. Bretter, Kabel oder Schnee. Angabe in kg pro Meter."],
+  stoss: ["Stoßfaktor", "Eine Last, die ruckartig anhebt, abbremst oder ins Seil fällt, wirkt kurz stärker als ihr Gewicht. Der Stoßfaktor vervielfacht die Last dafür. Bei Kränen und Kettenzügen rechnet man je nach Hubgeschwindigkeit etwa mit 1,1 bis 1,5, bei ruckartigem Betrieb mehr. Ruhende Lasten haben 1,0."],
+  eigengewicht: ["Eigengewicht", "Der Träger wiegt selbst etwas, und das hängt zusätzlich an ihm. Bei kurzen Trägern spielt es kaum eine Rolle, bei langen, schweren Profilen schon."],
+  farben: ["Farben am Träger", "Der Träger ist nach der Biegespannung eingefärbt: Blau ist entspannt, Rot heißt, dass die Spannung nahe an die Streckgrenze kommt. Die Durchbiegung ist zur Anschauung stark übertrieben gezeichnet."],
+  sicherheit: ["Sicherheit gegen Fließen", "Streckgrenze geteilt durch die größte Spannung im Träger. 2,0 heißt: Die Last dürfte doppelt so groß sein, bevor sich der Träger bleibend verbiegt. Unter 1,0 verbiegt er sich bleibend. Für ruhende Konstruktionen sollte man mindestens 1,5 haben, für Hebezeuge deutlich mehr. Bei Rohren kann vorher auch die Wand eindrücken, wo die Last punktförmig angreift – das rechnet das Kraftwerk nicht."],
+  spannung: ["Biegespannung", "So stark wird das Material an der höchstbelasteten Stelle beansprucht, in Newton pro Quadratmillimeter. Oben wird der Träger gestaucht, unten gezogen. Berechnet als Biegemoment geteilt durch das Widerstandsmoment W."],
+  fliessen: ["Fließen", "Bis zur Streckgrenze federt Metall nach dem Entlasten wieder zurück. Darüber verformt es sich bleibend – es „fließt“. Gebrochen ist es dann noch nicht, aber der Träger bleibt krumm."],
+  durchbiegung: ["Durchbiegung", "Wie weit der Träger unter Last nachgibt, in Millimetern. Daneben steht das Verhältnis zur Länge, z. B. L/300 heißt: Die Durchbiegung ist ein Dreihundertstel der Länge. Richtwerte: L/250 für normale Bauteile, L/500 oder weniger für Kranbahnen, damit die Laufkatze nicht bergauf fahren muss."],
+  moment: ["Biegemoment", "Die Hebelwirkung der Lasten auf den Träger: Kraft mal Abstand. Es ist an der Stelle am größten, an der der Träger am stärksten belastet wird – beim aufgelegten Träger in der Mitte, beim Kragarm an der Einspannung."],
+  momentlinie: ["Momentenlinie", "Zeigt das Biegemoment entlang des Trägers. Nach unten (grün) heißt durchhängend, unten wird gezogen. Nach oben (orange) heißt, der Träger wölbt sich nach oben – das passiert an Einspannungen, dort wird oben gezogen. Wo die Linie am weitesten ausschlägt, sitzt die höchste Spannung."],
+  auflager: ["Auflagerkraft", "So viel Kraft drückt der Träger an diesem Ende auf seine Stütze bzw. Befestigung. Damit lassen sich Stützen, Schweißnähte und Schrauben auslegen. Bei Einspannung kommt zusätzlich ein Einspannmoment dazu, das die Verbindung als Hebel belastet."],
+  klasse: ["Festigkeitsklasse", "Steht auf dem Schraubenkopf. Bei 8.8 heißt die erste Zahl: Zugfestigkeit 800 N/mm², die zweite: Die Streckgrenze liegt bei 80 % davon, also 640 N/mm². Baumarktschrauben ohne Aufdruck sind oft nur 4.6. A2-70 und A4-80 sind Edelstahl mit 700 bzw. 800 N/mm²."],
+  fugen: ["Scherfugen", "Die Stellen, an denen die Schraube abgeschert werden kann. Zwei Bleche übereinander: eine Fuge. Ein Blech zwischen zwei Laschen (Gabel): zwei Fugen – die Schraube trägt dann doppelt so viel auf Abscheren."],
+  gewinde: ["Gewinde in der Scherfuge", "Liegt das Gewinde dort, wo die Teile gegeneinander verschoben werden, zählt nur der kleinere Kernquerschnitt. Liegt der glatte Schaft in der Fuge, trägt die Schraube rund ein Viertel mehr. Lässt sich mit einer passenden Schaftlänge erreichen."],
+  zug: ["Zug", "Die Kraft zieht in Richtung der Schraubenachse, z. B. wenn eine Last an einer Schraube von unten hängt. Hier bricht meist das Gewinde bzw. der Spannungsquerschnitt."],
+  abscheren: ["Abscheren", "Die Kraft wirkt quer zur Schraube und versucht, die verschraubten Teile gegeneinander zu verschieben. Die Schraube wird dabei wie mit einer Schere belastet."],
+  lochleibung: ["Lochleibung", "Bei Querkraft drückt die Schraube gegen die Lochwand des verschraubten Teils. Ist das Teil dünn oder weich (z. B. Rohr mit 2–3 mm Wand oder Alu), drückt sich das Loch zum Langloch auf, lange bevor die Schraube abschert. Gerechnet wird mit dem dünnsten Teil."],
+  rand: ["Randabstand e₁", "Abstand von der Lochmitte bis zum Rand des Teils in Kraftrichtung. Ist er zu klein, reißt das Loch zum Rand hin aus. Ab etwa dem Dreifachen des Lochdurchmessers wird er nicht mehr maßgebend."],
+  ssicherheit: ["Sicherheit der Verbindung", "Bruchlast der schwächsten Stelle geteilt durch die vorhandene Last. Mindestens 2 sollte man haben; Normen wie der Eurocode kommen über ihre Teilsicherheiten auf etwa 1,9. Für Hebezeuge gelten eigene, strengere Vorgaben. Bei Zug und Querkraft gleichzeitig wird beides zusammen geprüft."],
+  traglast: ["Trägt rechnerisch bis", "Die Last, bei der die Verbindung rechnerisch versagt – ohne jede Sicherheit. So viel darf man nie dranhängen; die erlaubte Last ist diese Zahl geteilt durch die gewünschte Sicherheit."],
+  anzug: ["Anzugsmoment", "Richtwert für leicht geölte Schrauben (Reibwert 0,12), bei dem die Schraube gut vorgespannt ist. Trockene oder verzinkte Schrauben brauchen eher mehr, gefettete weniger. Herstellerangaben haben immer Vorrang."],
+};
+function zeigeInfo(k){
+  const [t, x] = INFO[k] || ["", ""];
+  $("blatt").innerHTML = `<h2>${t}</h2>${x.split("\n").map(p => `<p>${p}</p>`).join("")}<button class="primaer" onclick="schliessen()">Verstanden</button>`;
+  $("schicht").hidden = false;
+}
+function schliessen(){ $("schicht").hidden = true; }
+$("schicht").addEventListener("click", e => { if(e.target.id === "schicht") schliessen(); });
+document.addEventListener("click", e => { const i = e.target.closest(".i"); if(i){ e.preventDefault(); zeigeInfo(i.dataset.i); } });
+
+// ---------- Auswahllisten ----------
+for(const [k,w] of Object.entries(WERKSTOFFE)){ $("wk").add(new Option(w.n, k)); $("sW").add(new Option(w.n, k)); }
+for(const k of Object.keys(NORM)) $("norm").add(new Option(k, k));
+for(const k of Object.keys(SCHRAUBEN)) $("sM").add(new Option(k, k));
+for(const k of Object.keys(KLASSEN)) $("sK").add(new Option(k, k));
+$("sM").value = "M12"; $("sK").value = "8.8";
+
+// ---------- Einzellasten ----------
+let lasten = [{kg:200, x:1250}];
+function lastenZeichnen(){
+  $("lasten").innerHTML = lasten.map((l,i) => `<div class="last">
+    <label>Last ${i+1} (kg)<input type="number" min="0" step="1" value="${l.kg}" data-l="${i}" data-f="kg"></label>
+    <label>Abstand von links (mm)<input type="number" min="0" step="10" value="${l.x}" data-l="${i}" data-f="x"></label>
+    <button class="klein gefahr" data-weg="${i}" title="Entfernen" aria-label="Last entfernen">✕</button></div>`).join("");
+}
+$("lasten").addEventListener("input", e => { const t = e.target; if(t.dataset.l){ lasten[+t.dataset.l][t.dataset.f] = +t.value; rechneTraeger(); } });
+$("lasten").addEventListener("click", e => { const b = e.target.closest("[data-weg]"); if(b){ lasten.splice(+b.dataset.weg,1); lastenZeichnen(); rechneTraeger(); } });
+$("lastDazu").onclick = () => { const L = +$("L").value || 1000; lasten.push({kg:100, x:Math.round(L/2)}); lastenZeichnen(); rechneTraeger(); };
+
+function profilFelder(){
+  const art = $("art").value;
+  document.querySelectorAll("[data-fuer]").forEach(el => el.hidden = !el.dataset.fuer.split(" ").includes(art));
+}
+
+// ---------- Träger rechnen ----------
+let letzterTraeger = null;
+function rechneTraeger(){
+  profilFelder();
+  const p = {art:$("art").value, a:$("a").value, b:$("b").value, h:$("h").value, D:$("D").value, t:$("t").value, norm:$("norm").value, eI:$("eI").value, eW:$("eW").value, eA:$("eA").value};
+  const qs = querschnitt(p), wk = WERKSTOFFE[$("wk").value];
+  const L = Math.max(10, +$("L").value || 0), stoss = +$("stoss").value || 1;
+  const mkg = qs.A*1e-6*wk.rho;                                 // kg pro Meter
+  $("qwerte").innerHTML = `<span>A <b>${zahl(qs.A/100,2)} cm²</b></span><span>I <b>${zahl(qs.I/1e4,1)} cm⁴</b></span><span>W <b>${zahl(qs.W/1e3,2)} cm³</b></span><span>Gewicht <b>${zahl(mkg,2)} kg/m</b></span><span>gesamt <b>${zahl(mkg*L/1000,1)} kg</b></span>`;
+  const q = ((+$("q").value||0)*stoss + ($("eigen").checked ? mkg : 0)) * G / 1000;   // N/mm
+  const ls = lasten.map(l => ({x:+l.x, F:(+l.kg||0)*G*stoss}));
+  const lager = $("lager").value;
+  if(!(qs.I > 0 && qs.W > 0)){ $("rHinweis").textContent = "Bitte gültige Profilmaße eingeben."; return; }
+  const r = traeger({L, EI:wk.E*qs.I, q, lager, lasten:ls});
+  const sig = r.Mmax/qs.W, sich = sig > 0 ? wk.fy/sig : Infinity, verh = r.wmax > 0 ? L/r.wmax : Infinity;
+  letzterTraeger = r;
+  const bw = bewertung(sich, lager==="ss"||lager==="ee"||lager==="eg" ? 2 : 2);
+  $("rSich").textContent = isFinite(sich) ? zahl(sich,2) : "–"; $("rSich").className = "w " + bw;
+  $("rSichU").textContent = `Streckgrenze ${wk.fy} N/mm²`;
+  $("rSig").textContent = zahl(sig,0) + " N/mm²"; $("rSigU").textContent = `${zahl(sig/wk.fy*100,0)} % der Streckgrenze`;
+  $("rF").textContent = zahl(r.wmax, r.wmax < 10 ? 1 : 0) + " mm"; $("rFU").textContent = isFinite(verh) ? `L/${zahl(verh,0)} bei ${zahl(r.x[r.iw],0)} mm` : "";
+  $("rF").className = "w " + (verh >= 500 ? "gut" : verh >= 250 ? "knapp" : "schlecht");
+  $("rM").textContent = zahl(r.Mmax/1e6,2) + " kNm"; $("rMU").textContent = `bei ${zahl(r.x[r.iM],0)} mm`;
+  $("rA").textContent = kg(r.RA); $("rAU").textContent = kN(r.RA) + (r.MA ? ` · Moment ${zahl(r.MA/1e6,2)} kNm` : "");
+  $("rB").textContent = lager==="ka" ? "frei" : kg(r.RB); $("rBU").textContent = lager==="ka" ? "" : kN(r.RB) + (r.MB ? ` · Moment ${zahl(r.MB/1e6,2)} kNm` : "");
+  const h = $("rHinweis");
+  const zus = (stoss > 1 ? ` Stoßfaktor ${zahl(stoss,2)} ist eingerechnet.` : " Ohne Stoßfaktor gerechnet.") + ($("eigen").checked ? " Eigengewicht ist drin." : "");
+  if(sich < 1){ h.className = "hinweis boese"; h.textContent = "Hält nicht: Der Träger verbiegt sich bleibend. Größeres oder höheres Profil wählen, Spannweite verkürzen oder Last verringern." + zus; }
+  else if(sich < 1.5){ h.className = "hinweis boese"; h.textContent = "Zu knapp: kaum Reserve bis zur bleibenden Verformung." + zus; }
+  else if(sich < 2){ h.className = "hinweis warn"; h.textContent = "Hält rechnerisch, aber mit wenig Reserve. Für Hebezeuge zu knapp." + zus; }
+  else if(verh < 250){ h.className = "hinweis warn"; h.textContent = `Hält, biegt sich aber deutlich durch (L/${zahl(verh,0)}). Ein höheres Profil hilft am meisten.` + zus; }
+  else if(verh < 500 && stoss > 1){ h.className = "hinweis warn"; h.textContent = `Hält gut. Für eine Kranbahn ist die Durchbiegung mit L/${zahl(verh,0)} noch etwas weich; üblich ist L/500.` + zus; }
+  else { h.className = "hinweis"; h.textContent = "Passt rechnerisch mit guter Reserve." + zus; }
+  zeichneTraeger(r, L, lager, sig/wk.fy, ls, q);
+  zeichneMoment(r, L);
+  speichereStand();
+}
+
+function zeichneTraeger(r, L, lager, auslast, ls, q){
+  const x0 = 50, bw = 540, y0 = 92, hh = 16, sx = bw/L;
+  const sc = r.wmax > 0 ? 34/r.wmax : 0;
+  let s = "";
+  // eingefärbter, verformter Träger
+  for(let i=0; i<r.x.length-1; i++){
+    const xa = x0 + r.x[i]*sx, xb = x0 + r.x[i+1]*sx;
+    const ya = y0 + r.w[i]*sc, yb = y0 + r.w[i+1]*sc;
+    const ratio = r.Mmax > 0 ? Math.abs((r.M[i]+r.M[i+1])/2)/r.Mmax*Math.min(1.2, auslast) : 0;
+    s += `<path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${yb+hh} L${xa} ${ya+hh}Z" fill="${farbe(ratio)}" stroke="${farbe(ratio)}" stroke-width=".6"/>`;
+  }
+  // unverformte Lage
+  s += `<rect x="${x0}" y="${y0}" width="${bw}" height="${hh}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/>`;
+  const auf = x => `<path d="M${x} ${y0+hh+1} l-10 16 h20z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M${x-14} ${y0+hh+20} h28" stroke="currentColor" stroke-width="1.6"/>`;
+  const wand = (x, re) => { let t = `<path d="M${x} ${y0-30} v${hh+60}" stroke="currentColor" stroke-width="2.4"/>`;
+    for(let k=0;k<7;k++) t += `<path d="M${x} ${y0-26+k*12} l${re?10:-10} 9" stroke="currentColor" stroke-width="1.2"/>`; return t; };
+  if(lager==="ss"){ s += auf(x0) + auf(x0+bw); }
+  if(lager==="ka"){ s += wand(x0, false); }
+  if(lager==="eg"){ s += wand(x0, false) + auf(x0+bw); }
+  if(lager==="ee"){ s += wand(x0, false) + wand(x0+bw, true); }
+  // Streckenlast
+  if(q > 0){ for(let k=0;k<=12;k++){ const x = x0 + k*bw/12; s += `<path d="M${x} 36 v14" stroke="var(--blau)" stroke-width="1.3"/><path d="M${x-3} 46 l3 5 3-5" fill="none" stroke="var(--blau)" stroke-width="1.3"/>`; }
+    s += `<path d="M${x0} 36 h${bw}" stroke="var(--blau)" stroke-width="1.3"/><text x="${x0+bw}" y="30" text-anchor="end" font-size="19" fill="var(--blau)">${zahl(q*1000/G,0)} kg/m gesamt</text>`; }
+  // Einzellasten
+  ls.forEach((l, k) => { if(!l.F) return;
+    const xx = x0 + Math.min(L, Math.max(0, l.x))*sx;
+    const i = r.x.findIndex(v => Math.abs(v - Math.min(L, Math.max(0, l.x))) < L*1e-6);
+    const yy = y0 + (i >= 0 ? r.w[i]*sc : 0) - 3;
+    s += `<path d="M${xx} ${yy-48} V${yy}" stroke="var(--rot)" stroke-width="2.6"/><path d="M${xx-6} ${yy-9} L${xx} ${yy} L${xx+6} ${yy-9}" fill="none" stroke="var(--rot)" stroke-width="2.6"/>`;
+    s += `<text x="${xx+7}" y="${yy-36+(k%2)*20}" font-size="20" font-weight="700" fill="var(--rot)">${zahl(l.F/G,0)} kg</text>`; });
+  // Maßlinie
+  s += `<path d="M${x0} 186 h${bw}" stroke="currentColor" stroke-opacity=".5"/><path d="M${x0} 181 v10 M${x0+bw} 181 v10" stroke="currentColor" stroke-opacity=".5"/>`;
+  s += `<text x="${x0+bw/2}" y="180" text-anchor="middle" font-size="19" fill="currentColor">${zahl(L,0)} mm</text>`;
+  $("bildTraeger").innerHTML = s;
+}
+
+function zeichneMoment(r, L){
+  const x0 = 50, bw = 540, y0 = 70, sx = bw/L, sc = r.Mmax > 0 ? 52/r.Mmax : 0;
+  let pos = `M${x0} ${y0}`, neg = `M${x0} ${y0}`;
+  r.x.forEach((x,i) => { const m = r.M[i]; pos += ` L${x0+x*sx} ${y0 + Math.max(0,m)*sc}`; neg += ` L${x0+x*sx} ${y0 + Math.min(0,m)*sc}`; });
+  pos += ` L${x0+bw} ${y0}Z`; neg += ` L${x0+bw} ${y0}Z`;
+  const mx = x0 + r.x[r.iM]*sx, my = y0 + r.M[r.iM]*sc;
+  $("bildMoment").innerHTML = `<path d="${pos}" fill="rgba(22,163,122,.25)" stroke="#16a37a" stroke-width="1.6"/><path d="${neg}" fill="rgba(224,96,43,.22)" stroke="#e0602b" stroke-width="1.6"/>
+    <path d="M${x0} ${y0} h${bw}" stroke="currentColor" stroke-width="1.4"/>
+    <circle cx="${mx}" cy="${my}" r="4" fill="currentColor"/>
+    <text x="${Math.min(x0+bw-4, Math.max(x0+4, mx))}" y="${my > y0 ? Math.min(136, my+20) : Math.max(12, my-8)}" text-anchor="${mx > x0+bw*0.7 ? "end" : mx < x0+bw*0.3 ? "start" : "middle"}" font-size="19" font-weight="700" fill="currentColor">${zahl(Math.abs(r.M[r.iM])/1e6,2)} kNm</text>`;
+}
+
+// ---------- Schrauben rechnen ----------
+function rechneSchraube(){
+  const st = +$("sStoss").value || 1;
+  const e = {m:$("sM").value, klasse:$("sK").value, n:+$("sN").value, fugen:+$("sFug").value, gewinde:$("sGew").checked,
+    Fz:(+$("sZ").value||0)*G*st, Fv:(+$("sV").value||0)*G*st, t:+$("sT").value, e1:+$("sE").value, fu:WERKSTOFFE[$("sW").value].fu};
+  const r = schraube(e);
+  $("sSich").textContent = isFinite(r.sicherheit) ? zahl(r.sicherheit, 2) : "–";
+  $("sSich").className = "w " + bewertung(r.sicherheit, 2.5, 2);
+  $("sSichU").textContent = r.u > 0 ? `schwächste Stelle: ${["Zug","Abscheren","Lochleibung","Zug + Scheren"][[r.uZ,r.uV,r.uB,r.uK].indexOf(r.u)]}` : "keine Last";
+  const nurZug = e.Fv === 0 && e.Fz > 0;
+  const max = nurZug ? r.maxZug : r.maxQuer;
+  $("sMax").textContent = kg(max); $("sMaxU").textContent = (nurZug ? "auf Zug" : "quer") + `, alle ${r.n} zusammen`;
+  $("sMA").textContent = zahl(r.MA, r.MA < 10 ? 1 : 0) + " Nm";
+  $("sBohr").textContent = `Ø ${zahl(r.d0, r.d0 % 1 ? 1 : 0)} mm`;
+  const balken = [
+    ["Zug", "zug", r.uZ, `Bruch bei ${kg(r.maxZug)}`],
+    ["Abscheren", "abscheren", r.uV, `Bruch bei ${kg(r.FvRk*r.n)}`],
+    ["Lochleibung", "lochleibung", r.uB, isFinite(r.FbRk) ? `Loch drückt auf bei ${kg(r.FbRk*r.n)}` : "nicht gerechnet (Dicke 0)"],
+  ];
+  if(e.Fz > 0 && e.Fv > 0) balken.push(["Zug und Abscheren zusammen", "ssicherheit", r.uK, "beides gleichzeitig"]);
+  $("sBalken").innerHTML = balken.map(([n,i,u,t]) => { const p = Math.min(100, u*100);
+    return `<div class="balken"><div class="zeile"><span>${n} <span class="i" data-i="${i}">i</span></span><span>${zahl(u*100,0)} %</span></div>
+    <div class="spur"><i style="width:${p}%;background:${u < .4 ? "var(--gruen)" : u < .5 ? "#e0a100" : "var(--rot)"}"></i></div><div class="unter">${t}</div></div>`; }).join("");
+  const h = $("sHinweis");
+  const zus = st > 1 ? ` Stoßfaktor ${zahl(st,2)} ist eingerechnet.` : "";
+  if(r.u === 0){ h.className = "hinweis"; h.textContent = "Last eingeben, um die Verbindung zu prüfen."; }
+  else if(r.sicherheit < 1){ h.className = "hinweis boese"; h.textContent = "Hält nicht. Größere oder mehr Schrauben, höhere Festigkeitsklasse oder dickeres Material wählen." + zus; }
+  else if(r.sicherheit < 2){ h.className = "hinweis boese"; h.textContent = "Zu knapp: weniger als doppelte Sicherheit." + zus; }
+  else if(r.sicherheit < 2.5){ h.className = "hinweis warn"; h.textContent = "Ausreichend für ruhende Lasten, für Hebezeuge eher knapp." + zus; }
+  else { h.className = "hinweis"; h.textContent = "Passt mit guter Reserve." + zus; }
+  if(r.uB > Math.max(r.uV, r.uZ) && r.uB > 0) h.textContent += " Maßgebend ist das Loch im dünnen Teil, nicht die Schraube – eine Verstärkungsplatte oder Hülse hilft mehr als eine dickere Schraube.";
+  if(r.ab < 1 && r.ab === +$("sE").value/(3*r.d0)) h.textContent += ` Randabstand ist klein; ab ${zahl(3*r.d0,0)} mm trägt das Loch voll.`;
+  zeichneSchraube(e.Fz > 0, e.Fv > 0, +$("sFug").value);
+  speichereStand();
+}
+
+function zeichneSchraube(zug, quer, fugen){
+  let s = "";
+  const blech = (y, h, x=170, w=300) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--bg)" stroke="currentColor" stroke-opacity=".6"/>`;
+  if(fugen === 2){ s += blech(40, 22) + blech(64, 26, 250, 300) + blech(92, 22); }
+  else { s += blech(52, 26) + blech(80, 26, 250, 300); }
+  s += `<rect x="300" y="22" width="40" height="16" rx="2" fill="#8a918a"/><rect x="309" y="38" width="22" height="${fugen===2?78:70}" fill="#a4aaa3"/>`;
+  s += `<rect x="298" y="${fugen===2?116:108}" width="44" height="16" rx="2" fill="#8a918a"/>`;
+  if(zug) s += `<path d="M320 166 V140" stroke="var(--rot)" stroke-width="3"/><path d="M313 150 l7 -12 7 12" fill="none" stroke="var(--rot)" stroke-width="3"/><path d="M320 4 V18" stroke="var(--rot)" stroke-width="3"/><text x="330" y="160" font-size="19" fill="var(--rot)" font-weight="700">Zug</text>`;
+  if(quer){ const y = fugen===2 ? 77 : 93;
+    s += `<path d="M590 ${y} H556" stroke="var(--blau)" stroke-width="3"/><path d="M566 ${y-7} l-12 7 12 7" fill="none" stroke="var(--blau)" stroke-width="3"/><text x="560" y="${y-12}" font-size="19" fill="var(--blau)" font-weight="700">quer</text>`;
+    s += `<path d="M110 ${fugen===2?65:65} H156" stroke="var(--blau)" stroke-width="3"/><path d="M146 58 l12 7 -12 7" fill="none" stroke="var(--blau)" stroke-width="3"/>`; }
+  $("bildSchraube").innerHTML = s;
+}
+
+$("zuSchraube").onclick = () => {
+  if(!letzterTraeger) return;
+  const F = Math.max(Math.abs(letzterTraeger.RA), Math.abs(letzterTraeger.RB));
+  $("sV").value = Math.round(F/G); $("sZ").value = 0; $("sStoss").value = "1";
+  wechsle("schraube"); rechneSchraube();
+  const h = $("sHinweis"); h.textContent = `Auflagerkraft ${kg(F)} als Querkraft übernommen (Stoßfaktor aus dem Träger ist schon drin). ` + h.textContent;
+};
+
+// ---------- Seitenwechsel ----------
+function wechsle(m){
+  document.querySelectorAll("#modus button").forEach(b => b.classList.toggle("aktiv", b.dataset.m === m));
+  $("seite-traeger").hidden = m !== "traeger"; $("seite-schraube").hidden = m !== "schraube";
+  try{ localStorage.setItem("kraftwerk_modus", m); }catch(e){}
+}
+$("modus").addEventListener("click", e => { const b = e.target.closest("button"); if(b) wechsle(b.dataset.m); });
+
+// ---------- Speichern / Öffnen ----------
+const FELDER = ["art","a","b","h","D","t","norm","eI","eW","eA","wk","L","lager","q","stoss","eigen","sM","sK","sN","sFug","sGew","sZ","sV","sStoss","sT","sE","sW"];
+function stand(){ const o = {lasten:JSON.parse(JSON.stringify(lasten))}; for(const f of FELDER){ const el = $(f); o[f] = el.type === "checkbox" ? el.checked : el.value; } return o; }
+function setzeStand(o){ if(!o) return; for(const f of FELDER){ const el = $(f); if(f in o){ if(el.type === "checkbox") el.checked = !!o[f]; else el.value = o[f]; } }
+  if(Array.isArray(o.lasten)) lasten = o.lasten; lastenZeichnen(); rechneTraeger(); rechneSchraube(); }
+let warte = 0;
+function speichereStand(){ clearTimeout(warte); warte = setTimeout(() => { try{ localStorage.setItem("kraftwerk_stand", JSON.stringify(stand())); }catch(e){} }, 300); }
+
+let projekte = [];
+async function ladeProjekte(){
+  try{ const r = await fetch("api/projekte", {cache:"no-store"}); if(r.ok){ const d = await r.json(); projekte = Array.isArray(d.projekte) ? d.projekte : []; return; } }catch(e){}
+  try{ projekte = JSON.parse(localStorage.getItem("kraftwerk_projekte") || "[]"); }catch(e){ projekte = []; }
+}
+async function sichereProjekte(){
+  try{ localStorage.setItem("kraftwerk_projekte", JSON.stringify(projekte)); }catch(e){}
+  try{ await fetch("api/projekte", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({projekte})}); }catch(e){}
+}
+$("speichern").onclick = async () => {
+  await ladeProjekte();
+  const name = prompt("Name für diese Rechnung:", "Portalkran Längsträger");
+  if(!name) return;
+  const alt = projekte.findIndex(p => p.name === name);
+  const p = {name, zeit:new Date().toISOString(), stand:stand()};
+  if(alt >= 0) projekte[alt] = p; else projekte.unshift(p);
+  await sichereProjekte();
+  $("speichern").textContent = "Gespeichert"; setTimeout(() => $("speichern").textContent = "Speichern", 1500);
+};
+$("oeffnen").onclick = async () => {
+  await ladeProjekte();
+  $("blatt").innerHTML = `<h2>Gespeicherte Rechnungen</h2>` + (projekte.length ? projekte.map((p,i) => `<div class="projekt"><b>${p.name.replace(/[<&]/g, c => c==="<"?"&lt;":"&amp;")}</b><small>${new Date(p.zeit).toLocaleDateString("de-DE")}</small><button class="klein" data-auf="${i}">Öffnen</button><button class="klein gefahr" data-del="${i}" aria-label="Löschen">✕</button></div>`).join("") : `<p>Noch nichts gespeichert. Mit „Speichern“ legst du die aktuelle Rechnung ab.</p>`) + `<p></p><button onclick="schliessen()">Schließen</button>`;
+  $("schicht").hidden = false;
+};
+$("blatt").addEventListener("click", async e => {
+  const a = e.target.closest("[data-auf]"), d = e.target.closest("[data-del]");
+  if(a){ setzeStand(projekte[+a.dataset.auf].stand); schliessen(); }
+  if(d && confirm("Rechnung löschen?")){ projekte.splice(+d.dataset.del, 1); await sichereProjekte(); $("oeffnen").click(); }
+});
+
+// ---------- Start ----------
+document.querySelector("#seite-traeger").addEventListener("input", e => { if(!e.target.dataset.l) rechneTraeger(); });
+document.querySelector("#seite-schraube").addEventListener("input", rechneSchraube);
+document.querySelectorAll("#seite-traeger select, #seite-schraube select").forEach(s => s.addEventListener("change", () => { rechneTraeger(); rechneSchraube(); }));
+let start = null; try{ start = JSON.parse(localStorage.getItem("kraftwerk_stand") || "null"); }catch(e){}
+lastenZeichnen();
+if(start) setzeStand(start); else { rechneTraeger(); rechneSchraube(); }
+try{ wechsle(localStorage.getItem("kraftwerk_modus") || "traeger"); }catch(e){}
+</script>
+</body>
+</html>
