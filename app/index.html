@@ -6018,7 +6018,7 @@ const FXDEFS=`<linearGradient id="lgFxSilk" x1="0" y1="0" x2="1" y2="1"><stop of
 const NEUDEFS=`<linearGradient id="lgNSh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".65" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
 <linearGradient id="lgNShV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".3" stop-color="#fff" stop-opacity=".25"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
 <linearGradient id="lgNFlG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
-<pattern id="lgNPerf" width="1.5" height="1.3" patternUnits="userSpaceOnUse"><circle cx=".75" cy=".65" r=".33" fill="#000" fill-opacity=".75"/><circle cx="0" cy="0" r=".33" fill="#000" fill-opacity=".75"/><circle cx="1.5" cy="0" r=".33" fill="#000" fill-opacity=".75"/><circle cx="0" cy="1.3" r=".33" fill="#000" fill-opacity=".75"/><circle cx="1.5" cy="1.3" r=".33" fill="#000" fill-opacity=".75"/></pattern>
+<pattern id="lgBbPerfH" width="1.25" height="1.25" patternUnits="userSpaceOnUse"><circle cx=".62" cy=".62" r=".27" fill="#5a6470" fill-opacity=".55"/></pattern><pattern id="lgBbPerfD" width="1.25" height="1.25" patternUnits="userSpaceOnUse"><circle cx=".62" cy=".62" r=".28" fill="#000" fill-opacity=".75"/></pattern><pattern id="lgNPerf" width="1.5" height="1.3" patternUnits="userSpaceOnUse"><circle cx=".75" cy=".65" r=".33" fill="#000" fill-opacity=".75"/><circle cx="0" cy="0" r=".33" fill="#000" fill-opacity=".75"/><circle cx="1.5" cy="0" r=".33" fill="#000" fill-opacity=".75"/><circle cx="0" cy="1.3" r=".33" fill="#000" fill-opacity=".75"/><circle cx="1.5" cy="1.3" r=".33" fill="#000" fill-opacity=".75"/></pattern>
 <pattern id="lgNKarton" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1.2" r=".18" fill="#5a3d1c" fill-opacity=".25"/><circle cx="3.1" cy="2.7" r=".14" fill="#5a3d1c" fill-opacity=".2"/><circle cx="2.2" cy=".4" r=".1" fill="#fff" fill-opacity=".25"/></pattern>
 <clipPath id="lgNHalb" clipPathUnits="userSpaceOnUse"><rect x="-40" y="-40" width="80" height="40"/></clipPath>
 <linearGradient id="lgNFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
@@ -6036,9 +6036,11 @@ function spoolInfo(e){if(!e||typeof e!=="object")return {pct:1,art:"dunkel",gewi
   const refill=(e.raw&&e.raw.ausfuehrung==="refill")||(e.refills>0&&e.refills>=sp);
   /* Leerspule gilt nur für die angebrochene Rolle: volle Refills bleiben Refill (e._spuleZeigen = Vorschau im Bearbeiten-Fenster) */
   const ls=e.raw&&e.raw.leer_spule;let lsArt="";if(ls&&(r.length||e._spuleZeigen)&&typeof leerspuleArt==="function"){try{lsArt=leerspuleArt(ls)}catch(x){}}
-  const art=lsArt||(refill?"refill":spMarkeArt(e.hersteller));
-  return {pct,art,gewicht:gw,aktiv:!!e.uid&&spoolAktiv().has(e.uid)}}
-const SP_TYPEN=[["klar","Klar"],["milchig","Bambu Spule"],["rippen","FD3D"],["dunkel","JAYO"],["lochplatte","Sunlu/JAYO"],["schlitz","TINMORRY"],["zweifarbig","FILAXIX"],["pappe","Polymaker"],["marswork","Marswork"],["geeetech","Geeetech"]];
+  const art=e._refillBild?"refill":(lsArt||(spBambuHeiss(e)?"bambu_dunkel":spMarkeArt(e.hersteller)));void refill; /* Refills kommen bei ihm immer auf eine Spule – darum immer die Spule zeichnen, Refill zeigt ein Abzeichen */
+  const etikett=[e.material,...(e.besonderheiten||[]).filter(b=>!/^(cf|gf)$/i.test(b))].filter(Boolean).join(" ").trim()+((e.besonderheiten||[]).some(b=>/^(cf|gf)$/i.test(b))&&!/-(cf|gf)$/i.test(e.material||"")?"-"+(e.besonderheiten||[]).find(b=>/^(cf|gf)$/i.test(b)).toUpperCase():"");
+  const temp=e.duese_min!=null&&e.duese_max!=null?e.duese_min+"-"+e.duese_max+"°C":"";
+  return {pct,art,gewicht:gw,aktiv:!!e.uid&&spoolAktiv().has(e.uid),etikett,temp}}
+const SP_TYPEN=[["bambu_klar","Bambu Lab transparent"],["bambu_weiss","Bambu Lab weiß"],["bambu_dunkel","Bambu Lab dunkel (HT)"],["klar","Klar"],["milchig","Bambu Spule (alt)"],["rippen","FD3D"],["dunkel","JAYO"],["lochplatte","Sunlu/JAYO"],["schlitz","TINMORRY"],["zweifarbig","FILAXIX"],["pappe","Polymaker"],["marswork","Marswork"],["geeetech","Geeetech"]];
 const SP_FARBE={dunkel:{fl:"url(#lgNFl)",flp:[44,48,54],st:"#aab2bd",stp:[139,147,158],lo:"#000",bk:'fill="#202328" stroke="#6f7782"',bkp:[32,35,40],nb:"#3d424a",nbp:[75,80,88],nr:"#8b939e",in:"#101215",bar:"#454a52"},
   pappe:{fl:"#c49a6c",flp:[196,154,108],st:"#a57a4c",stp:[150,112,72],lo:"#5a3d1c",bk:'fill="#b08758" stroke="#a57a4c"',bkp:[176,135,88],nb:"#c49a6c",nbp:[196,154,108],nr:"#a57a4c",in:"#2a1d10",bar:"#9c7244",karton:1},
   lochplatte:{fl:"#202226",flp:[32,34,38],st:"#5d636c",stp:[93,99,108],lo:"#000",bk:'fill="#18191c" stroke="#4b5058"',bkp:[24,25,28],nb:"#202226",nbp:[32,34,38],nr:"#5d636c",in:"#0b0c0e",bar:"#2a2d32",perf:1,glanz:1},
@@ -6062,8 +6064,11 @@ function spLoecher(art,d){const pt=(r,t)=>`${(r*Math.cos(t)).toFixed(2)} ${(r*Ma
   if(art==="pappe")return [...Array(8)].map((_,i)=>krs(16*d,(i*45+22.5)*D,.55*d)).join("")+krs(7.9*d,95*D,.6*d)+sek(12.6*d,10.9*d,205*D,6*D);
   return [0,1,2,3].map(i=>sek(15.1*d,7.6*d,(45+i*90)*D,31*D)).join("")}
 function spMarkeArt(h){const cfg=S.cfg||{},m=String(h||"").trim().toLowerCase(),z=cfg.spuleMarken||{};
-  if(m&&z[m]&&SP_TYPEN.some(t=>t[0]===z[m]))return z[m];if(/bambu/.test(m))return cfg.spuleBambu||"klar";
+  if(m&&z[m]&&SP_TYPEN.some(t=>t[0]===z[m]))return z[m];if(/bambu/.test(m))return cfg.spuleBambu||"bambu_weiss";
   const std=[[/sunlu/,"lochplatte"],[/tinmorry/,"schlitz"],[/polymaker|panchroma/,"pappe"],[/filaxix/,"zweifarbig"],[/fd3d|fd 3d|extrudr/,"rippen"],[/geeetech/,"geeetech"]].find(x=>x[0].test(m));return std?std[1]:(cfg.spuleFremd||"dunkel")}
+/* Bambu Lab: die dunkle Spule gibt es nur für Filament, das heißer getrocknet werden darf (über 65 °C, also nicht PLA/PETG) – sonst die Bambu-Spule aus den Einstellungen */
+function spBambuHeiss(e){const m=String(e&&e.hersteller||"").trim().toLowerCase();if(!/bambu/.test(m))return false;if(((S.cfg||{}).spuleMarken||{})[m])return false;
+  const t=Number(e.trocknen_c);if(t>0)return t>65;return /^(abs|asa|pc|pa\d*|paht|ppa|pps|pet)(\b|-|$)/i.test(String(e.material||"").trim())}
 window.SP_TYPEN=SP_TYPEN;window.spMarkeArt=spMarkeArt;
 function spMasse(g){g=Math.min(g>0?g:1000,20000);return {d:g<=1000?.45+.55*Math.sqrt(g/1000):1+.15*Math.log10(g/1000),w:g<1000?.75+.25*Math.sqrt(g/1000):1+Math.pow(g/1000-1,.6)*.35}}
 let SPV_N=0;
@@ -6118,6 +6123,28 @@ function spoolNeu(c,cls,f,inf){spDefs();const K=.54,k=.5,{pct,art,aktiv}=inf,{d,
   if(art==="refill"){const Hc=7*d;R=16*d;F=pct>0?Hc+.8*d+(16*d-Hc-.8*d)*pct:Hc;D=13*w;HUB=Hc;
     vorne=`${pct>0?face(F,Hc):""}<g class="lgrot"><circle r="${n2(Hc)}" fill="#c99a62" stroke="#7a5428" stroke-width=".7"/><circle r="${n2(Hc-1.3*d)}" fill="#3a2a17"/><circle cy="${n2(-(Hc-.65*d))}" r=".45" fill="#7a5428"/></g>${pct>0?glanzKreis(F):""}`;
     rueck=pct>0?band(0,D,F):`${ell(D,Hc,'fill="#a77a45"')}`;R=pct>0?F:Hc}
+  else if(/^bambu_/.test(art)){/* echte Bambu-Lab-Mehrwegspule: geschlossene Scheibe mit feinem Lochraster, breiter glatter Nabenring, großes Mittelloch */
+    const kl=art==="bambu_klar",dk=art==="bambu_dunkel";R=17.4*d;HUB=6.2*d;F=pct>0?HUB+(15.3*d-HUB)*pct:0;D=9*w;
+    const fl=dk?"#3b3e43":kl?"#e4ebf2":"#e7e9ec",flO=kl?".38":"1",st=dk?"#5c6169":kl?"#b4bfcc":"#c3c8cf",ring=dk?"#44474d":kl?"#eef3f8":"#f1f2f4",ringO=kl?".55":"1";
+    const rr=`M${n2(R-1*d)} 0A${n2(R-1*d)} ${n2(R-1*d)} 0 1 0 ${n2(-(R-1*d))} 0A${n2(R-1*d)} ${n2(R-1*d)} 0 1 0 ${n2(R-1*d)} 0ZM${n2(8.4*d)} 0A${n2(8.4*d)} ${n2(8.4*d)} 0 1 1 ${n2(-8.4*d)} 0A${n2(8.4*d)} ${n2(8.4*d)} 0 1 1 ${n2(8.4*d)} 0Z`;
+    const flansch=`<circle r="${n2(R)}" fill="${fl}" fill-opacity="${flO}"/>${kl?`<circle r="${n2(R)}" fill="url(#lgNFlG)" fill-opacity=".6"/>`:""}<path d="${rr}" fill-rule="evenodd" fill="url(#${dk?"lgBbPerfD":"lgBbPerfH"})"${kl?' fill-opacity=".7"':""}/>
+      <circle r="${n2(8.2*d)}" fill="${ring}" fill-opacity="${ringO}" stroke="#000" stroke-opacity="${dk?".45":".18"}" stroke-width=".45"/>
+      <circle r="${n2(R)}" fill="none" stroke="${st}" stroke-width=".9"/><circle r="${n2(R-1.1)}" fill="none" stroke="#fff" stroke-opacity="${dk?".08":".35"}" stroke-width=".5"/>
+      <text y="${n2(-12.4*d)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${n2(2.1*d)}" letter-spacing="${n2(.1*d)}" fill="${fl}" fill-opacity="${kl?".9":"1"}" stroke="#000" stroke-opacity="${dk?".5":".22"}" stroke-width=".14">Bambu Lab</text>
+      ${(()=>{/* glattes Beschriftungsfeld wie auf der echten Spule: Material, Temperatur, Gewichtsskala, kleines Logo */
+        const t=String(inf.etikett||"").slice(0,12);if(!t)return "";const bw=8.4*d,bh=4.4*d,fs=Math.min(1.75*d,(bw*.7)/(t.length*.6)),tx=dk?"#c9ced5":"#2b2f35",ln=dk?"#8a9099":"#59616b";
+        const x0=-bw/2+.8*d,sk=[["800g",0],["600g",1],["400g",2],["200g",3]].map(([l,k])=>{const x=x0+1.7*d+k*1.45*d;return `<path d="M${n2(x)} ${n2(1.05*d)}v${n2(k%1?0:.9*d)}" stroke="${ln}" stroke-width=".18"/><text x="${n2(x)}" y="${n2(.75*d)}" text-anchor="middle" font-size="${n2(.62*d)}" font-family="Arial,sans-serif" fill="${tx}" fill-opacity=".8">${l}</text>`}).join("");
+        let fein="";for(let k=0;k<=12;k++){const x=x0+1.7*d+k*.3625*d;fein+=`M${n2(x)} ${n2(1.05*d)}v${n2(.45*d)}`}
+        return `<g transform="translate(${n2(-12.75*d)} 0)"><rect x="${n2(-bw/2)}" y="${n2(-bh/2)}" width="${n2(bw)}" height="${n2(bh)}" rx="${n2(bh/2)}" fill="${fl}" fill-opacity="${kl?".85":"1"}" stroke="${st}" stroke-width=".3"/>${dk?"":`<rect x="${n2(-bw/2)}" y="${n2(-bh/2)}" width="${n2(bw)}" height="${n2(bh)}" rx="${n2(bh/2)}" fill="#fff" fill-opacity="${kl?".35":".25"}"/>`}
+          <text x="${n2(x0)}" y="${n2(-.55*d)}" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${n2(fs)}" fill="${tx}">${esc(t)}</text>
+          ${inf.temp?`<text x="${n2(x0)}" y="${n2(.55*d)}" font-family="Arial,sans-serif" font-size="${n2(.6*d)}" fill="${tx}" fill-opacity=".8">${esc(inf.temp)}</text>`:""}
+          <path d="${fein}M${n2(x0+1.7*d)} ${n2(1.95*d)}H${n2(x0+6.05*d)}" stroke="${ln}" stroke-width=".14" fill="none"/>${sk}
+          <path d="M${n2(x0)} ${n2(1.05*d)}h${n2(.45*d)}v${n2(.45*d)}h-${n2(.45*d)}zM${n2(x0+.55*d)} ${n2(1.05*d)}h${n2(.45*d)}v${n2(1*d)}h-${n2(.45*d)}zM${n2(x0)} ${n2(1.6*d)}h${n2(.45*d)}v${n2(.45*d)}h-${n2(.45*d)}z" fill="${tx}"/>
+          <path d="M${n2(bw/2-1.6*d)} ${n2(-1.3*d)}l${n2(.8*d)} ${n2(.45*d)}l-${n2(.8*d)} ${n2(.45*d)}z" fill="${tx}"/></g>`})()}`;
+    const nabe=`<circle r="${n2(4.6*d)}" fill="${dk?"#16181b":"#2a2e33"}" stroke="#000" stroke-opacity=".55" stroke-width=".6"/><path d="M${n2(-4.6*d)} 0A${n2(4.6*d)} ${n2(4.6*d)} 0 0 1 ${n2(4.6*d)} 0" fill="none" stroke="#fff" stroke-opacity="${dk?".1":".25"}" stroke-width=".6"/>`;
+    vorne=`${kl?"":`<circle r="${n2(R-.5)}" fill="${dk?"#202326":"#c9ccd1"}"/>`}${F?face(F,HUB):""}<g class="lgrot">${flansch}${nabe}</g>${ans!=="stehend"?glanzKreis(R):""}`;
+    hinten=ell(D,R,`fill="${fl}" fill-opacity="${kl?".3":"1"}" stroke="${st}" stroke-width=".9"`);
+    barrel=`<path d="${bandD(0,D,HUB)}" fill="${dk?"#2c2f33":"#d5d8dc"}"${kl?' fill-opacity=".5"':""}/>`;rueck=F?band(0,D,F):""}
   else{const milch=art==="milchig",rip=art==="rippen",klar=art==="klar"||milch||rip,T=SP_FARBE[klar?"dunkel":art]||SP_FARBE.dunkel;R=17.4*d;HUB=6.2*d;F=pct>0?HUB+(15.3*d-HUB)*pct:0;D=9*w;
     const win=spLoecher(art,d);
     const disc=`M${n2(R)} 0A${n2(R)} ${n2(R)} 0 1 0 ${n2(-R)} 0A${n2(R)} ${n2(R)} 0 1 0 ${n2(R)} 0Z`;
@@ -6342,8 +6369,8 @@ function faecherOffen(list,sl){const mit=new Set(list.filter(e=>e.spulen>0).map(
   return sl.filter(s=>s.fid&&!treffer(s,list)).map(s=>Object.assign({},s,{generic:generic(s.fid),grund:generic(s.fid)?"Generic-Profil – in Bambu Studio erst das eigene Profil der Sorte wählen":mit.has(s.fid)?"Profil bekannt, diese Farbe noch keiner Sorte zugeordnet":"Profil noch keiner Sorte im Lager zugeordnet"}))}
 
 /* --- Darstellung --- */
-const SV={pruef:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l1 2h3v14H5V6h3z"/><path d="M9 13l2 2 4-4"/></svg>`,spule:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
-  rf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
+const SV={pruef:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l1 2h3v14H5V6h3z"/><path d="M9 13l2 2 4-4"/></svg>`,spule:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h14M5 20h14"/><rect x="8" y="7" width="8" height="10" rx="1" fill="currentColor" fill-opacity=".35"/></svg>',
+  rf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7.2" stroke-width="5" stroke-opacity=".9"/><circle cx="12" cy="12" r="7.2" stroke-width="5.2" stroke="#000" stroke-opacity=".28" stroke-dasharray="1 2.2"/><circle cx="12" cy="12" r="9.7" stroke-width="1.2"/><circle cx="12" cy="12" r="4.7" stroke-width="1.2"/></svg>',
   half:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16A8 8 0 0 0 12 4z" fill="currentColor"/></svg>',
   ams:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h16v10H4z"/><path d="M9 7v10M15 7v10"/></svg>',
   drop:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>'};
@@ -6360,21 +6387,21 @@ function rollenVon(e){const gw=e.gewicht||1000,R=window.SL_RL&&SL_RL.m||{};const
   out.map((r,i)=>({r,i})).sort((x,y)=>rang(x.r)-rang(y.r)||x.i-y.i).forEach(({r})=>{if(nRf>0){r.rf=true;nRf--}});
   return out.map(r=>Object.assign(r,{p:r.g==null?100:Math.max(3,Math.min(100,Math.round(r.g/gw*100)))}))}
 function rollenHTML(e){const rs=rollenVon(e);if(!rs.length||(rs.length===1&&!rs[0].ort&&rs[0].p>=100))return "";const f=e.hex||"#888",zeig=rs.slice(0,12);
-  return `<div class="lgro">${zeig.map(r=>`<span class="lgr1${r.u?" u":""}${r.rf?" rf":" sp"}" title="${esc((r.rf?"Refill · ":"Mit Spule · ")+(r.ort?r.ort+" · ":"")+(r.g==null?"Menge unbekannt":Math.round(r.g)+" g"))}">${spool(e.hex,"lgsw lgmini",e.besonderheiten,Object.assign({},e,{uid:"",spulen:1,refills:r.rf?1:0,reste:r.g!=null&&r.g<(e.gewicht||1000)?[r.g]:[],raw:Object.assign({},e.raw||{},{ausfuehrung:r.rf?"refill":"spule",leer_spule:r.rf?"":(e.raw||{}).leer_spule})}))}<small>${r.g==null?"?":r.g>=(e.gewicht||1000)?kg(r.g):Math.round(r.g)+" g"}</small>${r.ort?`<em>${esc(r.ort)}</em>`:""}</span>`).join("")}${rs.length>12?`<span class="lgr1 mehr">+${rs.length-12}</span>`:""}</div>`}
+  return `<div class="lgro">${zeig.map(r=>`<span class="lgr1${r.u?" u":""}" title="${esc((r.ort?r.ort+" · ":"")+(r.g==null?"Menge unbekannt":Math.round(r.g)+" g"))}">${spool(e.hex,"lgsw lgmini",e.besonderheiten,Object.assign({},e,{uid:"",spulen:1,refills:0,reste:r.g!=null&&r.g<(e.gewicht||1000)?[r.g]:[],raw:Object.assign({},e.raw||{},{ausfuehrung:"spule"})}))}<span class="lgmb"><i style="width:${r.p}%"></i></span><small>${r.g==null?"?":r.g>=(e.gewicht||1000)?kg(r.g):Math.round(r.g)+" g"}</small>${r.ort?`<em>${esc(r.ort)}</em>`:""}</span>`).join("")}${rs.length>12?`<span class="lgr1 mehr">+${rs.length-12}</span>`:""}</div>`}
 function rowHTML(e,orte,fu,E){
   const tot=total(e),cap=Math.max(1,e.spulen)*e.gewicht,pct=e.spulen<=0?0:Math.max(2,Math.round(tot/cap*100));
   const col=pct>50?"var(--good)":pct>20?"var(--warn)":"var(--bad)";
   let ch=e.besonderheiten.map(b=>{if(/^(cf|gf)$/i.test(b))return`<span class="chip c-${b.toLowerCase()}">${esc(b)}</span>`;const x=besOf(b);return x?`<span class="chip bx bx-${x.k}" title="${esc(x.t)}"><ha-icon icon="mdi:${x.ic}"></ha-icon>${esc(b)}</span>`:`<span class="chip">${esc(b)}</span>`}).join("");
   if(e.raw&&e.raw.pruefen)ch=`<span class="chip c-pruef" title="${esc(e.raw.pruefen)}">${SV.pruef}Prüfen</span>`+ch;
   const mit=Math.max(0,e.spulen-e.refills);
-  if(mit>0)ch+=`<span class="chip">${SV.spule}${mit} mit Spule</span>`;
-  if(e.refills>0)ch+=`<span class="chip">${SV.rf}${e.refills} Refill</span>`;
+  if(mit>0)ch+=`<span class="chip c-sp">${SV.spule}${mit} mit Spule</span>`;
+  if(e.refills>0)ch+=`<span class="chip c-rf">${SV.rf}${e.refills} Refill</span>`;
   const ro=e.spulen>0?rollenHTML(e):"";
   if(!ro&&e.spulen>0&&e.reste.length)ch+=`<span class="chip c-an">${SV.half}angebrochen ${e.reste.slice(0,e.spulen).map(r=>r+" g").join(" + ")}</span>`;
   if(e.spulen<=0)ch+=`<span class="chip c-bad">aufgebraucht</span>`;else if(E.knapp_g>0&&tot<E.knapp_g)ch+=`<span class="chip c-bad">knapp</span>`;
   if(!ro)(orte||[]).forEach(s=>{ch+=`<span class="chip c-ok">${SV.ams}${esc(s.ort)}</span>`;const f=fu[s.ams];if(f!=null)ch+=`<span class="chip ${stufe(f,E)}">${SV.drop}${f} %</span>`});
   const tech=[e.duese_min!=null||e.duese_max!=null?"Druck "+[e.duese_min,e.duese_max].filter(x=>x!=null).join("–")+" °C":"",e.preis>0?e.preis.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €/kg":""].filter(Boolean).join(" · ");
-  return `<div class="lgr${e.spulen<=0?" leer":""}" data-act="lgEdit" data-uid="${esc(e.uid)}">${spool(e.hex,undefined,e.besonderheiten,e)}
+  return `<div class="lgr${e.spulen<=0?" leer":""}" data-act="lgEdit" data-uid="${esc(e.uid)}"><span class="lgspw">${spool(e.hex,undefined,e.besonderheiten,e)}${e.refills>0&&e.spulen>0?`<i class="lgrfb" title="${e.refills} Refill">${spool(e.hex,"lgsw lgrfm",e.besonderheiten,Object.assign({},e,{uid:"",reste:[],_refillBild:true}))}</i>`:""}</span>
     <div style="min-width:0"><div class="lgn">${lgNameH(e)}</div>${tech?`<div class="lgs">${esc(tech)}</div>`:""}${ch?`<div class="lgc">${ch}</div>`:""}${ro}</div>
     <div class="lgrt"><b>${kg(tot)}</b><div class="lgbarx"><i style="width:${pct}%;background:${col}"></i></div></div></div>`}
 /* Scannen und Serienscan: ein Knopf mit kleinem Menü */
@@ -7183,7 +7210,7 @@ function leerspulenListe(){const w=einGespeichert().leerspulen;return Array.isAr
 /* Welche Spulen-Grafik zu einer Leerspule gehört: eigene Wahl in der Liste, sonst nach dem Namen geraten */
 function leerspuleArt(name){const n=String(name||"").trim();if(!n)return "";const x=leerspulenListe().find(y=>y.name===n);
   const T=(typeof SP_TYPEN!=="undefined"?SP_TYPEN:window.SP_TYPEN)||[];if(x&&x.art&&T.some(t=>t[0]===x.art))return x.art;const m=n.toLowerCase();
-  if(/papp|karton|cardboard/.test(m))return "pappe";if(/bambu/.test(m))return /ht|grau/.test(m)?"dunkel":((S.cfg||{}).spuleBambu||"klar");
+  if(/papp|karton|cardboard/.test(m))return "pappe";if(/bambu/.test(m))return /ht|grau/.test(m)?"bambu_dunkel":((S.cfg||{}).spuleBambu||"bambu_weiss");
   if(/marswork/.test(m))return "marswork";if(/sunlu/.test(m))return "lochplatte";if(/tinmorry/.test(m))return "schlitz";if(/filaxix/.test(m))return "zweifarbig";if(/fd ?3d/.test(m))return "rippen";if(/geeetech/.test(m))return "geeetech";return (S.cfg||{}).spuleFremd||"dunkel"}
 window.leerspuleArt=leerspuleArt;
 function spulenZeile(n,g,art,h){const T=(typeof SP_TYPEN!=="undefined"?SP_TYPEN:window.SP_TYPEN)||[];const a=art||(n?leerspuleArt(n):"");
@@ -10480,7 +10507,14 @@ html body #lgTop .lgknopf .lgsp,html body #lgTop .lgknopf .lgrbbtn,html body #lg
 .lgr1{min-width:38px!important;gap:3px!important}
 .lgr1 .lgsw.lgmini{width:34px!important;height:34px!important;margin:0!important}
 .lgr1.u .lgmini{opacity:.55}
-.lgr1.rf small::before{content:"↻ ";opacity:.7}
+.lgmb{display:block;width:30px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--fg) 14%,transparent);overflow:hidden;margin-top:1px}
+.lgmb i{display:block;height:100%;border-radius:2px;background:var(--good)}
+.lgspw{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.lgrfb{position:absolute;right:-12px;bottom:-10px;width:26px;height:26px;display:grid;place-items:center;z-index:2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.lgrfb .lgsw.lgrfm{width:26px!important;height:26px!important;margin:0!important}
+.lgc .chip.c-sp{color:var(--fg-2)}
+.lgc .chip.c-rf{color:#7cc0ff;border-color:color-mix(in srgb,#4aa3ff 55%,transparent)!important;background:color-mix(in srgb,#4aa3ff 14%,transparent)!important}
+
 </style>
 </body>
 </html>
