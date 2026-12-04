@@ -355,6 +355,19 @@ def server_pruefen(basis, nas):
     c, _ = anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Test PLA", "description": json.dumps({"rest": 500})}})
     c2, d = anfrage(basis, "GET", "/api/listen/todo.filament")
     pruefe("Lager: Eintrag anlegen/lesen", c == 200 and c2 == 200 and "Test PLA" in json.dumps(d, ensure_ascii=False), (c, c2, d))
+    # Spoolman-Brücke für Bambuddy: Sorte mit 2 Spulen (eine angebrochen) → 2 Spulen, Abbuchen schreibt in die Sorte zurück
+    anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Bruecke PETG", "description": json.dumps(
+        {"v": 2, "material": "PETG", "hersteller": "Test", "hex": "#123456", "gewicht": 1000, "spulen": 2, "reste": [300], "preis": 20})}})
+    c0, h = anfrage(basis, "GET", "/spoolman/api/v1/health")
+    c, sp = anfrage(basis, "GET", "/spoolman/api/v1/spool")
+    br = [s for s in sp if s["filament"]["name"] == "Bruecke PETG"] if c == 200 else []
+    klein = min(br, key=lambda s: s["remaining_weight"]) if br else {}
+    c2, nach = anfrage(basis, "PUT", f"/spoolman/api/v1/spool/{klein.get('id', 0)}/use", {"use_weight": 50})
+    c3, d3 = anfrage(basis, "GET", "/api/listen/todo.filament")
+    sorte = next((json.loads(i["description"]) for i in (d3.get("items") or []) if i["summary"] == "Bruecke PETG"), {}) if isinstance(d3, dict) else {}
+    pruefe("Spoolman-Brücke: Spulen lesen und abbuchen", c0 == 200 and len(br) == 2 and klein.get("remaining_weight") == 300
+           and c2 == 200 and nach.get("remaining_weight") == 250 and sorte.get("reste") == [250] and sorte.get("spulen") == 2,
+           (c0, len(br), klein, c2, nach, sorte))
     # Waage setzt eine Sorte auf die Einkaufsliste
     uid_t = next((i.get("uid") for i in (d.get("items") or d.get("eintraege") or []) if i.get("summary") == "Test PLA"), "") if isinstance(d, dict) else ""
     if not uid_t:

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.45.0 – 04.12.2026
+- Neu: Bambuddy kann das SchichtLohn-Lager direkt nutzen. In Bambuddy unter Spoolman als Adresse `http://sl.home:8093/spoolman` eintragen – Bambuddy sieht dann jede Spule aus dem Lager, ordnet sie den AMS-Fächern zu und bucht nach jedem Druck hier ab (steht unter „Zuletzt abgebucht“ mit „Bambuddy“).
+- Wenn Bambuddy abbucht, in SchichtLohn die automatische Abbuchung ausschalten, sonst wird doppelt abgezogen.
+
 ## 3.44.0 – 04.12.2026
 - Lager: Bambu-Lab-Spulen sehen jetzt aus wie die echten – mit Lochraster, eingeprägtem „Bambu Lab“ und Beschriftungsfeld (Material, Temperatur, Gewichtsskala). Es gibt „Bambu Lab transparent“, „Bambu Lab weiß“ und „Bambu Lab dunkel (HT)“; die dunkle kommt automatisch bei Filament, das heißer als 65 °C getrocknet wird.
 - Lager: Refills haben ein kleines Refill-Bild neben der Spule und ein blaues Schild, die kleinen Rollen zeigen den Füllstand als Balken.

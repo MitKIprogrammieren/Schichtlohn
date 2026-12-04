@@ -87,8 +87,9 @@ import platte as platte_mod
 import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
+import spoolbruecke
 
-VERSION = "3.44.0"
+VERSION = "3.45.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -247,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Token, Authorization")
         self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Access-Control-Max-Age", "86400")
@@ -505,6 +506,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, r)
         if pfad == "/mcp" or pfad.startswith("/mcp/"):
             return self._mcp(methode, pfad, q)
+        if pfad.startswith("/spoolman/api/v1"):
+            return self._spoolman(methode, pfad, q)
         if pfad == "/filamentdb.json" and methode == "GET":
             return self._datei(fdb_pfad(), "application/json; charset=utf-8")
         if self._web(methode):
@@ -1419,6 +1422,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         return self._json(200, antwort)
 
+    def _spoolman(self, methode, pfad, q):
+        """Spoolman-Schnittstelle für Bambuddy (siehe spoolbruecke.py)."""
+        if not self._darf(q):
+            raise Fehler(401, "Falscher oder fehlender Schlüssel")
+        teile = [unquote(x) for x in pfad[len("/spoolman/api/v1"):].split("/") if x]
+        rumpf = None
+        if methode in ("POST", "PUT", "PATCH") and int(self.headers.get("Content-Length") or 0) > 0:
+            rumpf = self._json_rumpf()
+        try:
+            code, antwort = spoolbruecke.anfrage(methode, teile, q, rumpf)
+        except spoolbruecke.BrueckenFehler as e:
+            return self._json(e.code, {"message": str(e)})
+        return self._json(code, antwort)
+
     def _los(self, methode):
         try:
             self._route(methode)
@@ -1436,6 +1453,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         self._los("PUT")
+
+    def do_PATCH(self):
+        self._los("PATCH")
+
+    def do_DELETE(self):
+        self._los("DELETE")
 
     def log_message(self, fmt, *args):
         if "/api/ereignisse" not in (self.path or ""):
