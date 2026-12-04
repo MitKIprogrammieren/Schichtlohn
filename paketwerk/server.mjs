@@ -30,7 +30,7 @@ function jsonSchreiben(datei, wert) { fs.writeFileSync(datei + '.tmp', JSON.stri
 const STANDARD = {
   imap_host: 'imap.gmail.com', imap_port: 993, imap_user: '', imap_pass: '', mail_tage: 14, mail_min: 10,
   dhl_key: '', t17_key: '', intervall_min: 45,
-  mw_url: process.env.MW_URL || 'http://192.168.1.30:8077', mw_schluessel: '',
+  mw_url: process.env.MW_URL || 'http://192.168.1.43:8077', mw_schluessel: '',
   sl_url: process.env.SL_URL || 'http://192.168.1.30:8093', sl_token: '', rechnungen: true, rechnung_tage: 14,
   archiv_tage: 3, plz: process.env.PLZ || '',
   melden: { unterwegs: false, zoll: true, zustellung: true, abholbereit: true, zugestellt: true, problem: true },
