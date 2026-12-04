@@ -1,7 +1,7 @@
 # Formwerk – Großformat-Generator
 FROM rust:1-slim-bookworm AS build
 # Manifold (fester Schnittkern) wird aus dem Quelltext gebaut
-RUN apt-get update && apt-get install -y --no-install-recommends cmake g++ git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends cmake make g++ git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
