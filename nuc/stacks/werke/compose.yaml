@@ -20,20 +20,22 @@ services:
   # Erweiterungen (werke/server/ im Schichtlohn-Repo) werden beim Start geholt und nach server/zusatz gelegt.
   # Ohne Internet läuft der zuletzt geladene Stand, ohne den Lader der bisherige start.py.
   server:
-    image: python:3.12-alpine
+    # Debian-Bild: Die Docker-Werkzeuge kommen aus dem LXC (eingehängt, siehe volumes) statt bei jedem Start per apk –
+    # so hängt der Start nicht mehr am Alpine-Paketserver.
+    image: python:3.12-slim
     restart: unless-stopped
     command:
       - sh
       - -c
       - |
-        apk add --no-cache -q docker-cli docker-cli-compose docker-cli-buildx
+        hol() { python3 -c 'import sys,urllib.request; d=urllib.request.urlopen(sys.argv[1], timeout=20).read(); open(sys.argv[2],"wb").write(d)' "$$1" "$$2"; }
         Z=/opt/stacks/werke/server/zusatz
         R=https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/werke/server
         T=/tmp/zusatz
         rm -rf $$T && mkdir -p $$T/erweiterungen
-        if wget -q -T 20 -O $$T/dateien.txt $$R/dateien.txt; then
+        if hol $$R/dateien.txt $$T/dateien.txt; then
           ok=1
-          for f in $$(cat $$T/dateien.txt); do wget -q -T 20 -O $$T/$$f $$R/$$f || ok=0; done
+          for f in $$(cat $$T/dateien.txt); do hol $$R/$$f $$T/$$f || ok=0; done
           if [ $$ok = 1 ]; then rm -rf $$Z && cp -r $$T $$Z; fi
         fi
         python3 -u $$Z/lader.py || python3 -u /app/start.py || exec python3 -u /app/schaltwerk.py
@@ -50,6 +52,8 @@ services:
       - HEIMNETZ=192.168.1.0/24
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /usr/bin/docker:/usr/bin/docker:ro
+      - /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins:ro
       - /opt:/opt:ro
       - /opt/stacks:/opt/stacks
       - /root/schichtlohn:/root/schichtlohn
@@ -57,7 +61,7 @@ services:
       - /opt/stacks/werke/server/start.py:/app/start.py:ro
       - /opt/stacks/werke/server/pve_werkzeuge.py:/app/pve_werkzeuge.py:ro
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/gesund"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/gesund', timeout=4)"]
       interval: 60s
       timeout: 5s
       start_period: 60s

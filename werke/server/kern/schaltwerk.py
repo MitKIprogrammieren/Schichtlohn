@@ -291,9 +291,17 @@ def selbst_helfer(st, *args):
         docker("rm", "-f", "schaltwerk-helfer", timeout=30)
     except Exception:
         pass
+    # Alpine-Bild (alter Aufbau): Docker-Werkzeuge per apk holen. Debian-Bild (neuer Aufbau): die Werkzeuge des
+    # LXC einhängen – dann hängt nichts mehr am Alpine-Paketserver.
+    if _shutil.which("apk"):
+        extra, vorher = [], "apk add --no-cache -q docker-cli docker-cli-compose && "
+    else:
+        extra = ["-v", "/usr/bin/docker:/usr/bin/docker:ro",
+                 "-v", "/usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins:ro"]
+        vorher = ""
     docker("run", "-d", "--rm", "--name", "schaltwerk-helfer", "-v", "/var/run/docker.sock:/var/run/docker.sock",
-           "-v", f"{st['ordner']}:{st['ordner']}", bild, "sh", "-c",
-           f"sleep 2 && apk add --no-cache -q docker-cli docker-cli-compose && {befehl}", timeout=120)
+           *extra, "-v", f"{st['ordner']}:{st['ordner']}", bild, "sh", "-c",
+           f"sleep 2 && {vorher}{befehl}", timeout=120)
     return "Das Schaltwerk startet gleich neu. Die Seite lädt sich in etwa einer Minute selbst neu."
 
 
