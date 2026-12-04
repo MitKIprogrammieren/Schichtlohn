@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#F4F5F6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Formwerk">
+<title>Formwerk – Teilen</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<style>
+:root{--gr:#00AE42;--gr-bg:#E5F6EC;--gr-t:#007A2E;--or:#F07A1A;--or-bg:#FFF0E2;--or-t:#B4560A;
+  --bg:#F4F5F6;--pn:#FFFFFF;--pn2:#F6F7F8;--ln:#E1E3E6;--ln2:#CED2D6;--tx:#1F2427;--mu:#6A7178;--cv:#EDEFF1;--err:#C62828;--err-bg:#FDECEC;--r:14px}
+@media (prefers-color-scheme: dark){:root{--gr-bg:#173A25;--gr-t:#4CD685;--or-bg:#3A2610;--or-t:#FFB070;--bg:#141517;--pn:#1F2124;--pn2:#26282C;--ln:#33363B;--ln2:#44484E;--tx:#ECEDEF;--mu:#A2A7AE;--cv:#1A1C1F;--err:#FF7070;--err-bg:#3A1A1A}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+.app{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px)}
+.kopf{display:flex;align-items:center;gap:10px;padding:4px 2px 10px}
+.kopf .ic{width:40px;height:40px;border-radius:11px;background:var(--gr);display:grid;place-items:center;flex:none}
+.kopf h1{margin:0;font-size:19px;font-weight:650;line-height:1.15}.kopf small{display:block;font-size:11px;color:var(--mu)}
+.kopf .sp{flex:1}
+.rund{width:40px;height:40px;border-radius:12px;border:1px solid var(--ln);background:var(--pn);display:grid;place-items:center;color:var(--tx);text-decoration:none}
+.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ansicht{position:relative;height:min(118vw,58vh);min-height:300px;background:var(--cv);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden;touch-action:none}
+.ansicht canvas{display:block;width:100%;height:100%}
+.chip{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--pn);border:1px solid var(--ln);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:550;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.08);transition:opacity .25s}
+.chip.weg{opacity:0;pointer-events:none}
+.oben{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.oben button{height:38px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:5px}
+.oben button.an{border-color:var(--gr);color:var(--gr-t);background:var(--gr-bg)}
+.leer{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center}
+.leer button{border:2px dashed var(--ln2);background:var(--pn);border-radius:16px;padding:26px 30px;color:var(--mu)}
+.leer b{display:block;color:var(--tx);font-size:17px;margin-bottom:4px}
+.warte{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.25);color:#fff;font-weight:600;z-index:3}
+.warte.an{display:grid}.spin{width:32px;height:32px;border:4px solid rgba(255,255,255,.35);border-top-color:var(--gr);border-radius:50%;animation:d 1s linear infinite;margin:0 auto 8px}@keyframes d{to{transform:rotate(360deg)}}
+.karte{background:var(--pn);border:1px solid var(--ln);border-radius:var(--r);padding:14px;margin-top:10px}
+.vors{border-color:var(--or)}
+.vors h3{margin:0 0 2px;font-size:17px;display:flex;align-items:center;gap:8px}
+.vors .info{color:var(--mu);font-size:13.5px;margin-bottom:12px}
+.knoepfe{display:flex;gap:8px}
+.btn{flex:1;border:1px solid var(--ln2);background:var(--pn);border-radius:12px;padding:12px 10px;font-weight:600;font-size:15px}
+.btn:active{transform:scale(.98)}
+.btn.gruen{background:var(--gr);border-color:var(--gr);color:#fff}
+.btn.orange{background:var(--or);border-color:var(--or);color:#fff}
+.btn.zart{flex:0 0 auto;border-color:transparent;background:var(--pn2);color:var(--mu)}
+.lbl{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px;font-family:ui-monospace,Menlo,monospace}
+.wahl{display:flex;gap:6px;flex-wrap:wrap}
+.wahl button{border:1px solid var(--ln2);background:var(--pn);border-radius:99px;padding:7px 13px;font-size:14px}
+.wahl button.an{background:var(--gr);border-color:var(--gr);color:#fff}
+.teile{display:flex;flex-direction:column;gap:6px}
+.teil{display:flex;align-items:center;gap:10px;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:9px 12px;font-size:14px}
+.teil i{width:14px;height:14px;border-radius:4px;flex:none}
+.teil .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teil .m{color:var(--mu);font-size:12.5px}
+.ok{color:var(--gr-t);font-weight:600;font-size:12.5px}.zugross{color:var(--or-t);font-weight:600;font-size:12.5px}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hinweis{background:var(--err-bg);color:var(--err);border-radius:10px;padding:8px 12px;font-size:13.5px;margin-top:10px}
+.tipp{color:var(--mu);font-size:13px;margin:8px 2px 0;text-align:center}
+.unten{display:flex;justify-content:center;gap:16px;margin-top:18px;font-size:13px}
+.unten a{color:var(--mu)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="kopf">
+    <div class="ic"><svg class="ico" viewBox="0 0 24 24" style="color:#fff"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></div>
+    <div><h1>Teilen</h1><small>Antippen · Formwerk sucht die beste Stelle</small></div>
+    <div class="sp"></div>
+    <a class="rund" href="/" aria-label="Druckvorbereitung"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
+  </div>
+
+  <div class="ansicht" id="ansicht">
+    <canvas id="cv"></canvas>
+    <div class="chip weg" id="chip"></div>
+    <div class="oben" id="ansichtKnoepfe" hidden>
+      <button id="bZurueck" aria-label="Rückgängig"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button id="bExplo">Auseinander</button>
+    </div>
+    <div class="leer" id="leer"><button id="bOeffnen"><b>Modell öffnen</b>STL, 3MF oder OBJ</button></div>
+    <div class="warte" id="warte"><div><div class="spin"></div><span id="warteText">Einen Moment …</span></div></div>
+    <input type="file" id="datei" accept=".stl,.3mf,.obj" hidden>
+  </div>
+
+  <div id="vorschlag" class="karte vors" hidden>
+    <h3><svg class="ico" viewBox="0 0 24 24" style="color:var(--or)"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span id="vTitel"></span></h3>
+    <div class="info" id="vInfo"></div>
+    <div class="knoepfe">
+      <button class="btn orange" id="bSchneiden">Schneiden</button>
+      <button class="btn" id="bAndere">Andere Stelle</button>
+      <button class="btn zart" id="bAbbrechen" aria-label="Abbrechen">✕</button>
+    </div>
+  </div>
+
+  <div id="hinweis" class="hinweis" hidden></div>
+
+  <div id="bereich" hidden>
+    <p class="tipp" id="tippText">Tippe auf das, was ab soll – Arm, Bein, Kopf …</p>
+    <div class="karte">
+      <div class="zwei">
+        <button class="btn" id="bAuto">Alles automatisch</button>
+        <button class="btn gruen" id="bSpeichern">Speichern</button>
+      </div>
+    </div>
+
+    <div class="lbl">Teile</div>
+    <div class="teile" id="teile"></div>
+
+    <div class="lbl">Verbinder</div>
+    <div class="wahl" id="wVerb">
+      <button data-v="fest" class="an">Zapfen</button><button data-v="lose">Loser Stift</button><button data-v="magnet">Magnet 6×3</button><button data-v="keine">Keiner</button>
+    </div>
+    <div class="lbl">Drucker</div>
+    <div class="wahl" id="wDrucker">
+      <button data-d="h2s" class="an">H2S</button><button data-d="h2c">H2C</button><button data-d="a1m">A1 mini</button>
+    </div>
+    <div class="lbl">Speichern als</div>
+    <div class="wahl" id="wArt">
+      <button data-a="3mf" class="an">3MF für Bambu Studio</button><button data-a="stl">STL je Teil (ZIP)</button>
+    </div>
+    <div class="unten"><a href="#" id="bNeu">Anderes Modell</a><a href="/teilen?klassisch=1">Profi-Werkzeuge</a></div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '/vendor/OrbitControls.js';
+
+const $ = (id) => document.getElementById(id);
+const DRUCKER = {
+  h2s: { name: 'Bambu Lab H2S', x: 340, y: 320, z: 340 },
+  h2c: { name: 'Bambu Lab H2C', x: 325, y: 320, z: 325 },
+  a1m: { name: 'Bambu Lab A1 mini', x: 180, y: 180, z: 180 },
+};
+const FARBEN = [0x9aa3ab, 0x5b9bd5, 0x70ad47, 0xb084cc, 0x4bb3a6, 0xd9a441, 0x7f8fa6, 0xc27ba0, 0x5fa8d3, 0x8fbf5a];
+const ORANGE = new THREE.Color(0xf07a1a);
+const wahl = { verb: 'fest', drucker: 'h2s', art: '3mf' };
+try { Object.assign(wahl, JSON.parse(localStorage.getItem('fw_teilen_handy') || '{}')); } catch (e) {}
+
+let sid = null, name = '', stand = null;
+let teile = new Map(); // nr → { mesh, farbe, mitte }
+let vorschlaege = [], vIndex = 0, vTeil = null, ringObj = null;
+let explo = false, modellMitte = new THREE.Vector3(), modellGroesse = 100, ersteAnsicht = true;
+
+// ── Ansicht ──
+const cv = $('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, cv);
+controls.enableDamping = true;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.6));
+const licht = new THREE.DirectionalLight(0xffffff, 1.4); scene.add(licht);
+function groesse() {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(groesse).observe(cv);
+(function zeichne() {
+  requestAnimationFrame(zeichne);
+  controls.update();
+  licht.position.copy(camera.position);
+  for (const t of teile.values()) {
+    const ziel = explo ? t.mitte.clone().sub(modellMitte).multiplyScalar(0.35) : new THREE.Vector3();
+    t.mesh.position.lerp(ziel, 0.18);
+  }
+  if (ringObj && vTeil != null && teile.has(vTeil)) ringObj.position.copy(teile.get(vTeil).mesh.position);
+  renderer.render(scene, camera);
+})();
+
+function chip(text, ms) {
+  const c = $('chip'); c.textContent = text; c.classList.remove('weg');
+  clearTimeout(chip.t); if (ms) chip.t = setTimeout(() => c.classList.add('weg'), ms);
+}
+function warte(an, text) { $('warte').classList.toggle('an', an); if (text) $('warteText').textContent = text; }
+function hinweis(text) { const h = $('hinweis'); h.hidden = !text; h.textContent = text || ''; }
+
+async function api(pfad, daten) {
+  const r = await fetch(`/api/teilen/${pfad}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) });
+  if (!r.ok) {
+    let m = 'Das hat nicht geklappt.';
+    try { m = (await r.json()).error || m; } catch (e) {}
+    if (r.status === 410 || /abgelaufen/i.test(m)) m = 'Die Sitzung ist abgelaufen – bitte das Modell neu öffnen.';
+    throw new Error(m);
+  }
+  return r;
+}
+
+// ── Modell laden ──
+$('bOeffnen').onclick = () => $('datei').click();
+$('bNeu').onclick = (e) => { e.preventDefault(); $('datei').click(); };
+$('datei').onchange = async () => {
+  const f = $('datei').files[0]; if (!f) return;
+  $('datei').value = '';
+  warte(true, 'Modell wird geladen …'); hinweis('');
+  try {
+    const fd = new FormData(); fd.append('file', f, f.name);
+    const r = await fetch('/api/teilen/laden', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Datei lässt sich nicht öffnen.');
+    const st = await r.json();
+    sid = st.sid; name = st.name; ersteAnsicht = true;
+    await zeigen(st);
+    $('leer').hidden = true; $('bereich').hidden = false; $('ansichtKnoepfe').hidden = false;
+    chip('Tippe auf das, was ab soll', 4000);
+  } catch (e) { hinweis(e.message); }
+  warte(false);
+};
+
+async function teilLaden(nr) {
+  const r = await fetch(`/api/teilen/${sid}/teil/${nr}`);
+  return new Float32Array(await r.arrayBuffer());
+}
+
+async function zeigen(st) {
+  stand = st;
+  vorschlagWeg();
+  const neu = new Map();
+  let i = 0;
+  for (const t of st.teile) {
+    const alt = teile.get(t.nr);
+    if (alt) { neu.set(t.nr, alt); teile.delete(t.nr); i++; continue; }
+    const pos = await teilLaden(t.nr);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    const farbe = new THREE.Color(FARBEN[(t.nr - 1) % FARBEN.length]);
+    const col = new Float32Array(pos.length);
+    for (let k = 0; k < col.length; k += 3) { col[k] = farbe.r; col[k + 1] = farbe.g; col[k + 2] = farbe.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeBoundingBox();
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05, flatShading: false }));
+    mesh.userData.nr = t.nr;
+    scene.add(mesh);
+    const mitte = new THREE.Vector3(); g.boundingBox.getCenter(mitte);
+    neu.set(t.nr, { mesh, farbe, mitte });
+    i++;
+  }
+  for (const t of teile.values()) { scene.remove(t.mesh); t.mesh.geometry.dispose(); }
+  teile = neu;
+  // Ansicht einpassen
+  const box = new THREE.Box3();
+  for (const t of teile.values()) box.union(t.mesh.geometry.boundingBox);
+  box.getCenter(modellMitte);
+  modellGroesse = box.getSize(new THREE.Vector3()).length();
+  if (ersteAnsicht) {
+    ersteAnsicht = false;
+    controls.target.copy(modellMitte);
+    camera.position.copy(modellMitte).add(new THREE.Vector3(0.9, -1.6, 0.8).normalize().multiplyScalar(modellGroesse * 1.6));
+    camera.near = modellGroesse / 500; camera.far = modellGroesse * 50; camera.updateProjectionMatrix();
+  }
+  teileListe();
+  $('bZurueck').disabled = !st.zurueck;
+  if (st.hinweise && st.hinweise.length) chip(st.hinweise[0], 5000);
+}
+
+function passt(gr, d) {
+  const a = [...gr].sort((x, y) => y - x), b = [d.x, d.y, d.z].sort((x, y) => y - x);
+  return a.every((v, k) => v <= b[k]);
+}
+
+function teileListe() {
+  const d = DRUCKER[wahl.drucker];
+  const box = $('teile'); box.innerHTML = '';
+  for (const t of stand.teile) {
+    const el = document.createElement('div'); el.className = 'teil';
+    const farbe = '#' + new THREE.Color(FARBEN[(t.nr - 1) % FARBEN.length]).getHexString();
+    const ok = passt(t.groesse, d);
+    const i = document.createElement('i'); i.style.background = farbe;
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = t.name;
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = `${Math.round(t.groesse[0])}×${Math.round(t.groesse[1])}×${Math.round(t.groesse[2])} mm`;
+    const s = document.createElement('span'); s.className = ok ? 'ok' : 'zugross'; s.textContent = ok ? '✓ passt' : 'zu groß';
+    el.append(i, n, m, s); box.append(el);
+  }
+  const zuGross = stand.teile.filter((t) => !passt(t.groesse, d)).length;
+  $('tippText').textContent = zuGross
+    ? `${zuGross} ${zuGross === 1 ? 'Teil ist' : 'Teile sind'} zu groß für den ${d.name.replace('Bambu Lab ', '')} – antippen oder „Alles automatisch“.`
+    : 'Tippe auf das, was ab soll – Arm, Bein, Kopf …';
+}
+
+// ── Antippen ──
+const ray = new THREE.Raycaster();
+let druck = null;
+cv.addEventListener('pointerdown', (e) => { druck = { x: e.clientX, y: e.clientY, t: performance.now(), n: (druck?.n || 0) + 1 }; });
+cv.addEventListener('pointerup', (e) => {
+  if (!druck) return;
+  const weg = Math.hypot(e.clientX - druck.x, e.clientY - druck.y), dauer = performance.now() - druck.t;
+  const viele = druck.n > 1; druck = null;
+  if (viele || weg > 8 || dauer > 450 || !sid) return;
+  const r = cv.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObjects([...teile.values()].map((t) => t.mesh))[0];
+  if (!hit) { vorschlagWeg(); return; }
+  const nr = hit.object.userData.nr;
+  const p = hit.point.clone().sub(hit.object.position); // Modellkoordinaten
+  antippen(nr, p, hit.face.normal.clone());
+});
+cv.addEventListener('pointercancel', () => { druck = null; });
+
+async function antippen(nr, p, n) {
+  chip('Suche die beste Stelle …');
+  hinweis('');
+  try {
+    const r = await api(`${sid}/vorschlag`, { teil: nr, punkt: [p.x, p.y, p.z], normale: [n.x, n.y, n.z], anzahl: 3 });
+    const j = await r.json();
+    vorschlaege = j.vorschlaege; vIndex = 0; vTeil = nr;
+    vorschlagZeigen();
+    $('chip').classList.add('weg');
+  } catch (e) { chip(e.message, 4000); }
+}
+
+function faerben(nr, laeufe) {
+  for (const [k, t] of teile) {
+    const col = t.mesh.geometry.attributes.color;
+    const a = col.array;
+    for (let i = 0; i < a.length; i += 3) { a[i] = t.farbe.r; a[i + 1] = t.farbe.g; a[i + 2] = t.farbe.b; }
+    if (k === nr && laeufe) {
+      for (const [s, l] of laeufe) {
+        for (let v = s * 3, e = (s + l) * 3; v < e; v += 3) { a[v] = ORANGE.r; a[v + 1] = ORANGE.g; a[v + 2] = ORANGE.b; }
+      }
+    }
+    col.needsUpdate = true;
+  }
+}
+
+function vorschlagZeigen() {
+  const v = vorschlaege[vIndex];
+  if (ringObj) { scene.remove(ringObj); ringObj.geometry.dispose(); ringObj = null; }
+  const pts = v.ring.map((q) => new THREE.Vector3(q[0], q[1], q[2]));
+  if (pts.length > 2) {
+    const kurve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+    const dicke = Math.max(modellGroesse / 350, 0.25);
+    ringObj = new THREE.Mesh(new THREE.TubeGeometry(kurve, Math.min(400, pts.length * 3), dicke, 6, true),
+      new THREE.MeshBasicMaterial({ color: 0xffb020, depthTest: false }));
+    ringObj.renderOrder = 10;
+    scene.add(ringObj);
+  }
+  faerben(vTeil, v.glied);
+  $('vTitel').textContent = v.titel;
+  const teile_ = [];
+  teile_.push(`Ø ${Math.round(v.durchmesser)} mm`);
+  if (wahl.verb === 'keine') teile_.push('ohne Verbinder');
+  else teile_.push(v.zapfen ? (wahl.verb === 'magnet' ? 'Magnet passt' : 'Zapfen passt') : 'zu schmal für Verbinder');
+  if (vorschlaege.length > 1) teile_.push(`Vorschlag ${vIndex + 1} von ${vorschlaege.length}`);
+  $('vInfo').textContent = teile_.join(' · ');
+  $('bAndere').disabled = vorschlaege.length < 2;
+  $('vorschlag').hidden = false;
+}
+
+function vorschlagWeg() {
+  vorschlaege = []; vTeil = null;
+  if (ringObj) { scene.remove(ringObj); ringObj.geometry.dispose(); ringObj = null; }
+  if (teile.size) faerben(null, null);
+  $('vorschlag').hidden = true;
+}
+
+$('bAndere').onclick = () => { if (vorschlaege.length) { vIndex = (vIndex + 1) % vorschlaege.length; vorschlagZeigen(); } };
+$('bAbbrechen').onclick = vorschlagWeg;
+
+function verbindung() {
+  return { art: wahl.verb, form: 'rund', d: 0, spiel: 0.2, anzahl: 0, magnet_d: 6, magnet_h: 3, nummern: true };
+}
+
+async function aendern(pfad, daten, text) {
+  warte(true, text); hinweis('');
+  try { const r = await api(pfad, daten); await zeigen(await r.json()); }
+  catch (e) { hinweis(e.message); }
+  warte(false);
+}
+
+$('bSchneiden').onclick = () => {
+  const v = vorschlaege[vIndex]; if (!v) return;
+  aendern(`${sid}/schneiden`, { teil: vTeil, punkt: v.punkt, normale: v.normale, ort: 'rand', verbindung: verbindung() }, 'Wird geschnitten …');
+};
+$('bZurueck').onclick = async () => {
+  warte(true, 'Zurück …');
+  try { const r = await api(`${sid}/zurueck`, {}); await zeigen(await r.json()); } catch (e) { hinweis(e.message); }
+  warte(false);
+};
+$('bExplo').onclick = () => { explo = !explo; $('bExplo').classList.toggle('an', explo); };
+
+$('bAuto').onclick = async () => {
+  const d = DRUCKER[wahl.drucker];
+  const zuGross = stand.teile.filter((t) => !passt(t.groesse, d));
+  if (!zuGross.length) { chip('Alle Teile passen schon aufs Druckbett', 3500); return; }
+  warte(true, 'Zerlege für den Drucker …'); hinweis('');
+  try {
+    let st = null;
+    for (const t of zuGross) {
+      const r = await api(`${sid}/auto`, { teil: t.nr, drucker: { name: d.name, x: d.x, y: d.y, z: d.z }, rand: 5, verbindung: verbindung() });
+      st = await r.json();
+    }
+    if (st) await zeigen(st);
+  } catch (e) { hinweis(e.message); }
+  warte(false);
+};
+
+$('bSpeichern').onclick = async () => {
+  const d = DRUCKER[wahl.drucker];
+  warte(true, 'Datei wird gebaut …'); hinweis('');
+  try {
+    const r = await api(`${sid}/export`, { art: wahl.art, drucker: { name: d.name, x: d.x, y: d.y, z: d.z }, rand: 5 });
+    const blob = await r.blob();
+    const dn = (r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || `${name}_geteilt.${wahl.art === 'stl' ? 'zip' : '3mf'}`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = dn;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch (e) { hinweis(e.message); }
+  warte(false);
+};
+
+// ── Auswahl ──
+function waehler(id, attr, key, nach) {
+  const box = $(id);
+  const setzen = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('an', b.dataset[attr] === wahl[key]));
+  box.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    wahl[key] = b.dataset[attr]; setzen();
+    try { localStorage.setItem('fw_teilen_handy', JSON.stringify(wahl)); } catch (e2) {}
+    nach && nach();
+  };
+  setzen();
+}
+waehler('wVerb', 'v', 'verb', () => { if (vorschlaege.length) vorschlagZeigen(); });
+waehler('wDrucker', 'd', 'drucker', () => { if (stand) teileListe(); });
+waehler('wArt', 'a', 'art');
+</script>
+</body>
+</html>

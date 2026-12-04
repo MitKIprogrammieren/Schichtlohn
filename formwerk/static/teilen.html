@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#F4F5F6">
 <title>Formwerk – Teilen</title>
 <link rel="icon" href="/favicon.svg">
+<script>
+// Am Handy die einfache Seite (Antippen), außer die Profi-Werkzeuge sind ausdrücklich gewünscht
+if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820 && !/klassisch/.test(location.search)) location.replace('/teilen/handy');
+</script>
 <style>
 :root{--green:#00AE42;--green-h:#00C24A;--green-bg:#E5F6EC;--bg:#F2F2F2;--panel:#fff;--panel2:#F7F7F7;--line:#DBDBDB;--text:#262E30;--muted:#6B6B6B;--canvas:#E8E8E8;--warn:#C27400;--err:#D32F2F}
 @media (prefers-color-scheme: dark){:root{--green-bg:#1F3A2A;--bg:#1E1E21;--panel:#2D2D31;--panel2:#26262A;--line:#3E3E44;--text:#EFEFF0;--muted:#A0A0A8;--canvas:#38383D;--warn:#F0A030;--err:#FF6B6B}}

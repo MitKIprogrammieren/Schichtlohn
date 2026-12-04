@@ -26,6 +26,7 @@ fn data_dir() -> PathBuf {
 
 static INDEX: &str = include_str!("../static/index.html");
 static TEILEN: &str = include_str!("../static/teilen.html");
+static TEILEN_HANDY: &str = include_str!("../static/teilen_handy.html");
 static TEILEN_APP: &str = include_str!("../static/teilen_app.js");
 static DRUCK: &str = include_str!("../static/druck.html");
 static DRUCK_APP: &str = include_str!("../static/druck_app.js");
@@ -58,6 +59,7 @@ async fn main() {
     let app = Router::new()
         .route("/", get(|| async { Html(DRUCK) }))
         .route("/teilen", get(|| async { Html(TEILEN) }))
+        .route("/teilen/handy", get(|| async { Html(TEILEN_HANDY) }))
         .route("/teilen/klassisch", get(|| async { Html(INDEX) }))
         .route("/tiefziehen", get(|| async { Html(TIEF) }))
         .route("/api/tiefziehen/export", post(tief_export))
@@ -66,6 +68,7 @@ async fn main() {
         .route("/api/teilen/{sid}/teil/{nr}", get(teilen_api::teil_bin))
         .route("/api/teilen/{sid}/ring", post(teilen_api::ring))
         .route("/api/teilen/{sid}/schneiden", post(teilen_api::schneiden))
+        .route("/api/teilen/{sid}/vorschlag", post(teilen_api::vorschlag))
         .route("/api/teilen/{sid}/mehrfach", post(teilen_api::mehrfach))
         .route("/api/teilen/{sid}/auto", post(teilen_api::auto))
         .route("/api/teilen/{sid}/umbenennen", post(teilen_api::umbenennen))

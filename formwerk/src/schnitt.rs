@@ -9,6 +9,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
+pub mod vorschlag;
+
 // ───────────────────────── Rahmen: Schnittebene als z = konst. ─────────────────────────
 
 #[derive(Clone, Copy, Debug)]

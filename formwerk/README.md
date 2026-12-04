@@ -36,6 +36,18 @@ Zwei flache Schalen drucken, warm machen, in der eigenen Pressform wölben und R
 - Ansichten Flach, Geformt, Zusammen, Formen; Rückgängig/Wiederholen
 - Die Geometrie rechnet im Browser (Manifold, WebAssembly, im Web Worker); der Server baut nur die 3MF.
 
+## Teilen am Handy (`/teilen/handy`) – Antippen und fertig
+
+Am Handy öffnet `/teilen` automatisch diese Seite (Profi-Werkzeuge über `/teilen?klassisch=1`):
+
+- **Antippen** (Arm, Bein, Kopf …): Formwerk sucht die Achse des Glieds, läuft es ab und schlägt die
+  beste Schnittstelle vor – meist den Übergang zum Körper. Das abgetrennte Stück wird orange, der Schnitt als Ring gezeigt.
+- **Schneiden** / **Andere Stelle** (bis zu 3 Vorschläge) / ✕ – sonst keine Ebenen, Winkel oder Regler
+- Ein Finger dreht, zwei Finger zoomen; Rückgängig, Auseinander (Explosionsansicht)
+- **Alles automatisch** zerlegt alle zu großen Teile für den gewählten Drucker (H2S, H2C, A1 mini)
+- Verbinder (Zapfen, loser Stift, Magnet 6×3, keiner), Speichern als Bambu-3MF oder STL-ZIP
+- Ebene, Mehrfach und Auto schneiden über Manifold (fester Kern) – Teile kommen immer dicht heraus
+
 ## Teilen (`/teilen`) – nach dem Vorbild von ModelSplitter
 
 Modelle frei zerteilen, mit Verbindern und eingravierten Nummern (Desktop/Tablet, läuft auf dem Server):

@@ -253,6 +253,31 @@ pub async fn ring(Path(sid): Path<String>, Json(a): Json<RingAnfrage>) -> Respon
 }
 
 #[derive(Deserialize)]
+pub struct VorschlagAnfrage {
+    teil: u32,
+    punkt: V3,
+    /// Flächennormale am Tipp-Punkt
+    normale: V3,
+    #[serde(default)]
+    anzahl: Option<usize>,
+}
+
+/// „Antippen“: beste Schnittstellen an einem Glied suchen
+pub async fn vorschlag(Path(sid): Path<String>, Json(a): Json<VorschlagAnfrage>) -> Response {
+    let Some((_, st, _)) = schnitt::aktuell(&sid) else { return abgelaufen() };
+    let Some(t) = st.teile.iter().find(|t| t.nr == a.teil).cloned() else { return err("Teil nicht gefunden") };
+    match blocking(move || {
+        let v = schnitt::vorschlag::vorschlaege(&t.mesh, a.punkt, a.normale, a.anzahl.unwrap_or(3).clamp(1, 5))?;
+        Ok(json!({ "teil": a.teil, "vorschlaege": v }))
+    })
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => e,
+    }
+}
+
+#[derive(Deserialize)]
 pub struct SchnittAnfrage {
     teil: u32,
     punkt: V3,
