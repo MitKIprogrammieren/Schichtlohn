@@ -15,8 +15,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "9105"))
-# Turbo schalten dürfen nur Pulswerk (CT 100) und der Host selbst
-ERLAUBT = set(os.environ.get("ERLAUBT", "192.168.1.30,127.0.0.1").split(","))
+# Turbo und Strom-Wächter schalten dürfen nur Pulswerk (alt: CT 100 .30, neu: LXC werke .43) und der Host selbst
+ERLAUBT = set(os.environ.get("ERLAUBT", "192.168.1.30,192.168.1.43,127.0.0.1").split(","))
 TURBO_DATEI = "/etc/pulswerk-turbo"
 NO_TURBO = "/sys/devices/system/cpu/intel_pstate/no_turbo"
 BOOST = "/sys/devices/system/cpu/cpufreq/boost"
