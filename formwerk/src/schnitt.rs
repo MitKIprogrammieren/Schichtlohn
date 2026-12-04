@@ -956,6 +956,15 @@ fn schneide_mit(mesh: &Mesh, punkt: V3, normale: V3, ort_art: &str, linie: Optio
     if lo.is_empty() || hi.is_empty() {
         bail!("Die Schnittebene liegt außerhalb des Teils.");
     }
+    // Ebenenschnitt über alle Körper: fester Kern (Manifold), garantiert dichte Teile.
+    // Geht das nicht (Modell selbst offen) oder bei Band/Linie/Naht: bisheriger Weg.
+    let mut fest_paar = if !lokal && naht.is_none() { crate::fest::teilen(&loc, val) } else { None };
+    if let Some((mlo, mhi)) = &fest_paar {
+        lo = crate::fest::zu_mesh(mlo);
+        hi = crate::fest::zu_mesh(mhi);
+        crate::fest::einrasten(&mut lo, val);
+        crate::fest::einrasten(&mut hi, val);
+    }
 
     // Fugen: Verbinder planen (vor dem Schließen), dann Deckel
     let mut plan = Vec::new();
@@ -987,14 +996,38 @@ fn schneide_mit(mesh: &Mesh, punkt: V3, normale: V3, ort_art: &str, linie: Optio
         if ref_p.is_none() {
             ref_p = nummer_platz(poly, mm, 0.2).or(Some(poly.outer[0]));
         }
-        deckel(&mut lo, &mut hi, poly, val, mm, glyph.as_ref().map(|(g, at)| (g.as_slice(), *at)));
+        if let Some((mlo, mhi)) = fest_paar.as_mut() {
+            let zapfen: Vec<crate::fest::Zapfen> = mm
+                .iter()
+                .map(|m| crate::fest::Zapfen { center: m.center, ring_lo: &m.ring_lo, ring_hi: &m.ring_hi, ext_lo: m.ext_lo, ext_hi: m.ext_hi, es_lo: m.es_lo, es_hi: m.es_hi })
+                .collect();
+            let (g_lo, g_hi) = match &glyph {
+                Some((gl, at)) => {
+                    let mv = |r: &Vec<P2>, sx: f64| r.iter().map(|p| [at[0] + p[0] * sx, at[1] + p[1]]).collect::<Vec<P2>>();
+                    let lo: Vec<Poly> = gl.iter().map(|g| Poly { outer: mv(&g.outer, 1.0), holes: g.holes.iter().map(|h| mv(h, 1.0)).collect() }).collect();
+                    // oben spiegeln, damit die Zahl von außen lesbar ist
+                    let hi: Vec<Poly> = gl.iter().map(|g| Poly { outer: mv(&g.outer, -1.0), holes: g.holes.iter().map(|h| mv(h, -1.0)).collect() }).collect();
+                    (lo, hi)
+                }
+                None => (vec![], vec![]),
+            };
+            crate::fest::verbinden(mlo, mhi, val, &zapfen, &g_lo, &g_hi, 0.6);
+        } else {
+            deckel(&mut lo, &mut hi, poly, val, mm, glyph.as_ref().map(|(g, at)| (g.as_slice(), *at)));
+        }
         if gross {
             fugen_lokal.push((poly.outer.clone(), ref_p.unwrap(), nr, mm.len(), h.clone()));
             nr += 1;
         }
     }
 
-    // Teile bilden
+    if let Some((mlo, mhi)) = &fest_paar {
+        lo = crate::fest::zu_mesh(mlo);
+        hi = crate::fest::zu_mesh(mhi);
+        crate::fest::einrasten(&mut lo, val);
+        crate::fest::einrasten(&mut hi, val);
+    }
+
     // Teile bilden: berührte Körper sind neue Teile, unberührte bleiben bei dem, womit sie sich überlappen
     let beruehrt = |c: &Mesh| c.tris.iter().any(|t| t.iter().all(|p| p[2] == val));
     let mut frei: Vec<Mesh> = Vec::new();
@@ -1389,7 +1422,7 @@ pub fn farben_herausloesen(st: &mut Stand, nr: u32, o: &crate::farben::Optionen,
     let mut nimm = |st: &mut Stand, name: String, mesh: Mesh, farbe: u32, flaechen: Vec<V3>| {
         let tnr = st.next_teil;
         st.next_teil += 1;
-        neue.push(Teil { nr: tnr, name, mesh: Arc::new(mesh), flaechen, farbe, gruppe });
+        neue.push(Teil { nr: tnr, name, mesh: Arc::new(crate::fest::sauber(&mesh)), flaechen, farbe, gruppe });
     };
     nimm(st, basis_name, e.koerper, e.basis, alt.flaechen.clone());
     let mut zaehler: HashMap<u32, usize> = HashMap::new();
@@ -1468,7 +1501,7 @@ fn teil_schneiden_mit(st: &mut Stand, nr: u32, punkt: V3, normale: V3, ort: &str
             fl.push(if ist_hi { mul(n, -1.0) } else { n });
             let basis = alt.name.split(" · ").next().unwrap_or("Teil");
             let name = if basis.starts_with("Teil ") { format!("Teil {tnr}") } else { format!("{basis} · {tnr}") };
-            neue.push(Teil { nr: tnr, name, mesh: Arc::new(m.clone()), flaechen: fl, farbe: alt.farbe, gruppe: 0 });
+            neue.push(Teil { nr: tnr, name, mesh: Arc::new(crate::fest::sauber(m)), flaechen: fl, farbe: alt.farbe, gruppe: 0 });
             if ist_hi { hi_nr.push(tnr) } else { lo_nr.push(tnr) }
         }
     }
@@ -1691,6 +1724,12 @@ fn einheiten(st: &Stand, dr: &Drucker) -> Vec<Einheit> {
     for (i, z) in st.lose.iter().enumerate() {
         let n = format!("Zapfen {}", i + 1);
         out.push((n.clone(), vec![(n, (**z).clone(), 0)]));
+    }
+    // Rechen-Splitter entfernen, damit jedes Teil dicht im Slicer ankommt
+    for (_, teile) in out.iter_mut() {
+        for t in teile.iter_mut() {
+            t.1 = crate::fest::sauber(&t.1);
+        }
     }
     out
 }

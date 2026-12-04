@@ -30,15 +30,43 @@ pub fn edge_point(a: V3, b: V3, axis: usize, val: f64) -> V3 {
     p
 }
 
-/// Ebene leicht verschieben, damit kein Eckpunkt genau darauf liegt
-pub fn safe_value(mesh: &Mesh, axis: usize, mut val: f64) -> f64 {
-    for _ in 0..20 {
-        if !mesh.tris.iter().any(|t| t.iter().any(|p| (p[axis] - val).abs() < 1e-7)) {
-            return val;
+/// Ebene leicht verschieben, damit kein Eckpunkt genau darauf oder zu nah daran liegt.
+/// Liegt die Ebene nur Bruchteile eines Tausendstels neben Eckpunkten, entstehen hauchdünne
+/// Splitterdreiecke, und die Deckfläche wird undicht. Darum: bis zu 0,1 mm ausweichen
+/// (im Druck unsichtbar), bis jeder Eckpunkt mindestens 0,01 mm entfernt ist.
+pub fn safe_value(mesh: &Mesh, axis: usize, val: f64) -> f64 {
+    const ZIEL: f64 = 1e-2;
+    let mut zs: Vec<f64> = mesh.tris.iter().flat_map(|t| t.iter().map(|p| p[axis])).collect();
+    zs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    zs.dedup();
+    let abstand = |v: f64| -> f64 {
+        let i = zs.partition_point(|z| *z < v);
+        let mut d = f64::MAX;
+        if i < zs.len() {
+            d = d.min((zs[i] - v).abs());
         }
-        val += 1.37e-5;
+        if i > 0 {
+            d = d.min((zs[i - 1] - v).abs());
+        }
+        d
+    };
+    let mut best = (abstand(val), val);
+    if best.0 >= ZIEL {
+        return val;
     }
-    val
+    for i in 1..=200 {
+        let d = i as f64 * 5e-4;
+        for v in [val + d, val - d] {
+            let a = abstand(v);
+            if a >= ZIEL {
+                return v;
+            }
+            if a > best.0 {
+                best = (a, v);
+            }
+        }
+    }
+    best.1
 }
 
 fn key(p: P2) -> (i64, i64) {

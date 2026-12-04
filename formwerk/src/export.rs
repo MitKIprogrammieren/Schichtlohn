@@ -124,7 +124,7 @@ pub fn bambu_3mf(parts: &[PlatePart], bed: [f64; 2], printer_names: &[String]) -
             }
         }
         for v in &verts {
-            let _ = writeln!(model, "     <vertex x=\"{:.4}\" y=\"{:.4}\" z=\"{:.4}\"/>", v[0], v[1], v[2]);
+            let _ = writeln!(model, "     <vertex x=\"{:.6}\" y=\"{:.6}\" z=\"{:.6}\"/>", v[0], v[1], v[2]);
         }
         model.push_str("    </vertices>\n    <triangles>\n");
         for t in &tris {

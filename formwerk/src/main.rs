@@ -1,6 +1,7 @@
 //! Formwerk – große Modelle aufs Druckbett zerlegen, im Bambu-Studio-Look (nach LuBan „Mesh → Cut“)
 mod export;
 mod farben;
+mod fest;
 mod werk;
 mod mesh;
 mod prep;

@@ -58,6 +58,47 @@ impl Mesh {
     pub fn extend(&mut self, o: &Mesh) {
         self.tris.extend_from_slice(&o.tris);
     }
+    /// Netz aufräumen: Punkte, die weniger als 0,0001 mm auseinanderliegen, zusammenlegen
+    /// und dadurch leer gewordene Splitterdreiecke weglassen. Danach ist ein Netz, das nur
+    /// wegen Rechenungenauigkeit „undicht“ war, auch für Slicer und Prüfprogramme dicht.
+    pub fn aufraeumen(&self) -> Mesh {
+        use std::collections::HashMap;
+        const TOL: f64 = 1e-4;
+        let zelle = |p: V3| [(p[0] / TOL).floor() as i64, (p[1] / TOL).floor() as i64, (p[2] / TOL).floor() as i64];
+        let mut gitter: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+        let mut punkte: Vec<V3> = Vec::new();
+        let id = |p: V3, gitter: &mut HashMap<[i64; 3], Vec<usize>>, punkte: &mut Vec<V3>| -> usize {
+            let z = zelle(p);
+            for dx in -1..=1 {
+                for dy in -1..=1 {
+                    for dz in -1..=1 {
+                        if let Some(v) = gitter.get(&[z[0] + dx, z[1] + dy, z[2] + dz]) {
+                            for &i in v {
+                                let q = punkte[i];
+                                if (q[0] - p[0]).abs() <= TOL && (q[1] - p[1]).abs() <= TOL && (q[2] - p[2]).abs() <= TOL {
+                                    return i;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            punkte.push(p);
+            gitter.entry(z).or_default().push(punkte.len() - 1);
+            punkte.len() - 1
+        };
+        let mut out = Mesh { tris: Vec::with_capacity(self.tris.len()) };
+        for t in &self.tris {
+            let a = id(t[0], &mut gitter, &mut punkte);
+            let b = id(t[1], &mut gitter, &mut punkte);
+            let c = id(t[2], &mut gitter, &mut punkte);
+            if a == b || b == c || a == c {
+                continue;
+            }
+            out.tris.push([punkte[a], punkte[b], punkte[c]]);
+        }
+        out
+    }
     pub fn is_empty(&self) -> bool {
         self.tris.is_empty()
     }
