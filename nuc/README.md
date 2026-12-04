@@ -28,9 +28,9 @@ Jede Gruppe bekommt einen eigenen LXC mit Docker. Werke steuert alle von einer S
 
 | LXC | Stacks |
 |---|---|
-| **werke** | werke (Startseite, Server-Verwaltung, Claude-Schnittstelle), Tailscale |
+| **werke** (CT 110, .43) | werke (Startseite, Server-Verwaltung, Claude-Schnittstelle), Tailscale nuc-werke, pulswerk (seit 04.12.2026) |
 | **schichtlohn** | schichtlohn |
-| **werkstatt** | etikettwerk, gridwerk, formwerk, kraftwerk, bauwerk, konturwerk, schnittwerk, fraeswerk, zeichnemichnach, skizze-zeichnung, modelbrowser, tracefinity, paketwerk, meldewerk, pulswerk, piwerk, ordnerwerk, galerie |
+| **werkstatt** | etikettwerk, gridwerk, formwerk, kraftwerk, bauwerk, konturwerk, schnittwerk, fraeswerk, zeichnemichnach, skizze-zeichnung, modelbrowser, tracefinity, paketwerk, meldewerk, piwerk, ordnerwerk, galerie |
 
 Pulswerk-Messdienst (Port 9105) läuft seit 04.12.2026 auf pve10.
 | **fotowerk** | fotowerk, fotowerk-gphotos, fotowerk-icloud, fotowerk-anmeldung, immich |
