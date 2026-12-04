@@ -6242,6 +6242,9 @@ function farbeDe(name){const w=String(name||"").trim().split(/\s+/).filter(Boole
   const rest=nach.map(x=>FDE_V[x]||FDE_F[x]||"").filter(Boolean);if(rest.length)de+=" ("+rest.join(", ")+")";
   return de.toLowerCase()===String(name).toLowerCase()?"":de}
 const deF=f=>{const x=farbeDe(f);return x?`<span class="lgde">${esc(x)}</span>`:""};
+/* Bambu-Lab-Farben einheitlich: englischer Name im Titel, deutscher klein dahinter – auch wenn die Sorte deutsch gespeichert ist (Daten bleiben unverändert) */
+const fzw=e=>{try{const z=window.slFarbeZwei&&slFarbeZwei(e);return z&&z[0]&&z[1]?z:null}catch(x){return null}};
+const lgNameH=(e,voll)=>{const z=fzw(e);if(!z)return esc(voll?summary(e):name(e))+deF(e.farbe);const e2=Object.assign({},e,{farbe:z[0]});return esc(voll?summary(e2):name(e2))+(z[0].toLowerCase()!==z[1].toLowerCase()?`<span class="lgde">${esc(z[1])}</span>`:"")};
 /* Schreibweise wie im Katalog: „Marke Material Ausführung · Farbe“, z. B. „Bambu Lab PLA Basic · Mistletoe Green“ */
 const name=e=>[e.hersteller,e.material].filter(Boolean).join(" ")+(e.farbe?" · "+e.farbe:"");
 /* Rollengröße im Namen, wenn sie nicht 1 kg ist – damit z. B. die 1-kg- und die 2-kg-Rolle derselben Sorte unterscheidbar sind */
@@ -6352,9 +6355,12 @@ function rollenVon(e){const gw=e.gewicht||1000,R=window.SL_RL&&SL_RL.m||{};const
   out.sort((a,b)=>a.ort.localeCompare(b.ort));
   const pool=(e.reste||[]).slice(0,e.spulen).map(Number);out.forEach(r=>{if(r.g!=null&&r.g<gw&&pool.length){let j=0;pool.forEach((v,i)=>{if(Math.abs(v-r.g)<Math.abs(pool[j]-r.g))j=i});pool.splice(j,1)}});
   let frei=Math.max(0,e.spulen-out.length);pool.sort((a,b)=>a-b).forEach(v=>{if(frei>0){out.push({g:v});frei--}});while(frei-->0)out.push({g:gw});
+  /* Refill oder mit Spule: so viele Rollen als Refill markieren, wie die Sorte Refills hat – zuerst die freien, vollen Rollen (Refills liegen meist noch verpackt) */
+  let nRf=Math.max(0,Math.min(e.refills||0,out.length));const rang=r=>(r.ort?2:0)+(r.g!=null&&r.g>=gw?0:1);
+  out.map((r,i)=>({r,i})).sort((x,y)=>rang(x.r)-rang(y.r)||x.i-y.i).forEach(({r})=>{if(nRf>0){r.rf=true;nRf--}});
   return out.map(r=>Object.assign(r,{p:r.g==null?100:Math.max(3,Math.min(100,Math.round(r.g/gw*100)))}))}
 function rollenHTML(e){const rs=rollenVon(e);if(!rs.length||(rs.length===1&&!rs[0].ort&&rs[0].p>=100))return "";const f=e.hex||"#888",zeig=rs.slice(0,12);
-  return `<div class="lgro">${zeig.map(r=>`<span class="lgr1${r.u?" u":""}" title="${esc((r.ort?r.ort+" · ":"")+(r.g==null?"Menge unbekannt":Math.round(r.g)+" g"))}"><span class="lgrb"><i style="height:${r.p}%;background:${esc(f)}"></i></span><small>${r.g==null?"?":r.g>=(e.gewicht||1000)?kg(r.g):Math.round(r.g)+" g"}</small>${r.ort?`<em>${esc(r.ort)}</em>`:""}</span>`).join("")}${rs.length>12?`<span class="lgr1 mehr">+${rs.length-12}</span>`:""}</div>`}
+  return `<div class="lgro">${zeig.map(r=>`<span class="lgr1${r.u?" u":""}${r.rf?" rf":" sp"}" title="${esc((r.rf?"Refill · ":"Mit Spule · ")+(r.ort?r.ort+" · ":"")+(r.g==null?"Menge unbekannt":Math.round(r.g)+" g"))}"><span class="lgsk"><span class="lgrb"><i style="height:${r.p}%;background:${esc(f)}"></i></span></span><small>${r.g==null?"?":r.g>=(e.gewicht||1000)?kg(r.g):Math.round(r.g)+" g"}</small>${r.ort?`<em>${esc(r.ort)}</em>`:""}</span>`).join("")}${rs.length>12?`<span class="lgr1 mehr">+${rs.length-12}</span>`:""}</div>`}
 function rowHTML(e,orte,fu,E){
   const tot=total(e),cap=Math.max(1,e.spulen)*e.gewicht,pct=e.spulen<=0?0:Math.max(2,Math.round(tot/cap*100));
   const col=pct>50?"var(--good)":pct>20?"var(--warn)":"var(--bad)";
@@ -6369,7 +6375,7 @@ function rowHTML(e,orte,fu,E){
   if(!ro)(orte||[]).forEach(s=>{ch+=`<span class="chip c-ok">${SV.ams}${esc(s.ort)}</span>`;const f=fu[s.ams];if(f!=null)ch+=`<span class="chip ${stufe(f,E)}">${SV.drop}${f} %</span>`});
   const tech=[e.duese_min!=null||e.duese_max!=null?"Druck "+[e.duese_min,e.duese_max].filter(x=>x!=null).join("–")+" °C":"",e.preis>0?e.preis.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €/kg":""].filter(Boolean).join(" · ");
   return `<div class="lgr${e.spulen<=0?" leer":""}" data-act="lgEdit" data-uid="${esc(e.uid)}">${spool(e.hex,undefined,e.besonderheiten,e)}
-    <div style="min-width:0"><div class="lgn">${esc(name(e))}${deF(e.farbe)}</div>${tech?`<div class="lgs">${esc(tech)}</div>`:""}${ch?`<div class="lgc">${ch}</div>`:""}${ro}</div>
+    <div style="min-width:0"><div class="lgn">${lgNameH(e)}</div>${tech?`<div class="lgs">${esc(tech)}</div>`:""}${ch?`<div class="lgc">${ch}</div>`:""}${ro}</div>
     <div class="lgrt"><b>${kg(tot)}</b><div class="lgbarx"><i style="width:${pct}%;background:${col}"></i></div></div></div>`}
 /* Scannen und Serienscan: ein Knopf mit kleinem Menü */
 document.addEventListener("click",e=>{const k=e.target.closest&&e.target.closest("[data-lgscm]");const offen=document.querySelector(".lgscm:not([hidden])");
@@ -6382,7 +6388,7 @@ function body0(){G._allZu=false;try{window.slRollenHolen&&slRollenHolen()}catch(
   const imFach={};sl.forEach(s=>{const e=treffer(s,all);if(e)(imFach[e.uid]=imFach[e.uid]||[]).push(s)});
   const sort=G.sort||E.gruppe||"hersteller";const fl=G.f||{};const zeigLeer=G.showLeer??E.leer_zeigen;
   const q=G.q.trim().toLowerCase(),worte=q.split(/\s+/).filter(Boolean);
-  const txt=e=>[e.hersteller,e.material,e.farbe,fam(e.hex),...e.besonderheiten,e.fcode,e.bambu_id,...e.codes,...(imFach[e.uid]||[]).map(s=>s.ort)].join(" ").toLowerCase();
+  const txt=e=>[e.hersteller,e.material,e.farbe,...(fzw(e)||[]),fam(e.hex),...e.besonderheiten,e.fcode,e.bambu_id,...e.codes,...(imFach[e.uid]||[]).map(s=>s.ort)].join(" ").toLowerCase();
   const passt=e=>{if(fl.material&&e.material!==fl.material)return false;if(fl.hersteller&&e.hersteller!==fl.hersteller)return false;if(fl.farbe&&fam(e.hex)!==fl.farbe)return false;
     if(fl.bes&&!(fl.bes==="_ohne"?!(e.besonderheiten||[]).length:(e.besonderheiten||[]).some(b=>besKey(b)===fl.bes)))return false;
     if(fl.art){const rf=e.raw&&e.raw.ausfuehrung==="refill"||(e.refills>0&&e.refills>=e.spulen),gw=Math.round(e.gewicht||1000);
@@ -6434,7 +6440,7 @@ function body0(){G._allZu=false;try{window.slRollenHolen&&slRollenHolen()}catch(
   const ord=k=>sort==="farbe"?String(FAM.indexOf(k)).padStart(2,"0"):sort==="drucker"?(k==="Im Lager"?"zz":k):(/^Ohne /.test(k)?"zzz":k);
   const hell=x=>{const c=fHex(x);return parseInt(c.slice(1,3),16)*.3+parseInt(c.slice(3,5),16)*.59+parseInt(c.slice(5,7),16)*.11};
   Object.keys(groups).sort((a,b)=>ord(a).localeCompare(ord(b),"de")).forEach(k=>{
-    const sk=e=>sort==="hersteller"?e.material+" "+e.farbe:sort==="material"?e.hersteller+" "+e.farbe:name(e);
+    const fA=e=>{const z=fzw(e);return z?z[0]:e.farbe};const sk=e=>sort==="hersteller"?e.material+" "+fA(e):sort==="material"?e.hersteller+" "+fA(e):name(Object.assign({},e,{farbe:fA(e)}));
     const arr=groups[k].sort((a,b)=>sort==="bestand"?total(b)-total(a)||sk(a).localeCompare(sk(b),"de"):sort==="farbe"?(hell(a.hex)-hell(b.hex))||sk(a).localeCompare(sk(b),"de"):sk(a).localeCompare(sk(b),"de"));
     const zk=sort+":"+k,zu=G.zu.includes(zk);
     h+=`<section class="panel lgp${zu?" zu":""}" data-gk="${esc(k)}" data-sort="${sort}"><div class="row pad" data-act="lgGrp" data-z="${esc(zk)}" role="button" aria-expanded="${!zu}"><span class="gchev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span><span class="gl">${esc(k)}</span>${zu?`<span class="gn">${arr.length} ${arr.length===1?"Sorte":"Sorten"}</span>`:""}<span class="gt"${zu?' style="margin-left:0"':""}>${kg(arr.reduce((a,e)=>a+total(e),0))}</span></div>${arr.map(e=>rowHTML(e,imFach[e.uid],fu,E)).join("")}</section>`});
@@ -6619,7 +6625,7 @@ async function save(f,silent){
 
 /* --- Zuordnen --- */
 function sortenPick(hex,mat,fid,act){const E=entries().filter(e=>e.spulen>0).map(e=>({e,d:Math.min(...[e.hex,...e.ams_farben].map(x=>dist(x,hex)))+(fid&&e.bambu_id===fid?0:1e6)+(mat&&!e.material.toUpperCase().startsWith(mat)?1e7:0)})).sort((a,b)=>a.d-b.d);
-  return `<input type="search" id="lgpq" placeholder="Sorte suchen"><div class="lgpick" id="lgpick">${E.map(({e})=>`<div class="lgr" data-act="${act}" data-uid="${esc(e.uid)}" data-s="${esc(summary(e).toLowerCase())}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${esc(summary(e))}${deF(e.farbe)}</div>${e.bambu_id?`<div class="lgs">Bambu-ID ${esc(e.bambu_id)}</div>`:""}</div><div class="lgrt"><b>${kg(total(e))}</b></div></div>`).join("")}</div>`}
+  return `<input type="search" id="lgpq" placeholder="Sorte suchen"><div class="lgpick" id="lgpick">${E.map(({e})=>`<div class="lgr" data-act="${act}" data-uid="${esc(e.uid)}" data-s="${esc(summary(e).toLowerCase())}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${lgNameH(e,1)}</div>${e.bambu_id?`<div class="lgs">Bambu-ID ${esc(e.bambu_id)}</div>`:""}</div><div class="lgrt"><b>${kg(total(e))}</b></div></div>`).join("")}</div>`}
 function ozuModal(uid){const o=offen().find(x=>x.uid===uid);if(!o)return;G.ozu=o;const fidOk=o.fid&&!generic(o.fid);
   modal("Verbrauch zuordnen",`<div class="lgform"><div class="lghint">${esc([o.drucker,o.ort,o.name||o.material,o.fid].filter(Boolean).join(" · "))}</div>
     <div class="g2"><label class="field"><span>Abbuchen</span><div class="unit"><input type="text" inputmode="decimal" id="lo_g" value="${String(Math.round(o.gramm*10)/10).replace(".",",")}"><em>g</em></div></label></div>
@@ -6938,7 +6944,7 @@ function fotoEtHinweis(){const f=G.fotoEtFehler;const u=etUrl();
 const farbSort=(a,b)=>{const u=hexLab(a),v=hexLab(b);const cu=Math.hypot(u[1],u[2]),cv=Math.hypot(v[1],v[2]);if(cu<18||cv<18)return farbAbst(a,b)+Math.abs(u[0]-v[0])*.5;
   let dh=Math.abs(Math.atan2(u[2],u[1])-Math.atan2(v[2],v[1]))*180/Math.PI;if(dh>180)dh=360-dh;return dh+Math.abs(u[0]-v[0])*.8+Math.abs(cu-cv)*.3};
 function fotoZeilen(f){const fh=f.hex||f.hexAuto;
-  const z=f.tr.lager.map((e,k)=>({h:`<div class="lgr" data-act="lgFotoLager" data-uid="${esc(e.uid)}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${esc(summary(e))}${deF(e.farbe)}</div><div class="lgs">Im Lager: ${plural(e.spulen,"Rolle","Rollen")}${e.codes.length?" · "+plural(e.codes.length,"Code","Codes"):""}</div></div><div class="lgrt"><span class="lgsrc">Lager</span></div></div>`,
+  const z=f.tr.lager.map((e,k)=>({h:`<div class="lgr" data-act="lgFotoLager" data-uid="${esc(e.uid)}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${lgNameH(e,1)}</div><div class="lgs">Im Lager: ${plural(e.spulen,"Rolle","Rollen")}${e.codes.length?" · "+plural(e.codes.length,"Code","Codes"):""}</div></div><div class="lgrt"><span class="lgsrc">Lager</span></div></div>`,
       fix:(f.tr.fixL||[]).includes(e.uid),fn:!!(f.tr.farbNameL&&f.tr.farbNameL.has(e.uid)),d:fh?farbSortSorte(e,fh):0,t:(f.tr.lagerS||{})[e.uid]||0,n:k}))
     .concat(f.tr.db.map((i,k)=>{let h=fdbZeile(i).replace('data-act="lgNcDb"','data-act="lgFotoPick"');const ean=fdbEan(i);if(ean)h=h.replace('</div></div><div class="lgrt">',` · EAN ${ean}</div></div><div class="lgrt">`);
       return {h,fix:(f.tr.vorne||[]).includes(i),d:fh?farbSort(G.fdb.c[i][2],fh):0,t:(f.tr.dbS||{})[i]||0,a:f.tr.anders&&f.tr.anders.has(i),fn:!!(f.tr.farbName&&f.tr.farbName.has(i)),n:100+k}}));
@@ -7013,7 +7019,7 @@ function fotoPick(i){const f=G.fotos[G.fotoAkt];const k=fdbK(i);if(!f||!k)return
   formModal(null,Object.assign({},k,{besonderheiten:[...k.besonderheiten],codes:cs,codes_refill:refill?cs:[],spulen:1,refills:refill?1:0,fotoId:f.id,
     hinweis:`${k.quelle}: ${k.hersteller} ${k.linie} · ${k.farbe}.${code?` ${cs.length>1?"Codes":"Code"} ${cs.join(", ")} ${cs.length>1?"werden":"wird"} gespeichert${f.codes[0]?"":(f.nummern||[]).includes(code)?" (Nummer vom Etikett)":" (aus der Datenbank)"}.`:" In der Datenbank ist kein Barcode hinterlegt; einfach beim ersten Scan des Kartons zuordnen."}`}))}
 function fotoLagerModal(e,code,bekannt){const neu=code&&!e.codes.includes(code);
-  modal("Schon im Lager",`<div class="lgform"><div class="lgr" style="border:1px solid var(--line);border-radius:var(--r-s)">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${esc(summary(e))}${deF(e.farbe)}</div><div class="lgs">Bestand: ${plural(e.spulen,"Rolle","Rollen")} · ${kg(total(e))}</div></div><div></div></div>
+  modal("Schon im Lager",`<div class="lgform"><div class="lgr" style="border:1px solid var(--line);border-radius:var(--r-s)">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${lgNameH(e,1)}</div><div class="lgs">Bestand: ${plural(e.spulen,"Rolle","Rollen")} · ${kg(total(e))}</div></div><div></div></div>
     <div class="lghint">${bekannt?`Barcode ${esc(code)} gehört schon zu dieser Sorte.`:neu?`Barcode ${esc(code)} ist hier noch nicht gespeichert.`:"Diese Sorte gibt es schon."}</div><div class="hint" id="lf_msg" style="color:var(--bad)"></div></div>`,
     `${neu?`<button class="btn ghost" data-act="lgFLcode">Nur Barcode speichern</button>`:""}<span class="sp"></span><button class="btn pri" data-act="lgFLplus">${ICON.plus} 1 Rolle${neu?" + Barcode":""}</button>`)}
 async function fotoLagerSchreiben(plus){const e=entries().find(x=>x.uid===G.fotoLagerUid);const code=G.fotoCode;if(!e)return;const p={};
@@ -7098,7 +7104,7 @@ async function onCode(raw){const code=slCode(raw);if(!code)return;camStop();brum
   if(!CODES_BEKANNT[code]&&!G.fdb&&fdbCodeKey(code))try{await Promise.race([fdbLaden(),new Promise((_,r)=>setTimeout(r,4000))])}catch(err){}
   neuModal(code,1,false)}
 function hitModal(code,e){const ref=e.codes_refill.includes(code);G.hit={code,uid:e.uid};
-  modal("Erkannt",`<div class="lgform"><div class="lgr" style="border:1px solid var(--line);border-radius:var(--r-s)" data-act="lgEdit" data-uid="${esc(e.uid)}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${esc(summary(e))}${deF(e.farbe)}</div>
+  modal("Erkannt",`<div class="lgform"><div class="lgr" style="border:1px solid var(--line);border-radius:var(--r-s)" data-act="lgEdit" data-uid="${esc(e.uid)}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${lgNameH(e,1)}</div>
     <div class="lgs">Bestand: ${plural(e.spulen,"Rolle","Rollen")} (${Math.max(0,e.spulen-e.refills)} mit Spule, ${e.refills} Refill) · ${kg(total(e))}</div></div><div></div></div>
     <div class="lghint">${/^SL-/.test(code)?`Etikett ${esc(code)}`:`Code ${esc(code)} · ${ref?"Refill (ohne Spule)":"mit Spule"}`}</div><div class="hint" id="lf_msg" style="color:var(--bad)"></div></div>`,
     `<button class="btn ghost" data-act="lgHitEdit">Bearbeiten</button>${fnAn("etikett")?`<button class="btn ghost" data-act="lgEtikett">Etikett</button>`:""}<button class="btn ghost" data-act="lgScan">Weiter scannen</button><span class="sp"></span><button class="btn pri" data-act="lgHitPlus">${ICON.plus} 1 ${ref?"Refill":"Spule"}</button>`)}
@@ -7112,7 +7118,7 @@ function neuModal(code,anzahl,ausSerie){const k=kBekannt(code);G.neu={code,k,anz
     <input type="search" id="lgdbq" placeholder="z. B. Marswork PLA Matte Schwarz" autocomplete="off"><div class="lgpick lgdbpick" id="lgdbres"><div class="lghint" style="padding:10px 12px">Hersteller, Linie oder Farbe eingeben.</div></div>
     <div class="lgdbh"><b>Oder vorhandene Sorte im Lager</b></div>
     <div class="lghint">Die Sorte antippen, zu der der Karton gehört. Der Code wird dort gespeichert, ${n>1?n+" Rollen werden":"1 Rolle wird"} dazugezählt, und ab dann wird er beim Scannen erkannt.</div>
-    <input type="search" id="lgpq" placeholder="Sorte suchen: Farbe, Hersteller, Material …"><div class="lgpick" id="lgpick">${all.map(e=>`<div class="lgr" data-act="lgNcPick" data-uid="${esc(e.uid)}" data-s="${esc(summary(e).toLowerCase())}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${esc(summary(e))}${deF(e.farbe)}</div><div class="lgs">${e.codes.length?plural(e.codes.length,"Strichcode","Strichcodes")+" gespeichert":"noch ohne Strichcode"}</div></div><div class="lgrt"><b>${e.spulen>0?kg(total(e)):"aufgebraucht"}</b></div></div>`).join("")||`<div class="empty">Noch keine Sorten vorhanden.</div>`}</div>
+    <input type="search" id="lgpq" placeholder="Sorte suchen: Farbe, Hersteller, Material …"><div class="lgpick" id="lgpick">${all.map(e=>`<div class="lgr" data-act="lgNcPick" data-uid="${esc(e.uid)}" data-s="${esc(summary(e).toLowerCase())}">${spool(e.hex,undefined,e.besonderheiten,e)}<div style="min-width:0"><div class="lgn">${lgNameH(e,1)}</div><div class="lgs">${e.codes.length?plural(e.codes.length,"Strichcode","Strichcodes")+" gespeichert":"noch ohne Strichcode"}</div></div><div class="lgrt"><b>${e.spulen>0?kg(total(e)):"aufgebraucht"}</b></div></div>`).join("")||`<div class="empty">Noch keine Sorten vorhanden.</div>`}</div>
     <div class="hint" id="lf_msg" style="color:var(--bad)"></div></div>`,`${ausSerie?`<button class="btn ghost" data-act="lgSerieListe">Zurück zur Liste</button>`:""}<span class="sp"></span><button class="btn ghost" data-act="close">Abbrechen</button>`);
   setTimeout(()=>{const ae=document.activeElement;if(ae&&ae.id==="lgpq")ae.blur()},60)}
 
@@ -7143,7 +7149,7 @@ function serieModal(){camStop();G.serieAktiv=false;const {bekannt,unbekannt}=ser
   const zahl=x=>`<div class="lgzahl"><button class="btn icon ghost" data-act="lgSrMinus" data-c="${esc(x.code)}" aria-label="Weniger">−</button><b>${x.n}</b><button class="btn icon ghost" data-act="lgSrPlus" data-c="${esc(x.code)}" aria-label="Mehr">+</button></div>`;
   let h=`<div class="lgform"><div class="lghint">${plural(sum,"Rolle","Rollen")} gescannt · ${bekannt.length} bekannt, ${unbekannt.length} unbekannt. Die Liste bleibt auf diesem Gerät gespeichert, bis du sie übernimmst oder verwirfst.</div>`;
   if(bekannt.length){const n=bekannt.reduce((a,x)=>a+x.n,0);
-    h+=`<div class="lgsh"><span>Bekannt</span><span>${plural(n,"Rolle","Rollen")}</span></div><div class="lgsl">${bekannt.map(x=>`<div class="lgsr">${spool(x.e.hex,undefined,x.e.besonderheiten,x.e)}<div style="min-width:0"><div class="lgn">${esc(summary(x.e))}${deF(x.e.farbe)}</div><div class="lgs">${x.refill?"Refill":"mit Spule"} · Bestand jetzt ${plural(x.e.spulen,"Rolle","Rollen")} · Code ${esc(x.code)}</div></div>${zahl(x)}<div class="acts"><button class="btn sm pri" data-act="lgSrOk" data-c="${esc(x.code)}">Übernehmen</button><button class="btn icon ghost danger" data-act="lgSrWeg" data-c="${esc(x.code)}" aria-label="Verwerfen">${ICON.x}</button></div></div>`).join("")}</div>
+    h+=`<div class="lgsh"><span>Bekannt</span><span>${plural(n,"Rolle","Rollen")}</span></div><div class="lgsl">${bekannt.map(x=>`<div class="lgsr">${spool(x.e.hex,undefined,x.e.besonderheiten,x.e)}<div style="min-width:0"><div class="lgn">${lgNameH(x.e,1)}</div><div class="lgs">${x.refill?"Refill":"mit Spule"} · Bestand jetzt ${plural(x.e.spulen,"Rolle","Rollen")} · Code ${esc(x.code)}</div></div>${zahl(x)}<div class="acts"><button class="btn sm pri" data-act="lgSrOk" data-c="${esc(x.code)}">Übernehmen</button><button class="btn icon ghost danger" data-act="lgSrWeg" data-c="${esc(x.code)}" aria-label="Verwerfen">${ICON.x}</button></div></div>`).join("")}</div>
       <div class="row"><span class="sp"></span><button class="btn pri" data-act="lgSrAlle">Alle bekannten übernehmen (${n})</button></div>`}
   if(unbekannt.length){
     h+=`<div class="lgsh neu"><span>Unbekannt</span><span>${plural(unbekannt.length,"Code","Codes")}</span></div><div class="lgsl">${unbekannt.map(x=>`<div class="lgsr">${x.k?spool(x.k.hex,undefined,x.k.besonderheiten,x.k):`<span class="lgsw lgq">?</span>`}<div style="min-width:0"><div class="lgn">${x.k?esc(summary(x.k)):"Unbekannter Code"}</div><div class="lgs">Code ${esc(x.code)}${x.k?" · Daten bekannt, Sorte noch nicht im Lager":" · noch keiner Sorte zugeordnet"}</div></div>${zahl(x)}<div class="acts"><button class="btn sm" data-act="lgSrNeu" data-c="${esc(x.code)}">Anlegen</button><button class="btn icon ghost danger" data-act="lgSrWeg" data-c="${esc(x.code)}" aria-label="Verwerfen">${ICON.x}</button></div></div>`).join("")}</div>
@@ -8190,7 +8196,7 @@ function blAusIst(e,g){g=Math.max(0,Math.round(g));const gw=e.gewicht;if(g<=0)re
 function blDaten(){
   const E=ein(),all=entries(),sl=slots(),imFach={};sl.forEach(s=>{const e=treffer(s,all);if(e)(imFach[e.uid]=imFach[e.uid]||[]).push(s)});
   const q=BL.q.trim().toLowerCase(),worte=q.split(/\s+/).filter(Boolean);
-  const txt=e=>[e.hersteller,e.material,e.farbe,fam(e.hex),...e.besonderheiten,e.bambu_id,...e.codes].join(" ").toLowerCase();
+  const txt=e=>[e.hersteller,e.material,e.farbe,...((window.slFarbeZwei&&slFarbeZwei(e))||[]),fam(e.hex),...e.besonderheiten,e.bambu_id,...e.codes].join(" ").toLowerCase();
   const list=all.filter(e=>(BL.leer||e.spulen>0)&&worte.every(w=>txt(e).includes(w)));
   const s=BL.sort,gk=e=>s==="hersteller"?(e.hersteller||"Ohne Marke"):s==="farbe"?fam(e.hex):s==="bestand"?"Alle Sorten":(e.material||"Ohne Material");
   const gr={};list.forEach(e=>{(gr[gk(e)]=gr[gk(e)]||[]).push(e)});
@@ -10467,6 +10473,17 @@ html body #lgTop .lgknopf .lgrund.on{color:var(--accent)!important;background:co
 html body #lgTop .lgknopf .lgpunkt{top:5px;right:auto;left:calc(50% + 7px)}
 html body #lgTop .lgknopf .lgsp,html body #lgTop .lgknopf .lgrbbtn,html body #lgTop .lgknopf .lggvbtn{display:none!important}
 }
+</style>
+<style>
+/* Lager: kleine Rollen – „mit Spule“ mit Spulenrändern oben und unten, „Refill“ als runde Wicklung ohne Spule */
+.lgsk{position:relative;display:block}.lgsk>.lgrb{display:block}
+.lgr1.sp .lgsk{padding:4px 0}
+.lgr1.sp .lgsk::before,.lgr1.sp .lgsk::after{content:"";position:absolute;left:-5px;right:-5px;height:4px;border-radius:2px;background:#9aa1aa;box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
+.lgr1.sp .lgsk::before{top:0}.lgr1.sp .lgsk::after{bottom:0}
+.lgr1.sp .lgrb{border-radius:1px;height:28px}
+.lgr1.rf .lgrb{width:18px;height:36px;border-radius:9px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
+.lgr1.rf .lgrb::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--bg,#1b1d21);box-shadow:0 0 0 1px rgba(0,0,0,.3);z-index:1}
+.lgr1.rf small::before{content:"↻ ";opacity:.7}
 </style>
 </body>
 </html>
