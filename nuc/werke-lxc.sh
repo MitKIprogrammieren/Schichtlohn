@@ -23,7 +23,7 @@ fi
 
 echo "== Debian-13-Vorlage holen"
 pveam update >/dev/null
-VORLAGE=$(pveam available --section system | awk '/debian-13-standard/ {print $2}' | sort | tail -1)
+VORLAGE=$(pveam available --section system | awk '/debian-13-standard_.*_amd64/ {print $2}' | sort -V | tail -1)
 [ -n "$VORLAGE" ] || { echo "Keine Debian-13-Vorlage gefunden." >&2; exit 1; }
 pveam list local | grep -q "$VORLAGE" || pveam download local "$VORLAGE"
 
