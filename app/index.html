@@ -241,6 +241,8 @@ table.list tr.click:hover td{background:var(--glass)}
 </style>
 
 <script>document.documentElement.dataset.skin=window.__PW_HA?"ha":"bambu"</script>
+<script>/* In Bambuddy-SL eingebettet (?eingebettet=1#tab=lager): eigene Kopfleiste aus, Bereich aus der Adresse */
+(function(){try{var e=/[?&]eingebettet=1/.test(location.search)||window.self!==window.top&&/[#&]tab=/.test(location.hash);if(!e)return;window.__SL_EINGEBETTET=true;addEventListener("hashchange",function(){var t=(location.hash.match(/[#&]tab=([a-z]+)/)||[])[1];if(t&&window.render&&typeof S!=="undefined"){S.tab=t;render()}});document.documentElement.classList.add("sl-eingebettet");var st=document.createElement("style");st.textContent=".sl-eingebettet header.top{display:none!important}.sl-eingebettet body{padding-top:0!important}";document.head.appendChild(st)}catch(_){}})();</script>
 <header class="top">
   <div class="wrap topin">
     <div class="brand">
@@ -2372,7 +2374,7 @@ $("#backupIn").addEventListener("change",async e=>{const f=e.target.files[0];e.t
   catch(err){toast("Das ist keine gültige SchichtLohn-Sicherung.")}});
 
 /* ---------- Start ---------- */
-function startTabPref(){try{if(new URLSearchParams(location.search).get("rolle"))return "lager"}catch(e){}const st=(S.cfg&&S.cfg.startTab)||LS.get("starttab")||"heute";return st==="last"?(LS.get("lasttab")||"heute"):st}
+function startTabPref(){try{if(new URLSearchParams(location.search).get("rolle"))return "lager";const ht=(location.hash.match(/[#&]tab=([a-z]+)/)||[])[1];if(ht)return ht}catch(e){}const st=(S.cfg&&S.cfg.startTab)||LS.get("starttab")||"heute";return st==="last"?(LS.get("lasttab")||"heute"):st}
 /* ---------- Absturz-Wächter: lädt iOS die Seite nach einem Absturz neu, merken wir das, melden es dem Server
    (zur Fehlersuche, steht im Server-Protokoll) und öffnen beim zweiten Mal hintereinander sicherheitshalber das Lager ---------- */
 const WACHE=window.WACHE=(()=>{const K="schichtlohn_lauf",Z={draw:0,render:0};let vor=null;try{vor=JSON.parse(localStorage.getItem(K)||"null")}catch(e){}
