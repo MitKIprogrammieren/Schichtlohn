@@ -250,7 +250,7 @@ def leerspulen_liste():
     for x in w:
         if isinstance(x, dict) and str(x.get("name") or "").strip() and 0 < _zahl(x.get("g")) < 1500:
             e = {"name": str(x["name"]).strip()[:40], "g": int(round(_zahl(x["g"])))}
-            if isinstance(x.get("art"), str) and re.fullmatch(r"[a-z]{3,20}", x["art"]):
+            if isinstance(x.get("art"), str) and re.fullmatch(r"[a-z_]{3,20}", x["art"]):
                 e["art"] = x["art"]  # wie die Spule im Lager gezeichnet wird
             if isinstance(x.get("hersteller"), str) and x["hersteller"].strip():
                 e["hersteller"] = x["hersteller"].strip()[:40]  # Standard-Leerspule dieses Herstellers (→ leer_hersteller)

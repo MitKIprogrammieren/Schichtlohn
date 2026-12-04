@@ -323,6 +323,15 @@ def server_pruefen(basis, nas):
                  "/api/sicherungen", "/api/fehler", "/api/preise", "/api/filamentdb"):
         c, d = anfrage(basis, "GET", pfad)
         pruefe("GET " + pfad, c == 200, (c, d))
+    # Waage: Spulenart für helle Bambu-Spulen kommt aus den App-Einstellungen
+    _, alt = anfrage(basis, "GET", "/api/daten/cfg")
+    alt = alt.get("wert") if isinstance(alt, dict) and "wert" in alt else alt
+    neu = dict(alt) if isinstance(alt, dict) else {}
+    neu["spuleBambu"] = "bambu_klar"
+    anfrage(basis, "PUT", "/api/daten/cfg", {"wert": neu})
+    c, d = anfrage(basis, "POST", "/api/leerspulen", {})
+    pruefe("Waage bekommt die Bambu-Spulenart", c == 200 and isinstance(d, dict) and d.get("spule_bambu") == "bambu_klar", (c, d))
+    anfrage(basis, "PUT", "/api/daten/cfg", {"wert": alt if isinstance(alt, dict) else {}})
     # Rundgang: jede Adresse einmal aufrufen – ohne Drucker und Home Assistant darf etwas fehlen (4xx), aber nie abstürzen (5xx)
     rundgang = ["/api/rollen", "/api/zugang", "/api/bambushop", "/api/preise/protokoll", "/api/preise/suche?q=pla",
                 "/api/ha/notify", "/api/drucke", "/api/drucke/verpasst", "/api/drucke/archiv", "/api/platte",

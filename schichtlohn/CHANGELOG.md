@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.44.0 – 04.12.2026
+- Lager: Bambu-Lab-Spulen sehen jetzt aus wie die echten – mit Lochraster, eingeprägtem „Bambu Lab“ und Beschriftungsfeld (Material, Temperatur, Gewichtsskala). Es gibt „Bambu Lab transparent“, „Bambu Lab weiß“ und „Bambu Lab dunkel (HT)“; die dunkle kommt automatisch bei Filament, das heißer als 65 °C getrocknet wird.
+- Lager: Refills haben ein kleines Refill-Bild neben der Spule und ein blaues Schild, die kleinen Rollen zeigen den Füllstand als Balken.
+- Bambu-Farben stehen jetzt immer englisch mit deutschem Namen dahinter.
+- Die Waage zeichnet die hellen Bambu-Spulen so, wie du es in den Einstellungen gewählt hast.
+
 ## 3.43.1 – 03.12.2026
 - Behoben: „Zuletzt abgebucht“ im Reiter Drucker war auf dem Handy völlig übereinandergeschoben. Die Liste steht wieder sauber untereinander; auf dem Handy steht die Sorte oben, Menge, Restbestand und „Zurückbuchen“ darunter.
 

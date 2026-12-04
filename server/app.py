@@ -88,7 +88,7 @@ import schichtfotos as schichtfotos_mod
 import bambushop
 import sicherungen as sicherungen_mod
 
-VERSION = "3.43.1"
+VERSION = "3.44.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -534,7 +534,14 @@ class Handler(BaseHTTPRequestHandler):
                 leerspule_merken(b["neu"].get("name"), b["neu"].get("g"))
             if isinstance(b, dict) and isinstance(b.get("tag"), dict):
                 leerspule_tag_merken(b["tag"].get("uid"), b["tag"].get("name"))
-            return self._json(200, {"leerspulen": leerspulen_liste(), "je_tag": leerspulen_je_tag()})
+            # Spulenart für helle Bambu-Spulen aus den App-Einstellungen, damit die Waage dieselbe Spule zeichnet
+            try:
+                cfg = daten_lesen("cfg")[0] or {}
+            except Exception:
+                cfg = {}
+            sb = cfg.get("spuleBambu") if isinstance(cfg, dict) else ""
+            return self._json(200, {"leerspulen": leerspulen_liste(), "je_tag": leerspulen_je_tag(),
+                                    "spule_bambu": sb if isinstance(sb, str) and re.fullmatch(r"[a-z_]{3,20}", sb) else ""})
         if teile == ["einkauf_merken"] and methode == "POST":
             # Von der Waage: Sorte auf die Einkaufsliste setzen ({"uid", "an": true}) oder wieder davon nehmen ("an": false)
             b = self._json_rumpf() or {}
