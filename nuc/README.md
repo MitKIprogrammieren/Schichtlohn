@@ -20,7 +20,7 @@ Passwörter und Schlüssel stehen **nicht** hier, die liegen nur in den `.env`-D
 | CPU | i5-8259U | i7-10710U (BIOS: 15 W dauerhaft / 25 W kurz) |
 | RAM | 8 + 32 GB | 16 GB, Memtest ohne Fehler – nach dem Umzug kommt der 32-GB-Riegel aus dem alten NUC dazu (48 GB), danach Memtest |
 | SSD | ca. 256 GB | Samsung 256 GB NVMe – Tausch gegen 1 TB NVMe M.2 2280 geplant (Slot: PCIe 3.0 x4) |
-| IP Proxmox | 192.168.1.5 | erst 192.168.1.6, nach dem Umzug .5 |
+| IP Proxmox | jetzt 192.168.1.55 (Knoten pxx) | jetzt 192.168.1.5 (Knoten pve10) |
 
 ## Aufteilung auf dem neuen NUC
 
@@ -31,11 +31,13 @@ Jede Gruppe bekommt einen eigenen LXC mit Docker. Werke steuert alle von einer S
 | **werke** | werke (Startseite, Server-Verwaltung, Claude-Schnittstelle), Tailscale |
 | **schichtlohn** | schichtlohn |
 | **werkstatt** | etikettwerk, gridwerk, formwerk, kraftwerk, bauwerk, konturwerk, schnittwerk, fraeswerk, zeichnemichnach, skizze-zeichnung, modelbrowser, tracefinity, paketwerk, meldewerk, pulswerk, piwerk, ordnerwerk, galerie |
+
+Pulswerk-Messdienst (Port 9105) läuft seit 04.12.2026 auf pve10.
 | **fotowerk** | fotowerk, fotowerk-gphotos, fotowerk-icloud, fotowerk-anmeldung, immich |
 | **spurwerk** | spurwerk, spurwerk-valhalla |
 | **kinowerk** | kinowerk, kinowerk-sicherung |
 | **wolkenwerk** | wolkenwerk |
-| **netzwerk** | netzwerk, headscale |
+| **netzwerk** | netzwerk (Headscale wird nicht mehr gebraucht und zieht nicht mit um) |
 | adguard, jdownloader, plex | aus den Proxmox-Sicherungen vom 30.11.2026 wiederherstellen |
 | **home-assistant** (VM) | Home Assistant OS, 2 Kerne, 4 GB RAM, 32 GB Disk, feste IP `192.168.1.66` – Umzug per HA-Sicherung; Zigbee (SLZB) hängt am LAN, nichts durchzureichen |
 
@@ -59,7 +61,6 @@ Jede Gruppe bekommt einen eigenen LXC mit Docker. Werke steuert alle von einer S
 
 - Werke kann bisher nur Docker im eigenen LXC steuern. Für die Aufteilung bekommt es eine Erweiterung,
   die die Stacks in den anderen LXCs per SSH mitverwaltet.
-- `start.py` spricht Headscale per `docker exec` an. Wenn Headscale in den LXC „netzwerk“ zieht, muss das
-  über dieselbe SSH-Verbindung laufen.
+- `start.py` spricht Headscale per `docker exec` an. Headscale fällt weg – die Netz-Werkzeuge melden dann nur „nicht da“.
 - Viele Stacks verweisen fest auf `192.168.1.30` (z. B. Spurwerk → Valhalla, Werke → Piwerk).
   Diese Adressen werden beim Umzug auf die neuen LXCs angepasst.
