@@ -651,9 +651,10 @@ const SRV=window.SRV=(()=>{
   function whatsappForm(){const box=document.getElementById("srv_wa");if(!box)return;const w=E.whatsapp||{},t=E.telegram||{};const tgAn=!!(t.token&&t.chat);
     box.innerHTML=w.url&&w.schluessel?`<p>Meldungen gehen per WhatsApp über das <b>Meldewerk</b> an dein Handy${tgAn?" – mit eigener Auswahl, unabhängig von Telegram":" – zusätzlich zu Home Assistant"}.</p>
       ${wahlHtml(kanalCfg("whatsapp"),"whatsapp")}
+      <label class="field" style="margin-bottom:10px"><span>Meldewerk-Adresse</span><div class="srvcopy"><input type="text" id="srv_waurl2" value="${esc(w.url||"")}" placeholder="http://192.168.1.43:8077" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm" data-act="srvWaUrl">Übernehmen</button></div><span class="hint">Schlüssel bleibt erhalten – beim Übernehmen kommt gleich eine Testmeldung.</span></label>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="srvWaTest">Test senden</button><a class="btn sm ghost" href="${esc(/^https?:/.test(w.url)?w.url:"http://"+w.url)}" target="_blank" rel="noopener">Meldewerk öffnen</a><button class="btn sm ghost" data-act="srvWaAus">Trennen</button></div>`
     :`<p>Meldungen als WhatsApp, verschickt von deinem <b>Meldewerk</b>. Adresse und Schlüssel stehen dort unter Einstellungen → Schnittstelle.</p>
-      <label class="field"><span>Adresse</span><input type="text" id="srv_waurl" value="${esc(w.url||"")}" placeholder="http://192.168.1.30:8077" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="field"><span>Adresse</span><input type="text" id="srv_waurl" value="${esc(w.url||"")}" placeholder="http://192.168.1.43:8077" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div class="srvcopy"><input type="password" id="srv_waschl" value="" placeholder="Schlüssel aus dem Meldewerk" autocomplete="off"><button class="btn sm" data-act="srvWaVerb">Verbinden</button></div>`}
   /* Alexa-Ansagen über das Meldewerk: wann, was und nur wenn jemand daheim ist */
   const AL_EV=[["start","startet","startet"],["vorende","gleich fertig ist","gleich fertig"],["pause","pausiert","pausiert"],["fertig","fertig ist","fertig"],["abbruch","abgebrochen wird","abgebrochen"],["fehler","einen Fehler hat","Fehler"],["stand","Fortschritt","Fortschritt"]];
@@ -822,6 +823,8 @@ const SRV=window.SRV=(()=>{
     if(a==="srvWaVerb"){const v=id=>((document.getElementById(id)||{}).value||"").trim();const url=v("srv_waurl").replace(/\/+$/,""),schl=v("srv_waschl");
       if(!url||!schl)return msg("Bitte Adresse und Schlüssel aus dem Meldewerk eintragen.");msg("Verbinde mit dem Meldewerk …");
       try{await req("POST","/api/whatsapp/test",{url,schluessel:schl});E=await req("GET","/api/einstellungen");whatsappForm();msg("✓ Meldewerk verbunden – die Testmeldung ist unterwegs.")}catch(x){msg(`<span style="color:var(--bad)">${esc(x.message||String(x))}</span>`)}return}
+    if(a==="srvWaUrl"){const url=(((document.getElementById("srv_waurl2")||{}).value)||"").trim().replace(/\/+$/,"");if(!url)return msg("Bitte die Adresse des Meldewerks eintragen.");msg("Prüfe die neue Adresse …");
+      try{await req("POST","/api/whatsapp/test",{url});E=await req("GET","/api/einstellungen");whatsappForm();msg("✓ Neue Adresse gespeichert – die Testmeldung ist unterwegs.")}catch(x){msg(`<span style="color:var(--bad)">${esc(x.message||String(x))}</span>`)}return}
     if(a==="srvWaTest"){msg("Sende Testmeldung …");try{await req("POST","/api/whatsapp/test");msg("✓ Testmeldung an WhatsApp gesendet.")}catch(x){msg(`<span style="color:var(--bad)">${esc(x.message||String(x))}</span>`)}return}
     if(a==="srvWaAus"){try{E=await req("PUT","/api/einstellungen",{whatsapp:{url:"",schluessel:""}});whatsappForm();msg("WhatsApp getrennt.")}catch(x){msg(esc(x.message||String(x)))}return}
     if(a==="srvTgAus"){try{E=await req("PUT","/api/einstellungen",{telegram:{token:"",chat:"",chat_name:""}});telegramForm();msg("Telegram getrennt.")}catch(x){msg(esc(x.message||String(x)))}return}
