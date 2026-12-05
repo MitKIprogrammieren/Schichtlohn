@@ -1,0 +1,3 @@
+aiohttp>=3.9
+aiowebostv==2.0.1
+pyatv==0.18.0

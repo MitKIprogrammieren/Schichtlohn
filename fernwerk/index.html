@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fernwerk"><meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<title>Fernwerk</title>
+<style>
+:root{--grund:#000;--knopf:#1c1c1e;--knopf2:#2c2c2e;--rand:rgba(255,255,255,.07);--schrift:#fff;--schrift2:rgba(235,235,245,.6);--schrift3:rgba(235,235,245,.32);
+ --gruen:#30d158;--rot:#ff453a;--orange:#ff9f0a;--akzent:#19d36b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;background:var(--grund);color:var(--schrift);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;overscroll-behavior:none}
+body{padding:calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 18px);min-height:100vh;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.rund{width:58px;height:58px;border-radius:50%;background:var(--knopf);display:grid;place-items:center;box-shadow:inset 0 0 0 .5px var(--rand);transition:transform .08s,background .15s}
+.rund:active,.drueck:active{transform:scale(.93);background:var(--knopf2)}
+.rund.gross{width:84px;height:84px}.rund.gross svg{width:30px;height:30px}
+.rund.an{color:var(--gruen)}.rund.rot{color:var(--rot)}
+/* Kopf */
+.kopf{display:flex;align-items:center;gap:12px}
+.geraet{flex:1;height:58px;border-radius:29px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:19px;min-width:0}
+.geraet .marke{width:26px;height:20px;border-radius:5px;background:#fff;color:#000;font:700 10px/20px -apple-system,sans-serif;text-align:center;flex:none}
+.geraet .pfeil{width:16px;height:16px;color:var(--schrift3);stroke-width:3}
+.punkt{width:8px;height:8px;border-radius:50%;background:var(--schrift3);flex:none}
+.punkt.ok{background:var(--gruen)}.punkt.warte{background:var(--orange)}
+.zeile{text-align:center;color:var(--schrift2);font-size:14px;margin:10px 0 2px;min-height:18px;font-variant-numeric:tabular-nums}
+/* Quellen */
+.leiste{display:flex;gap:10px;overflow-x:auto;margin:14px -18px 0;padding:2px 18px 4px;scrollbar-width:none}
+.leiste::-webkit-scrollbar{display:none}
+.chip{flex:none;height:40px;padding:0 16px;border-radius:20px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;white-space:nowrap}
+.chip img{width:24px;height:24px;border-radius:6px;object-fit:cover}
+.chip .buch{width:24px;height:24px;border-radius:6px;background:var(--knopf2);display:grid;place-items:center;font-size:12px;font-weight:700}
+.chip.aktiv{background:#fff;color:#000}
+.chip.aktiv .buch{background:rgba(0,0,0,.08)}
+/* Steuerkreuz */
+.kreuz{position:relative;width:min(74vw,272px);aspect-ratio:1;margin:22px auto 0;border-radius:50%;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand)}
+.kreuz>button{position:absolute;display:grid;place-items:center;color:var(--schrift2)}
+.kreuz>button svg{width:30px;height:30px}
+.kreuz .o,.kreuz .u{left:30%;width:40%;height:30%}.kreuz .o{top:0}.kreuz .u{bottom:0}
+.kreuz .l,.kreuz .r{top:30%;height:40%;width:30%}.kreuz .l{left:0}.kreuz .r{right:0}
+.kreuz>button:active{color:#fff}
+.kreuz .ok{inset:31%;border-radius:50%;background:var(--knopf2);box-shadow:0 0 0 .5px var(--rand);font-weight:600;font-size:18px;color:#fff;transition:transform .08s}
+.kreuz .ok:active{transform:scale(.94);background:#3a3a3c}
+.reihe{display:flex;justify-content:space-between;align-items:center;margin-top:22px;padding:0 6px}
+/* Wippen */
+.unten{display:grid;grid-template-columns:64px 1fr 64px;gap:16px;align-items:center;margin-top:22px}
+.wippe{width:64px;height:156px;border-radius:32px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;overflow:hidden}
+.wippe button{width:100%;flex:1;display:grid;place-items:center}
+.wippe button:active{background:var(--knopf2)}
+.wippe small{font-size:12px;font-weight:600;color:var(--schrift3);letter-spacing:.04em}
+.mitte{display:grid;grid-template-columns:1fr 1fr;gap:14px;justify-items:center}
+.mitte .rund{width:62px;height:62px}
+.mitte .zif{font-weight:600;font-size:16px}
+/* Apple TV */
+.feld{position:relative;flex:1;min-height:300px;margin-top:16px;border-radius:30px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);touch-action:none;overflow:hidden}
+.feld .hinweis{position:absolute;top:44%;left:0;right:0;text-align:center;color:var(--schrift3);font-size:14px;pointer-events:none;transition:opacity .4s}
+.feld .spur{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none;opacity:0;transition:opacity .2s}
+.feld .spur.an{opacity:1;transition:none}
+.feld .knoepfe{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:space-around}
+.feld .knoepfe button{width:52px;height:52px;display:grid;place-items:center;border-radius:50%}
+.feld .knoepfe button:active{background:rgba(255,255,255,.08)}
+.feld .knoepfe svg{width:28px;height:28px}
+.waag{height:52px;border-radius:26px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;margin-top:16px;overflow:hidden}
+.waag button{flex:1;height:100%;display:grid;place-items:center}.waag button:active{background:var(--knopf2)}
+.waag span{color:var(--schrift3)}
+/* Karten & Blätter */
+.karte{margin-top:16px;padding:16px;border-radius:20px;background:var(--knopf);text-align:center;color:var(--schrift2);font-size:15px}
+.karte b{display:block;color:#fff;font-size:17px;margin-bottom:4px}
+.karte .los{margin-top:12px;height:44px;padding:0 22px;border-radius:22px;background:#fff;color:#000;font-weight:600}
+.pin{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.pin input{width:150px;height:48px;border-radius:12px;border:0;background:var(--knopf2);color:#fff;font:600 24px/1 ui-monospace,monospace;text-align:center;letter-spacing:.3em;outline:none}
+.schleier{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+.blatt{position:fixed;left:0;right:0;bottom:0;max-width:440px;margin:0 auto;background:#1c1c1e;border-radius:22px 22px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .28s cubic-bezier(.3,.8,.3,1);z-index:6}
+.offen .schleier{opacity:1;pointer-events:auto}
+.blatt.zeigen{transform:none}
+.blatt .griff{width:38px;height:5px;border-radius:3px;background:var(--schrift3);margin:0 auto 12px}
+.blatt h3{margin:0 0 12px;font-size:17px;text-align:center}
+.blatt h4{margin:16px 0 8px;font-size:13px;font-weight:400;color:var(--schrift2);text-transform:uppercase;letter-spacing:.02em}
+.tasten{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tasten button{height:58px;border-radius:14px;background:var(--knopf2);font-size:24px;font-weight:500}
+.tasten button:active{background:#3a3a3c}
+.tasten button.k{font-size:15px;color:var(--schrift2)}
+.wahl{display:flex;flex-wrap:wrap;gap:8px}
+.wahl .chip{background:var(--knopf2)}
+.wahl .chip.aktiv{background:#fff}
+.eingabe{display:flex;gap:8px}
+.eingabe input{flex:1;height:48px;border-radius:12px;border:0;background:var(--knopf2);color:#fff;font:17px -apple-system,sans-serif;padding:0 14px;outline:none;-webkit-user-select:text;user-select:text}
+.eingabe button{height:48px;padding:0 16px;border-radius:12px;background:#fff;color:#000;font-weight:600}
+.eingabe+.wahl{margin-top:10px}
+.hinweis2{color:var(--schrift3);font-size:13px;margin-top:10px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,40px);background:#2c2c2e;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;z-index:9;white-space:nowrap}
+.toast.zeigen{opacity:1;transform:translate(-50%,0)}
+.aus .kreuz,.aus .reihe,.aus .unten,.aus .leiste{opacity:.35;pointer-events:none}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<div class="kopf">
+  <button class="rund" id="stumm" aria-label="Stumm"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">Wohnzimmer</span><span class="punkt" id="punkt"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <button class="rund" id="power" aria-label="Ein/Aus"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></button>
+</div>
+<div class="zeile" id="zeile"></div>
+
+<!-- LG -->
+<main id="lg">
+  <div class="karte" id="lgKarte" hidden></div>
+  <div class="leiste" id="quellen"></div>
+  <div class="kreuz">
+    <button class="o" data-t="UP" aria-label="Hoch"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button class="l" data-t="LEFT" aria-label="Links"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="r" data-t="RIGHT" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="u" data-t="DOWN" aria-label="Runter"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="ok" data-t="ENTER">OK</button>
+  </div>
+  <div class="reihe">
+    <button class="rund" data-t="BACK" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="rund" data-t="HOME" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+    <button class="rund" data-t="QMENU" aria-label="Schnellmenü"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="unten">
+    <div class="wippe"><button data-a="lauter" data-wdh aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><small>VOL</small><button data-a="leiser" data-wdh aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
+    <div class="mitte">
+      <button class="rund zif" data-blatt="ziffern">123</button>
+      <button class="rund" data-blatt="tastatur" aria-label="Tastatur"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <button class="rund" data-blatt="bild" aria-label="Bild und Ton"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+      <button class="rund" id="lgPlay" aria-label="Wiedergabe"><svg viewBox="0 0 24 24"><path d="M4 5v14l9-7z"/><path d="M16 6v12M20 6v12"/></svg></button>
+    </div>
+    <div class="wippe"><button data-a="kanal_auf" aria-label="Kanal hoch"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><small>CH</small><button data-a="kanal_ab" aria-label="Kanal runter"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div>
+  </div>
+</main>
+
+<!-- Apple TV -->
+<main id="atv" hidden>
+  <div class="karte" id="atvKarte" hidden></div>
+  <div class="leiste" id="atvApps"></div>
+  <div class="feld" id="feld">
+    <div class="hinweis" id="feldHinweis">Wischen zum Bewegen · Tippen für OK</div>
+    <div class="spur" id="spur"></div>
+    <div class="knoepfe">
+      <button data-v="zurueck10" aria-label="10 s zurück"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
+      <button data-v="playpause" aria-label="Play/Pause"><svg viewBox="0 0 24 24"><path d="M4 5v14l9-7z"/><path d="M16 6v12M20 6v12"/></svg></button>
+      <button data-v="vor10" aria-label="10 s vor"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
+    </div>
+  </div>
+  <div class="waag"><button data-v="leiser" data-wdh aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span><button data-v="lauter" data-wdh aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="reihe" style="padding:0 14px">
+    <button class="rund" data-blatt="tastatur" aria-label="Tastatur"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+    <button class="rund gross" data-v="zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="rund" data-v="home" data-lang="home_lang" aria-label="TV"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg></button>
+  </div>
+</main>
+
+<div class="schleier" id="schleier"></div>
+<div class="blatt" id="b-ziffern"><div class="griff"></div><h3>Ziffern</h3>
+  <div class="tasten" id="ziffern"></div>
+  <div class="hinweis2">Für Live-TV: Senderplatz eintippen</div></div>
+<div class="blatt" id="b-tastatur"><div class="griff"></div><h3>Text an den TV senden</h3>
+  <div class="eingabe"><input id="text" placeholder="Netflix, Tatort …" autocomplete="off" enterkeyhint="send"><button id="senden">Senden</button></div>
+  <div class="wahl"><button class="chip" id="loeschen">⌫ Löschen</button><button class="chip" id="enter">Bestätigen</button></div>
+  <div class="hinweis2">Vorher am TV ein Suchfeld öffnen.</div></div>
+<div class="blatt" id="b-bild"><div class="griff"></div><h3>Bild &amp; Ton</h3>
+  <h4>Bildmodus</h4><div class="wahl" id="bildmodi"></div>
+  <h4>Tonausgabe</h4><div class="wahl" id="toene"></div></div>
+<div class="blatt" id="b-geraet"><div class="griff"></div><h3>Gerät</h3><div class="wahl" id="geraete" style="justify-content:center"></div>
+  <h4>Kurzbefehle fürs Kontrollzentrum</h4><div class="hinweis2" id="kurz" style="text-align:left;line-height:1.6;-webkit-user-select:text;user-select:text"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let GER = localStorage.getItem("fw-geraet") || "lg", Z = {lg:{}, atv:{}}, spielt = false;
+try{ if(new URLSearchParams(location.search).get("g")) GER = new URLSearchParams(location.search).get("g"); }catch(e){}
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("zeigen");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove("zeigen"),1800);}
+async function los(aktion, wert, g=GER){
+  try{
+    const r = await fetch("api/"+g,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktion,wert})});
+    const d = await r.json(); if(!d.ok) toast(d.text||"Fehler"); else if(d.text && d.text!=="ok") toast(d.text);
+    setTimeout(holen,350);
+  }catch(e){toast("Werk nicht erreichbar");}
+}
+const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const buch = n => esc((n||"?").trim()[0]?.toUpperCase());
+
+// Gedrückt halten = wiederholen (Lautstärke), langes Drücken = Sonderaktion
+function knopf(el, kurz, lang){
+  let t, w, lang_ok=false;
+  el.addEventListener("pointerdown", e=>{
+    e.preventDefault(); lang_ok=false;
+    if(el.hasAttribute("data-wdh")){ kurz(); t=setTimeout(()=>{w=setInterval(kurz,160)},420); return; }
+    if(lang) t=setTimeout(()=>{lang_ok=true; lang();},550);
+  });
+  const ende = e=>{ clearTimeout(t); clearInterval(w); };
+  el.addEventListener("pointerup", e=>{ ende(); if(!el.hasAttribute("data-wdh") && !lang_ok) kurz(); });
+  el.addEventListener("pointerleave", ende); el.addEventListener("pointercancel", ende);
+  el.addEventListener("contextmenu", e=>e.preventDefault());
+}
+$$("[data-t]").forEach(b=>knopf(b,()=>los("taste",b.dataset.t,"lg")));
+$$("[data-a]").forEach(b=>knopf(b,()=>los(b.dataset.a,null,"lg")));
+$$("[data-v]").forEach(b=>knopf(b,()=>los(b.dataset.v,null,"atv"), b.dataset.lang?()=>los(b.dataset.lang,null,"atv"):null));
+knopf($("#lgPlay"),()=>{spielt=!spielt; los(spielt?"abspielen":"pause",null,"lg");});
+knopf($("#power"),()=>los("power"));
+knopf($("#stumm"),()=>GER==="lg"?los("stumm"):los("leiser"));
+
+// Blätter
+function blatt(n){ document.body.classList.add("offen"); $$(".blatt").forEach(b=>b.classList.toggle("zeigen",b.id==="b-"+n)); if(n==="tastatur") setTimeout(()=>$("#text").focus(),250); }
+function zu(){ document.body.classList.remove("offen"); $$(".blatt").forEach(b=>b.classList.remove("zeigen")); $("#text").blur(); }
+$$("[data-blatt]").forEach(b=>b.addEventListener("click",()=>blatt(b.dataset.blatt)));
+$("#schleier").addEventListener("click",zu);
+$("#ziffern").innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-z="${n}">${n}</button>`).join("")+`<button class="k" data-z="LIST">Liste</button><button data-z="0">0</button><button class="k" data-z="ENTER">OK</button>`;
+$$("#ziffern button").forEach(b=>knopf(b,()=>los("taste",b.dataset.z,"lg")));
+function senden(){const t=$("#text").value; if(!t) return; los("text",t); if(GER==="lg") setTimeout(()=>los("enter",null,"lg"),300); $("#text").value=""; zu();}
+$("#senden").addEventListener("click",senden);
+$("#text").addEventListener("keydown",e=>{if(e.key==="Enter")senden();});
+$("#loeschen").addEventListener("click",()=>los(GER==="lg"?"loeschen":"text",GER==="lg"?1:""));
+$("#enter").addEventListener("click",()=>GER==="lg"?los("enter"):los("ok"));
+
+// Gerätewahl
+$("#wechsel").addEventListener("click",()=>{
+  const g=[["lg","LG-TV"],["atv",Z.atv.name||"Apple TV"]];
+  $("#geraete").innerHTML=g.map(([k,n])=>`<button class="chip ${k===GER?"aktiv":""}" data-g="${k}">${esc(n)}</button>`).join("");
+  $$("#geraete [data-g]").forEach(b=>b.addEventListener("click",()=>{GER=b.dataset.g;localStorage.setItem("fw-geraet",GER);zu();zeigen();}));
+  const u=location.origin+location.pathname.replace(/[^/]*$/,"");
+  $("#kurz").innerHTML=["lg/umschalten","lg/hdmi1","lg/hdmi2","lg/lauter","lg/leiser","atv/umschalten","atv/playpause"].map(k=>esc(u+"k/"+k)).join("<br>");
+  blatt("geraet");
+});
+
+// Apple-TV-Touchfeld
+(()=>{
+  const f=$("#feld"), s=$("#spur"); let st=null;
+  const pos=e=>{const r=f.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height};};
+  f.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; st={...pos(e),t:Date.now()}; s.style.left=st.x+"px";s.style.top=st.y+"px";s.classList.add("an"); $("#feldHinweis").style.opacity=0; });
+  f.addEventListener("pointermove",e=>{ if(!st) return; const p=pos(e); s.style.left=p.x+"px";s.style.top=p.y+"px"; });
+  const ende=e=>{ if(!st) return; s.classList.remove("an"); const p=pos(e), dx=p.x-st.x, dy=p.y-st.y, ms=Date.now()-st.t;
+    if(Math.hypot(dx,dy)<14){ ms>600?los("ok_lang",null,"atv"):los("ok",null,"atv"); }
+    else los("wisch",{x0:Math.round(st.x/p.w*1000),y0:Math.round(st.y/p.h*1000),x1:Math.round(Math.min(Math.max(p.x,0),p.w)/p.w*1000),y1:Math.round(Math.min(Math.max(p.y,0),p.h)/p.h*1000),ms:Math.max(80,Math.min(ms,800))},"atv");
+    st=null; };
+  f.addEventListener("pointerup",ende); f.addEventListener("pointercancel",()=>{st=null;s.classList.remove("an");});
+})();
+
+// Anzeige
+function zeigen(){
+  const lg=GER==="lg", z=Z[GER]||{};
+  $("#lg").hidden=!lg; $("#atv").hidden=lg;
+  $("#marke").textContent=lg?"LG":"tv";
+  $("#gname").textContent=lg?"Wohnzimmer":(z.name||"Apple TV");
+  const ok=z.verbunden && (lg?z.an:true);
+  $("#punkt").className="punkt "+(ok?"ok":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
+  $("#power").classList.toggle("an",!!z.an);
+  $("#stumm").classList.toggle("rot",lg&&!!z.stumm);
+  $("#stumm").style.visibility=lg?"":"hidden";
+  if(lg) lgZeigen(z); else atvZeigen(z);
+}
+let QSIG="";
+function lgZeigen(z){
+  const k=$("#lgKarte"); let zeile="";
+  document.body.classList.toggle("aus",!(z.verbunden&&z.an));
+  if(z.koppeln||z.status==="koppeln"){k.hidden=false;k.innerHTML="<b>Am TV „Zulassen“ drücken</b>Die Fernbedienung meldet sich zum ersten Mal.";}
+  else if(z.status==="abgelehnt"){k.hidden=false;k.innerHTML='<b>Kopplung abgelehnt</b>Nochmal versuchen?<br><button class="los" id="lgNeu">Neu koppeln</button>';$("#lgNeu").onclick=()=>fetch("api/lg/koppeln",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(()=>toast("Am TV bestätigen"));}
+  else if(z.status==="nicht gefunden"){k.hidden=false;k.innerHTML="<b>TV nicht gefunden</b>Ist der TV im WLAN/LAN und einmal eingeschaltet?";}
+  else k.hidden=true;
+  if(z.verbunden&&z.an){
+    const e=(z.eingaenge||[]).find(e=>e.app===z.app), a=(z.apps||[]).find(a=>a.id===z.app);
+    zeile=(e?e.name:(a?a.name:"An"))+(z.lautstaerke!=null?` · Lautstärke ${z.lautstaerke}`:"")+(z.stumm?" · stumm":"");
+  } else if(!z.koppeln && z.status!=="nicht gefunden") zeile="TV ist aus · Power zum Einschalten";
+  $("#zeile").textContent=zeile;
+  const sig=JSON.stringify([z.eingaenge,z.apps,z.app]);
+  if(sig!==QSIG){ QSIG=sig;
+    const ein=(z.eingaenge||[]).map(e=>`<button class="chip ${e.app===z.app?"aktiv":""}" data-e="${esc(e.id)}"><span class="buch">${esc((e.id||"").replace(/\D/g,"")||buch(e.name))}</span>${esc(e.name)}</button>`);
+    const apps=(z.apps||[]).map(a=>`<button class="chip ${a.id===z.app?"aktiv":""}" data-app="${esc(a.id)}"><img src="api/lg/icon/${encodeURIComponent(a.id)}" alt="" onerror="this.outerHTML='<span class=buch>${buch(a.name)}</span>'">${esc(a.name)}</button>`);
+    $("#quellen").innerHTML=ein.concat(apps).join("");
+    $$("#quellen [data-e]").forEach(b=>b.onclick=()=>los("eingang",b.dataset.e,"lg"));
+    $$("#quellen [data-app]").forEach(b=>b.onclick=()=>los("app",b.dataset.app,"lg"));
+  }
+  $("#bildmodi").innerHTML=Object.entries(z.bildmodi||{}).map(([k,n])=>`<button class="chip ${k===z.bildmodus?"aktiv":""}" data-bm="${k}">${esc(n)}</button>`).join("");
+  $$("#bildmodi [data-bm]").forEach(b=>b.onclick=()=>los("bildmodus",b.dataset.bm,"lg"));
+  $("#toene").innerHTML=Object.entries(z.tonausgaben||{}).map(([k,n])=>`<button class="chip ${k===z.ton?"aktiv":""}" data-ton="${k}">${esc(n)}</button>`).join("");
+  $$("#toene [data-ton]").forEach(b=>b.onclick=()=>los("ton",b.dataset.ton,"lg"));
+}
+let ASIG="";
+function atvZeigen(z){
+  document.body.classList.remove("aus");
+  const k=$("#atvKarte");
+  if(!z.gekoppelt||z.paarung){
+    k.hidden=false;
+    if(z.paarung){ if(!$("#pinFeld")){k.innerHTML='<b>Code eingeben</b>Der Apple TV zeigt jetzt einen 4-stelligen Code.<div class="pin"><input id="pinFeld" inputmode="numeric" maxlength="4" autocomplete="one-time-code"><button class="los" id="pinOk" style="margin:0">OK</button></div>';
+      const ok=()=>fetch("api/atv/koppeln",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:$("#pinFeld").value})}).then(r=>r.json()).then(d=>{toast(d.text);holen();});
+      $("#pinOk").onclick=ok; $("#pinFeld").onkeyup=e=>{if($("#pinFeld").value.length===4)ok();}; setTimeout(()=>$("#pinFeld").focus(),100);} }
+    else { k.innerHTML='<b>Apple TV koppeln</b>Einmalig nötig – am Apple TV erscheint ein Code.<br><button class="los" id="paaren">Koppeln</button>';
+      $("#paaren").onclick=()=>{toast("Suche Apple TV …");fetch("api/atv/koppeln",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json()).then(d=>{toast(d.text);holen();});}; }
+  } else k.hidden=true;
+  $("#zeile").textContent=z.verbunden?(z.an===false?"Ruhezustand":"Verbunden"):(z.gekoppelt?(z.status==="nicht gefunden"?"Apple TV nicht gefunden":"Verbinde …"):"");
+  const sig=JSON.stringify(z.apps);
+  if(sig!==ASIG){ ASIG=sig;
+    const fav=["TV","Netflix","Disney+","Prime Video","YouTube","Plex","Joyn","WOW","Musik","Fotos"];
+    const apps=(z.apps||[]).slice().sort((a,b)=>{const i=fav.indexOf(a.name),j=fav.indexOf(b.name);return (i<0?99:i)-(j<0?99:j);});
+    $("#atvApps").innerHTML=apps.map(a=>`<button class="chip" data-app="${esc(a.id)}"><span class="buch">${buch(a.name)}</span>${esc(a.name)}</button>`).join("");
+    $$("#atvApps [data-app]").forEach(b=>b.onclick=()=>los("app",b.dataset.app,"atv"));
+  }
+}
+async function holen(){
+  if(document.hidden) return;
+  try{ Z=await (await fetch("api/zustand",{cache:"no-store"})).json(); zeigen(); }catch(e){ $("#zeile").textContent="Werk nicht erreichbar"; }
+}
+zeigen(); holen(); setInterval(holen,1500);
+document.addEventListener("visibilitychange",holen);
+</script>
+</body></html>

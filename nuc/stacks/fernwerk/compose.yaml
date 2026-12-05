@@ -1,0 +1,44 @@
+name: fernwerk
+# Fernwerk – Fernbedienung für LG-TV und Apple TV (direkt, ohne Home Assistant).
+# Holt sich beim Start die neueste Fassung aus dem Schichtlohn-Repo (Ordner fernwerk/). Update = Stack neu starten.
+# network_mode host: nötig für Wake-on-LAN (TV einschalten) und das Finden der Geräte im Heimnetz.
+services:
+  fernwerk:
+    image: python:3.12-slim
+    network_mode: host
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - |
+        python - <<'PY'
+        import urllib.request, os
+        for f in ("server.py", "index.html", "icon.png", "manifest.webmanifest", "requirements.txt"):
+            try:
+                d = urllib.request.urlopen("https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/fernwerk/" + f, timeout=20).read()
+                if d:
+                    open("/app/" + f, "wb").write(d)
+            except Exception as e:
+                print("Fernwerk: konnte", f, "nicht laden:", e)
+        PY
+        [ -f /app/server.py ] || { echo "Fernwerk: keine Programmdateien – Internet prüfen"; exit 1; }
+        if ! cmp -s requirements.txt /daten/venv/.stand; then
+          python -m venv /daten/venv && /daten/venv/bin/pip install -q --no-cache-dir -r requirements.txt && cp requirements.txt /daten/venv/.stand
+        fi
+        exec /daten/venv/bin/python -u server.py
+    volumes:
+      - /opt/stacks/fernwerk/daten:/daten
+      - /opt/stacks/fernwerk/app:/app
+    environment:
+      - TZ=Europe/Berlin
+      - PORT=8113
+      - DATEN=/daten
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8113/gesund',timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 240s
+    init: true
+    stop_grace_period: 5s
+    mem_limit: 256m
+    restart: unless-stopped
