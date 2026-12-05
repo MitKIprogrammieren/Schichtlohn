@@ -920,6 +920,11 @@ APP = {"wan": {"zeit": 0, "daten": None}, "stand": {"zeit": 0, "daten": None}}
 SPEED = {"laeuft": False, "phase": "", "wert": 0.0, "fehler": "", "ergebnis": None}
 SPEED_DATEI = os.path.join(DATEN, "speedtest.json")
 CF = "https://speed.cloudflare.com"
+UA = {"User-Agent": "Mozilla/5.0 (Pulswerk Netzwerk-App)", "Referer": "https://speed.cloudflare.com/"}
+
+
+def cf(pfad, timeout=10):
+    return urllib.request.urlopen(urllib.request.Request(CF + pfad, headers=UA), timeout=timeout)
 
 
 def env_wert(name):
@@ -984,10 +989,19 @@ def wan():
         x = soap("/upnp/control/wancommonifconfig1", svc, "GetCommonLinkProperties", z)
         d.update(ok=True, art=feld(x, "WANAccessType"), leitung=feld(x, "PhysicalLinkStatus"),
                  max_down=int(feld(x, "Layer1DownstreamMaxBitRate") or 0), max_up=int(feld(x, "Layer1UpstreamMaxBitRate") or 0))
-        x = soap("/upnp/control/wancommonifconfig1", svc, "GetAddonInfos", z)
-        d.update(down=int(feld(x, "ByteReceiveRate") or 0) * 8, up=int(feld(x, "ByteSendRate") or 0) * 8)
     except Exception as e:
         d["fehler"] = "FritzBox: " + str(e)
+    try:
+        body = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+                's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
+                '<u:GetAddonInfos xmlns:u="urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1"/></s:Body></s:Envelope>')
+        req = urllib.request.Request(FBT + "/igdupnp/control/WANCommonIFC1", data=body.encode(), headers={
+            "Content-Type": 'text/xml; charset="utf-8"',
+            "SOAPAction": "urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1#GetAddonInfos"})
+        x = urllib.request.urlopen(req, timeout=5).read().decode("utf-8", "replace")
+        d.update(down=int(feld(x, "ByteReceiveRate") or 0) * 8, up=int(feld(x, "ByteSendRate") or 0) * 8)
+    except Exception:
+        pass
     for pfad, s in (("/upnp/control/wanipconnection1", "urn:dslforum-org:service:WANIPConnection:1"),
                     ("/upnp/control/wanpppconn1", "urn:dslforum-org:service:WANPPPConnection:1")):
         try:
@@ -1040,7 +1054,12 @@ def app_geraete():
     fr = p.get("fritz") or {}
     n = netz_stand()
     heute = {r["ip"]: r["rx"] + r["tx"] for r in n.get("tag", [])}
-    liste = [dict(g, heute=heute.get(g.get("ip"), 0)) for g in fr.get("geraete", [])]
+    def name(g):
+        n = g.get("name") or ""
+        if (not n or n == g.get("ip") or re.fullmatch(r"[0-9a-f]{8}-[0-9a-f-]{27}", n)) and g.get("fritzname"):
+            return g["fritzname"]
+        return n or g.get("ip", "")
+    liste = [dict(g, name=name(g), heute=heute.get(g.get("ip"), 0)) for g in fr.get("geraete", [])]
     liste.sort(key=lambda g: (not g.get("aktiv"), g.get("name", "").lower()))
     return {"ok": fr.get("ok", False), "fehler": fr.get("fehler", ""), "geraete": liste, "wlan": fr.get("wlan", [])}
 
@@ -1121,15 +1140,16 @@ def speed_letzte():
 
 def _cf_ping():
     werte = []
+    letzter = ""
     for _ in range(8):
         t = time.time()
         try:
-            urllib.request.urlopen(CF + "/__down?bytes=0", timeout=5).read()
+            cf("/__down?bytes=0", 5).read()
             werte.append((time.time() - t) * 1000)
-        except Exception:
-            pass
+        except Exception as e:
+            letzter = str(e)
     if not werte:
-        raise RuntimeError("speed.cloudflare.com nicht erreichbar")
+        raise RuntimeError("speed.cloudflare.com nicht erreichbar: " + letzter)
     werte.sort()
     return werte[0], (werte[-1] - werte[0]) if len(werte) > 1 else 0
 
@@ -1151,7 +1171,7 @@ def _messen(art, dauer=10.0, faeden=4):
     def runter():
         while time.time() < ende:
             try:
-                with urllib.request.urlopen(CF + "/__down?bytes=100000000", timeout=10) as r:
+                with cf("/__down?bytes=100000000") as r:
                     while time.time() < ende:
                         b = r.read(65536)
                         if not b:
@@ -1167,6 +1187,8 @@ def _messen(art, dauer=10.0, faeden=4):
                 c = http.client.HTTPSConnection("speed.cloudflare.com", timeout=10, context=ssl.create_default_context())
                 c.putrequest("POST", "/__up")
                 c.putheader("Content-Type", "application/octet-stream")
+                c.putheader("User-Agent", UA["User-Agent"])
+                c.putheader("Referer", UA["Referer"])
                 c.putheader("Content-Length", str(50000000))
                 c.endheaders()
                 gesendet = 0
