@@ -1250,7 +1250,7 @@ def abdruecke_export():
     return [{"uid": u, "vek": base64.b64encode(b).decode(), "zeit": z} for u, b, z in rows]
 
 
-def umzug(quelle, token="", nur_daten=False):
+def umzug(quelle, token="", nur_daten=False, erzwingen=False):
     """Alles von einem anderen SchichtLohn-Server (z. B. der Synology) übernehmen.
     nur_daten: Lager, Drucke, Preise und App-Einstellungen, aber keine Zugänge (Server-Einstellungen mit eBay/AliExpress/Bambu/
     Telegram/Home Assistant/Druckercodes) und keine Claude-Adresse – z. B. für einen Freund, der mit deinem Lager startet."""
@@ -1272,8 +1272,15 @@ def umzug(quelle, token="", nur_daten=False):
     if s.get("dienst") != "schichtlohn-server":
         raise Fehler(400, "Unter dieser Adresse läuft kein SchichtLohn-Server")
     out = {"listen": {}, "daten": 0, "abdruecke": 0, "filamentdb": False}
+    # Schutz: erst alle Listen prüfen, bevor irgendetwas ersetzt wird
+    weg = [(n, ersetzen_schutz(n, len(i)), len(i)) for n, i in (s.get("listen") or {}).items()]
+    weg = [w for w in weg if ersetzen_gefaehrlich(w[1], w[2])]
+    if weg and not erzwingen:
+        raise Fehler(409, "Schutz: " + "; ".join(f"„{n}“ hat hier {a} Einträge, {quelle} nur {z}" for n, a, z in weg)
+                     + ". Der Umzug würde dein Lager hier weitgehend löschen.")
+    schutz_sicherung()
     for name, items in (s.get("listen") or {}).items():
-        liste_ersetzen(name, items)
+        liste_ersetzen(name, items, True)
         out["listen"][name] = len(items)
     for k, w in (s.get("daten") or {}).items():
         if k == ZUGANG_KEY:  # der neue Server behält seinen eigenen App-Schlüssel
@@ -1831,6 +1838,11 @@ _SI_LOKAL = os.path.join(os.path.dirname(DB_PFAD) or ".", "sicherungen")
 SICHERUNGEN = sicherungen_mod.Sicherungen(os.environ.get("SICHERUNG_ORDNER", "").strip() or None, _SI_LOKAL,
                                           db, _db_lock, lambda t: fehler_log(t) if "fehlgeschlagen" in t else print(t, flush=True),
                                           behalten=int(os.environ.get("SICHERUNG_BEHALTEN") or 30))
+
+
+def schutz_sicherung():
+    """Sicherung vor einem großen Ersetzen (Umzug, Daten übernehmen). Fehler hier halten das Ersetzen an."""
+    return SICHERUNGEN.jetzt("vor_ersetzen")
 
 
 def sicherung_zurueckspielen(name):

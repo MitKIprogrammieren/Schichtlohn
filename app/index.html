@@ -481,7 +481,12 @@ const SRV=window.SRV=(()=>{
     return (((S.cfg||{}).lagerLokal||{})[name]||[]).map(x=>Object.assign({},x))}
   async function uebernehmen(u,t,log){const out={};for(const n of LISTEN){let items=[];try{items=await quelleListe(n)}catch(e){log&&log("Liste "+n+" nicht lesbar: "+(e.message||e))}
       items=items.map(i=>({uid:i.uid,summary:i.summary||"",status:i.status||"needs_action",description:i.description||""}));
-      await req("PUT","/api/listen/"+encodeURIComponent(n),{items},u,t);out[n]=items.length;log&&log(`${n}: ${items.length} Einträge`)}
+      try{await req("PUT","/api/listen/"+encodeURIComponent(n),{items},u,t)}
+      catch(e){if(e.status!==409)throw e;/* Schutz: der Server würde viele Einträge verlieren – nur nach ausdrücklicher Bestätigung */
+        const ja=await new Promise(res=>{confirmBox(`${e.message} Wirklich überschreiben? Vorher wird automatisch gesichert.`,"Trotzdem überschreiben",()=>res(true));setTimeout(()=>{const m=document.getElementById("modal");if(m)m.addEventListener("click",ev=>{if(ev.target.closest('[data-act="close"]'))res(false)})},50)});
+        if(!ja){log&&log(`${n}: abgebrochen, Server-Liste bleibt unverändert`);throw new Error("Abgebrochen – auf dem Server wurde nichts überschrieben.")}
+        await req("PUT","/api/listen/"+encodeURIComponent(n),{items,erzwingen:true},u,t)}
+      out[n]=items.length;log&&log(`${n}: ${items.length} Einträge`)}
     const c=Object.assign({},S.cfg||{});const lokalLager=c.lagerLokal;delete c.lagerLokal;
     await req("PUT","/api/daten/cfg",{wert:c,quelle:id},u,t);await req("PUT","/api/daten/portfolio",{wert:S.portfolio||[],quelle:id},u,t);await req("PUT","/api/daten/orders",{wert:S.orders||[],quelle:id},u,t);
     log&&log(`Einstellungen, ${(S.portfolio||[]).length} Portfolio-Teile, ${(S.orders||[]).length} Aufträge`);return out}
@@ -810,7 +815,10 @@ const SRV=window.SRV=(()=>{
     if(a==="srvKopie"){const el=document.getElementById(b.dataset.ziel);const tx=el?el.textContent:"";try{await navigator.clipboard.writeText(tx);toast("Kopiert: "+tx)}catch(x){toast(tx)}return}
     if(a==="srvUmzug"){const q=((document.getElementById("srv_umzug")||{}).value||"").trim();if(!q){toast("Adresse des alten Servers fehlt");return}
       confirmBox(`Alles von ${q} hierher holen? Was auf diesem Server liegt, wird ersetzt.`,"Daten holen",async()=>{msg("Hole die Daten …");
-        try{const d=await req("POST","/api/umzug",{quelle:q});const l=d.listen||{};msg(`✓ Übernommen: ${l["todo.filament"]||0} Einträge im Lager, ${l["todo.filament_verbrauch"]||0} im Verbrauch, ${d.daten} Datensätze, ${d.abdruecke} gelernte Fotos${d.filamentdb?", Filament-Datenbank":""}. Den alten Server jetzt im Container Manager stoppen. Seite wird neu geladen …`);setTimeout(()=>location.reload(),4000)}
+        try{let d;try{d=await req("POST","/api/umzug",{quelle:q})}catch(e){if(e.status!==409)throw e;
+            const ja=await new Promise(res=>{confirmBox(`${e.message} Trotzdem übernehmen? Vorher wird automatisch gesichert.`,"Trotzdem übernehmen",()=>res(true));setTimeout(()=>{const m=document.getElementById("modal");if(m)m.addEventListener("click",ev=>{if(ev.target.closest('[data-act="close"]'))res(false)})},50)});
+            if(!ja){msg("Abgebrochen – hier wurde nichts überschrieben.");return}msg("Hole die Daten …");d=await req("POST","/api/umzug",{quelle:q,erzwingen:true})}
+          const l=d.listen||{};msg(`✓ Übernommen: ${l["todo.filament"]||0} Einträge im Lager, ${l["todo.filament_verbrauch"]||0} im Verbrauch, ${d.daten} Datensätze, ${d.abdruecke} gelernte Fotos${d.filamentdb?", Filament-Datenbank":""}. Den alten Server jetzt im Container Manager stoppen. Seite wird neu geladen …`);setTimeout(()=>location.reload(),4000)}
         catch(x){msg(`<span style="color:var(--bad)">${esc(x.message)}</span>`)}});return}
     if(a==="srvHaTest"){const v=id=>((document.getElementById(id)||{}).value||"").trim();msg("Sende Testmeldung …");
       try{await req("PUT","/api/einstellungen",{ha:{url:v("srv_haurl").replace(/\/+$/,""),token:v("srv_hatok"),notify:v("srv_hanot")}});

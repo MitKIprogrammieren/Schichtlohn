@@ -89,7 +89,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.47.0"
+VERSION = "3.48.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -704,7 +704,10 @@ class Handler(BaseHTTPRequestHandler):
                 b = self._json_rumpf()
                 if not isinstance(b.get("items"), list):
                     raise Fehler(400, "items fehlt")
-                return self._json(200, liste_ersetzen(name, b["items"]))
+                erzwingen = bool(b.get("erzwingen"))
+                if erzwingen and ersetzen_gefaehrlich(ersetzen_schutz(name, len(b["items"])), len(b["items"])):
+                    schutz_sicherung()  # vor einem bestätigten großen Ersetzen immer erst sichern
+                return self._json(200, liste_ersetzen(name, b["items"], erzwingen))
         if teile[0] == "produktbild" and len(teile) == 1:
             # Vorschaubild für eine Rechnungsposition (Amazon/AliExpress über die Artikel-ID, Bambu über den Namen)
             g = lambda x: (q.get(x) or [""])[0][:300]
@@ -1249,7 +1252,7 @@ class Handler(BaseHTTPRequestHandler):
             b = self._json_rumpf()
             if not b.get("quelle"):
                 raise Fehler(400, "Adresse des alten Servers fehlt")
-            return self._json(200, umzug(str(b["quelle"]), str(b.get("token") or ""), bool(b.get("nur_daten"))))
+            return self._json(200, umzug(str(b["quelle"]), str(b.get("token") or ""), bool(b.get("nur_daten")), bool(b.get("erzwingen"))))
         if teile == ["einrichten"] and methode == "POST":
             # Für den Installer: Preisquellen, Zugänge für eBay/AliExpress und Schlüssel in einem Schritt
             b = self._json_rumpf()

@@ -246,7 +246,23 @@ def liste_aendern(name, service, data):
     return ergebnis
 
 
-def liste_ersetzen(name, items):
+def ersetzen_schutz(name, neu_anzahl):
+    """Schutz vor versehentlichem Leeren: Hat die Liste mindestens 5 Einträge und wäre die neue weniger als halb so groß,
+    gibt es einen Fehler 409 – außer es wird ausdrücklich bestätigt (erzwingen). Gibt die bisherige Anzahl zurück."""
+    with _db_lock:
+        alt = db().execute("SELECT COUNT(*) FROM eintraege WHERE liste=?", (name,)).fetchone()[0]
+    return alt
+
+
+def ersetzen_gefaehrlich(alt, neu):
+    return alt >= 5 and neu < alt * 0.5
+
+
+def liste_ersetzen(name, items, erzwingen=False):
+    alt = ersetzen_schutz(name, len(items))
+    if not erzwingen and ersetzen_gefaehrlich(alt, len(items)):
+        raise Fehler(409, f"Schutz: „{name}“ hat auf dem Server {alt} Einträge, die neuen Daten nur {len(items)}. "
+                          f"Ersetzen würde {alt - len(items)} Einträge löschen.")
     con = db()
     jetzt = time.time()
     with _db_lock:

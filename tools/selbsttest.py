@@ -354,6 +354,14 @@ def server_pruefen(basis, nas):
     # Lager-Liste wie Home Assistant
     c, _ = anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Test PLA", "description": json.dumps({"rest": 500})}})
     c2, d = anfrage(basis, "GET", "/api/listen/todo.filament")
+    for i in range(6):
+        anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": f"Schutz {i}", "description": "{}"}})
+    _, vor = anfrage(basis, "GET", "/api/listen/todo.filament")
+    c_s, d_s = anfrage(basis, "PUT", "/api/listen/todo.filament", {"items": []})
+    _, nach = anfrage(basis, "GET", "/api/listen/todo.filament")
+    pruefe("Schutz: volles Lager wird nicht durch eine leere Liste ersetzt", c_s == 409 and len(nach["items"]) == len(vor["items"]) >= 6, (c_s, d_s, len(nach["items"])))
+    c_u, d_u = anfrage(basis, "PUT", "/api/listen/todo.filament", {"items": vor["items"]})
+    pruefe("Schutz: gleich große Liste wird normal ersetzt", c_u == 200, (c_u, d_u))
     pruefe("Lager: Eintrag anlegen/lesen", c == 200 and c2 == 200 and "Test PLA" in json.dumps(d, ensure_ascii=False), (c, c2, d))
     # Spoolman-Brücke für Bambuddy: Sorte mit 2 Spulen (eine angebrochen) → 2 Spulen, Abbuchen schreibt in die Sorte zurück
     anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "Bruecke PETG", "description": json.dumps(

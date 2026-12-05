@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.48.0 – 05.12.2026
+- Schutz für das Lager: „Daten übernehmen“ und „Umzug von einem anderen Server“ können ein volles Lager nicht mehr still durch eine leere oder viel kleinere Liste ersetzen. SchichtLohn sagt dann, wie viele Einträge verloren gingen, und fragt ausdrücklich nach.
+- Wird trotzdem bestätigt, legt der Server vorher automatisch eine Sicherung „vor_ersetzen“ an.
+
 ## 3.47.0 – 05.12.2026
 - Server-Update mit Fortschritt: Ein Fenster zeigt jetzt jeden Schritt (Version suchen, Herunterladen mit Prozent und MB, Entpacken, Neustart, Fertig) mit der Zeit je Schritt. So sieht man sofort, dass es losgeht und wo es gerade steht.
 - Das Fenster lässt sich ausblenden, das Update läuft weiter. Tippen auf die Update-Zeile in den Einstellungen holt es zurück.
