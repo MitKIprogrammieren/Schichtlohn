@@ -200,7 +200,7 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 </section>
 
 <section class="seite" id="s-geraete">
-<div class="kopf"><h1>Geräte</h1><small>aus der FritzBox</small></div>
+<div class="kopf"><h1>Geräte</h1><button id="gSortBtn" onclick="sortBlatt()">Sortieren</button></div>
 <div style="height:14px"></div>
 <div class="wahl" id="gSeg"><button class="an" data-v="a">Aktiv</button><button data-v="">Alle</button><button data-v="o">Ohne feste IP</button></div>
 <div class="such"><input id="gSuche" placeholder="Name, IP oder MAC" autocapitalize="off" autocorrect="off" oninput="geraeteZeichnen()"></div>
@@ -431,12 +431,21 @@ function anfrage(i){const e=eintraege[i];if(!e)return;
   `<button onclick="regel('${esc(e.domain)}','entfernen')">Eigene Regel entfernen</button><p class="klein">Gilt für alle Geräte im Heimnetz.</p>`)}
 
 const ipMarke=g=>g.fest===true?'<span class="ipmarke" style="--c:var(--gruen)">feste IP</span>':g.fest===false?'<span class="ipmarke" style="--c:var(--orange)">keine feste IP</span>':(g.uid?'':'<span class="ipmarke" style="--c:var(--schrift3)">wird geprüft</span>');
-let geraete=[],nurAktiv=true,nurOhne=false;
+let geraete=[],nurAktiv=true,nurOhne=false,gSort='name';try{gSort=localStorage.getItem('gSort')||'name'}catch(e){}
+const G_SORT={name:'Name',ip:'IP-Adresse',art:'LAN / WLAN',heute:'Datenmenge heute'};
+function sortBlatt(){blatt('<div class="etikett erst">Sortieren nach</div>'+Object.entries(G_SORT).map(([k,t])=>`<button onclick="gSortieren('${k}')" style="display:flex;justify-content:space-between"><span style="color:var(--schrift)">${t}</span>${k===gSort?'<span>✓</span>':''}</button>`).join('')+'<button onclick="blattZu()" style="font-weight:600">Abbrechen</button>')}
+function gSortieren(k){gSort=k;try{localStorage.setItem('gSort',k)}catch(e){}blattZu();geraeteZeichnen()}
+const ipZahl=ip=>String(ip||'').split('.').reduce((s,x)=>s*256+(+x||0),0);
 wahl('gSeg',v=>{nurAktiv=v==='a';nurOhne=v==='o';geraeteZeichnen()});
 async function geraeteLaden(){try{const g=await holen('api/app/geraete');geraete=g.geraete;$('gFehler').textContent=g.ok?'':(g.fehler||'');geraeteZeichnen()}catch(e){$('gFehler').textContent=e.message}}
 function geraeteZeichnen(){const q=$('gSuche').value.toLowerCase();
  $('gSeg').children[0].textContent=`Aktiv (${geraete.filter(g=>g.aktiv).length})`;$('gSeg').children[1].textContent=`Alle (${geraete.length})`;$('gSeg').children[2].textContent=`Ohne feste IP (${geraete.filter(g=>g.fest===false).length})`;
  const l=geraete.filter(g=>(!nurAktiv||g.aktiv)&&(!nurOhne||g.fest===false)&&(!q||(g.name+g.ip+g.mac).toLowerCase().includes(q)));
+ const nach={name:(a,b)=>a.name.localeCompare(b.name,'de'),ip:(a,b)=>ipZahl(a.ip)-ipZahl(b.ip),
+  art:(a,b)=>(a.art===b.art?0:a.art==='lan'?-1:b.art==='lan'?1:a.art==='wlan'?-1:1)||a.name.localeCompare(b.name,'de'),
+  heute:(a,b)=>(b.heute||0)-(a.heute||0)||a.name.localeCompare(b.name,'de')}[gSort]||((a,b)=>0);
+ l.sort((a,b)=>(nurAktiv?0:(b.aktiv-a.aktiv))||nach(a,b));
+ $('gSortBtn').textContent='Sortieren: '+({name:'Name',ip:'IP',art:'LAN/WLAN',heute:'Daten'}[gSort]||'');
  $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'LAN':'';
   return `<div class="zeile" role="button" onclick="geraetOeffnen('${esc(g.mac)}')"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${esc(g.ip||g.mac)}${ipMarke(g)}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
 
