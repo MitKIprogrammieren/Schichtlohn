@@ -11,14 +11,14 @@
  --gruen:#30d158;--rot:#ff453a;--orange:#ff9f0a;--akzent:#19d36b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;background:var(--grund);color:var(--schrift);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;overscroll-behavior:none}
-body{padding:calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 14px);min-height:100vh;min-height:100dvh;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
+body{position:fixed;top:0;bottom:0;left:0;right:0;overflow:hidden;padding:calc(env(safe-area-inset-top) + 6px) 18px calc(env(safe-area-inset-bottom) + 10px);max-width:440px;margin:0 auto;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 .rund{width:68px;height:68px;border-radius:50%;background:var(--knopf);display:grid;place-items:center;box-shadow:inset 0 0 0 .5px var(--rand);transition:transform .08s,background .15s}
 .rund:active,.drueck:active{transform:scale(.93);background:var(--knopf2)}
-.rund.gross{width:104px;height:104px}.rund.gross svg{width:38px;height:38px}
+.rund.gross{width:92px;height:92px}.rund.gross svg{width:38px;height:38px}
 .rund svg{width:28px;height:28px}
-main{flex:1;display:flex;flex-direction:column}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
 #lg{justify-content:space-evenly}
 .rund.an{color:var(--gruen)}.rund.rot{color:var(--rot)}
 /* Kopf */
@@ -28,7 +28,7 @@ main{flex:1;display:flex;flex-direction:column}
 .geraet .pfeil{width:16px;height:16px;color:var(--schrift3);stroke-width:3}
 .punkt{width:8px;height:8px;border-radius:50%;background:var(--schrift3);flex:none}
 .punkt.ok{background:var(--gruen)}.punkt.warte{background:var(--orange)}
-.zeile{text-align:center;color:var(--schrift2);font-size:14px;margin:10px 0 2px;min-height:18px;font-variant-numeric:tabular-nums}
+.zeile{text-align:center;color:var(--schrift2);font-size:14px;margin:8px 0 0;font-variant-numeric:tabular-nums}
 /* Quellen */
 .leiste{display:flex;gap:10px;overflow-x:auto;margin:14px -18px 0;padding:2px 18px 4px;scrollbar-width:none}
 .leiste::-webkit-scrollbar{display:none}
@@ -65,7 +65,7 @@ main{flex:1;display:flex;flex-direction:column}
 .feld .knoepfe button{width:64px;height:64px;display:grid;place-items:center;border-radius:50%}
 .feld .knoepfe button:active{background:rgba(255,255,255,.08)}
 .feld .knoepfe svg{width:34px;height:34px}
-.waag{height:64px;border-radius:32px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;margin-top:16px;overflow:hidden}
+.waag{height:60px;border-radius:30px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;margin-top:14px;overflow:hidden}
 .waag button{flex:1;height:100%;display:grid;place-items:center}.waag button:active{background:var(--knopf2)}
 .waag span{color:var(--schrift3)}
 /* Karten & Blätter */
@@ -118,12 +118,17 @@ main{flex:1;display:flex;flex-direction:column}
 .liste .z .ziehen{width:44px;height:44px;display:grid;place-items:center;color:var(--schrift3);touch-action:none;cursor:grab;margin-right:-8px}
 .liste .z.zieht{background:#3a3a3c;box-shadow:0 8px 24px rgba(0,0,0,.5);position:relative;z-index:2;border-radius:12px}
 .liste .leer{padding:14px;color:var(--schrift3);font-size:15px;text-align:center}
+.zeile:empty{display:none}
+.feld{min-height:0!important}
+main>*{flex:none}main>.feld{flex:1 1 auto}
+.leds{display:flex;gap:5px;flex:none}
+#lg .reihe{margin-top:14px}.unten{margin-top:14px}
 [hidden]{display:none!important}
 </style></head>
 <body>
 <div class="kopf">
   <button class="rund" id="stumm" aria-label="Stumm"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
-  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">LG-TV</span><span class="punkt" id="punkt"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">LG-TV</span><span class="leds"><span class="punkt" id="punkt" title="Verbindung"></span><span class="punkt" id="punkt2" title="Gerät an"></span></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   <button class="rund" id="power" aria-label="Ein/Aus"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></button>
 </div>
 <div class="zeile" id="zeile"></div>
@@ -179,7 +184,7 @@ main{flex:1;display:flex;flex-direction:column}
     </div>
   </div>
   <div class="waag"><button data-v="leiser" data-wdh aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span><button data-v="lauter" data-wdh aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-  <div class="reihe" style="padding:0 4px;margin-top:18px">
+  <div class="reihe" style="padding:0 4px;margin-top:14px">
     <button class="rund" data-blatt="tastatur" aria-label="Tastatur"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
     <button class="rund gross" data-v="zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <button class="rund" data-v="home" data-lang="home_lang" aria-label="TV"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg></button>
@@ -360,8 +365,8 @@ function zeigen(){
   $("#lg").hidden=!lg; $("#atv").hidden=lg;
   $("#marke").textContent=lg?"LG":"tv";
   $("#gname").textContent=lg?"LG-TV":(z.name||"Apple TV");
-  const ok=z.verbunden && (lg?z.an:true);
-  $("#punkt").className="punkt "+(ok?"ok":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
+  $("#punkt").className="punkt "+(z.verbunden?"ok":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
+  $("#punkt2").className="punkt "+(z.verbunden&&z.an?"ok":"");
   $("#power").classList.toggle("an",!!z.an);
   $("#stumm").classList.toggle("rot",lg&&!!z.stumm);
   $("#stumm").style.visibility=lg?"":"hidden";
@@ -399,7 +404,7 @@ function atvZeigen(z){
     else { k.innerHTML='<b>Apple TV koppeln</b>Einmalig nötig – am Apple TV erscheint ein Code.<br><button class="los" id="paaren">Koppeln</button>';
       $("#paaren").onclick=()=>{toast("Suche Apple TV …");fetch("api/atv/koppeln",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json()).then(d=>{toast(d.text);holen();});}; }
   } else k.hidden=true;
-  $("#zeile").textContent=z.verbunden?(z.an===false?"Ruhezustand":"Verbunden"):(z.gekoppelt?(z.status==="nicht gefunden"?"Apple TV nicht gefunden":"Verbinde …"):"");
+  $("#zeile").textContent=z.verbunden?"":(z.gekoppelt?(z.status==="nicht gefunden"?"Apple TV nicht gefunden":"Verbinde …"):"");
   const sig=JSON.stringify(z.quellen);
   if(sig!==ASIG){ ASIG=sig; leisteZeigen($("#atvApps"),"atv",z); }
 }
