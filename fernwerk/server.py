@@ -507,7 +507,8 @@ class WLED:
         from zeroconf import ServiceStateChange
         from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
         gefunden = set()
-        az = AsyncZeroconf()
+        from zeroconf import InterfaceChoice
+        az = AsyncZeroconf(interfaces=InterfaceChoice.Default)
         try:
             def h(zeroconf, service_type, name, state_change):
                 if state_change is ServiceStateChange.Added:
