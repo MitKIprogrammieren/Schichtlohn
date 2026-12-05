@@ -14,7 +14,7 @@ services:
       - TZ=Europe/Berlin
       - PORT=8088
       - SENSOR=http://192.168.1.5:9105/werte
-      - PLAN_STAND=3
+      - PLAN_STAND=4
     configs:
       - source: start
         target: /srv/start.py
@@ -42,7 +42,7 @@ configs:
         "101":{"rolle":"AdGuard · Werbeblocker & DNS","ip":"192.168.1.34","url":"http://192.168.1.34","fern":"http://100.124.111.62"},
         "102":{"rolle":"JDownloader · Downloads auf die DsCLoud","ip":"192.168.1.37","url":"http://192.168.1.37:5800"},
         "103":{"rolle":"Plex · Filme & Serien","ip":"192.168.1.21","url":"http://192.168.1.21:32400/web","fern":"https://app.plex.tv/desktop"},
-        "104":{"rolle":"SchichtLohn","ip":"192.168.1.28","url":"http://sl.home:8093","fern":"https://sl-server.tail293912.ts.net"},
+        "104":{"rolle":"SchichtLohn","ip":"192.168.1.30","url":"http://sl.home:8093","fern":"https://sl-server.tail293912.ts.net"},
         "105":{"rolle":"BambuddySL · Drucker & Lager","ip":"192.168.1.40","url":"http://192.168.1.40:8000"},
         "110":{"werke":true,"rolle":"Werke · Startseite & Pulswerk","ip":"192.168.1.43","url":"http://192.168.1.43:8090","fern":"https://nuc-werke.tail293912.ts.net"}},
        "werke_host":{"lokal":"192.168.1.43","fern":"nuc-werke.tail293912.ts.net"},
