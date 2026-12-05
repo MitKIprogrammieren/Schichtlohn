@@ -209,6 +209,10 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 #stecker .nm{display:flex;flex-direction:column;align-items:flex-start!important;text-align:left!important;gap:2px;flex:1}
 #stecker .nm small{font-size:13px;color:var(--schrift2)}
 #stecker .z{min-height:60px;justify-content:flex-start}
+.plex .pbz{padding:9px 0;margin:-2px 0 -6px;touch-action:none;cursor:pointer}
+.plex .pbz .pb{margin:0;position:relative;overflow:visible}
+.plex .pb i{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;opacity:0;transition:opacity .15s,transform .15s;left:0}
+.plex.zieht .pb i{opacity:1;transform:scale(1.4)}.plex.zieht .pb{height:6px}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -266,9 +270,9 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
     <div class="hinweis">Wischen zum Bewegen · Tippen für OK</div>
     <div class="spur"></div>
     <div class="knoepfe">
-      <button data-v="zurueck10" aria-label="10 s zurück"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
+      <button data-v="zurueck10" data-wdh aria-label="10 s zurück"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
       <button data-v="playpause" aria-label="Play/Pause"><svg viewBox="0 0 24 24"><path d="M4 5v14l9-7z"/><path d="M16 6v12M20 6v12"/></svg></button>
-      <button data-v="vor10" aria-label="10 s vor"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
+      <button data-v="vor10" data-wdh aria-label="10 s vor"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
     </div>
   </div>
   <div class="waag"><button data-v="leiser" data-wdh aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span><button data-v="lauter" data-wdh aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -488,7 +492,7 @@ function zigbeeZeigen(licht){
 }
 // Plex „Läuft gerade“ (in den TV-Ansichten)
 const ZEIT=ms=>{ms=Math.max(0,Math.round(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0");};
-let PSIG="";
+let PSIG="", PZIEH=false;
 function plexZeigen(){
   const ss=((Z.plex||{}).sitzungen||[]); const s=ss.find(x=>x.zustand==="playing")||ss[0];
   for(const id of ["#plexLG","#plexATV"]){ const el=$(id);
@@ -497,11 +501,21 @@ function plexZeigen(){
     const sig=s.titel+s.untertitel+s.bild+s.zustand;
     if(el.dataset.sig!==sig){ el.dataset.sig=sig;
       el.innerHTML=`<img src="api/plex/bild?p=${encodeURIComponent(s.bild)}" alt=""><div class="pi"><div class="pt">${esc(s.titel)}</div><div class="pu">${esc(s.untertitel)} · ${esc(s.geraet)}</div>
-        <div class="pb"><div></div></div><div class="pz"><span class="p1"></span><span class="p2"></span></div></div>
+        <div class="pbz"><div class="pb"><div></div><i></i></div></div><div class="pz"><span class="p1"></span><span class="p2"></span></div></div>
         <div class="pk"><button data-p="zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
         <button data-p="playpause" aria-label="Play/Pause"><svg viewBox="0 0 24 24">${s.zustand==="playing"?'<path d="M8 5v14M16 5v14"/>':'<path d="M6 4v16l13-8z"/>'}</svg></button>
         <button data-p="vor" aria-label="Vor"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button></div>`;
-      el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>los(b.dataset.p,null,"plex|"+s.client)); }
+      el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>los(b.dataset.p,null,"plex|"+s.client));
+      const z=el.querySelector(".pbz"); let an=false;
+      const wert=e=>{ const r=z.getBoundingClientRect(); return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); };
+      const zeig=f=>{ el.querySelector(".pb div").style.width=f*100+"%"; el.querySelector(".pb i").style.left=f*100+"%";
+        el.querySelector(".p1").textContent=ZEIT(f*s.dauer); el.querySelector(".p2").textContent="-"+ZEIT(s.dauer-f*s.dauer); };
+      z.addEventListener("pointerdown",e=>{an=true;PZIEH=true;z.setPointerCapture(e.pointerId);el.classList.add("zieht");zeig(wert(e));});
+      z.addEventListener("pointermove",e=>{if(an)zeig(wert(e));});
+      const los2=e=>{ if(!an) return; an=false; el.classList.remove("zieht"); const f=wert(e), ms=Math.round(f*s.dauer);
+        s.position=ms; s.zeit=Date.now()/1000; los("springen",ms,"plex|"+s.client); setTimeout(()=>PZIEH=false,1500); };
+      z.addEventListener("pointerup",los2); z.addEventListener("pointercancel",()=>{an=false;PZIEH=false;el.classList.remove("zieht");}); }
+    if(PZIEH) continue;
     el.querySelector(".pb div").style.width=(s.dauer?Math.min(100,pos/s.dauer*100):0)+"%";
     el.querySelector(".p1").textContent=ZEIT(pos); el.querySelector(".p2").textContent="-"+ZEIT(s.dauer-pos); }
 }
