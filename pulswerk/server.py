@@ -1139,22 +1139,29 @@ def speed_letzte():
 
 
 def _cf_ping():
+    import http.client
+    import ssl
+    c = http.client.HTTPSConnection("speed.cloudflare.com", timeout=5, context=ssl.create_default_context())
     werte = []
     letzter = ""
-    for _ in range(8):
+    for i in range(11):
         t = time.time()
         try:
-            cf("/__down?bytes=0", 5).read()
-            werte.append((time.time() - t) * 1000)
+            c.request("GET", "/__down?bytes=0", headers=UA)
+            c.getresponse().read()
+            if i:   # erste Anfrage enthält den Verbindungsaufbau
+                werte.append((time.time() - t) * 1000)
         except Exception as e:
             letzter = str(e)
+            c.close()
+    c.close()
     if not werte:
         raise RuntimeError("speed.cloudflare.com nicht erreichbar: " + letzter)
-    werte.sort()
-    return werte[0], (werte[-1] - werte[0]) if len(werte) > 1 else 0
+    jitter = sum(abs(x - y) for x, y in zip(werte, werte[1:])) / max(1, len(werte) - 1)
+    return sorted(werte)[len(werte) // 2], jitter
 
 
-def _messen(art, dauer=10.0, faeden=4):
+def _messen(art, dauer=10.0, faeden=8):
     import http.client
     import ssl
     zaehler = [0]
@@ -1171,9 +1178,9 @@ def _messen(art, dauer=10.0, faeden=4):
     def runter():
         while time.time() < ende:
             try:
-                with cf("/__down?bytes=100000000") as r:
+                with cf("/__down?bytes=25000000") as r:
                     while time.time() < ende:
-                        b = r.read(65536)
+                        b = r.read(1048576)
                         if not b:
                             break
                         zaehlen(len(b))
@@ -1220,7 +1227,7 @@ def speed_lauf():
         SPEED.update(phase="down", wert=0.0)
         down = _messen("down")
         SPEED.update(phase="up", wert=0.0)
-        up = _messen("up", dauer=8.0)
+        up = _messen("up", dauer=8.0, faeden=4)
         erg = {"zeit": int(time.time()), "down": round(down), "up": round(up), "ping": round(ping, 1),
                "jitter": round(jitter, 1), "quelle": "Leitung"}
         v = speed_verlauf()[-99:] + [erg]
