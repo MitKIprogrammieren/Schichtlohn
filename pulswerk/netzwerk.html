@@ -70,6 +70,7 @@ textarea{font:14px ui-monospace,"SF Mono",monospace;min-height:84px;resize:verti
 .punkt{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
 .zeile.gesperrt .name{color:var(--rot)}.zeile.gesperrt .klein.name{color:var(--schrift2)}
 .marke{font-size:12px;font-weight:600;color:var(--rot);background:color-mix(in srgb,var(--rot) 14%,transparent);padding:2px 7px;border-radius:6px}
+.ipmarke{font-size:11px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);padding:1px 6px;border-radius:5px;white-space:nowrap}
 .balken{height:4px;border-radius:2px;background:var(--fuell);margin-top:6px;overflow:hidden}.balken div{height:100%;background:var(--rot);border-radius:2px}
 /* Tab-Leiste */
 .leiste{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--leiste);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--falz);padding:6px 4px calc(2px + env(safe-area-inset-bottom));z-index:5}
@@ -201,7 +202,7 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 <section class="seite" id="s-geraete">
 <div class="kopf"><h1>Geräte</h1><small>aus der FritzBox</small></div>
 <div style="height:14px"></div>
-<div class="wahl" id="gSeg"><button class="an" data-v="a">Aktiv</button><button data-v="">Alle</button></div>
+<div class="wahl" id="gSeg"><button class="an" data-v="a">Aktiv</button><button data-v="">Alle</button><button data-v="o">Ohne feste IP</button></div>
 <div class="such"><input id="gSuche" placeholder="Name, IP oder MAC" autocapitalize="off" autocorrect="off" oninput="geraeteZeichnen()"></div>
 <div id="gFehler" class="fehler"></div>
 <div class="feld"><div id="gListe"><div class="zeile klein">Wird geladen …</div></div></div>
@@ -429,14 +430,15 @@ function anfrage(i){const e=eintraege[i];if(!e)return;
   (e.blockiert?`<button class="haupt" style="margin-top:14px" onclick="regel('${esc(e.domain)}','freigeben')">Immer erlauben</button>`:`<button class="haupt" style="margin-top:14px;background:var(--rot);border-color:var(--rot);color:#fff" onclick="regel('${esc(e.domain)}','blockieren')">Immer sperren</button>`)+
   `<button onclick="regel('${esc(e.domain)}','entfernen')">Eigene Regel entfernen</button><p class="klein">Gilt für alle Geräte im Heimnetz.</p>`)}
 
-let geraete=[],nurAktiv=true;
-wahl('gSeg',v=>{nurAktiv=v==='a';geraeteZeichnen()});
+const ipMarke=g=>g.fest===true?'<span class="ipmarke" style="--c:var(--gruen)">feste IP</span>':g.fest===false?'<span class="ipmarke" style="--c:var(--orange)">keine feste IP</span>':(g.uid?'':'<span class="ipmarke" style="--c:var(--schrift3)">wird geprüft</span>');
+let geraete=[],nurAktiv=true,nurOhne=false;
+wahl('gSeg',v=>{nurAktiv=v==='a';nurOhne=v==='o';geraeteZeichnen()});
 async function geraeteLaden(){try{const g=await holen('api/app/geraete');geraete=g.geraete;$('gFehler').textContent=g.ok?'':(g.fehler||'');geraeteZeichnen()}catch(e){$('gFehler').textContent=e.message}}
 function geraeteZeichnen(){const q=$('gSuche').value.toLowerCase();
- $('gSeg').children[0].textContent=`Aktiv (${geraete.filter(g=>g.aktiv).length})`;$('gSeg').children[1].textContent=`Alle (${geraete.length})`;
- const l=geraete.filter(g=>(!nurAktiv||g.aktiv)&&(!q||(g.name+g.ip+g.mac).toLowerCase().includes(q)));
+ $('gSeg').children[0].textContent=`Aktiv (${geraete.filter(g=>g.aktiv).length})`;$('gSeg').children[1].textContent=`Alle (${geraete.length})`;$('gSeg').children[2].textContent=`Ohne feste IP (${geraete.filter(g=>g.fest===false).length})`;
+ const l=geraete.filter(g=>(!nurAktiv||g.aktiv)&&(!nurOhne||g.fest===false)&&(!q||(g.name+g.ip+g.mac).toLowerCase().includes(q)));
  $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'Kabel':'';
-  return `<div class="zeile" role="button" onclick="geraetOeffnen('${esc(g.mac)}')"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein">${esc(g.ip||g.mac)}${g.fest?' · feste IP':''}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
+  return `<div class="zeile" role="button" onclick="geraetOeffnen('${esc(g.mac)}')"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${esc(g.ip||g.mac)}${ipMarke(g)}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
 
 
 /* FritzBox: Gerät bearbeiten */
