@@ -581,6 +581,137 @@ def waechter_schleife():
         STROM_WECKER.clear()
 
 
+# ---------- Stresstest: alle Threads voll auslasten, Temperatur, Takt, Watt und Leistung mitschreiben ----------
+# Läuft nur auf Knopfdruck aus Pulswerk, mit niedrigster Priorität (nice 19) – alle anderen Dienste gehen vor.
+# Bricht von selbst ab, wenn der Prozessor STRESS_GRENZE °C erreicht.
+import hashlib
+import multiprocessing as mp
+
+STRESS_GRENZE = float(os.environ.get("STRESS_GRENZE", "95"))
+STRESS_DATEI = os.environ.get("STRESS_DATEI", "/etc/pulswerk-stress.json")
+STRESS = {"laeuft": False, "start": None, "ende": None, "minuten": 0, "verlauf": [], "grund": "", "ergebnis": None}
+STRESS_SPERRE = threading.Lock()
+STRESS_HALT = threading.Event()
+
+
+def _stress_arbeiter(zaehler, i, halt, ende):
+    try:
+        os.nice(19)
+    except OSError:
+        pass
+    h = b"pulswerk"
+    while not halt.is_set() and time.time() < ende:
+        for _ in range(2000):
+            h = hashlib.sha256(h).digest()
+        zaehler[i] += 2000
+
+
+def _cpu_grad():
+    temps, _ = temperaturen()
+    paket = [t["grad"] for t in temps if "package" in t["name"].lower()]
+    kern = [t["grad"] for t in temps if t["quelle"] == "coretemp"]
+    return paket[0] if paket else (max(kern) if kern else None)
+
+
+def _takt_mhz():
+    f = []
+    for p in glob.glob("/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq"):
+        v = lesen(p)
+        if v and v.isdigit():
+            f.append(int(v))
+    return round(sum(f) / len(f) / 1000) if f else None
+
+
+def _energie_uj():
+    v = lesen("/sys/class/powercap/intel-rapl:0/energy_uj")
+    return int(v) if v and v.isdigit() else None
+
+
+def stress_verlauf_alt():
+    try:
+        with open(STRESS_DATEI) as f:
+            return json.load(f)[-8:]
+    except (OSError, ValueError):
+        return []
+
+
+def stress_schleife(minuten):
+    threads = os.cpu_count() or 1
+    ctx = mp.get_context("fork")
+    zaehler = ctx.RawArray("Q", threads)
+    halt = ctx.Event()
+    ende = time.time() + minuten * 60
+    procs = [ctx.Process(target=_stress_arbeiter, args=(zaehler, i, halt, ende), daemon=True) for i in range(threads)]
+    for p in procs:
+        p.start()
+    grund = "fertig"
+    alt_n, alt_e, alt_t = 0, _energie_uj(), time.time()
+    try:
+        while time.time() < ende:
+            if STRESS_HALT.wait(5):
+                grund = "abgebrochen"
+                break
+            jetzt = time.time()
+            n, e = sum(zaehler), _energie_uj()
+            dt = jetzt - alt_t
+            watt = round((e - alt_e) / dt / 1e6, 1) if e is not None and alt_e is not None and e >= alt_e else None
+            grad = _cpu_grad()
+            punkt = {"t": round(jetzt - STRESS["start"]), "grad": grad, "mhz": _takt_mhz(), "watt": watt,
+                     "leistung": round((n - alt_n) / dt / 1000), "cpu": WERTE.get("cpu")}
+            alt_n, alt_e, alt_t = n, e, jetzt
+            with STRESS_SPERRE:
+                STRESS["verlauf"].append(punkt)
+            if grad is not None and grad >= STRESS_GRENZE:
+                grund = "zu heiß (%.0f °C)" % grad
+                break
+    finally:
+        halt.set()
+        for p in procs:
+            p.join(3)
+            if p.is_alive():
+                p.terminate()
+        v = STRESS["verlauf"]
+        spaet = v[len(v) // 2:] or v
+
+        def mittel(k, liste):
+            w = [x[k] for x in liste if x.get(k) is not None]
+            return round(sum(w) / len(w), 1) if w else None
+        erg = {"zeit": round(time.time()), "minuten": minuten, "dauer_s": round(time.time() - STRESS["start"]),
+               "grund": grund, "threads": threads,
+               "grad_max": max((x["grad"] for x in v if x.get("grad") is not None), default=None),
+               "grad_ende": v[-1]["grad"] if v else None,
+               "leistung": mittel("leistung", spaet), "leistung_start": mittel("leistung", v[:3]),
+               "watt": mittel("watt", spaet), "mhz": mittel("mhz", spaet)}
+        with STRESS_SPERRE:
+            STRESS.update(laeuft=False, grund=grund, ergebnis=erg)
+        if v:
+            try:
+                alt = stress_verlauf_alt() + [erg]
+                with open(STRESS_DATEI, "w") as f:
+                    json.dump(alt[-8:], f)
+            except OSError:
+                pass
+
+
+def stress_starten(minuten):
+    minuten = max(1, min(30, int(minuten)))
+    with STRESS_SPERRE:
+        if STRESS["laeuft"]:
+            return False, "Läuft schon"
+        STRESS_HALT.clear()
+        jetzt = time.time()
+        STRESS.update(laeuft=True, start=jetzt, ende=jetzt + minuten * 60, minuten=minuten, verlauf=[], grund="", ergebnis=None)
+    threading.Thread(target=stress_schleife, args=(minuten,), daemon=True).start()
+    return True, ""
+
+
+def stress_stand():
+    with STRESS_SPERRE:
+        d = dict(STRESS, verlauf=list(STRESS["verlauf"]))
+    d.update(jetzt=time.time(), grenze=STRESS_GRENZE, threads=os.cpu_count(), frueher=stress_verlauf_alt())
+    return d
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -613,6 +744,17 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         pfad = self.path.split("?")[0]
+        if pfad == "/stress" and self.client_address[0] in ERLAUBT:
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                daten = json.loads(self.rfile.read(min(n, 1000)) or b"{}")
+            except ValueError:
+                daten = {}
+            if daten.get("aktion") == "stop":
+                STRESS_HALT.set()
+                return self.antwort(200, {"ok": True})
+            ok, text = stress_starten(daten.get("minuten", 10))
+            return self.antwort(200 if ok else 409, {"ok": ok, "text": text})
         if pfad in ("/strom", "/strom/probe") and self.client_address[0] in ERLAUBT:
             return self.strom_post(pfad)
         if pfad != "/turbo" or self.client_address[0] not in ERLAUBT:
@@ -633,6 +775,8 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.split("?")[0] == "/stress":
+            return self.antwort(200, stress_stand())
         if self.path.split("?")[0] == "/strom":
             with STROM_SPERRE:
                 d = dict(STROM, konfig=strom_konfig())

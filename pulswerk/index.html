@@ -117,6 +117,22 @@ a.link{display:inline-block;margin-top:12px;color:var(--gruen2);font-size:14px;f
 .hinweis code{background:#00000040;padding:1px 5px;border-radius:4px}
 details summary{cursor:pointer;color:var(--txt2);font-size:13px}
 details .roh{font-size:12px;color:var(--txt3);margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px}
+/* Stresstest */
+.st-wahl{display:flex;gap:6px;margin-top:12px}
+.st-wahl button,.st-stop{flex:1;background:var(--fl2);border:1px solid var(--rand);color:var(--txt);font:600 14px inherit;padding:10px 0;border-radius:12px;cursor:pointer}
+.st-wahl button:active{background:var(--gruen);border-color:var(--gruen)}
+.st-stop{width:100%;margin-top:12px;color:var(--rot)}
+.st-zahlen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 10px}
+.st-zahlen div{background:var(--fl2);border-radius:12px;padding:8px 10px}
+.st-zahlen b{display:block;font-size:19px;line-height:1.2;white-space:nowrap}
+.st-zahlen small{color:var(--txt3);font-size:11px}
+.st-balken{height:6px;background:var(--fl2);border-radius:3px;overflow:hidden;margin:4px 0 2px}
+.st-balken i{display:block;height:100%;background:var(--gruen);border-radius:3px;transition:width .5s}
+#stKurve{height:170px;margin-top:6px}
+.st-alt{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 12px;font-size:13px;margin-top:8px;align-items:baseline}
+.st-alt span{color:var(--txt3)}.st-alt b{text-align:right;font-variant-numeric:tabular-nums}
+.st-code{display:block;background:#1b1b1d;border:1px solid var(--rand);border-radius:10px;padding:8px 10px;font:12px ui-monospace,Menlo,monospace;word-break:break-all;margin-top:8px;user-select:all}
+@media(max-width:480px){.st-zahlen{grid-template-columns:1fr 1fr}}
 /* Plan */
 .oben{display:flex;flex-direction:column;align-items:center}
 .pille{font-size:12px;font-weight:600;color:var(--txt2);background:var(--fl2);border:1px dashed var(--rand);border-radius:999px;padding:5px 14px}
@@ -230,7 +246,12 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
  <div class="tabs" id="tabs"><button data-b="1h" class="an">1 Std</button><button data-b="6h">6 Std</button><button data-b="24h">24 Std</button><button data-b="7t">7 Tage</button><button data-b="30t">30 Tage</button></div>
  <div class="lg"><span style="--c:#f2b84b">Prozessor-Temperatur</span><span style="--c:#00ae42">Beschäftigt</span></div>
  <canvas id="kurve"></canvas>
- <div class="erkl" id="vErkl">Kurze Spitzen sind normal: Der Prozessor gibt kurz Gas und wird dabei warm. Darauf reagiert der Lüfter.</div>
+ <div class="erkl" id="vErkl">Kurze Spitzen sind normal: Der Prozessor gibt kurz Gas und wird dabei warm. Danach kühlt er wieder ab.</div>
+</div>
+
+<div class="karte" id="stK">
+ <h2>Stresstest</h2>
+ <div id="stInhalt"><div class="erkl" style="margin:0">Wird geladen …</div></div>
 </div>
 
 <div class="karte">
@@ -462,7 +483,7 @@ function zeichnen(){
 async function verlaufHolen(){
  try{const d=await (await fetch('api/verlauf?bereich='+BEREICH,{cache:'no-store'})).json();PUNKTE=d.punkte||[];
   const temps=PUNKTE.map(p=>p[5]??p[2]).filter(v=>v!=null),mx=temps.length?Math.max(...temps):null;
-  $('vErkl').textContent=(mx!=null?`Wärmster Moment: ${z(mx)} °C. `:'')+(BEREICH==='1h'?'Kurze Spitzen sind normal: Der Prozessor gibt kurz Gas und wird dabei warm. Darauf reagiert der Lüfter.':'Die helle Linie zeigt die kurzen Spitzen, die kräftige den Durchschnitt.');
+  $('vErkl').textContent=(mx!=null?`Wärmster Moment: ${z(mx)} °C. `:'')+(BEREICH==='1h'?'Kurze Spitzen sind normal: Der Prozessor gibt kurz Gas und wird dabei warm. Danach kühlt er wieder ab.':'Die helle Linie zeigt die kurzen Spitzen, die kräftige den Durchschnitt.');
   zeichnen()}catch(e){}
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{BEREICH=b.dataset.b;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('an',x===b));verlaufHolen()});
@@ -523,6 +544,7 @@ async function holen(){
  NETZ.push([mb,mbt]);if(NETZ.length>MAX)NETZ.shift();netzZeichnen();
  $('roh').innerHTML=T.alle.map(t=>`<span>${t.quelle} ${t.name!==t.quelle?t.name.trim():''}: ${z(t.grad,1)} °C</span>`).join('')+(d.last?`<span>Last: ${d.last.map(v=>z(v,2)).join(' / ')}</span>`:'')+`<span>CPU: ${z(cpu,1)} % (${kerne} Kerne)</span>`+(g.takt?`<span>Grafik: ${g.takt} MHz</span>`:'');
 }
+
 $('tSchalter').onclick=turboSchalten;
 addEventListener('resize',()=>{zeichnen();netzZeichnen()});
 holen();setInterval(holen,2000);
@@ -832,6 +854,59 @@ $('s-strom').addEventListener('click',e=>{const d=e.target.closest('[data-g],[da
 document.querySelectorAll('#sTabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#sTabs button').forEach(x=>x.classList.toggle('an',x===b));sBereich=b.dataset.b;stromVerlauf()});
 setInterval(stromHolen,5000);setInterval(()=>{if(SEITE==='strom')stromVerlauf()},60000);
 addEventListener('resize',()=>{if(SEITE==='strom')stromKurve()});
+// ================= Stresstest =================
+let ST=null,ST_LAUF=false;
+const stDauer=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const stDatum=t=>new Date(t*1000).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+function stZahlen(p){return `<div class="st-zahlen">
+ <div><small>Prozessor</small><b style="color:${p&&p.grad!=null?F[stufe(p.grad,75,88)]:'inherit'}">${p?z(p.grad):'–'} °C</b></div>
+ <div><small>Takt</small><b>${p&&p.mhz?z(p.mhz/1000,1)+' GHz':'–'}</b></div>
+ <div><small>Strom</small><b>${p&&p.watt!=null?z(p.watt,0)+' W':'–'}</b></div>
+ <div><small>Rechenleistung</small><b>${p?z(p.leistung/1000,2)+' Mio/s':'–'}</b></div></div>`}
+function stFrueher(d){const f=(d.frueher||[]).slice().reverse();if(!f.length)return '';
+ return `<h3 class="unter">Frühere Tests</h3><div class="st-alt"><span>Wann</span><span>Dauer</span><span style="text-align:right">heißeste</span><span style="text-align:right">Leistung</span>`+
+  f.map(e=>`<span>${stDatum(e.zeit)}</span><span>${stDauer(e.dauer_s)} min${e.watt!=null?' · '+z(e.watt,0)+' W':''}${e.grund!=='fertig'?' · '+esc(e.grund):''}</span><b>${z(e.grad_max)} °C</b><b>${z((e.leistung||0)/1000,2)}</b>`).join('')+'</div>'}
+function stZeigen(){
+ const d=ST,box=$('stInhalt');if(!d)return;
+ if(d.fehlt){box.innerHTML=`<div class="erkl" style="margin:0">Dafür braucht der Messdienst auf dem Proxmox-Host ein Update. Einmal in der Proxmox-Shell (pve10) ausführen:</div>
+  <code class="st-code">bash &lt;(curl -fsSL https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/pulswerk/sensor-installieren.sh)</code>`;return}
+ if(d.ok===false&&!d.verlauf){box.innerHTML=`<div class="erkl" style="margin:0">${esc(d.text||'Messdienst nicht erreichbar.')}</div>`;return}
+ const v=d.verlauf||[],letzt=v[v.length-1],ziel=`alle ${d.threads||'?'} Threads`;
+ if(d.laeuft){const rest=d.ende-d.jetzt,ges=d.minuten*60,p=Math.min(100,(ges-rest)/ges*100);
+  box.innerHTML=`<div class="erkl" style="margin:0">Läuft auf allen ${d.threads||'?'} Threads – noch ${stDauer(rest)} min. Bricht bei ${z(d.grenze)} °C von selbst ab.</div>
+   <div class="st-balken"><i style="width:${p}%"></i></div>${stZahlen(letzt)}
+   <div class="lg"><span style="--c:#f2b84b">Temperatur</span><span style="--c:#00ae42">Leistung</span><span style="--c:#6aa9ff">Strom</span></div><canvas id="stKurve"></canvas>
+   <button class="st-stop" id="stStop">Abbrechen</button>`;
+  $('stStop').onclick=()=>stAktion({aktion:'stop'});stKurve(v);return}
+ const e=d.ergebnis;let h='';
+ if(e&&v.length){const brems=e.leistung_start&&e.leistung?Math.round((1-e.leistung/e.leistung_start)*100):0;
+  const urteil=e.grund.startsWith('zu heiß')?'Zu heiß geworden – Test abgebrochen.':e.grad_max>=88?'Wird sehr heiß – das Stromlimit nicht weiter erhöhen.':e.grad_max>=75?'Warm, aber in Ordnung.':'Bleibt kühl – da ist noch Luft.';
+  h+=`<div class="erkl" style="margin:0;color:var(--txt)"><b>${urteil}</b> Heißester Moment ${z(e.grad_max)} °C${brems>=5?`, zum Ende ${brems} % langsamer als am Anfang (bremst sich).`:', die Leistung blieb bis zum Ende gleich.'}</div>
+   ${stZahlen({grad:e.grad_ende,mhz:e.mhz,watt:e.watt,leistung:e.leistung})}
+   <div class="lg"><span style="--c:#f2b84b">Temperatur</span><span style="--c:#00ae42">Leistung</span><span style="--c:#6aa9ff">Strom</span></div><canvas id="stKurve"></canvas>`}
+ else h+=`<div class="erkl" style="margin:0">Lastet ${ziel} des NUC voll aus und zeigt, wie warm er wird, wie viel Strom er zieht und ob er sich dabei bremst. Andere Dienste haben dabei Vorrang.</div>`;
+ h+=`<div class="st-wahl">${[5,10,20,30].map(m=>`<button data-m="${m}">${m} min</button>`).join('')}</div>`+stFrueher(d);
+ box.innerHTML=h;box.querySelectorAll('.st-wahl button').forEach(b=>b.onclick=()=>{if(confirm(`Stresstest ${b.dataset.m} Minuten starten? Der NUC läuft dann auf Volllast.`))stAktion({minuten:+b.dataset.m})});
+ if(e&&v.length)stKurve(v);
+}
+function stKurve(v){
+ const c=$('stKurve');if(!c)return;const dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;
+ c.width=w*dpr;c.height=h*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
+ const L=30,U=16,y=g=>h-U-(h-U-6)*(Math.max(30,Math.min(100,g))-30)/70;
+ [[30,75,'#00ae4214'],[75,88,'#f2b84b14'],[88,100,'#ff6b5e14']].forEach(([a,b,f])=>{x.fillStyle=f;x.fillRect(L,y(b),w-L,y(a)-y(b))});
+ x.fillStyle='#7c7c84';x.font='11px sans-serif';[40,60,80,100].forEach(g=>x.fillText(g+'°',2,y(g)+4));
+ if(v.length<2){x.fillText('Gleich geht es los …',L+10,h/2);return}
+ const t1=Math.max(60,v[v.length-1].t),px=t=>L+(w-L)*t/t1;
+ for(let k=0;k<=3;k++){const t=t1*k/3,tx=stDauer(t),bw=x.measureText(tx).width;x.fillText(tx,Math.min(w-bw,Math.max(L,px(t)-bw/2)),h-2)}
+ const lmax=Math.max(1,...v.map(p=>p.leistung||0)),wmax=Math.max(1,...v.map(p=>p.watt||0))*1.15,ys=(a,m)=>h-U-(h-U-6)*a/m;
+ x.beginPath();v.forEach((p,i)=>{const X=px(p.t),Y=ys(p.leistung||0,lmax*1.1);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.lineTo(px(v[v.length-1].t),h-U);x.lineTo(px(v[0].t),h-U);x.closePath();x.fillStyle='#00ae4218';x.fill();x.beginPath();v.forEach((p,i)=>{const X=px(p.t),Y=ys(p.leistung||0,lmax*1.1);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.strokeStyle='#19d36b';x.lineWidth=1.5;x.stroke();
+ if(v.some(p=>p.watt!=null)){x.beginPath();let an=false;v.forEach(p=>{if(p.watt==null){an=false;return}const X=px(p.t),Y=ys(p.watt,wmax);an?x.lineTo(X,Y):x.moveTo(X,Y);an=true});x.strokeStyle='#6aa9ff';x.lineWidth=1.5;x.stroke()}
+ x.beginPath();let an=false;v.forEach(p=>{if(p.grad==null){an=false;return}const X=px(p.t),Y=y(p.grad);an?x.lineTo(X,Y):x.moveTo(X,Y);an=true});x.strokeStyle='#f2b84b';x.lineWidth=2.2;x.lineJoin='round';x.stroke();
+}
+async function stAktion(b){try{const r=await (await fetch('api/stress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})).json();if(r.ok===false&&r.text)alert(r.text)}catch(e){alert('Pulswerk nicht erreichbar.')}stHolen()}
+async function stHolen(){if(SEITE!=='nuc'&&ST)return;try{ST=await (await fetch('api/stress',{cache:'no-store'})).json()}catch(e){ST={ok:false,text:'Pulswerk nicht erreichbar.'}}ST_LAUF=!!ST.laeuft;stZeigen()}
+stHolen();setInterval(()=>{if(ST_LAUF||Date.now()%30000<5000)stHolen()},5000);
+addEventListener('resize',()=>{if(ST&&ST.verlauf)stKurve(ST.verlauf)});
 </script>
 </body>
 </html>

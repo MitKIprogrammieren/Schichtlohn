@@ -849,6 +849,9 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, json.dumps({"ok": True, **strom_daten()}).encode(), "application/json")
             except (ValueError, TypeError, KeyError, OSError) as e:
                 return self.senden(400, json.dumps({"ok": False, "text": str(e)}).encode(), "application/json")
+        if pfad == "/api/stress":
+            n = int(self.headers.get("Content-Length") or 0)
+            return self.senden(*stress_weiter("POST", self.rfile.read(min(n, 1000))), "application/json")
         if self.path.split("?")[0] == "/api/turbo":
             n = int(self.headers.get("Content-Length") or 0)
             try:
@@ -880,6 +883,8 @@ class H(BaseHTTPRequestHandler):
         elif pfad == "/api/strom/verlauf":
             b = (self.path.split("bereich=")[1].split("&")[0] if "bereich=" in self.path else "24h")
             self.senden(200, json.dumps(strom_verlauf(b)).encode(), "application/json")
+        elif pfad == "/api/stress":
+            self.senden(*stress_weiter("GET"), "application/json")
         elif pfad == "/api/plan":
             self.senden(200, json.dumps(plan()).encode(), "application/json")
         elif pfad == "/api/werte":
@@ -909,6 +914,21 @@ def turbo(an):
     except urllib.error.HTTPError as e:
         return e.code, json.dumps({"ok": False, "text": "Messdienst lehnt ab – bitte Messdienst aktualisieren"}).encode()
     except Exception as e:
+        return 502, json.dumps({"ok": False, "text": "Messdienst nicht erreichbar"}).encode()
+
+
+def stress_weiter(methode, daten=None):
+    """Reicht den Stresstest an den Messdienst auf dem Proxmox-Host weiter."""
+    req = urllib.request.Request(SENSOR.rsplit("/", 1)[0] + "/stress", data=daten if methode == "POST" else None,
+                                 method=methode, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return 200, json.dumps({"fehlt": True}).encode()
+        return e.code, e.read() or json.dumps({"ok": False, "text": "Messdienst lehnt ab"}).encode()
+    except Exception:
         return 502, json.dumps({"ok": False, "text": "Messdienst nicht erreichbar"}).encode()
 
 
