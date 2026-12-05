@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.47.0 – 05.12.2026
+- Server-Update mit Fortschritt: Ein Fenster zeigt jetzt jeden Schritt (Version suchen, Herunterladen mit Prozent und MB, Entpacken, Neustart, Fertig) mit der Zeit je Schritt. So sieht man sofort, dass es losgeht und wo es gerade steht.
+- Das Fenster lässt sich ausblenden, das Update läuft weiter. Tippen auf die Update-Zeile in den Einstellungen holt es zurück.
+- Stil „Klar“: Der große Seitentitel ist wieder weg, damit Namen nicht doppelt dastehen.
+
 ## 3.46.0 – 05.12.2026
 - Neues Aussehen „Klar“ (jetzt Standard): hell wie eine iPhone-App, im Dunkelmodus automatisch dunkel. Weiße, stark gerundete Karten, große Seitentitel und eine schwebende Leiste unten.
 - Neuer Reiter „Statistik“: Erfolgsquote, Druckzeit, verbrauchtes Filament, Druckdauer, Material je Sorte, Drucke je Drucker und die letzten Drucke – für 7 Tage, 30 Tage, ein Jahr oder alles.

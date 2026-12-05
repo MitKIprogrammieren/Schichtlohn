@@ -57,6 +57,83 @@ def _selbst():
     return _docker("GET", "/containers/%s/json" % socket.gethostname(), timeout=15)
 
 
+def _docker_strom(pfad, zeile_fn, timeout=900):
+    """POST mit Antwort als Strom (eine JSON-Zeile je Fortschrittsmeldung, z. B. beim Image-Holen)."""
+    c = _Verbindung(timeout)
+    c.request("POST", pfad)
+    r = c.getresponse()
+    if r.status >= 400:
+        daten = r.read()
+        c.close()
+        try:
+            msg = json.loads(daten.decode("utf-8")).get("message")
+        except Exception:
+            msg = daten[:200].decode("utf-8", "replace")
+        raise RuntimeError(f"Docker {r.status}: {msg}")
+    try:
+        while True:
+            z = r.readline()
+            if not z:
+                break
+            z = z.strip()
+            if not z:
+                continue
+            try:
+                d = json.loads(z.decode("utf-8"))
+            except ValueError:
+                continue
+            if d.get("error"):
+                raise RuntimeError("Image holen: " + str(d.get("error"))[:200])
+            zeile_fn(d)
+    finally:
+        c.close()
+
+
+class _Ziehen:
+    """Fortschritt beim Image-Holen über alle Schichten (Layer) zusammenrechnen."""
+
+    def __init__(self, melden):
+        self.melden = melden or (lambda **k: None)
+        self.l = {}
+        self.t = 0
+
+    def __call__(self, d):
+        lid, st, pd = d.get("id"), str(d.get("status") or ""), d.get("progressDetail") or {}
+        if not lid or len(lid) < 8:
+            return
+        x = self.l.setdefault(lid, {"dl": 0, "dlg": 0, "ex": 0, "exg": 0, "da": False, "fertig": False})
+        if st.startswith("Already exists"):
+            x.update(da=True, fertig=True)
+        elif st.startswith("Downloading"):
+            x["dl"], x["dlg"] = pd.get("current") or x["dl"], pd.get("total") or x["dlg"]
+        elif st.startswith("Download complete") or st.startswith("Verifying"):
+            x["dl"] = x["dlg"] = x["dlg"] or x["dl"]
+        elif st.startswith("Extracting"):
+            x["dl"] = x["dlg"] = x["dlg"] or x["dl"]
+            x["ex"], x["exg"] = pd.get("current") or x["ex"], pd.get("total") or x["exg"]
+        elif st.startswith("Pull complete"):
+            x.update(fertig=True)
+            x["ex"] = x["exg"] = x["exg"] or x["dlg"]
+            x["dl"] = x["dlg"] = x["dlg"] or x["ex"]
+        if time.time() - self.t < 0.7:
+            return
+        self.t = time.time()
+        self.stand()
+
+    def stand(self):
+        neu = [x for x in self.l.values() if not x["da"]]
+        if not neu:
+            return
+        dl, dlg = sum(x["dl"] for x in neu), sum(x["dlg"] for x in neu)
+        laden_fertig = all(x["fertig"] or (x["dlg"] and x["dl"] >= x["dlg"]) for x in neu)
+        if laden_fertig:
+            exg = sum(x["exg"] or x["dlg"] for x in neu)
+            ex = sum((x["exg"] or x["dlg"]) if x["fertig"] else x["ex"] for x in neu)
+            self.melden(schritt="entpacken", prozent=round(ex * 100 / exg) if exg else None, mb=round(ex / 1e6), mbges=round(exg / 1e6))
+        else:
+            self.melden(schritt="laden", prozent=round(dl * 100 / dlg) if dlg else None, mb=round(dl / 1e6), mbges=round(dlg / 1e6))
+
+
 def pruefen():
     if not os.path.exists(SOCK):
         return {"moeglich": False, "grund": "kein Docker-Socket eingebunden"}
@@ -100,14 +177,14 @@ def bereit(version):
     return ja
 
 
-def starten():
+def starten(melden=None):
+    """melden(schritt=…, prozent=…, mb=…, mbges=…) bekommt den Fortschritt (laden → entpacken → neustart)."""
     s = _selbst()
     bild = s["Config"]["Image"]
     name, _, tag = bild.rpartition(":") if ":" in bild.split("/")[-1] else (bild, "", "latest")
-    antwort = _docker("POST", "/images/create?" + urllib.parse.urlencode({"fromImage": name, "tag": tag or "latest"}))
-    for zeile in str(antwort or "").splitlines():
-        if '"error"' in zeile:
-            raise RuntimeError("Image holen: " + (json.loads(zeile).get("error") or zeile)[:200])
+    zieh = _Ziehen(melden)
+    _docker_strom("/images/create?" + urllib.parse.urlencode({"fromImage": name, "tag": tag or "latest"}), zieh)
+    zieh.stand()
     neu = _docker("GET", "/images/%s/json" % urllib.parse.quote(bild, safe=""), timeout=30)
     if neu["Id"] == s["Image"]:
         return {"ok": True, "neu": False}
@@ -116,6 +193,8 @@ def starten():
         "Env": ["PYTHONUNBUFFERED=1"],
         "HostConfig": {"Binds": ["%s:%s" % (SOCK, SOCK)], "AutoRemove": True},
         "Labels": {"schichtlohn.helfer": "update"}}, timeout=30)
+    if melden:
+        melden(schritt="neustart", prozent=None)
     _docker("POST", "/containers/%s/start" % helfer["Id"], timeout=30)
     return {"ok": True, "neu": True}
 

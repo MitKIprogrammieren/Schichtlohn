@@ -1879,17 +1879,28 @@ mcp_mod.W = type("McpWirt", (), {})()
 for _n, _v in {"liste_lesen": liste_lesen, "liste_aendern": liste_aendern, "abbuchen_rechnen": abbuchen_rechnen, "zustaende_liste": zustaende_liste,
                "daten_lesen": daten_lesen, "_desc": _desc, "_zahl": _zahl, "_gram": _gram, "ENT": ENT, "META": META, "DRUCKE_KEY": DRUCKE_KEY}.items():
     setattr(mcp_mod.W, _n, staticmethod(_v) if callable(_v) else _v)
-UPDATE_STAND = {"laeuft": False, "meldung": "", "fehler": ""}
+UPDATE_STAND = {"laeuft": False, "meldung": "", "fehler": "", "schritt": "", "prozent": None, "mb": 0, "mbges": 0,
+                "seit": 0, "zeiten": {}}
+UPDATE_TEXTE = {"suchen": "Neue Version wird gesucht …", "laden": "Neue Version wird heruntergeladen …",
+                "entpacken": "Neue Version wird entpackt …", "neustart": "Neustart mit der neuen Version …"}
+
+
+def _update_melden(schritt="", prozent=None, mb=0, mbges=0):
+    """Fortschritt fürs Update-Fenster der App (GET /api/update). „zeiten“: wann jeder Schritt begonnen hat."""
+    if schritt and schritt not in UPDATE_STAND["zeiten"]:
+        UPDATE_STAND["zeiten"][schritt] = time.time()
+    UPDATE_STAND.update(schritt=schritt or UPDATE_STAND["schritt"], prozent=prozent, mb=mb or 0, mbges=mbges or 0,
+                        meldung=UPDATE_TEXTE.get(schritt, UPDATE_STAND["meldung"]))
 
 
 def update_starten(*_):
     """Neues Server-Image holen und den Container damit neu anlegen (siehe aktualisieren.py)."""
-    UPDATE_STAND.update(laeuft=True, meldung="Neue Version wird geladen …", fehler="")
+    UPDATE_STAND.update(laeuft=True, fehler="", seit=time.time(), zeiten={}, mb=0, mbges=0, prozent=None)
+    _update_melden("suchen")
     try:
-        r = aktualisieren_mod.starten()
-        UPDATE_STAND["meldung"] = "Neustart mit der neuen Version …" if r.get("neu") else "Schon die neueste Version"
+        r = aktualisieren_mod.starten(_update_melden)
         if not r.get("neu"):
-            UPDATE_STAND["laeuft"] = False
+            UPDATE_STAND.update(laeuft=False, schritt="", meldung="Schon die neueste Version")
     except Exception as e:
         UPDATE_STAND.update(laeuft=False, meldung="", fehler=str(e)[:300])
 

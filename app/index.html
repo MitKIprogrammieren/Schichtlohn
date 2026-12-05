@@ -988,7 +988,7 @@ function render(){if(window.WACHE)WACHE.Z.render++;try{designAnwenden()}catch(e)
   const hid=hiddenTabs();$$("#tabs button").forEach(b=>{b.hidden=hid.includes(b.dataset.tab)});
   if(hid.includes(S.tab)){const f=$$("#tabs button").find(b=>!b.hidden);S.tab=f?f.dataset.tab:"einstellungen"}
   $$("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===S.tab?"page":"false"));
-  const m=$("#main");if(istKlar())m.dataset.titel=S.tab==="einstellungen"?"Einstellungen":(TABNAMES[S.tab]||"");else delete m.dataset.titel;
+  const m=$("#main");delete m.dataset.titel;
   ({statistik:m=>window.STATS?STATS.render(m):(m.innerHTML=""),heute:m=>window.HEUTE?HEUTE.render(m):(m.innerHTML=""),rechner:renderCalc,portfolio:renderPortfolio,auftraege:renderOrders,geschaeft:renderBiz,einstellungen:renderSettings,drucke:m=>window.JOBS?JOBS.render(m):(m.innerHTML=""),lager:m=>window.LAGER?LAGER.render(m):(m.innerHTML=""),preise:m=>window.PVG?PVG.render(m):(m.innerHTML="")}[S.tab]||renderCalc)(m);
 }
 function opt(list,sel,empty){return (empty?`<option value="">${esc(empty)}</option>`:"")+list.map(x=>`<option value="${esc(x.id)}"${x.id===sel?" selected":""}>${esc(x.name)}</option>`).join("")}
@@ -1783,8 +1783,6 @@ ${R} .toast{border-radius:16px;border:0;background:var(--glass);color:var(--fg);
 ${R} table th{font-size:12px;color:var(--fg-3);background:none}
 ${R} .h-z div{border-radius:16px;background:var(--glass-2);border:0}
 ${R} .lgbest .dv,${R} .lstat .dcard .dv{border-radius:14px}
-${R} #main[data-titel]::before{content:attr(data-titel);display:block;font:800 32px/1.1 var(--f-display);letter-spacing:-.025em;color:var(--fg);margin:2px 4px 16px}
-@media (min-width:701px){${R} #main[data-titel]::before{display:none}}
 @media (max-width:700px){
   ${R} header.top .topin{padding-block:8px}
   ${R} .brand{font-size:20px}${R} .brand svg{width:28px;height:28px}${R} .brand small{display:none}
@@ -9098,16 +9096,47 @@ async function updPruefen(){if(!S.srv||Date.now()-UPD.geprueft<6e5)return;UPD.ge
         if(u.bereit===false){UPD.neu="";UPD.geprueft=Date.now()-5e5}}catch(e){UPD.moeglich=false}}  /* noch nicht gebaut: in 2 min nochmal */
     if(S.tab==="einstellungen")ordnen()}catch(e){}}
 function updZeile(){updPruefen();if(!UPD.neu&&!UPD.laeuft)return "";const I=S.srvInfo||{};
-  return `<div class="eb-upd"><span class="eb-upd-ic">${svg('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}</span><span class="eb-upd-t"><b>${UPD.laeuft?"Wird aktualisiert …":"Update verfügbar"}</b><small>${UPD.laeuft?esc(UPD.meldung||"Bitte kurz warten"):`${esc(I.version||"")} → ${esc(UPD.neu)}`}</small></span>${UPD.laeuft?"":`<button type="button" class="eb-upd-b" data-act="slUpdate">Aktualisieren</button>`}</div>`}
+  return `<div class="eb-upd"${UPD.laeuft?` data-act="updAuf" role="button" style="cursor:pointer"`:""}><span class="eb-upd-ic">${svg('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}</span><span class="eb-upd-t"><b>${UPD.laeuft?"Wird aktualisiert …":"Update verfügbar"}</b><small>${UPD.laeuft?esc(UPD.meldung||"Bitte kurz warten"):`${esc(I.version||"")} → ${esc(UPD.neu)}`}</small></span>${UPD.laeuft?"":`<button type="button" class="eb-upd-b" data-act="slUpdate">Aktualisieren</button>`}</div>`}
+/* Update-Fenster: Schritte mit Fortschritt (Suchen → Herunterladen → Entpacken → Neustart → Fertig), Zeit je Schritt */
+const UPD_SCHRITTE=[["suchen","Neue Version suchen"],["laden","Herunterladen"],["entpacken","Entpacken"],["neustart","Server neu starten"],["fertig","Fertig"]];
+const updUhr=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+function updFenster(){let d=document.getElementById("updDim");if(!UPD.offen){if(d)d.remove();return}
+  if(!d){d=document.createElement("div");d.id="updDim";d.className="upd-dim";d.addEventListener("click",e=>{if(e.target===d||e.target.closest("[data-updzu]")){UPD.offen=false;updFenster();if(!UPD.laeuft){UPD.fehler="";UPD.fertig=false}}});document.body.appendChild(d)}
+  const u=UPD.stand||{},off=UPD.off||0,jetzt=Date.now()/1000+off,z=u.zeiten||{};
+  const akt=UPD.fertig?"fertig":UPD.weg?"neustart":(u.schritt||"suchen");const ai=UPD_SCHRITTE.findIndex(x=>x[0]===akt);
+  const li=UPD_SCHRITTE.map(([k,t],i)=>{let c="",e="";
+    if(i<ai||(k==="fertig"&&UPD.fertig)){c="ok";const a=z[k],b=z[UPD_SCHRITTE[i+1]&&UPD_SCHRITTE[i+1][0]];if(a&&b)e=updUhr(b-a)}
+    else if(i===ai){c=UPD.fehler?"bad":"akt";const a=z[k]||(k==="neustart"&&UPD.weg?UPD.weg/1000+off:0);
+      e=(k==="laden"||k==="entpacken")&&u.prozent!=null?u.prozent+" %":a?updUhr(jetzt-a):""}
+    return `<li class="${c}"><i></i><span>${t}</span>${e?`<em>${e}</em>`:""}</li>`}).join("");
+  const pz=(akt==="laden"||akt==="entpacken")&&u.prozent!=null?u.prozent:null;
+  const gross=UPD.fehler?`<b class="txt" style="color:var(--bad)">Hat nicht geklappt</b>`:UPD.fertig?`<b class="txt">Fertig</b><span>läuft mit ${esc(UPD.ziel||"")}</span>`:pz!=null?`<b>${pz} %</b><span>${u.mbges?`${u.mb} von ${u.mbges} MB`:""}</span>`
+    :`<b class="txt">${akt==="neustart"?"Neustart …":"Einen Moment …"}</b><span>${akt==="neustart"?"Server ist kurz nicht erreichbar":"Server fragt nach dem neuen Paket"}</span>`;
+  const balken=UPD.fertig?100:akt==="laden"?(pz||0)*0.8:akt==="entpacken"?80+(pz||0)*0.15:akt==="neustart"?95:2;
+  const seit=UPD.t0?updUhr((Date.now()-UPD.t0)/1000):"0:00";
+  d.innerHTML=`<div class="upd" role="dialog" aria-label="Server-Update"><div class="upd-k"><span class="upd-ic">${svg('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}</span><span><b>${UPD.fertig?"Server aktualisiert":"Server wird aktualisiert"}</b><small>${esc(UPD.alt||"")}${UPD.ziel?" → "+esc(UPD.ziel):""}</small></span></div>
+    <div class="upd-gross">${gross}</div><div class="upd-bar${pz==null&&!UPD.fertig&&!UPD.fehler?" unbest":""}"><i style="width:${balken}%"></i></div>
+    <ul class="upd-sch">${li}</ul>${UPD.fehler?`<div class="upd-fehler">${esc(UPD.fehler)}</div>`:""}
+    <div class="upd-fuss"><span>${UPD.laeuft?"läuft seit "+seit:UPD.fertig?"Seite lädt neu …":""}</span><button type="button" class="btn sm" data-updzu>${UPD.laeuft?"Ausblenden":"Schließen"}</button></div></div>`}
+setInterval(()=>{if(UPD.offen&&UPD.laeuft)updFenster()},1000);window.updFenster=updFenster;
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-act=updAuf]")){UPD.offen=true;updFenster()}});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act=slUpdate]");if(!b||!window.SRV)return;
   if(UPD.moeglich===false){modal("Update",`<p>Der Server kann sich noch nicht selbst aktualisieren, weil er keinen Zugriff auf Docker hat.</p><p>Bis das eingerichtet ist: in <b>Schaltwerk</b> beim Stack <b>schichtlohn</b> auf <b>Aktualisieren</b> tippen.</p>`,`<a class="btn pri" href="http://${esc(location.hostname)}:8080" target="_blank" rel="noopener">Schaltwerk öffnen</a><button class="btn ghost" data-act="close">Schließen</button>`);return}
-  UPD.laeuft=true;UPD.meldung="Neue Version wird geladen …";ordnen();const alt=(S.srvInfo||{}).version;
-  try{await SRV.req("POST","/api/update")}catch(x){UPD.laeuft=false;toast("Update ging nicht: "+(x.message||x));ordnen();return}
-  const t0=Date.now();const iv=setInterval(async()=>{try{const u=await SRV.req("GET","/api/update");if(u.fehler){clearInterval(iv);UPD.laeuft=false;toast("Update ging nicht: "+u.fehler);ordnen();return}
-      if(u.version&&u.version!==alt){clearInterval(iv);toast("Aktualisiert auf "+u.version);setTimeout(()=>location.reload(),800);return}
-      if(!u.laeuft&&u.meldung){clearInterval(iv);UPD.laeuft=false;UPD.neu="";toast(u.meldung);ordnen();return}
-      UPD.meldung=u.meldung||UPD.meldung;ordnen()}catch(x){UPD.meldung="Neustart mit der neuen Version …";ordnen()}
-    if(Date.now()-t0>6e5){clearInterval(iv);UPD.laeuft=false;toast("Update dauert ungewöhnlich lange – bitte in Schaltwerk nachsehen");ordnen()}},3000)});
+  if(UPD.laeuft){UPD.offen=true;updFenster();return}
+  const alt=(S.srvInfo||{}).version;Object.assign(UPD,{laeuft:true,offen:true,fertig:false,fehler:"",weg:0,stand:{schritt:"suchen",zeiten:{}},off:0,t0:Date.now(),alt,ziel:UPD.neu||"",meldung:"Neue Version wird gesucht …"});
+  updFenster();ordnen();
+  try{await SRV.req("POST","/api/update")}catch(x){UPD.laeuft=false;UPD.fehler="Update ging nicht: "+(x.message||x);updFenster();ordnen();return}
+  const ende=()=>{clearInterval(iv);UPD.laeuft=false;ordnen();updFenster()};
+  const iv=setInterval(async()=>{try{const u=await SRV.req("GET","/api/update");UPD.weg=0;
+      if(u.jetzt)UPD.off=u.jetzt-Date.now()/1000;
+      if(u.version&&u.version!==alt){UPD.fertig=true;UPD.ziel=u.version;UPD.stand=Object.assign({},UPD.stand,{schritt:"fertig"});UPD.neu="";ende();toast("Aktualisiert auf "+u.version);setTimeout(()=>location.reload(),1800);return}
+      if(u.fehler){UPD.fehler=u.fehler;ende();return}
+      if(u.laeuft)UPD.stand=u;
+      else if(UPD.stand&&UPD.stand.schritt==="neustart"){/* alter Server noch da, Helfer tauscht gleich */}
+      else if(u.meldung){UPD.neu="";UPD.fehler="";UPD.offen=false;ende();toast(u.meldung);return}
+      UPD.meldung=u.meldung||UPD.meldung;updFenster();ordnen()}
+    catch(x){if(!UPD.weg)UPD.weg=Date.now();updFenster()}
+    if(Date.now()-UPD.t0>6e5){UPD.fehler="Das Update dauert ungewöhnlich lange. Bitte in Schaltwerk beim Stack „schichtlohn“ nachsehen.";ende()}},1500)});
 /* Zugänge auf einen Blick: was ist eingetragen, was fehlt – Tippen springt zur Stelle, wo man es ändert */
 function zugZeilen(){const E=SLF.e||{},I=S.srvInfo||{},dr=E.drucker||[];const L=(k)=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
   const mitLan=dr.filter(d=>d.ip&&d.code),ohne=dr.filter(d=>!(d.ip&&d.code)).map(d=>d.name);const tg=E.telegram||{},eb=(E.preise||{}).ebay||{},ali=(E.preise||{}).ali||{},cr=L("schichtlohn_creality");
@@ -10648,6 +10677,34 @@ html body #lgTop .lgknopf .lgsp,html body #lgTop .lgknopf .lgrbbtn,html body #lg
 .st-pill.ok{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}.st-pill.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
 .st-leer{text-align:center;color:var(--fg-2);padding:34px 20px}
 @media (max-width:420px){.st-kz b{font-size:16px}.st-ring{width:104px;height:104px}.st-ring>div{width:80px;height:80px}}
+</style>
+<style>
+.upd-dim{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.38);display:flex;align-items:flex-end;justify-content:center;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media (min-width:701px){.upd-dim{align-items:center}}
+.upd{width:100%;max-width:430px;background:var(--solid,var(--glass));color:var(--fg);border-radius:26px;padding:22px 20px 18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.upd-k{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.upd-k .upd-ic{width:42px;height:42px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.upd-k .upd-ic svg{width:22px;height:22px}
+.upd-k b{display:block;font-size:18px;font-weight:700}.upd-k small{color:var(--fg-3);font-size:13px}
+.upd-gross{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;margin:18px 2px 8px}
+.upd-gross b{font-size:34px;font-weight:800;letter-spacing:-.02em;color:var(--accent);font-variant-numeric:tabular-nums}
+.upd-gross span{font-size:13px;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.upd-bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden}
+.upd-bar i{display:block;height:100%;border-radius:4px;background:var(--accent);transition:width .6s ease}
+.upd-bar.unbest i{width:35%!important;animation:updLauf 1.3s ease-in-out infinite}
+@keyframes updLauf{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+.upd-sch{list-style:none;margin:18px 0 4px;padding:0;display:flex;flex-direction:column;gap:2px}
+.upd-sch li{display:flex;align-items:center;gap:12px;padding:7px 2px;font-size:15px;color:var(--fg-3)}
+.upd-sch li i{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid var(--line-2);font-style:normal}
+.upd-sch li em{margin-left:auto;font-style:normal;font-size:13px;font-variant-numeric:tabular-nums}
+.upd-sch li.ok{color:var(--fg-2)}.upd-sch li.ok i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.upd-sch li.ok i::after{content:"";width:9px;height:5px;border:2.4px solid currentColor;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.upd-sch li.akt{color:var(--fg);font-weight:600}.upd-sch li.akt i{border-color:var(--accent);border-top-color:transparent;animation:updDreh .8s linear infinite}
+.upd-sch li.bad{color:var(--bad);font-weight:600}.upd-sch li.bad i{border-color:var(--bad);background:var(--bad)}
+@keyframes updDreh{to{transform:rotate(360deg)}}
+.upd-fuss{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12.5px;color:var(--fg-3)}
+.upd-fehler{margin-top:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);font-size:13.5px}
+.upd-gross b.txt{font-size:24px}
 </style>
 </body>
 </html>

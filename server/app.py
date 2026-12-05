@@ -89,7 +89,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.46.0"
+VERSION = "3.47.0"
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -884,7 +884,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, dict(w if isinstance(w, dict) else {}, laeuft=PREISE_STAND["laeuft"]))
         if teile == ["update"]:
             if methode == "GET":
-                antw = dict(aktualisieren_mod.pruefen(), version=VERSION, **UPDATE_STAND)
+                antw = dict(aktualisieren_mod.pruefen(), version=VERSION, jetzt=time.time(), **UPDATE_STAND)
                 if q.get("v"):  # ist die neue Version schon fertig gebaut? (sonst zeigt die App das Update noch nicht an)
                     antw["bereit"] = aktualisieren_mod.bereit(q["v"][0])
                 return self._json(200, antw)
