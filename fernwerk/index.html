@@ -175,6 +175,11 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .tref img{width:54px;height:54px;border-radius:13px;object-fit:cover;background:var(--knopf2)}
 .tref span{font-size:11px;color:var(--schrift2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tref:active img{transform:scale(.92)}
+.rahmen{position:relative;width:min(72vw,280px);aspect-ratio:1;margin:4px auto 0;border-radius:22%;overflow:hidden;background:#000;touch-action:none;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.rahmen img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.zoomzeile{display:flex;align-items:center;gap:10px;margin:16px 4px 0;color:var(--schrift3)}
+.zoomzeile svg{width:20px;height:20px;flex:none}
+.zoomzeile input{flex:1;accent-color:#fff}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -281,6 +286,13 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
   <div class="wahl" style="margin-top:14px"><label class="chip fotoknopf">Eigenes Foto …<input type="file" id="fotoDatei" accept="image/*" hidden></label>
   <button class="chip" id="fotoWeg" style="color:var(--rot)">Bild entfernen</button></div>
   </div></div>
+<div class="blatt" id="b-zuschnitt"><div class="griff"></div><h3>Ausschnitt wählen</h3>
+  <div class="rahmen" id="rahmen"><img id="zbild" alt=""></div>
+  <div class="zoomzeile"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11h5"/></svg>
+    <input type="range" id="zoom" min="1" max="5" step="0.01" value="1">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11h5M11 8.5v5"/></svg></div>
+  <div class="hinweis2">Mit einem Finger verschieben · mit zwei Fingern zoomen</div>
+  <div class="eingabe" style="margin-top:14px"><button id="zAbbruch" style="flex:1;background:var(--knopf2);color:#fff">Abbrechen</button><button id="zOk" style="flex:1">Übernehmen</button></div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Geräte</h3>
   <div id="geraetInhalt">
     <div class="liste gruppe" id="geraete"></div>
@@ -563,12 +575,35 @@ async function symbolSenden(n,farbe){ const img=new Image(); img.src="data:image
 async function bildFertig(r){ const d=await r.json(); toast(d.text); BV=Date.now();
   QSIG=ASIG=""; await holen(); const g=ORD.g; ORD.liste.forEach(q=>{const n=(Z[g].quellen||[]).find(x=>x.id===q.id); if(n) q.bild=n.bild;}); ordnenZeigen(); blatt("anordnen"); }
 $("#fotoWeg").onclick=()=>fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,weg:true})}).then(bildFertig);
-$("#fotoDatei").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return;
-  const img=new Image(); img.src=URL.createObjectURL(f); await img.decode();
-  const c=document.createElement("canvas"), m=Math.min(img.width,img.height); c.width=c.height=256;
-  c.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,256,256);
+// Eigenes Foto: Ausschnitt verschieben und zoomen
+const ZS={img:null,x:0,y:0,z:1,s0:1,R:260};
+function zGrenzen(){ const S=ZS.s0*ZS.z, w=ZS.img.naturalWidth*S, h=ZS.img.naturalHeight*S;
+  ZS.x=Math.min(0,Math.max(ZS.R-w,ZS.x)); ZS.y=Math.min(0,Math.max(ZS.R-h,ZS.y)); }
+function zMalen(){ zGrenzen(); const S=ZS.s0*ZS.z; $("#zbild").style.transform=`translate(${ZS.x}px,${ZS.y}px) scale(${S})`; $("#zoom").value=ZS.z; }
+function zZoom(nz,cx,cy){ nz=Math.max(1,Math.min(5,nz)); const S0=ZS.s0*ZS.z, S1=ZS.s0*nz;
+  ZS.x=cx-(cx-ZS.x)*S1/S0; ZS.y=cy-(cy-ZS.y)*S1/S0; ZS.z=nz; zMalen(); }
+$("#fotoDatei").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
+  const img=$("#zbild"); img.src=URL.createObjectURL(f); await img.decode(); ZS.img=img;
+  ZS.R=$("#rahmen").clientWidth||260; ZS.s0=ZS.R/Math.min(img.naturalWidth,img.naturalHeight); ZS.z=1;
+  ZS.x=(ZS.R-img.naturalWidth*ZS.s0)/2; ZS.y=(ZS.R-img.naturalHeight*ZS.s0)/2; blatt("zuschnitt");
+  requestAnimationFrame(()=>{ ZS.R=$("#rahmen").clientWidth; ZS.s0=ZS.R/Math.min(img.naturalWidth,img.naturalHeight); ZS.x=(ZS.R-img.naturalWidth*ZS.s0)/2; ZS.y=(ZS.R-img.naturalHeight*ZS.s0)/2; zMalen(); }); });
+$("#zoom").addEventListener("input",e=>zZoom(+e.target.value,ZS.R/2,ZS.R/2));
+(()=>{ const r=$("#rahmen"), P=new Map(); let start=null;
+  const mitte=()=>{const a=[...P.values()];return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};};
+  const lok=e=>{const b=r.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top};};
+  r.addEventListener("pointerdown",e=>{ r.setPointerCapture(e.pointerId); P.set(e.pointerId,lok(e)); start=P.size===2?{...mitte(),z:ZS.z}:null; });
+  r.addEventListener("pointermove",e=>{ if(!P.has(e.pointerId)) return; const alt=P.get(e.pointerId), neu=lok(e); P.set(e.pointerId,neu);
+    if(P.size===1){ ZS.x+=neu.x-alt.x; ZS.y+=neu.y-alt.y; zMalen(); }
+    else if(P.size===2&&start){ const m=mitte(); zZoom(start.z*m.d/start.d,m.x,m.y); } });
+  const weg=e=>{ P.delete(e.pointerId); start=P.size===2?{...mitte(),z:ZS.z}:null; };
+  r.addEventListener("pointerup",weg); r.addEventListener("pointercancel",weg);
+  r.addEventListener("wheel",e=>{e.preventDefault(); const p=lok(e); zZoom(ZS.z*(e.deltaY<0?1.1:0.9),p.x,p.y);},{passive:false});
+})();
+$("#zAbbruch").onclick=()=>blatt("foto");
+$("#zOk").onclick=()=>{ const S=ZS.s0*ZS.z, c=document.createElement("canvas"); c.width=c.height=256;
+  c.getContext("2d").drawImage(ZS.img,-ZS.x/S,-ZS.y/S,ZS.R/S,ZS.R/S,0,0,256,256);
   c.toBlob(b=>{ const fd=new FormData(); fd.append("id",BW.id); fd.append("datei",b,"bild.jpg");
-    fetch("api/"+ORD.g+"/bild",{method:"POST",body:fd}).then(bildFertig); e.target.value=""; },"image/jpeg",.9); });
+    fetch("api/"+ORD.g+"/bild",{method:"POST",body:fd}).then(bildFertig); },"image/jpeg",.9); };
 
 function ordnenSpeichern(){
   const {g,liste}=ORD; ordnenZeigen();
