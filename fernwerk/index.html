@@ -98,7 +98,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 <body>
 <div class="kopf">
   <button class="rund" id="stumm" aria-label="Stumm"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
-  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">Wohnzimmer</span><span class="punkt" id="punkt"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">LG-TV</span><span class="punkt" id="punkt"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   <button class="rund" id="power" aria-label="Ein/Aus"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></button>
 </div>
 <div class="zeile" id="zeile"></div>
@@ -244,7 +244,7 @@ function zeigen(){
   const lg=GER==="lg", z=Z[GER]||{};
   $("#lg").hidden=!lg; $("#atv").hidden=lg;
   $("#marke").textContent=lg?"LG":"tv";
-  $("#gname").textContent=lg?"Wohnzimmer":(z.name||"Apple TV");
+  $("#gname").textContent=lg?"LG-TV":(z.name||"Apple TV");
   const ok=z.verbunden && (lg?z.an:true);
   $("#punkt").className="punkt "+(ok?"ok":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
   $("#power").classList.toggle("an",!!z.an);
