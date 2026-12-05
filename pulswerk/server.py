@@ -1069,7 +1069,9 @@ def app_geraete():
         if (not n or n == g.get("ip") or re.fullmatch(r"[0-9a-f]{8}-[0-9a-f-]{27}", n)) and g.get("fritzname"):
             return g["fritzname"]
         return n or g.get("ip", "")
-    liste = [dict(g, name=name(g), heute=heute.get(g.get("ip"), 0)) for g in fr.get("geraete", [])]
+    fest = fb_fest()
+    liste = [dict(g, name=name(g), heute=heute.get(g.get("ip"), 0), uid=(fest.get(g.get("mac", "").upper()) or {}).get("uid", ""),
+                  fest=(fest.get(g.get("mac", "").upper()) or {}).get("fest")) for g in fr.get("geraete", [])]
     liste.sort(key=lambda g: (not g.get("aktiv"), g.get("name", "").lower()))
     return {"ok": fr.get("ok", False), "fehler": fr.get("fehler", ""), "geraete": liste, "wlan": fr.get("wlan", [])}
 
@@ -1392,6 +1394,130 @@ def speed_iphone_speichern(d):
     return {"ok": True}
 
 
+# ----- FritzBox-Werkzeuge: Name, IP-Adresse, immer gleiche IP (über die Bedienoberfläche data.lua) -----
+FB_WEB = os.environ.get("FB_WEB", "http://192.168.1.1").rstrip("/")
+FB_SID = {"sid": "", "zeit": 0}
+FB_FEST = {"zeit": 0, "laeuft": False, "daten": {}}
+
+
+def fb_sid(neu=False):
+    import hashlib
+    if not neu and FB_SID["sid"] and time.time() - FB_SID["zeit"] < 600:
+        return FB_SID["sid"]
+    u, p = fb_zugang()
+    if not u:
+        raise RuntimeError("Keine FritzBox-Zugangsdaten")
+    x = urllib.request.urlopen(FB_WEB + "/login_sid.lua?version=2", timeout=10).read().decode()
+    ch = re.search(r"<Challenge>(.*?)</Challenge>", x).group(1)
+    if ch.startswith("2$"):
+        _, i1, s1, i2, s2 = ch.split("$")
+        h1 = hashlib.pbkdf2_hmac("sha256", p.encode(), bytes.fromhex(s1), int(i1))
+        h2 = hashlib.pbkdf2_hmac("sha256", h1, bytes.fromhex(s2), int(i2))
+        antwort = f"{s2}${h2.hex()}"
+    else:
+        antwort = ch + "-" + hashlib.md5(f"{ch}-{p}".encode("utf-16le")).hexdigest()
+    import urllib.parse
+    x = urllib.request.urlopen(FB_WEB + "/login_sid.lua?version=2",
+                               data=urllib.parse.urlencode({"username": u, "response": antwort}).encode(), timeout=10).read().decode()
+    sid = re.search(r"<SID>(.*?)</SID>", x).group(1)
+    if set(sid) == {"0"}:
+        raise RuntimeError("FritzBox lehnt die Anmeldung ab")
+    FB_SID.update(sid=sid, zeit=time.time())
+    return sid
+
+
+def fb_data(**k):
+    import urllib.parse
+    for versuch in (0, 1):
+        k.update(xhr=1, sid=fb_sid(neu=bool(versuch)), lang="de")
+        roh = urllib.request.urlopen(FB_WEB + "/data.lua", data=urllib.parse.urlencode(k).encode(), timeout=20).read().decode()
+        try:
+            d = json.loads(roh)
+        except ValueError:
+            continue   # abgelaufene Sitzung liefert die Anmeldeseite
+        FB_SID["zeit"] = time.time()
+        return d
+    raise RuntimeError("FritzBox antwortet nicht wie erwartet")
+
+
+def fb_geraet(uid):
+    if not re.fullmatch(r"landevice\d+", str(uid)):
+        raise ValueError("Unbekanntes Gerät")
+    v = fb_data(page="edit_device", dev=uid)["data"]["vars"]["dev"]
+    ip4 = v.get("ipv4") or {}
+    wl = ((v.get("wlan") or {}).get("devs") or [{}])[0] if v.get("devType") == "wlan" else {}
+    return {"ok": True, "uid": uid, "name": (v.get("name") or {}).get("displayName", ""), "mac": v.get("mac", ""),
+            "ip": (ip4.get("current") or {}).get("ip", ""), "fest": bool((ip4.get("dhcp") or {}).get("alwaysSameIp")),
+            "aenderbar": bool(ip4.get("editable")) and bool((v.get("page") or {}).get("editable", True)),
+            "art": v.get("devType", ""), "zustand": v.get("state", ""),
+            "wlan": {k: wl.get(k) for k in ("band", "signalstrength", "wlanStandard", "curRate")} if wl else None,
+            "lan": (v.get("lan") or {}).get("speed", "") if v.get("devType") == "lan" else ""}
+
+
+def fb_fest_laden():
+    if FB_FEST["laeuft"]:
+        return
+    FB_FEST["laeuft"] = True
+    try:
+        daten = {}
+        nd = fb_data(page="netDev", xhrId="all")["data"]
+        for g in (nd.get("active") or []) + (nd.get("passive") or []):
+            if not g.get("UID") or g.get("type") == "fbox":
+                continue
+            mac = (g.get("mac") or "").upper()
+            try:
+                d = fb_geraet(g["UID"])
+                daten[mac or g["UID"]] = {"uid": g["UID"], "fest": d["fest"]}
+            except Exception:
+                daten[mac or g["UID"]] = {"uid": g["UID"], "fest": None}
+        FB_FEST.update(zeit=time.time(), daten=daten)
+    except Exception as e:
+        print("FritzBox-Geräte:", e, flush=True)
+    finally:
+        FB_FEST["laeuft"] = False
+
+
+def fb_fest():
+    if time.time() - FB_FEST["zeit"] > 600:
+        threading.Thread(target=fb_fest_laden, daemon=True).start()
+    return FB_FEST["daten"]
+
+
+def fb_geraet_speichern(d):
+    uid = str(d.get("uid", ""))
+    if not re.fullmatch(r"landevice\d+", uid):
+        raise ValueError("Unbekanntes Gerät")
+    alt = fb_geraet(uid)
+    if not alt["aenderbar"]:
+        raise ValueError("Dieses Gerät lässt sich in der FritzBox nicht bearbeiten")
+    name = str(d.get("name", alt["name"])).strip() or alt["name"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9\-]{0,62}", name):
+        raise ValueError("Name: nur Buchstaben, Ziffern und Bindestrich, ohne Leerzeichen")
+    ip = str(d.get("ip", alt["ip"])).strip() or alt["ip"]
+    if not re.fullmatch(r"192\.168\.1\.(\d{1,3})", ip) or not 2 <= int(ip.rsplit(".", 1)[1]) <= 254:
+        raise ValueError("IP-Adresse muss zwischen 192.168.1.2 und 192.168.1.254 liegen")
+    if ip != alt["ip"]:
+        belegt = {g.get("ip") for g in (fritz().get("geraete") or []) if g.get("mac", "").upper() != alt["mac"].upper()}
+        if ip in belegt:
+            raise ValueError(f"{ip} ist schon an ein anderes Gerät vergeben")
+    fest = bool(d.get("fest", alt["fest"]))
+    k = dict(page="edit_device", dev=uid, apply="true", back_to_page="netDev", dev_name=name, dev_ip=ip)
+    if fest:
+        k["static_dhcp"] = "on"
+    r = fb_data(**k).get("data") or {}
+    if r.get("apply") != "ok":
+        raise ValueError("FritzBox hat nicht gespeichert: " + json.dumps(r, ensure_ascii=False)[:200])
+    neu = fb_geraet(uid)
+    if neu["fest"] != fest:
+        raise ValueError("FritzBox hat „Immer gleiche IP“ nicht übernommen")
+    mac = alt["mac"].upper()
+    if mac in FB_FEST["daten"]:
+        FB_FEST["daten"][mac]["fest"] = fest
+    FRITZ["zeit"] = 0
+    neu["hinweis"] = "Die neue Adresse gilt, sobald sich das Gerät neu verbindet." if ip != alt["ip"] else ""
+    return neu
+
+
 REIHENFOLGE = os.path.join(DATEN, "reihenfolge.json")
 
 
@@ -1422,6 +1548,8 @@ def app_get(pfad, query):
         return speed_zustand()
     if pfad == "/api/app/regeln":
         return app_regeln()
+    if pfad == "/api/app/fritz/geraet":
+        return fb_geraet(query.get("uid", [""])[0])
     if pfad == "/api/app/adguard":
         return app_ag_einstellungen()
     if pfad == "/api/app/verlauf":
@@ -1443,6 +1571,8 @@ def app_post(pfad, d):
         return speed_iphone_speichern(d)
     if pfad == "/api/app/reihenfolge":
         return reihenfolge_speichern(d)
+    if pfad == "/api/app/fritz/geraet":
+        return fb_geraet_speichern(d)
     return None
 
 

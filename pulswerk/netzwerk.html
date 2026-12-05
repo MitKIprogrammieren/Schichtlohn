@@ -82,6 +82,7 @@ textarea{font:14px ui-monospace,"SF Mono",monospace;min-height:84px;resize:verti
 .blatt{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;z-index:9}.blatt.an{display:flex}
 .blatt>div{background:var(--grund);width:100%;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
 .blatt>div>button{display:block;width:100%;margin-top:8px;padding:14px;background:var(--blech);border-radius:12px;font-size:17px}
+.blatt>div>button.haupt{background:var(--blau);color:#fff;font-weight:600}
 .blatt p{margin:6px 4px 12px;color:var(--schrift2);font-size:15px}
 .meldung{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));max-width:calc(100% - 40px);background:rgba(60,60,67,.9);color:#fff;padding:11px 18px;border-radius:22px;font-size:15px;font-weight:500;display:none;z-index:10;text-align:center;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
@@ -435,7 +436,31 @@ function geraeteZeichnen(){const q=$('gSuche').value.toLowerCase();
  $('gSeg').children[0].textContent=`Aktiv (${geraete.filter(g=>g.aktiv).length})`;$('gSeg').children[1].textContent=`Alle (${geraete.length})`;
  const l=geraete.filter(g=>(!nurAktiv||g.aktiv)&&(!q||(g.name+g.ip+g.mac).toLowerCase().includes(q)));
  $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'Kabel':'';
-  return `<div class="zeile"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein">${esc(g.ip||g.mac)}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
+  return `<div class="zeile" role="button" onclick="geraetOeffnen('${esc(g.mac)}')"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein">${esc(g.ip||g.mac)}${g.fest?' · feste IP':''}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
+
+
+/* FritzBox: Gerät bearbeiten */
+async function geraetOeffnen(mac){const g=geraete.find(x=>x.mac===mac);if(!g)return;
+ if(!g.uid){blatt(`<div class="etikett erst">${esc(g.name)}</div><p>Die FritzBox-Daten werden noch geladen. Bitte in ein paar Sekunden noch einmal tippen.</p><button onclick="blattZu()">OK</button>`);geraeteLaden();return}
+ blatt(`<div class="etikett erst">${esc(g.name)}</div><p>Wird geladen …</p>`);
+ try{const d=await holen('api/app/fritz/geraet?uid='+encodeURIComponent(g.uid));geraetBlatt(d)}catch(e){blatt(`<div class="etikett erst">${esc(g.name)}</div><p class="fehler">${esc(e.message)}</p><button onclick="blattZu()">Schließen</button>`)}}
+function geraetBlatt(d){const v=d.aenderbar?'':'disabled';
+ const info=[['MAC-Adresse',d.mac],['Verbindung',d.art==='wlan'?`WLAN ${d.wlan?.band||''}, ${d.wlan?.curRate||''} Mbit/s, Signal ${d.wlan?.signalstrength||'?'} dBm`:d.art==='lan'?`Kabel, ${d.lan}`:d.art],['Status',d.zustand==='ACTIVE'?'verbunden':'nicht verbunden']];
+ blatt(`<div class="etikett erst">${esc(d.name)}</div>
+ <div class="feld">
+  <div class="zeile"><span style="flex:none;width:96px">Name</span><input id="fbName" value="${esc(d.name)}" ${v} autocapitalize="off" autocorrect="off" style="background:none;padding:0;text-align:right"></div>
+  <div class="zeile"><span style="flex:none;width:96px">IP-Adresse</span><input id="fbIp" value="${esc(d.ip)}" ${v} inputmode="decimal" style="background:none;padding:0;text-align:right"></div>
+  <div class="zeile"><div class="links">Immer gleiche IP-Adresse<div class="klein">Die FritzBox gibt diesem Gerät immer dieselbe Adresse</div></div><label class="kipp"><input type="checkbox" id="fbFest" ${d.fest?'checked':''} ${v}><i></i></label></div>
+ </div>
+ <div class="etikett">Info</div>
+ <div class="feld">${info.map(([l,r])=>`<div class="zeile"><span>${l}</span><span class="rechts">${esc(r)}</span></div>`).join('')}</div>
+ <p id="fbMeldung" class="klein" style="margin:10px 4px 0"></p>
+ ${d.aenderbar?`<button class="haupt" style="margin-top:12px" onclick="geraetSpeichern('${esc(d.uid)}')">In der FritzBox speichern</button>`:'<p>Dieses Gerät lässt sich nicht bearbeiten.</p>'}
+ <button onclick="blattZu()">Abbrechen</button>`)}
+async function geraetSpeichern(uid){$('fbMeldung').textContent='Wird gespeichert …';$('fbMeldung').className='klein';
+ try{const d=await senden('api/app/fritz/geraet',{uid,name:$('fbName').value.trim(),ip:$('fbIp').value.trim(),fest:$('fbFest').checked});
+  blattZu();toast(d.hinweis||'In der FritzBox gespeichert');geraeteLaden()}
+ catch(e){$('fbMeldung').textContent=e.message;$('fbMeldung').className='fehler'}}
 
 let quelle='0',spZ=null,iph={laeuft:false,phase:'',wert:0,erg:null,fehler:''};
 wahl('spSeg',v=>{quelle=v;speedZeichnen()});
