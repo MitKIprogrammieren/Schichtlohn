@@ -732,7 +732,7 @@ async def atv_icon(app_id, sitzung):
 BEKANNT = {"youtube": "com.google.ios.youtube", "netflix": "com.netflix.Netflix", "disney+": "com.disney.disneyplus",
            "prime video": "com.amazon.aiv.AIVApp", "plex": "com.plexapp.plex", "joyn": "de.prosiebensat1digital.seventv",
            "wow": "de.sky.online", "rakuten tv": "com.rakuten.tv", "spotify": "com.spotify.client", "apple tv": "com.apple.tv",
-           "dazn": "com.dazn.theApp", "ard mediathek": "de.swr.avp.ard.phone", "zdfmediathek": "de.zdf.mediathek.universal"}
+           "dazn": "com.dazn.theApp", "lg thinq": "com.lgeha.nuts", "ard mediathek": "de.swr.avp.ard.phone", "zdfmediathek": "de.zdf.mediathek.universal"}
 
 
 async def icon_nach_name(name, sitzung):
@@ -787,6 +787,30 @@ async def icon(req):
     return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=604800"})
 
 
+MARKEN = {"lg": "LG ThinQ", "atv": "Apple TV", "wled": "WLED"}
+
+
+async def marke(req):
+    t = req.match_info["t"]
+    if t not in MARKEN:
+        raise web.HTTPNotFound()
+    pfad = os.path.join(ICONS, "marke_" + t)
+    for endung, typ in ((".png", "image/png"), (".jpg", "image/jpeg")):
+        if os.path.exists(pfad + endung):
+            with open(pfad + endung, "rb") as f:
+                return web.Response(body=f.read(), content_type=typ, headers={"Cache-Control": "max-age=604800"})
+    try:
+        r = await icon_nach_name(MARKEN[t], req.app["sitzung"])
+    except Exception:
+        r = None
+    if not r:
+        raise web.HTTPNotFound()
+    os.makedirs(ICONS, exist_ok=True)
+    with open(pfad + (".jpg" if "jpeg" in r[1] else ".png"), "wb") as f:
+        f.write(r[0])
+    return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=604800"})
+
+
 async def leiste(req):
     g = req.match_info["g"]
     d = await req.json()
@@ -820,6 +844,7 @@ def main():
     app.router.add_post("/api/{g}/leiste", leiste)
     app.router.add_post("/api/{g}", aktion)
     app.router.add_get("/api/{g}/icon/{id}", icon)
+    app.router.add_get("/api/marke/{t}", marke)
     app.router.add_get("/k/wled/{name}/{a}", kurz_wled)
     app.router.add_get("/k/{g}/{a}", kurzbefehl)
     LOG.info("Fernwerk läuft auf Port %s", PORT)

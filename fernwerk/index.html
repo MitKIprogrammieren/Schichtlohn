@@ -161,12 +161,14 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .segment{display:flex;background:var(--knopf2);border-radius:10px;padding:2px}
 .segment button{flex:1;height:36px;border-radius:8px;font-size:15px;font-weight:500;color:var(--schrift2)}
 .segment button.aktiv{background:#636366;color:#fff}
+.markebild{width:28px;height:28px;border-radius:7px;flex:none;object-fit:cover}
+.markesym{background:none;overflow:hidden}.markesym img{width:100%;height:100%;object-fit:cover;border-radius:9px}
 [hidden]{display:none!important}
 </style></head>
 <body>
 <div class="kopf">
   <button class="rund" id="stumm" aria-label="Stumm"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
-  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">LG-TV</span><span class="punkt" id="punkt" title="Verbindung"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><img class="markebild" id="markeBild" alt="" hidden><span id="gname">LG-TV</span><span class="punkt" id="punkt" title="Verbindung"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   <button class="rund" id="power" aria-label="Ein/Aus"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></button>
 </div>
 <div class="zeile" id="zeile"></div>
@@ -323,8 +325,17 @@ $("#loeschen").addEventListener("click",()=>los(GER==="lg"?"loeschen":"text",GER
 $("#enter").addEventListener("click",()=>GER==="lg"?los("enter"):los("ok"));
 
 // Gerätewahl
-const SYM={lg:'<span class="sym lgsym">LG</span>',atv:'<span class="sym atvsym">tv</span>',wled:'<span class="sym wledsym"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>'};
+const MOK={};
+function markeSetzen(t){ const b=$("#markeBild");
+  if(MOK[t]===false){ b.hidden=true; $("#marke").hidden=false; return; }
+  if(b.dataset.t!==t){ b.dataset.t=t; b.hidden=true; b.onload=()=>{MOK[t]=true; if(b.dataset.t===t){b.hidden=false;$("#marke").hidden=true;}};
+    b.onerror=()=>{MOK[t]=false; b.hidden=true; $("#marke").hidden=false;}; b.src="api/marke/"+t; }
+  else if(MOK[t]){ b.hidden=false; $("#marke").hidden=true; } }
+function symMarke(t){ return `<span class="sym markesym"><img src="api/marke/${t}" alt="" onerror="markeErsatz(this,'${t}')"></span>`; }
+function markeErsatz(img,t){ img.parentNode.outerHTML=SYM0[t]; }
+const SYM0={lg:'<span class="sym lgsym">LG</span>',atv:'<span class="sym atvsym">tv</span>',wled:'<span class="sym wledsym"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>'};
 function statusText(z){ if(!z) return ""; if(z.verbunden===false||z.status==="nicht gefunden") return "Nicht erreichbar"; return z.an?"An":"Aus"; }
+const SYM={lg:symMarke("lg"),atv:symMarke("atv"),wled:symMarke("wled")};
 $("#wechsel").addEventListener("click",()=>{
   const g=[["lg","LG-TV",Z.lg,"lg"],["atv",Z.atv.name||"Apple TV",Z.atv,"atv"]].concat((Z.wled||[]).map(d=>["wled:"+d.id,d.name,d,"wled"]));
   $("#geraete").innerHTML=g.map(([k,n,z,t])=>`<div class="z wahlz" data-g="${k}">${SYM[t]}<span class="nm">${esc(n)}<small>${statusText(z)}</small></span>${k===GER?'<svg class="haken" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>':""}</div>`).join("");
@@ -485,6 +496,7 @@ function zeigen(){
   const wl=GER.startsWith("wled:"), lg=GER==="lg", z=wl?(wledAkt()||{}):(Z[GER]||{});
   $("#lg").hidden=!lg; $("#atv").hidden=GER!=="atv"; $("#wled").hidden=!wl;
   $("#marke").textContent=lg?"LG":(wl?"WLED":"tv");
+  markeSetzen(lg?"lg":(wl?"wled":"atv"));
   $("#gname").textContent=lg?"LG-TV":(z.name||(wl?"WLED":"Apple TV"));
   $("#punkt").className="punkt "+(z.verbunden?"weg":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
   $("#power").classList.toggle("an",!!z.an);
