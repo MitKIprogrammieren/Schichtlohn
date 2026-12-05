@@ -54,6 +54,19 @@ def speichern():
     os.replace(tmp, CONF)
 
 
+def quellen_ordnen(g, liste):
+    """Reihenfolge und Ausblenden aus den Einstellungen anwenden (pro Gerät)."""
+    e = CFG.get("leiste", {}).get(g, {})
+    rf = e.get("reihenfolge", [])
+    aus = set(e.get("versteckt", []))
+    pos = {k: i for i, k in enumerate(rf)}
+    for i, q in enumerate(liste):
+        q["versteckt"] = q["id"] in aus
+        q["_i"] = (pos.get(q["id"], len(rf) + i))
+    liste.sort(key=lambda q: q.pop("_i"))
+    return liste
+
+
 def ip_aus_arp(macs):
     """IP über die ARP-Tabelle finden (Gerät muss kürzlich im Netz aktiv gewesen sein)."""
     try:
@@ -183,6 +196,8 @@ class LG:
             if a.get("icon") or a.get("largeIcon"):
                 self.icons[aid] = a.get("largeIcon") or a.get("icon")
         z["apps"] = apps
+        z["quellen"] = quellen_ordnen("lg", [{"id": e["id"], "name": e["name"], "typ": "eingang", "app": e["app"]} for e in z["eingaenge"]]
+                                      + [{"id": a["id"], "name": a["name"], "typ": "app"} for a in apps])
         return z
 
     async def bildmodus_lesen(self):
@@ -262,7 +277,7 @@ class LG:
         return "ok"
 
     async def icon(self, app_id, sitzung):
-        url = self.icons.get(app_id)
+        url = self.icons.get(app_id) or CFG.get("lg_icons", {}).get(app_id)
         if not url:
             return None
         if url.startswith("/"):
@@ -368,7 +383,8 @@ class ATV:
     def zustand(self):
         return {"status": self.status, "name": self.name, "verbunden": self.atv is not None,
                 "gekoppelt": bool(CFG.get("atv", {}).get("creds")), "paarung": bool(self.paarung),
-                "an": self.an, "apps": self.apps, "fehler": self.fehler if self.status != "ok" else ""}
+                "an": self.an, "apps": self.apps,
+                "quellen": quellen_ordnen("atv", [{"id": a["id"], "name": a["name"], "typ": "app"} for a in self.apps]), "fehler": self.fehler if self.status != "ok" else ""}
 
     async def paarung_start(self):
         if self.paarung:
@@ -522,14 +538,59 @@ async def koppeln(req):
         return web.json_response({"ok": False, "text": str(e) or type(e).__name__}, status=400)
 
 
+ICONS = os.path.join(DATEN, "icons")
+
+
+async def atv_icon(app_id, sitzung):
+    """Logo einer Apple-TV-App aus dem App Store (über die Bundle-ID)."""
+    async with sitzung.get("https://itunes.apple.com/lookup", params={"bundleId": app_id, "country": "de"}) as r:
+        d = await r.json(content_type=None)
+    if not d.get("results"):
+        async with sitzung.get("https://itunes.apple.com/lookup", params={"bundleId": app_id, "country": "de", "entity": "tvSoftware"}) as r:
+            d = await r.json(content_type=None)
+    erg = (d.get("results") or [{}])[0]
+    url = erg.get("artworkUrl512") or erg.get("artworkUrl100")
+    if not url:
+        return None
+    url = url.replace("512x512bb", "128x128bb").replace("100x100bb", "128x128bb")
+    async with sitzung.get(url) as r:
+        if r.status != 200:
+            return None
+        return await r.read(), r.headers.get("Content-Type", "image/jpeg")
+
+
 async def icon(req):
+    g, app_id = req.match_info["g"], req.match_info["id"]
+    name = g + "_" + "".join(c if c.isalnum() or c in ".-_" else "_" for c in app_id)[:120]
+    pfad = os.path.join(ICONS, name)
+    if os.path.exists(pfad + ".leer") and g == "atv":
+        raise web.HTTPNotFound()
+    for endung, typ in ((".png", "image/png"), (".jpg", "image/jpeg")):
+        if os.path.exists(pfad + endung):
+            with open(pfad + endung, "rb") as f:
+                return web.Response(body=f.read(), content_type=typ, headers={"Cache-Control": "max-age=604800"})
     try:
-        r = await LGTV.icon(req.match_info["id"], req.app["sitzung"])
+        r = await (LGTV.icon(app_id, req.app["sitzung"]) if g == "lg" else atv_icon(app_id, req.app["sitzung"]))
     except Exception:
         r = None
+    os.makedirs(ICONS, exist_ok=True)
     if not r:
+        if g == "atv":
+            open(pfad + ".leer", "w").close()
         raise web.HTTPNotFound()
-    return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=86400"})
+    endung = ".jpg" if "jpeg" in r[1] else ".png"
+    with open(pfad + endung, "wb") as f:
+        f.write(r[0])
+    return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=604800"})
+
+
+async def leiste(req):
+    g = req.match_info["g"]
+    d = await req.json()
+    CFG.setdefault("leiste", {})[g] = {"reihenfolge": [str(x) for x in d.get("reihenfolge", [])][:200],
+                                       "versteckt": [str(x) for x in d.get("versteckt", [])][:200]}
+    speichern()
+    return web.json_response({"ok": True})
 
 
 async def gesund(_):
@@ -551,8 +612,9 @@ def main():
     app.router.add_get("/gesund", gesund)
     app.router.add_get("/api/zustand", zustand)
     app.router.add_post("/api/{g}/koppeln", koppeln)
+    app.router.add_post("/api/{g}/leiste", leiste)
     app.router.add_post("/api/{g}", aktion)
-    app.router.add_get("/api/lg/icon/{id}", icon)
+    app.router.add_get("/api/{g}/icon/{id}", icon)
     app.router.add_get("/k/{g}/{a}", kurzbefehl)
     LOG.info("Fernwerk läuft auf Port %s", PORT)
     web.run_app(app, port=PORT, print=None, access_log=None)

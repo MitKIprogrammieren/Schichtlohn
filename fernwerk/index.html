@@ -95,7 +95,22 @@ main{flex:1;display:flex;flex-direction:column}
 .hinweis2{color:var(--schrift3);font-size:13px;margin-top:10px;text-align:center}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,40px);background:#2c2c2e;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;z-index:9;white-space:nowrap}
 .toast.zeigen{opacity:1;transform:translate(-50%,0)}
-.aus .kreuz,.aus .reihe,.aus .unten,.aus .leiste{opacity:.35;pointer-events:none}
+.aus .kreuz,.aus #lgFeld,.aus .reihe,.aus .unten,.aus .leiste{opacity:.35;pointer-events:none}
+.liste{max-height:58vh;overflow-y:auto;border-radius:14px;background:var(--knopf2)}
+.liste .z{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:.5px solid rgba(255,255,255,.08)}
+.liste .z:first-child{border-top:0}.liste .z.weg{opacity:.45}
+.liste .z .buch{flex:none;width:28px;height:28px;border-radius:7px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:13px;font-weight:700}
+.liste .z .nm{flex:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.liste .z button.pf{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.06)}
+.liste .z button.pf svg{width:20px;height:20px}
+.schalter{width:51px;height:31px;border-radius:16px;background:#39393d;position:relative;flex:none;transition:background .2s}
+.schalter::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
+.schalter.an{background:var(--gruen)}.schalter.an::after{transform:translateX(20px)}
+.logo{width:28px;height:28px;border-radius:7px;object-fit:cover;flex:none;background:var(--knopf2)}
+.chip .logo{width:26px;height:26px;margin-left:-6px}
+.chip.ordnen{padding:0 14px;color:var(--schrift2)}
+#lgFeld{min-height:260px}
+.lgkreuz #lgFeld{display:none}.lgfeld .kreuz{display:none}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -110,6 +125,15 @@ main{flex:1;display:flex;flex-direction:column}
 <main id="lg">
   <div class="karte" id="lgKarte" hidden></div>
   <div class="leiste" id="quellen"></div>
+  <div class="feld" id="lgFeld">
+    <div class="hinweis">Wischen zum Bewegen · Tippen für OK</div>
+    <div class="spur"></div>
+    <div class="knoepfe">
+      <button data-t="REWIND" aria-label="Zurückspulen"><svg viewBox="0 0 24 24"><path d="M11 6 4 12l7 6zM20 6l-7 6 7 6z"/></svg></button>
+      <button id="lgPlay2" aria-label="Wiedergabe"><svg viewBox="0 0 24 24"><path d="M4 5v14l9-7z"/><path d="M16 6v12M20 6v12"/></svg></button>
+      <button data-t="FASTFORWARD" aria-label="Vorspulen"><svg viewBox="0 0 24 24"><path d="m13 6 7 6-7 6zM4 6l7 6-7 6z"/></svg></button>
+    </div>
+  </div>
   <div class="kreuz">
     <button class="o" data-t="UP" aria-label="Hoch"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
     <button class="l" data-t="LEFT" aria-label="Links"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -139,8 +163,8 @@ main{flex:1;display:flex;flex-direction:column}
   <div class="karte" id="atvKarte" hidden></div>
   <div class="leiste" id="atvApps"></div>
   <div class="feld" id="feld">
-    <div class="hinweis" id="feldHinweis">Wischen zum Bewegen · Tippen für OK</div>
-    <div class="spur" id="spur"></div>
+    <div class="hinweis">Wischen zum Bewegen · Tippen für OK</div>
+    <div class="spur"></div>
     <div class="knoepfe">
       <button data-v="zurueck10" aria-label="10 s zurück"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg></button>
       <button data-v="playpause" aria-label="Play/Pause"><svg viewBox="0 0 24 24"><path d="M4 5v14l9-7z"/><path d="M16 6v12M20 6v12"/></svg></button>
@@ -166,7 +190,10 @@ main{flex:1;display:flex;flex-direction:column}
 <div class="blatt" id="b-bild"><div class="griff"></div><h3>Bild &amp; Ton</h3>
   <h4>Bildmodus</h4><div class="wahl" id="bildmodi"></div>
   <h4>Tonausgabe</h4><div class="wahl" id="toene"></div></div>
+<div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
+  <div class="liste" id="anordnen"></div><div class="hinweis2">Pfeil nach oben = weiter nach vorne · Schalter = in der Leiste zeigen</div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Gerät</h3><div class="wahl" id="geraete" style="justify-content:center"></div>
+  <h4>LG-Steuerung</h4><div class="wahl" id="lgArt"><button class="chip" data-art="feld">Touchfeld</button><button class="chip" data-art="kreuz">Steuerkreuz</button></div>
   <h4>Kurzbefehle fürs Kontrollzentrum</h4><div class="hinweis2" id="kurz" style="text-align:left;line-height:1.6;-webkit-user-select:text;user-select:text"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -229,32 +256,68 @@ $("#wechsel").addEventListener("click",()=>{
   blatt("geraet");
 });
 
-// Apple-TV-Touchfeld: wie beim Original – beim Wischen geht es Schritt für Schritt weiter, solange der Finger sich bewegt
-(()=>{
-  const f=$("#feld"), s=$("#spur"); let st=null;
-  const SCHRITT=38;
+// Touchfeld: wie beim Original – beim Wischen geht es Schritt für Schritt weiter, solange der Finger sich bewegt
+function touchfeld(f, richtung, ok, oklang){
+  const s=f.querySelector(".spur"), h=f.querySelector(".hinweis"); let st=null; const SCHRITT=38;
   const pos=e=>{const r=f.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
   f.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; f.setPointerCapture(e.pointerId);
-    const p=pos(e); st={x:p.x,y:p.y,ax:p.x,ay:p.y,t:Date.now(),weit:0,lang:null};
-    s.style.left=p.x+"px";s.style.top=p.y+"px";s.classList.add("an"); $("#feldHinweis").style.opacity=0;
-    st.lang=setTimeout(()=>{ if(st&&st.weit<12){ st.fertig=true; schick("ok_lang"); } },650); });
+    const p=pos(e); st={x:p.x,y:p.y,ax:p.x,ay:p.y,weit:0};
+    s.style.left=p.x+"px";s.style.top=p.y+"px";s.classList.add("an"); h.style.opacity=0;
+    st.lang=setTimeout(()=>{ if(st&&st.weit<12&&oklang){ st.fertig=true; oklang(); } },650); });
   f.addEventListener("pointermove",e=>{ if(!st) return; const p=pos(e); s.style.left=p.x+"px";s.style.top=p.y+"px";
     st.weit=Math.max(st.weit,Math.hypot(p.x-st.x,p.y-st.y));
     let dx=p.x-st.ax, dy=p.y-st.ay;
     while(Math.abs(dx)>=SCHRITT||Math.abs(dy)>=SCHRITT){
-      if(Math.abs(dx)>=Math.abs(dy)){ schick(dx>0?"rechts":"links"); st.ax+=Math.sign(dx)*SCHRITT; }
-      else { schick(dy>0?"unten":"oben"); st.ay+=Math.sign(dy)*SCHRITT; }
+      if(Math.abs(dx)>=Math.abs(dy)){ richtung(dx>0?"rechts":"links"); st.ax+=Math.sign(dx)*SCHRITT; }
+      else { richtung(dy>0?"unten":"oben"); st.ay+=Math.sign(dy)*SCHRITT; }
       dx=p.x-st.ax; dy=p.y-st.ay; st.bewegt=true;
     } });
   const ende=()=>{ if(!st) return; clearTimeout(st.lang); s.classList.remove("an");
-    if(!st.bewegt && !st.fertig && st.weit<12) schick("ok");
-    st=null; };
+    if(!st.bewegt && !st.fertig && st.weit<12) ok(); st=null; };
   f.addEventListener("pointerup",ende); f.addEventListener("pointercancel",ende);
-})();
+}
+const LGR={oben:"UP",unten:"DOWN",links:"LEFT",rechts:"RIGHT"};
+touchfeld($("#feld"), r=>schick(r), ()=>schick("ok"), ()=>schick("ok_lang"));
+touchfeld($("#lgFeld"), r=>schick("taste","lg",LGR[r]), ()=>schick("taste","lg","ENTER"), null);
+knopf($("#lgPlay2"),()=>{spielt=!spielt; schick(spielt?"abspielen":"pause","lg");});
 // Befehle der Reihe nach, ohne auf die Antwort zu warten (schneller wie beim Original)
 let KETTE=Promise.resolve();
-function schick(a){ if(navigator.vibrate) navigator.vibrate(8);
-  KETTE=KETTE.then(()=>fetch("api/atv",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktion:a}),keepalive:true}).then(r=>r.json()).then(d=>{if(!d.ok)toast(d.text);}).catch(()=>{})); }
+function schick(a,g="atv",w=null){ if(navigator.vibrate) navigator.vibrate(8);
+  KETTE=KETTE.then(()=>fetch("api/"+g,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktion:a,wert:w}),keepalive:true}).then(r=>r.json()).then(d=>{if(!d.ok)toast(d.text);}).catch(()=>{})); }
+// LG: Touchfeld oder Steuerkreuz
+function lgArt(a){ localStorage.setItem("fw-lgart",a); document.body.classList.toggle("lgkreuz",a==="kreuz"); document.body.classList.toggle("lgfeld",a!=="kreuz");
+  $$("#lgArt [data-art]").forEach(b=>b.classList.toggle("aktiv",b.dataset.art===a)); }
+lgArt(localStorage.getItem("fw-lgart")||"feld");
+$$("#lgArt [data-art]").forEach(b=>b.addEventListener("click",()=>lgArt(b.dataset.art)));
+
+// Leiste: Logos, Reihenfolge, Ausblenden
+function logo(g,q){ return `<img class="logo" src="api/${g}/icon/${encodeURIComponent(q.id)}" alt="" onerror="this.outerHTML='<span class=buch>${buch(q.name)}</span>'">`; }
+function leisteZeigen(el,g,z){
+  const qs=(z.quellen||[]).filter(q=>!q.versteckt);
+  el.innerHTML=qs.map(q=>{const akt=q.typ==="eingang"?q.app===z.app:q.id===z.app;
+    const bild=q.typ==="eingang"?`<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`:logo(g,q);
+    return `<button class="chip ${akt?"aktiv":""}" data-q="${esc(q.id)}" data-typ="${q.typ}">${bild}${esc(q.name)}</button>`;}).join("")
+    +`<button class="chip ordnen" data-ordnen>Anordnen</button>`;
+  el.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>los(b.dataset.typ==="eingang"?"eingang":"app",b.dataset.q,g));
+  el.querySelector("[data-ordnen]").onclick=()=>anordnen(g);
+}
+let ORD=null;
+function anordnen(g){ const z=Z[g]||{}; ORD={g,liste:(z.quellen||[]).map(q=>({...q}))}; ordnenZeigen(); blatt("anordnen"); }
+function ordnenZeigen(){
+  const {g,liste}=ORD;
+  $("#anordnen").innerHTML=liste.map((q,i)=>`<div class="z ${q.versteckt?"weg":""}">${q.typ==="eingang"?`<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`:logo(g,q)}<span class="nm">${esc(q.name)}</span>
+    <button class="pf" data-hoch="${i}" aria-label="Nach vorne"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button class="pf" data-runter="${i}" aria-label="Nach hinten"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="schalter ${q.versteckt?"":"an"}" data-sicht="${i}" aria-label="Zeigen"></button></div>`).join("");
+  $$("#anordnen [data-hoch]").forEach(b=>b.onclick=()=>{const i=+b.dataset.hoch; if(i>0){[liste[i-1],liste[i]]=[liste[i],liste[i-1]]; ordnenSpeichern();}});
+  $$("#anordnen [data-runter]").forEach(b=>b.onclick=()=>{const i=+b.dataset.runter; if(i<liste.length-1){[liste[i+1],liste[i]]=[liste[i],liste[i+1]]; ordnenSpeichern();}});
+  $$("#anordnen [data-sicht]").forEach(b=>b.onclick=()=>{const q=liste[+b.dataset.sicht]; q.versteckt=!q.versteckt; ordnenSpeichern();});
+}
+function ordnenSpeichern(){
+  const {g,liste}=ORD; ordnenZeigen();
+  Z[g].quellen=liste.map(q=>({...q})); QSIG=ASIG=""; zeigen();
+  fetch("api/"+g+"/leiste",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reihenfolge:liste.map(q=>q.id),versteckt:liste.filter(q=>q.versteckt).map(q=>q.id)})});
+}
 
 // Anzeige
 function zeigen(){
@@ -282,14 +345,8 @@ function lgZeigen(z){
     zeile=(e?e.name:(a?a.name:"An"))+(z.lautstaerke!=null?` · Lautstärke ${z.lautstaerke}`:"")+(z.stumm?" · stumm":"");
   } else if(!z.koppeln && z.status!=="nicht gefunden") zeile="TV ist aus · Power zum Einschalten";
   $("#zeile").textContent=zeile;
-  const sig=JSON.stringify([z.eingaenge,z.apps,z.app]);
-  if(sig!==QSIG){ QSIG=sig;
-    const ein=(z.eingaenge||[]).map(e=>`<button class="chip ${e.app===z.app?"aktiv":""}" data-e="${esc(e.id)}"><span class="buch">${esc((e.id||"").replace(/\D/g,"")||buch(e.name))}</span>${esc(e.name)}</button>`);
-    const apps=(z.apps||[]).map(a=>`<button class="chip ${a.id===z.app?"aktiv":""}" data-app="${esc(a.id)}"><img src="api/lg/icon/${encodeURIComponent(a.id)}" alt="" onerror="this.outerHTML='<span class=buch>${buch(a.name)}</span>'">${esc(a.name)}</button>`);
-    $("#quellen").innerHTML=ein.concat(apps).join("");
-    $$("#quellen [data-e]").forEach(b=>b.onclick=()=>los("eingang",b.dataset.e,"lg"));
-    $$("#quellen [data-app]").forEach(b=>b.onclick=()=>los("app",b.dataset.app,"lg"));
-  }
+  const sig=JSON.stringify([z.quellen,z.app]);
+  if(sig!==QSIG){ QSIG=sig; leisteZeigen($("#quellen"),"lg",z); }
   $("#bildmodi").innerHTML=Object.entries(z.bildmodi||{}).map(([k,n])=>`<button class="chip ${k===z.bildmodus?"aktiv":""}" data-bm="${k}">${esc(n)}</button>`).join("");
   $$("#bildmodi [data-bm]").forEach(b=>b.onclick=()=>los("bildmodus",b.dataset.bm,"lg"));
   $("#toene").innerHTML=Object.entries(z.tonausgaben||{}).map(([k,n])=>`<button class="chip ${k===z.ton?"aktiv":""}" data-ton="${k}">${esc(n)}</button>`).join("");
@@ -308,16 +365,11 @@ function atvZeigen(z){
       $("#paaren").onclick=()=>{toast("Suche Apple TV …");fetch("api/atv/koppeln",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json()).then(d=>{toast(d.text);holen();});}; }
   } else k.hidden=true;
   $("#zeile").textContent=z.verbunden?(z.an===false?"Ruhezustand":"Verbunden"):(z.gekoppelt?(z.status==="nicht gefunden"?"Apple TV nicht gefunden":"Verbinde …"):"");
-  const sig=JSON.stringify(z.apps);
-  if(sig!==ASIG){ ASIG=sig;
-    const fav=["TV","Netflix","Disney+","Prime Video","YouTube","Plex","Joyn","WOW","Musik","Fotos"];
-    const apps=(z.apps||[]).slice().sort((a,b)=>{const i=fav.indexOf(a.name),j=fav.indexOf(b.name);return (i<0?99:i)-(j<0?99:j);});
-    $("#atvApps").innerHTML=apps.map(a=>`<button class="chip" data-app="${esc(a.id)}"><span class="buch">${buch(a.name)}</span>${esc(a.name)}</button>`).join("");
-    $$("#atvApps [data-app]").forEach(b=>b.onclick=()=>los("app",b.dataset.app,"atv"));
-  }
+  const sig=JSON.stringify(z.quellen);
+  if(sig!==ASIG){ ASIG=sig; leisteZeigen($("#atvApps"),"atv",z); }
 }
 async function holen(){
-  if(document.hidden) return;
+  if(document.hidden || $("#b-anordnen").classList.contains("zeigen")) return;
   try{ Z=await (await fetch("api/zustand",{cache:"no-store"})).json(); zeigen(); }catch(e){ $("#zeile").textContent="Werk nicht erreichbar"; }
 }
 zeigen(); holen(); setInterval(holen,1500);
