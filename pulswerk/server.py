@@ -946,11 +946,11 @@ def env_wert(name):
     return ""
 
 
-def ag(pfad, daten=None, timeout=8):
+def ag(pfad, daten=None, timeout=8, methode=None):
     import base64
     u, p = env_wert("AG_USER"), env_wert("AG_PASS")
     req = urllib.request.Request(AG + pfad, data=None if daten is None else json.dumps(daten).encode(),
-                                 method="GET" if daten is None else "POST")
+                                 method=methode or ("GET" if daten is None else "POST"))
     req.add_header("Content-Type", "application/json")
     if u:
         req.add_header("Authorization", "Basic " + base64.b64encode(f"{u}:{p}".encode()).decode())
@@ -1108,29 +1108,146 @@ def app_schutz(d):
     return {"ok": True, **ag_uebersicht()}
 
 
+REGEL_RE = re.compile(r"(@@)?\|\|([^\^$|/]+)\^(\$[a-z,]+)?")
+
+
 def app_regel(d):
     domain = re.sub(r"[^a-z0-9.\-_]", "", str(d.get("domain", "")).lower()).strip(".")
     aktion = d.get("aktion")
     if not domain or aktion not in ("blockieren", "freigeben", "entfernen"):
         raise ValueError("Domain oder Aktion fehlt")
-    regeln = [r for r in (ag("/control/filtering/status").get("user_rules") or [])
-              if r not in (f"||{domain}^", f"@@||{domain}^")]
+    regeln = []
+    for r in ag("/control/filtering/status").get("user_rules") or []:
+        m = REGEL_RE.fullmatch(r.strip())
+        if m and m.group(2).lower() == domain:
+            continue
+        regeln.append(r)
+    while regeln and regeln[-1] == "":
+        regeln.pop()
     if aktion == "blockieren":
-        regeln.append(f"||{domain}^")
+        regeln.append(f"||{domain}^$important")
     elif aktion == "freigeben":
-        regeln.append(f"@@||{domain}^")
+        regeln.append(f"@@||{domain}^$important")
     ag("/control/filtering/set_rules", {"rules": regeln})
     return {"ok": True, "domain": domain, "aktion": aktion}
 
 
 def app_regeln():
-    regeln = ag("/control/filtering/status").get("user_rules") or []
     liste = []
-    for r in regeln:
-        m = re.fullmatch(r"(@@)?\|\|([^\^]+)\^", r.strip())
+    for r in ag("/control/filtering/status").get("user_rules") or []:
+        m = REGEL_RE.fullmatch(r.strip())
         if m:
             liste.append({"domain": m.group(2), "art": "frei" if m.group(1) else "block"})
     return {"ok": True, "regeln": liste}
+
+
+# ----- AdGuard-Einstellungen -----
+AG_DIENSTE = {"zeit": 0, "liste": []}
+
+
+def ag_dienste_alle():
+    if AG_DIENSTE["liste"] and time.time() - AG_DIENSTE["zeit"] < 3600:
+        return AG_DIENSTE["liste"]
+    d = ag("/control/blocked_services/all", timeout=15)
+    liste = [{"id": x["id"], "name": x.get("name", x["id"]), "gruppe": x.get("group_id", ""), "icon": x.get("icon_svg", "")}
+             for x in d.get("blocked_services", [])]
+    AG_DIENSTE.update(zeit=time.time(), liste=liste)
+    return liste
+
+
+def app_ag_einstellungen():
+    f = ag("/control/filtering/status")
+    dns = ag("/control/dns_info")
+    try:
+        gesperrt = ag("/control/blocked_services/get")
+    except Exception:
+        gesperrt = {"ids": []}
+    try:
+        dienste = ag_dienste_alle()
+    except Exception:
+        dienste = []
+    st = ag("/control/status")
+    return {
+        "ok": True, "version": st.get("version", ""), "schutz": bool(st.get("protection_enabled")),
+        "filterung": {"an": bool(f.get("enabled")), "intervall": f.get("interval", 24)},
+        "filter": [{"id": x.get("id"), "name": x.get("name", ""), "url": x.get("url", ""), "an": bool(x.get("enabled")),
+                    "regeln": x.get("rules_count", 0), "stand": x.get("last_updated", "")} for x in f.get("filters") or []],
+        "sicher_surfen": bool(ag("/control/safebrowsing/status").get("enabled")),
+        "jugendschutz": bool(ag("/control/parental/status").get("enabled")),
+        "sichere_suche": ag("/control/safesearch/status"),
+        "dienste": {"alle": dienste, "gesperrt": gesperrt.get("ids") or []},
+        "umschreibungen": ag("/control/rewrite/list") or [],
+        "dns": {k: dns.get(k) for k in ("upstream_dns", "bootstrap_dns", "fallback_dns", "upstream_mode", "dnssec_enabled",
+                                         "cache_enabled", "cache_optimistic", "cache_size", "blocking_mode", "ratelimit")},
+    }
+
+
+def app_ag_aktion(d):
+    a = d.get("aktion")
+    if a == "filter_schalten":
+        x = next((x for x in ag("/control/filtering/status").get("filters") or [] if x.get("url") == d.get("url")), None)
+        if not x:
+            raise ValueError("Filterliste nicht gefunden")
+        ag("/control/filtering/set_url", {"url": x["url"], "whitelist": False,
+                                          "data": {"name": x.get("name", ""), "url": x["url"], "enabled": bool(d.get("an"))}})
+    elif a == "filter_neu":
+        name, url = str(d.get("name", "")).strip(), str(d.get("url", "")).strip()
+        if not url.startswith("http"):
+            raise ValueError("Bitte eine Adresse mit https:// angeben")
+        ag("/control/filtering/add_url", {"name": name or url.rsplit("/", 1)[-1], "url": url, "whitelist": False}, timeout=60)
+    elif a == "filter_loeschen":
+        ag("/control/filtering/remove_url", {"url": d.get("url"), "whitelist": False})
+    elif a == "filter_aktualisieren":
+        ag("/control/filtering/refresh", {"whitelist": False}, timeout=120)
+    elif a == "filterung":
+        f = ag("/control/filtering/status")
+        ag("/control/filtering/config", {"enabled": bool(d.get("an")), "interval": int(d.get("intervall") or f.get("interval") or 24)})
+    elif a in ("sicher_surfen", "jugendschutz"):
+        art = "safebrowsing" if a == "sicher_surfen" else "parental"
+        ag(f"/control/{art}/{'enable' if d.get('an') else 'disable'}", {})
+    elif a == "sichere_suche":
+        st = ag("/control/safesearch/status")
+        st.update({k: bool(v) for k, v in (d.get("werte") or {}).items() if k in st})
+        ag("/control/safesearch/settings", st, methode="PUT")
+    elif a == "dienste":
+        alt = ag("/control/blocked_services/get")
+        ids = sorted({str(i) for i in d.get("ids") or []})
+        ag("/control/blocked_services/update", {"ids": ids, "schedule": alt.get("schedule") or {"time_zone": "Local"}}, methode="PUT")
+    elif a == "umschreibung_neu":
+        dom, ziel = str(d.get("domain", "")).strip().lower(), str(d.get("ziel", "")).strip()
+        if not dom or not ziel:
+            raise ValueError("Name und Ziel angeben")
+        ag("/control/rewrite/add", {"domain": dom, "answer": ziel, "enabled": True})
+    elif a == "umschreibung_loeschen":
+        ag("/control/rewrite/delete", {"domain": d.get("domain"), "answer": d.get("ziel")})
+    elif a == "umschreibung_schalten":
+        alt = {"domain": d.get("domain"), "answer": d.get("ziel"), "enabled": not d.get("an")}
+        ag("/control/rewrite/update", {"target": alt, "update": dict(alt, enabled=bool(d.get("an")))}, methode="PUT")
+    elif a == "upstream":
+        liste = [z.strip() for z in d.get("liste") or [] if z.strip()]
+        if not liste:
+            raise ValueError("Mindestens einen Server angeben")
+        info = ag("/control/dns_info")
+        test = ag("/control/test_upstream_dns", {"upstream_dns": liste, "bootstrap_dns": info.get("bootstrap_dns") or [],
+                                                 "fallback_dns": info.get("fallback_dns") or [], "private_upstream": []}, timeout=40)
+        schlecht = {k: v for k, v in (test or {}).items() if v != "OK"}
+        if schlecht:
+            return {"ok": False, "fehler": "Server antworten nicht: " + ", ".join(schlecht), "test": test}
+        ag("/control/dns_config", {"upstream_dns": liste})
+    elif a == "dns_schalter":
+        feld_name = d.get("feld")
+        if feld_name not in ("dnssec_enabled", "cache_enabled", "cache_optimistic"):
+            raise ValueError("Unbekannte Einstellung")
+        ag("/control/dns_config", {feld_name: bool(d.get("an"))})
+    elif a == "upstream_modus":
+        if d.get("modus") not in ("load_balance", "parallel", "fastest_addr"):
+            raise ValueError("Unbekannter Modus")
+        ag("/control/dns_config", {"upstream_mode": d["modus"]})
+    elif a == "cache_leeren":
+        ag("/control/cache_clear", {})
+    else:
+        raise ValueError("Unbekannte Aktion")
+    return app_ag_einstellungen()
 
 
 # ----- Speedtest (vom NUC aus, misst die Leitung) -----
@@ -1285,6 +1402,8 @@ def app_get(pfad, query):
         return speed_zustand()
     if pfad == "/api/app/regeln":
         return app_regeln()
+    if pfad == "/api/app/adguard":
+        return app_ag_einstellungen()
     if pfad == "/api/app/verlauf":
         n = netz_stand()
         return {"verlauf": n.get("verlauf", []), "tag": n.get("tag", []), "monat": n.get("monat", [])[:15]}
@@ -1296,6 +1415,8 @@ def app_post(pfad, d):
         return app_schutz(d)
     if pfad == "/api/app/regel":
         return app_regel(d)
+    if pfad == "/api/app/adguard":
+        return app_ag_aktion(d)
     if pfad == "/api/app/speedtest":
         return {"ok": True, "gestartet": speed_starten(), **speed_zustand()}
     if pfad == "/api/app/speedtest/iphone":
