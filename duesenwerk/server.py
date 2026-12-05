@@ -22,7 +22,7 @@ MAX_GROESSE = 300 * 1024 * 1024
 DUESE_STANDARD = "0.4"
 
 os.makedirs(MODELLE, exist_ok=True)
-PARK = Druckerpark(os.path.join(DATEN, "drucker.json"), os.environ.get("SL_URL", "http://192.168.1.28:8093"))
+PARK = Druckerpark(os.path.join(DATEN, "drucker.json"), os.environ.get("SL_URL", "http://192.168.1.30:8093"))
 SLICER = sl.Slicer(os.path.join(DATEN, "auftraege"))
 TYPEN = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
          ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json"}
