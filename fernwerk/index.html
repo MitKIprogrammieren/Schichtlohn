@@ -27,7 +27,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .geraet .marke{min-width:26px;padding:0 4px;height:20px;border-radius:5px;background:#fff;color:#000;font:700 10px/20px -apple-system,sans-serif;text-align:center;flex:none}
 .geraet .pfeil{width:16px;height:16px;color:var(--schrift3);stroke-width:3}
 .punkt{width:8px;height:8px;border-radius:50%;background:var(--schrift3);flex:none}
-.punkt.ok{background:var(--gruen)}.punkt.warte{background:var(--orange)}
+.punkt.ok{background:var(--gruen)}.punkt.weg{display:none}.punkt.warte{background:var(--orange)}
 .zeile{text-align:center;color:var(--schrift2);font-size:14px;margin:8px 0 0;font-variant-numeric:tabular-nums}
 /* Quellen */
 .leiste{display:flex;gap:10px;overflow-x:auto;margin:14px -18px 0;padding:2px 18px 4px;scrollbar-width:none}
@@ -127,16 +127,16 @@ main>*{flex:none}main>.feld{flex:1 1 auto}
 .liste .z .nm .stift{width:14px;height:14px;color:var(--schrift3);flex:none}
 .liste .z input.umbenennen{flex:1;min-width:0;height:36px;border-radius:9px;border:0;background:rgba(255,255,255,.1);color:#fff;font:16px -apple-system,sans-serif;padding:0 10px;outline:none;-webkit-user-select:text;user-select:text}
 #wled{overflow-y:auto;margin:0 -18px;padding:0 18px 8px}
-.licht{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px;flex:1 1 auto;min-height:300px;max-height:470px}
-.hell{position:relative;border-radius:34px;background:var(--knopf);overflow:hidden;touch-action:none;box-shadow:inset 0 0 0 .5px var(--rand)}
-.hell .fuell{position:absolute;left:0;right:0;bottom:0;background:#f5f5f7;transition:height .12s}
-.hell svg{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:34px;height:34px;color:#8e8e93;mix-blend-mode:difference}
+.licht{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;margin-top:16px;height:250px}
+.hell{position:relative;border-radius:28px;background:var(--knopf);overflow:hidden;touch-action:none;box-shadow:inset 0 0 0 .5px var(--rand)}
+.hell .fuell{position:absolute;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--licht,#fff) 28%,#f2f2f4);transition:height .12s,background .3s}
+.hell svg{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:28px;height:28px;color:#8e8e93;mix-blend-mode:difference}
 .hell span{position:absolute;top:16px;left:0;right:0;text-align:center;font-weight:600;font-size:17px;mix-blend-mode:difference;color:#fff}
-.farben{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-content:space-between}
-.farben button{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);position:relative;transition:transform .08s}
-.farben button:active{transform:scale(.9)}
-.farben button.aktiv{box-shadow:0 0 0 3px #000,0 0 0 5px #fff}
-.farben label{aspect-ratio:1;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden}
+.farben{display:grid;grid-template-columns:repeat(4,1fr);place-items:center;align-content:space-evenly;border-radius:28px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);padding:14px 8px}
+.farben button,.farben label{width:34px;height:34px;border-radius:50%;filter:saturate(.7) brightness(.92);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);transition:transform .08s,box-shadow .15s}
+.farben button:active{transform:scale(.88)}
+.farben button.aktiv{filter:none;box-shadow:0 0 0 3px var(--knopf),0 0 0 5px rgba(255,255,255,.85)}
+.farben label{background:conic-gradient(#e66,#ec6,#7d7,#6cd,#67e,#c6d,#e66);position:relative;overflow:hidden}
 .farben label input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
 .effekt{display:flex;align-items:center;gap:10px;width:100%;height:60px;margin-top:14px;padding:0 18px;border-radius:30px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand)}
 .effekt span{color:var(--schrift2)}.effekt b{flex:1;text-align:right;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -148,7 +148,7 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 <body>
 <div class="kopf">
   <button class="rund" id="stumm" aria-label="Stumm"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
-  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">LG-TV</span><span class="leds"><span class="punkt" id="punkt" title="Verbindung"></span><span class="punkt" id="punkt2" title="Gerät an"></span></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <button class="geraet drueck" id="wechsel"><span class="marke" id="marke">LG</span><span id="gname">LG-TV</span><span class="punkt" id="punkt" title="Verbindung"></span><svg class="pfeil" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   <button class="rund" id="power" aria-label="Ein/Aus"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></button>
 </div>
 <div class="zeile" id="zeile"></div>
@@ -336,6 +336,7 @@ function wledZeigen(d){
   if(!d){k.hidden=false;k.innerHTML="<b>WLED nicht gefunden</b>Oben auf den Namen tippen und ein anderes Gerät wählen.";return;}
   k.hidden=d.verbunden!==false; if(!k.hidden) k.innerHTML="<b>Nicht erreichbar</b>"+esc(d.ip)+" antwortet gerade nicht.";
   $("#zeile").textContent="";
+  if(d.farbe) $("#hell").style.setProperty("--licht",`rgb(${d.farbe})`);
   if(!WZIEH){ const v=d.an?(d.hell||0):0; $("#hellFuell").style.height=(v/255*100)+"%"; $("#hellWert").textContent=d.an?Math.round(v/255*100)+" %":"Aus"; }
   $$("#farben [data-f]").forEach(b=>b.classList.toggle("aktiv",d.fx===0&&JSON.stringify(FARBEN[+b.dataset.f])===JSON.stringify(d.farbe)));
   $("#effektName").textContent=(d.effekte||[])[d.fx]||"–";
@@ -451,8 +452,7 @@ function zeigen(){
   $("#lg").hidden=!lg; $("#atv").hidden=GER!=="atv"; $("#wled").hidden=!wl;
   $("#marke").textContent=lg?"LG":(wl?"WLED":"tv");
   $("#gname").textContent=lg?"LG-TV":(z.name||(wl?"WLED":"Apple TV"));
-  $("#punkt").className="punkt "+(z.verbunden?"ok":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
-  $("#punkt2").className="punkt "+(z.verbunden&&z.an?"ok":"");
+  $("#punkt").className="punkt "+(z.verbunden?"weg":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
   $("#power").classList.toggle("an",!!z.an);
   $("#stumm").classList.toggle("rot",lg&&!!z.stumm);
   $("#stumm").style.visibility=lg?"":"hidden";
