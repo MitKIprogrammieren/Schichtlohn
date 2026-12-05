@@ -111,6 +111,13 @@ main{flex:1;display:flex;flex-direction:column}
 .chip.ordnen{padding:0 14px;color:var(--schrift2)}
 #lgFeld{min-height:260px}
 .lgkreuz #lgFeld{display:none}.lgfeld .kreuz{display:none}
+#anordnen{max-height:66vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+#anordnen h4:first-child{margin-top:0}
+.liste .z .knopfr{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;font:600 22px/1 -apple-system,sans-serif}
+.liste .z .knopfr.weg2{background:var(--rot)}.liste .z .knopfr.dazu{background:var(--gruen)}
+.liste .z .ziehen{width:44px;height:44px;display:grid;place-items:center;color:var(--schrift3);touch-action:none;cursor:grab;margin-right:-8px}
+.liste .z.zieht{background:#3a3a3c;box-shadow:0 8px 24px rgba(0,0,0,.5);position:relative;z-index:2;border-radius:12px}
+.liste .leer{padding:14px;color:var(--schrift3);font-size:15px;text-align:center}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -191,7 +198,7 @@ main{flex:1;display:flex;flex-direction:column}
   <h4>Bildmodus</h4><div class="wahl" id="bildmodi"></div>
   <h4>Tonausgabe</h4><div class="wahl" id="toene"></div></div>
 <div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
-  <div class="liste" id="anordnen"></div><div class="hinweis2">Pfeil nach oben = weiter nach vorne · Schalter = in der Leiste zeigen</div></div>
+  <div id="anordnen"></div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Gerät</h3><div class="wahl" id="geraete" style="justify-content:center"></div>
   <h4>LG-Steuerung</h4><div class="wahl" id="lgArt"><button class="chip" data-art="feld">Touchfeld</button><button class="chip" data-art="kreuz">Steuerkreuz</button></div>
   <h4>Kurzbefehle fürs Kontrollzentrum</h4><div class="hinweis2" id="kurz" style="text-align:left;line-height:1.6;-webkit-user-select:text;user-select:text"></div></div>
@@ -303,15 +310,43 @@ function leisteZeigen(el,g,z){
 }
 let ORD=null;
 function anordnen(g){ const z=Z[g]||{}; ORD={g,liste:(z.quellen||[]).map(q=>({...q}))}; ordnenZeigen(); blatt("anordnen"); }
+function bildVon(g,q){ return q.typ==="eingang"?`<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`:logo(g,q); }
 function ordnenZeigen(){
   const {g,liste}=ORD;
-  $("#anordnen").innerHTML=liste.map((q,i)=>`<div class="z ${q.versteckt?"weg":""}">${q.typ==="eingang"?`<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`:logo(g,q)}<span class="nm">${esc(q.name)}</span>
-    <button class="pf" data-hoch="${i}" aria-label="Nach vorne"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-    <button class="pf" data-runter="${i}" aria-label="Nach hinten"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-    <button class="schalter ${q.versteckt?"":"an"}" data-sicht="${i}" aria-label="Zeigen"></button></div>`).join("");
-  $$("#anordnen [data-hoch]").forEach(b=>b.onclick=()=>{const i=+b.dataset.hoch; if(i>0){[liste[i-1],liste[i]]=[liste[i],liste[i-1]]; ordnenSpeichern();}});
-  $$("#anordnen [data-runter]").forEach(b=>b.onclick=()=>{const i=+b.dataset.runter; if(i<liste.length-1){[liste[i+1],liste[i]]=[liste[i],liste[i+1]]; ordnenSpeichern();}});
-  $$("#anordnen [data-sicht]").forEach(b=>b.onclick=()=>{const q=liste[+b.dataset.sicht]; q.versteckt=!q.versteckt; ordnenSpeichern();});
+  const an=liste.filter(q=>!q.versteckt), aus=liste.filter(q=>q.versteckt).sort((a,b)=>a.name.localeCompare(b.name,"de"));
+  const zeile=(q,drin)=>`<div class="z" data-id="${esc(q.id)}">
+     <button class="knopfr ${drin?"weg2":"dazu"}" data-schalt="${esc(q.id)}" aria-label="${drin?"Entfernen":"Hinzufügen"}">${drin?"−":"+"}</button>
+     ${bildVon(g,q)}<span class="nm">${esc(q.name)}</span>
+     ${drin?'<div class="ziehen" aria-label="Ziehen"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 12h16M4 16h16"/></svg></div>':""}</div>`;
+  $("#anordnen").innerHTML=`<h4>In der Leiste · zum Sortieren am Griff ziehen</h4><div class="liste" id="ordAn">${an.map(q=>zeile(q,true)).join("")||'<div class="leer">Nichts ausgewählt</div>'}</div>
+    <h4>Weitere</h4><div class="liste">${aus.map(q=>zeile(q,false)).join("")||'<div class="leer">Alles ist in der Leiste</div>'}</div>`;
+  $$("#anordnen [data-schalt]").forEach(b=>b.onclick=()=>{
+    const i=liste.findIndex(q=>q.id===b.dataset.schalt), q=liste.splice(i,1)[0];
+    q.versteckt=!q.versteckt;
+    if(q.versteckt) liste.push(q); else { const letzte=liste.map(x=>!x.versteckt).lastIndexOf(true); liste.splice(letzte+1,0,q); }
+    ordnenSpeichern(); });
+  ziehenEinrichten();
+}
+// Ziehen zum Sortieren (Finger am Griff)
+function ziehenEinrichten(){
+  const box=$("#ordAn"); if(!box) return;
+  box.querySelectorAll(".ziehen").forEach(h=>h.addEventListener("pointerdown",e=>{
+    e.preventDefault(); const zeile=h.closest(".z"); zeile.classList.add("zieht");
+    box.setPointerCapture(e.pointerId);
+    const bewegen=ev=>{
+      const rows=[...box.querySelectorAll(".z")];
+      for(const r of rows){ if(r===zeile) continue; const b=r.getBoundingClientRect();
+        if(ev.clientY>b.top && ev.clientY<b.bottom){ box.insertBefore(zeile, ev.clientY<b.top+b.height/2 ? r : r.nextSibling); if(navigator.vibrate) navigator.vibrate(5); break; } }
+      const lb=$("#anordnen").getBoundingClientRect();
+      if(ev.clientY<lb.top+40) $("#anordnen").scrollTop-=8; else if(ev.clientY>lb.bottom-40) $("#anordnen").scrollTop+=8;
+    };
+    const ende=()=>{ box.removeEventListener("pointermove",bewegen); box.removeEventListener("pointerup",ende); box.removeEventListener("pointercancel",ende);
+      zeile.classList.remove("zieht");
+      const reihe=[...box.querySelectorAll(".z")].map(r=>r.dataset.id);
+      const neu=reihe.map(id=>ORD.liste.find(q=>q.id===id)).concat(ORD.liste.filter(q=>q.versteckt));
+      ORD.liste=neu; ordnenSpeichern(); };
+    box.addEventListener("pointermove",bewegen); box.addEventListener("pointerup",ende); box.addEventListener("pointercancel",ende);
+  }));
 }
 function ordnenSpeichern(){
   const {g,liste}=ORD; ordnenZeigen();
