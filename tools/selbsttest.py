@@ -690,6 +690,39 @@ print(gut)
     pruefe("Fern-LXCs: in dateien.txt eingetragen", "erweiterungen/fern.py" in liste, liste)
 
 
+def duesenwerk_pruefen():
+    """Düsenwerk: Python übersetzbar, Oberfläche ohne Syntaxfehler, Profile mit Vererbung und Vorlagen auflösbar."""
+    print("Düsenwerk")
+    ordner = os.path.join(REPO, "duesenwerk")
+    for n in ("server.py", "slicer.py", "drucker.py", "profile.py"):
+        r = subprocess.run([sys.executable, "-m", "py_compile", os.path.join(ordner, n)], capture_output=True, text=True)
+        pruefe(f"Düsenwerk: {n} übersetzbar", r.returncode == 0, r.stderr[-600:])
+    html = open(os.path.join(ordner, "static", "index.html"), encoding="utf-8").read()
+    js = html.split("<script>")[1].split("</script>")[0]
+    tmp = tempfile.mkdtemp(prefix="dw-")
+    with open(os.path.join(tmp, "a.js"), "w", encoding="utf-8") as f:
+        f.write(js)
+    r = subprocess.run(["node", "--check", os.path.join(tmp, "a.js")], capture_output=True, text=True)
+    pruefe("Düsenwerk: Oberfläche ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+    # Mini-Profilbaum: Kind erbt vom Eltern und holt eine Vorlage per include
+    for t in ("machine", "process", "filament"):
+        os.makedirs(os.path.join(tmp, "BBL", t))
+    def schreib(t, name, d):
+        with open(os.path.join(tmp, "BBL", t, name + ".json"), "w", encoding="utf-8") as f:
+            json.dump({"name": name, **d}, f)
+    schreib("machine", "basis", {"instantiation": "false", "nozzle_diameter": ["0.4"], "machine_start_gcode": "alt"})
+    schreib("machine", "Bambu Lab H2S vorlage", {"instantiation": "false", "machine_start_gcode": "START"})
+    schreib("machine", "Bambu Lab H2S 0.4 nozzle", {"inherits": "basis", "include": ["Bambu Lab H2S vorlage"], "printer_model": "Bambu Lab H2S"})
+    schreib("process", "0.20mm Standard @BBL H2S", {"compatible_printers": ["Bambu Lab H2S 0.4 nozzle"], "layer_height": "0.2"})
+    code = ("import sys;sys.path.insert(0,sys.argv[1]);from profile import Bibliothek;b=Bibliothek(sys.argv[2]);"
+            "m=b.fuer_cli('Bambu Lab H2S 0.4 nozzle');"
+            "print(m['machine_start_gcode']=='START' and m['nozzle_diameter']==['0.4'] and m['from']=='system' and 'inherits' not in m"
+            " and b.maschinen('H2S')==['Bambu Lab H2S 0.4 nozzle'] and b.passend('process','Bambu Lab H2S 0.4 nozzle')==['0.20mm Standard @BBL H2S'])")
+    r = subprocess.run([sys.executable, "-c", code, ordner, os.path.join(tmp, "BBL")], capture_output=True, text=True)
+    pruefe("Düsenwerk: Profile mit Vererbung und Vorlagen aufgelöst", r.stdout.strip().endswith("True"), r.stdout[-400:] + r.stderr[-800:])
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
@@ -702,6 +735,7 @@ def main():
     pulswerk_strom_pruefen()
     kraftwerk_pruefen()
     lichtwerk_pruefen()
+    duesenwerk_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")

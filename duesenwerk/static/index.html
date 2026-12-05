@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Düsenwerk">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1b1a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon.png">
+<title>Düsenwerk</title>
+<style>
+:root{--bg:#f6f5f2;--karte:#fff;--text:#1f1f1e;--grau:#6b6a66;--leise:#9a9893;--linie:rgba(0,0,0,.1);--akzent:#2f6fd6;--akzent-bg:#e6effc;--gut:#2c7a3f;--warn:#a5650b;--schlecht:#b3261e;--radius:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--karte:#252524;--text:#ececea;--grau:#a7a59f;--leise:#7c7a75;--linie:rgba(255,255,255,.1);--akzent:#7aa7f0;--akzent-bg:#22324c;--gut:#6fc183;--warn:#e0a54a;--schlecht:#f08a82}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 90px)}
+main{max-width:520px;margin:0 auto;padding:12px 14px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 12px}
+h1{font-size:21px;font-weight:600;margin:0}
+.knopf-rund{width:40px;height:40px;border-radius:50%;border:1px solid var(--linie);background:var(--karte);color:var(--grau);font-size:19px;display:grid;place-items:center}
+.karte{background:var(--karte);border:1px solid var(--linie);border-radius:var(--radius);padding:12px;margin-bottom:12px}
+.titel{font-size:12px;color:var(--leise);margin:0 0 6px;letter-spacing:.02em}
+.modell{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:150px;text-align:center;color:var(--grau);cursor:pointer}
+.modell img{max-width:100%;max-height:200px;border-radius:8px}
+.modell .name{font-size:14px;margin-top:6px;color:var(--text);word-break:break-all}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wahl{padding:10px 8px;border-radius:10px;border:1px solid var(--linie);background:transparent;color:var(--text);font-size:15px;text-align:center}
+.wahl.an{background:var(--akzent-bg);border-color:var(--akzent);color:var(--akzent);font-weight:600}
+.wahl:disabled{opacity:.4}
+.drucker{padding:10px;border-radius:10px;border:1px solid var(--linie);text-align:left;background:transparent;color:var(--text);font-size:15px}
+.drucker.an{border:2px solid var(--akzent);padding:9px}
+.drucker small{display:block;font-size:12px;margin-top:2px}
+.gut{color:var(--gut)}.warn{color:var(--warn)}.schlecht{color:var(--schlecht)}.leise{color:var(--leise)}
+.balken{height:4px;border-radius:2px;background:var(--linie);margin-top:6px;overflow:hidden}.balken i{display:block;height:100%;background:var(--warn)}
+label.zeile{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--linie);font-size:14px;color:var(--grau)}
+label.zeile:first-of-type{border-top:0}
+select,input[type=text],input[type=password]{font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:1px solid var(--linie);border-radius:8px;padding:7px 8px;max-width:62%;min-width:0}
+input[type=text],input[type=password]{max-width:none;width:100%}
+.punkt{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--linie);vertical-align:-2px;margin-right:6px;flex:none}
+.werte{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.wert{background:var(--bg);border-radius:8px;padding:8px 10px}.wert b{display:block;font-size:19px;font-weight:600}.wert span{font-size:12px;color:var(--leise)}
+.platten{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.platten button{flex:none;border:1px solid var(--linie);background:var(--bg);border-radius:8px;padding:4px;width:76px;color:var(--text);font-size:12px}
+.platten button.an{border:2px solid var(--akzent);padding:3px}
+.platten img{width:100%;border-radius:5px;display:block}
+.leiste{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--linie);padding:10px 14px calc(env(safe-area-inset-bottom) + 10px)}
+.leiste div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.leiste button{padding:13px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--linie);background:var(--karte);color:var(--text)}
+.leiste button.haupt{background:var(--text);color:var(--bg);border:0}
+.leiste button:disabled{opacity:.4}
+.hinweis{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--bg);margin-top:8px}
+.meldung{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);max-width:500px;margin:0 auto;background:var(--text);color:var(--bg);padding:11px 14px;border-radius:12px;font-size:14px;z-index:9;display:none}
+.drehen{display:inline-block;width:14px;height:14px;border:2px solid var(--linie);border-top-color:var(--akzent);border-radius:50%;animation:d 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes d{to{transform:rotate(360deg)}}
+.einstellungen .eintrag{border-top:1px solid var(--linie);padding:10px 0;display:grid;gap:6px}
+.einstellungen .eintrag:first-child{border-top:0}
+.klein{font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid var(--linie);background:transparent;color:var(--text)}
+.versteckt{display:none!important}
+</style>
+</head>
+<body>
+<div class="meldung" id="meldung"></div>
+<main>
+  <header>
+    <h1>Düsenwerk</h1>
+    <button class="knopf-rund" id="zahnrad" aria-label="Drucker einrichten">⚙︎</button>
+  </header>
+
+  <section id="ansicht-einrichten" class="versteckt">
+    <div class="karte einstellungen">
+      <p class="titel">Drucker (LAN-Modus mit Entwicklermodus)</p>
+      <div id="drucker-liste"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="klein" id="drucker-neu">+ Drucker</button>
+        <button class="klein" id="drucker-speichern" style="margin-left:auto">Speichern</button>
+      </div>
+      <p class="hinweis leise">IP, Seriennummer und Zugangscode stehen am Drucker unter Einstellungen → Netzwerk bzw. Gerät. Der Zugangscode wird nicht wieder angezeigt; leer lassen, um den alten zu behalten.</p>
+    </div>
+  </section>
+
+  <section id="ansicht-haupt">
+    <input type="file" id="datei" accept=".3mf,.stl" hidden>
+    <div class="karte modell" id="modell">
+      <div style="font-size:26px">＋</div>
+      <div>3MF oder STL wählen</div>
+    </div>
+    <div class="karte versteckt" id="platten-karte">
+      <p class="titel">Platte</p>
+      <div class="platten" id="platten"></div>
+    </div>
+
+    <div class="karte">
+      <p class="titel">Slicer</p>
+      <div class="zwei">
+        <button class="wahl" data-slicer="bambu">Bambu Studio</button>
+        <button class="wahl" data-slicer="orca">OrcaSlicer</button>
+      </div>
+    </div>
+
+    <div class="karte">
+      <p class="titel">Drucker</p>
+      <div class="zwei" id="drucker"></div>
+      <p class="hinweis leise versteckt" id="kein-drucker">Noch kein Drucker eingerichtet – oben rechts auf ⚙︎.</p>
+    </div>
+
+    <div class="karte" id="profil-karte">
+      <p class="titel">Einstellungen</p>
+      <label class="zeile versteckt" id="zeile-projekt">Projekteinstellungen<select id="projekt"><option value="1">aus der 3MF</option><option value="0">eigene Profile</option></select></label>
+      <div id="profil-felder">
+        <label class="zeile">Düse<select id="maschine"></select></label>
+        <label class="zeile">Profil<select id="prozess"></select></label>
+        <label class="zeile">Druckplatte<select id="plattentyp">
+          <option>Textured PEI Plate</option><option>Cool Plate</option><option>Textured Cool Plate</option><option>Engineering Plate</option><option>High Temp Plate</option><option>Supertack Plate</option>
+        </select></label>
+        <div id="filamente"></div>
+      </div>
+      <p class="hinweis warn versteckt" id="projekt-warnung"></p>
+    </div>
+
+    <div class="karte versteckt" id="ergebnis-karte">
+      <p class="titel">Ergebnis</p>
+      <div class="werte">
+        <div class="wert"><b id="e-zeit">–</b><span>Druckdauer</span></div>
+        <div class="wert"><b id="e-gramm">–</b><span>Filament</span></div>
+      </div>
+      <div id="e-bild" style="text-align:center"></div>
+      <div id="e-warnungen"></div>
+      <p class="titel" style="margin-top:10px">Filament → AMS-Fach</p>
+      <div id="zuordnung"></div>
+      <label class="zeile">Bett nivellieren<select id="o-nivellieren"><option value="auto">automatisch</option><option value="an">immer</option><option value="aus">aus</option></select></label>
+      <label class="zeile">Fluss kalibrieren<select id="o-fluss"><option value="auto">automatisch</option><option value="an">immer</option><option value="aus">aus</option></select></label>
+      <label class="zeile">Zeitraffer<select id="o-zeitraffer"><option value="0">aus</option><option value="1">an</option></select></label>
+      <div style="text-align:right;margin-top:6px"><a class="klein" id="e-laden" href="#" style="text-decoration:none">3MF laden</a></div>
+    </div>
+  </section>
+</main>
+
+<div class="leiste" id="leiste">
+  <div>
+    <button id="k-slicen" disabled>Slicen</button>
+    <button id="k-drucken" class="haupt" disabled>Drucken</button>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MODELLE = ['A1 mini','A1','H2C','H2S','H2D','P1S','P2S','X1C'];
+const S = {slicer: localStorage.getItem('dw-slicer') || 'bambu', drucker: localStorage.getItem('dw-drucker') || '',
+  status: {slicer:{}, drucker:[]}, modell: null, platte: null, profile: null, auftrag: null, ergebnis: null, laeuft: false};
+
+function meldung(t, ms = 3500) { const m = $('#meldung'); m.textContent = t; m.style.display = 'block'; clearTimeout(meldung.t); meldung.t = setTimeout(() => m.style.display = 'none', ms); }
+async function api(pfad, opt = {}) {
+  const r = await fetch(pfad, opt); let d; try { d = await r.json(); } catch { d = {}; }
+  if (!r.ok || d.ok === false) throw new Error(d.text || ('Fehler ' + r.status));
+  return d;
+}
+const druckerAktiv = () => S.status.drucker.find(d => d.id === S.drucker);
+const dauer = s => { const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+const kurz = n => String(n).replace(/^Bambu Lab .*? (\d\.\d) nozzle$/, '$1 mm Düse').replace(/\s*@BBL.*$/, '').replace(/\s*@base$/, '');
+const farbe = c => /^#[0-9a-f]{6}/i.test(c || '') ? c.slice(0, 7) : '#888888';
+
+// ---------- Status ----------
+async function statusHolen() {
+  try { S.status = await api('/api/status'); } catch { return; }
+  if (!druckerAktiv() && S.status.drucker.length) S.drucker = S.status.drucker[0].id;
+  zeigeSlicer(); zeigeDrucker(); if (S.ergebnis) zeigeZuordnung(false);
+}
+function zeigeSlicer() {
+  document.querySelectorAll('[data-slicer]').forEach(b => {
+    const da = (S.status.slicer[b.dataset.slicer] || {}).da !== false;
+    b.disabled = !da; b.classList.toggle('an', b.dataset.slicer === S.slicer);
+  });
+}
+function zeigeDrucker() {
+  const box = $('#drucker'); $('#kein-drucker').classList.toggle('versteckt', S.status.drucker.length > 0);
+  box.innerHTML = S.status.drucker.map(d => {
+    const kl = !d.verbunden ? 'schlecht' : d.frei ? 'gut' : 'warn';
+    let t = esc(d.status_text); if (d.prozent != null && !d.frei && d.verbunden) t += ` ${d.prozent} %`;
+    if (d.fehler) t = esc(d.fehler);
+    const balken = !d.frei && d.verbunden && d.prozent != null ? `<div class="balken"><i style="width:${d.prozent}%"></i></div>` : '';
+    return `<button class="drucker ${d.id === S.drucker ? 'an' : ''}" data-id="${esc(d.id)}">${esc(d.name)}<small class="${kl}">${t}</small>${balken}</button>`;
+  }).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { S.drucker = b.dataset.id; localStorage.setItem('dw-drucker', S.drucker); zeigeDrucker(); profileHolen(true); zeigeZuordnung(true); });
+  knoepfe();
+}
+
+// ---------- Modell ----------
+$('#modell').onclick = () => $('#datei').click();
+$('#datei').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('#modell').innerHTML = `<div><span class="drehen"></span>Lade ${esc(f.name)} …</div>`;
+  try {
+    S.modell = await api('/api/modell?name=' + encodeURIComponent(f.name), {method: 'POST', body: f});
+    S.platte = S.modell.platten.length > 1 ? S.modell.platten[0] : 0;
+    S.ergebnis = null; S.auftrag = null; $('#ergebnis-karte').classList.add('versteckt');
+    zeigeModell(); zeigeProjekt(); profileHolen(false);
+  } catch (err) { meldung(err.message); S.modell = null; zeigeModell(); }
+  e.target.value = '';
+};
+function zeigeModell() {
+  const m = S.modell, box = $('#modell');
+  if (!m) { box.innerHTML = '<div style="font-size:26px">＋</div><div>3MF oder STL wählen</div>'; $('#platten-karte').classList.add('versteckt'); knoepfe(); return; }
+  const bild = m.bilder.length ? `<img src="/api/modell/${m.id}/bild/${S.platte || m.bilder[0]}" alt="">` : '<div style="font-size:30px">⬢</div>';
+  box.innerHTML = `${bild}<div class="name">${esc(m.name)}${m.platten.length > 1 ? ` · ${m.platten.length} Platten` : ''}</div>`;
+  const pk = $('#platten-karte'); pk.classList.toggle('versteckt', m.platten.length < 2);
+  $('#platten').innerHTML = (m.platten.length > 1 ? `<button data-p="0" class="${S.platte === 0 ? 'an' : ''}" style="display:grid;place-items:center;min-height:60px">Alle</button>` : '') +
+    m.platten.map(p => `<button data-p="${p}" class="${S.platte === p ? 'an' : ''}">${m.bilder.includes(p) ? `<img src="/api/modell/${m.id}/bild/${p}" alt="">` : ''}Platte ${p}</button>`).join('');
+  $('#platten').querySelectorAll('button').forEach(b => b.onclick = () => { S.platte = +b.dataset.p; S.ergebnis = null; $('#ergebnis-karte').classList.add('versteckt'); zeigeModell(); });
+  knoepfe();
+}
+function zeigeProjekt() {
+  const pj = S.modell && S.modell.projekt;
+  $('#zeile-projekt').classList.toggle('versteckt', !pj);
+  if (pj) $('#projekt').value = '1';
+  felderProjekt();
+}
+function felderProjekt() {
+  const pj = S.modell && S.modell.projekt, aus = pj && $('#projekt').value === '1';
+  $('#profil-felder').classList.toggle('versteckt', !!aus);
+  const w = $('#projekt-warnung'); const d = druckerAktiv();
+  if (aus && d && pj.drucker && !pj.drucker.includes(d.modell)) { w.textContent = `Die 3MF ist für „${pj.drucker}“ eingestellt. Für ${d.name} lieber „eigene Profile“ wählen.`; w.classList.remove('versteckt'); }
+  else w.classList.add('versteckt');
+}
+$('#projekt').onchange = () => { felderProjekt(); profileHolen(false); };
+
+// ---------- Profile ----------
+async function profileHolen(neuerDrucker) {
+  const d = druckerAktiv(); if (!d) return;
+  const q = new URLSearchParams({slicer: S.slicer, modell: d.modell});
+  if (!neuerDrucker && $('#maschine').value) q.set('maschine', $('#maschine').value);
+  try { S.profile = await api('/api/profile?' + q); } catch (e) { meldung(e.message); return; }
+  const p = S.profile;
+  $('#maschine').innerHTML = p.maschinen.map(m => `<option value="${esc(m)}" ${m === p.maschine ? 'selected' : ''}>${esc(kurz(m))}</option>`).join('');
+  const altP = $('#prozess').value;
+  $('#prozess').innerHTML = p.prozesse.map(x => `<option value="${esc(x)}" ${x === (p.prozesse.includes(altP) ? altP : p.prozess) ? 'selected' : ''}>${esc(kurz(x))}</option>`).join('');
+  zeigeFilamente(); felderProjekt(); knoepfe();
+}
+$('#maschine').onchange = () => profileHolen(false);
+function filamentPlaetze() {
+  const pj = S.modell && S.modell.projekt;
+  if (pj && pj.filamente && pj.filamente.length) return pj.filamente.map((n, i) => ({name: n, farbe: pj.farben[i], typ: pj.typen[i]}));
+  return [{name: null, farbe: '#F2F2F2', typ: 'PLA'}];
+}
+function besterFilament(platz) {
+  const L = S.profile.filamente; if (!platz.name) return S.profile.filament;
+  if (L.includes(platz.name)) return platz.name;
+  const basis = platz.name.split('@')[0].trim();
+  return L.find(f => f.startsWith(basis + ' @')) || L.find(f => platz.typ && f.includes(' ' + platz.typ + ' ')) || S.profile.filament;
+}
+function zeigeFilamente() {
+  const pl = filamentPlaetze();
+  $('#filamente').innerHTML = pl.map((x, i) => `<label class="zeile"><span><span class="punkt" style="background:${farbe(x.farbe)}"></span>Filament ${i + 1}</span>
+    <select data-i="${i}" data-farbe="${esc(x.farbe || '')}">${S.profile.filamente.map(f => `<option value="${esc(f)}" ${f === besterFilament(x) ? 'selected' : ''}>${esc(kurz(f))}</option>`).join('')}</select></label>`).join('');
+}
+
+// ---------- Slicen ----------
+document.querySelectorAll('[data-slicer]').forEach(b => b.onclick = () => { S.slicer = b.dataset.slicer; localStorage.setItem('dw-slicer', S.slicer); zeigeSlicer(); profileHolen(false); });
+function knoepfe() {
+  $('#k-slicen').disabled = !S.modell || !druckerAktiv() || S.laeuft;
+  const d = druckerAktiv();
+  $('#k-drucken').disabled = !S.ergebnis || !d || !d.frei || S.laeuft;
+}
+$('#k-slicen').onclick = async () => {
+  const projekt = !!(S.modell.projekt && $('#projekt').value === '1');
+  const anfrage = {modell_id: S.modell.id, slicer: S.slicer, projekt, platte: S.platte || 0};
+  if (!projekt) {
+    anfrage.maschine = $('#maschine').value; anfrage.prozess = $('#prozess').value; anfrage.platte_typ = $('#plattentyp').value;
+    anfrage.filamente = [...document.querySelectorAll('#filamente select')].map(s => ({name: s.value, farbe: s.dataset.farbe || null}));
+  }
+  S.laeuft = true; knoepfe(); S.ergebnis = null;
+  const k = $('#k-slicen'); k.innerHTML = '<span class="drehen"></span>Slict …';
+  try {
+    let a = await api('/api/slicen', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(anfrage)});
+    while (a.status === 'wartet' || a.status === 'laeuft') { await new Promise(r => setTimeout(r, 1200)); a = await api('/api/auftrag/' + a.id); }
+    if (a.status !== 'fertig') throw new Error(a.text || 'Slicen fehlgeschlagen');
+    S.auftrag = a.id; S.ergebnis = a.ergebnis; zeigeErgebnis();
+  } catch (e) { meldung(e.message, 6000); }
+  S.laeuft = false; k.textContent = 'Slicen'; knoepfe();
+};
+function zeigeErgebnis() {
+  const e = S.ergebnis, pl = e.platten[0]; if (!pl) return;
+  $('#ergebnis-karte').classList.remove('versteckt');
+  const sek = e.platten.reduce((s, p) => s + p.sekunden, 0), g = e.platten.reduce((s, p) => s + p.gramm, 0);
+  $('#e-zeit').textContent = dauer(sek); $('#e-gramm').textContent = `${Math.round(g)} g`;
+  $('#e-bild').innerHTML = pl.bild ? `<img src="/api/auftrag/${S.auftrag}/bild/${pl.platte}" alt="" style="max-width:70%;max-height:180px">` : '';
+  const w = (e.warnungen || []).filter(Boolean).concat(e.platten.some(p => p.ausserhalb) ? ['Ein Teil liegt außerhalb der Platte.'] : []);
+  $('#e-warnungen').innerHTML = w.map(x => `<p class="hinweis warn">${esc(x)}</p>`).join('') + (e.platten.length > 1 ? `<p class="hinweis leise">${e.platten.length} Platten geslict – gedruckt wird Platte ${pl.platte}. Für eine andere Platte oben wählen.</p>` : '');
+  $('#e-laden').href = `/api/auftrag/${S.auftrag}/datei`;
+  zeigeZuordnung(true);
+  $('#ergebnis-karte').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function abstand(a, b) { const h = x => [1, 3, 5].map(i => parseInt(farbe(x).slice(i, i + 2), 16)); const p = h(a), q = h(b); return p.reduce((s, v, i) => s + (v - q[i]) ** 2, 0); }
+function zeigeZuordnung(neu) {
+  const box = $('#zuordnung'), d = druckerAktiv(); if (!S.ergebnis || !d) return;
+  const fil = S.ergebnis.platten[0].filamente, faecher = d.faecher || [];
+  const alt = neu ? null : [...box.querySelectorAll('select')].map(s => s.value);
+  if (!neu && alt && alt.length === fil.length && box.dataset.drucker === d.id) return;
+  box.dataset.drucker = d.id;
+  box.innerHTML = fil.map((f, i) => {
+    const kandidaten = faecher.filter(t => (t.typ || '').toUpperCase() === (f.typ || '').toUpperCase());
+    const best = (kandidaten.length ? kandidaten : faecher).slice().sort((a, b) => abstand(a.farbe, f.farbe) - abstand(b.farbe, f.farbe))[0];
+    const opt = faecher.map(t => `<option value="${t.id}" ${best && best.id === t.id ? 'selected' : ''}>${esc(t.titel)} · ${esc(t.name)}</option>`).join('');
+    return `<label class="zeile"><span><span class="punkt" style="background:${farbe(f.farbe)}"></span>${esc(f.typ)} · ${Math.round(f.gramm)} g</span><select data-i="${i}">${opt}<option value="-1" ${faecher.length ? '' : 'selected'}>ohne Zuordnung</option></select></label>`;
+  }).join('') || '<p class="hinweis leise">Keine Filamente im Ergebnis.</p>';
+  if (!faecher.length) box.insertAdjacentHTML('beforeend', '<p class="hinweis leise">Vom Drucker kommen noch keine AMS-Daten.</p>');
+  knoepfe();
+}
+$('#k-drucken').onclick = async () => {
+  const d = druckerAktiv(); if (!d || !S.ergebnis) return;
+  const zuordnung = [...document.querySelectorAll('#zuordnung select')].map(s => +s.value);
+  if (!confirm(`Auf ${d.name} drucken?`)) return;
+  S.laeuft = true; knoepfe(); const k = $('#k-drucken'); k.innerHTML = '<span class="drehen"></span>Sende …';
+  try {
+    const r = await api('/api/drucken', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+      auftrag: S.auftrag, drucker: d.id, platte: S.ergebnis.platten[0].platte, zuordnung,
+      optionen: {nivellieren: $('#o-nivellieren').value, fluss: $('#o-fluss').value, zeitraffer: $('#o-zeitraffer').value === '1'}})});
+    meldung(r.text); setTimeout(statusHolen, 3000);
+  } catch (e) { meldung(e.message, 6000); }
+  S.laeuft = false; k.textContent = 'Drucken'; knoepfe();
+};
+
+// ---------- Drucker einrichten ----------
+let entwurf = [];
+$('#zahnrad').onclick = () => {
+  const an = $('#ansicht-einrichten').classList.toggle('versteckt');
+  $('#ansicht-haupt').classList.toggle('versteckt', !an); $('#leiste').classList.toggle('versteckt', !an);
+  if (!an) { entwurf = S.status.drucker.map(d => ({name: d.name, modell: d.modell, ip: d.ip, seriennummer: d.seriennummer, zugangscode: '', gesetzt: d.code_gesetzt})); zeigeEntwurf(); }
+};
+function zeigeEntwurf() {
+  $('#drucker-liste').innerHTML = entwurf.map((d, i) => `<div class="eintrag" data-i="${i}">
+    <div style="display:flex;gap:8px"><input type="text" data-k="name" placeholder="Name" value="${esc(d.name)}"><select data-k="modell" style="max-width:40%">${MODELLE.map(m => `<option ${m === d.modell ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+    <input type="text" data-k="ip" placeholder="IP-Adresse, z. B. 192.168.1.50" inputmode="decimal" value="${esc(d.ip)}">
+    <input type="text" data-k="seriennummer" placeholder="Seriennummer" autocapitalize="characters" value="${esc(d.seriennummer)}">
+    <div style="display:flex;gap:8px"><input type="password" data-k="zugangscode" placeholder="${d.gesetzt ? 'Zugangscode (gespeichert)' : 'Zugangscode'}" value="${esc(d.zugangscode)}"><button class="klein" data-weg="${i}">Entfernen</button></div>
+  </div>`).join('') || '<p class="leise" style="font-size:14px">Noch keiner eingerichtet.</p>';
+  $('#drucker-liste').querySelectorAll('input,select').forEach(el => el.oninput = el.onchange = () => { entwurf[+el.closest('.eintrag').dataset.i][el.dataset.k] = el.value; });
+  $('#drucker-liste').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { entwurf.splice(+b.dataset.weg, 1); zeigeEntwurf(); });
+}
+$('#drucker-neu').onclick = () => { entwurf.push({name: '', modell: 'H2S', ip: '', seriennummer: '', zugangscode: ''}); zeigeEntwurf(); };
+$('#drucker-speichern').onclick = async () => {
+  try {
+    await api('/api/drucker', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(entwurf.map(({gesetzt, ...d}) => ({...d, name: d.name || d.modell}))) });
+    meldung('Gespeichert – Drucker verbinden sich'); $('#zahnrad').click(); setTimeout(statusHolen, 2500); setTimeout(() => profileHolen(true), 2600);
+  } catch (e) { meldung(e.message); }
+};
+
+statusHolen().then(() => profileHolen(true));
+setInterval(statusHolen, 5000);
+</script>
+</body>
+</html>
