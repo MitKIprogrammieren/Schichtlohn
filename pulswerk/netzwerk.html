@@ -325,26 +325,27 @@ function uZeichnen(u){
  if(a.ok)$('notruf').innerHTML=`<button aria-label="AdGuard pausieren oder einschalten" onclick="${a.schutz?'pauseBlatt()':'schutz(true)'}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><div><div style="font:600 20px 'Barlow Condensed',sans-serif">${a.schutz?'Schutz aktiv':a.pause_sek?'Pausiert':'Schutz aus'}</div><div class="klein">${a.schutz?'Taster drücken zum Pausieren':a.pause_sek?`Noch ${dauer(a.pause_sek+59)}, Taster schaltet wieder ein`:'Taster schaltet wieder ein'}</div></div>`;
  const wa=n.warnungen||[];$('warnBlock').style.display=wa.length?'':'none';
  $('warn').innerHTML=wa.map(x=>`<div class="zeile"><div class="links"><div>${x.art==='neu'?'Neues Gerät':'Viel Datenverkehr'}</div><div class="klein">${esc(x.text)}</div></div><span class="rechts klein">${wann(x.ts)}</span></div>`).join('')}
-const SYMBOLE={
- router:'<rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 13V7M17 13V7"/><circle cx="7.5" cy="16.5" r=".9" fill="currentColor"/><circle cx="11" cy="16.5" r=".9" fill="currentColor"/>',
- nas:'<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 11h8"/><circle cx="12" cy="17" r="1.4"/>',
- server:'<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 12h2"/><circle cx="16" cy="12" r=".9" fill="currentColor"/>',
- haus:'<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v10h11V10"/><path d="M10.5 20v-5h3v5"/>',
- usv:'<rect x="4" y="7" width="15" height="11" rx="1.5"/><path d="M19 10.5h1.5v4H19"/><path d="M12.5 9 9.5 13h3l-1 3.5"/>',
- pi:'<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M6.5 8.5h1M6.5 11h1M6.5 13.5h1"/><rect x="11" y="9" width="5" height="5"/>',
- schild:'<path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
- film:'<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="m10 9.5 5 2.5-5 2.5z"/>',
- drucker:'<path d="M5 20V8h14v12"/><path d="M8 8V4h8v4"/><path d="M9 16h6"/><path d="M12 11v3"/>',
- spule:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5.5M12 14.5V20"/>',
- werke:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
- geraet:'<rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="2"/>'};
+const GERAETE={
+ router:'<rect x="15" y="6" width="18" height="34" rx="3" fill="#f4f4f2" stroke="#8a8f93"/><path d="M13 42h22" stroke="#6d7276" stroke-width="2.4" stroke-linecap="round"/><g fill="#36b24a"><circle cx="24" cy="12" r="1.4"/><circle cx="24" cy="16.5" r="1.4"/><circle cx="24" cy="21" r="1.4"/></g><circle cx="24" cy="25.5" r="1.4" fill="#cfd3d5"/><path d="M19 33h10" stroke="#c4c8ca"/>',
+ nas2:'<rect x="11" y="8" width="26" height="32" rx="2.5" fill="#2b2e31"/><rect x="14" y="13" width="8.5" height="24" rx="1" fill="#3c4146"/><rect x="25.5" y="13" width="8.5" height="24" rx="1" fill="#3c4146"/><path d="M16 16h4.5M27.5 16H32" stroke="#5a6066"/><g fill="#36b24a"><circle cx="16.5" cy="34" r=".9"/><circle cx="28" cy="34" r=".9"/></g><circle cx="24" cy="10.6" r="1" fill="#4a9bd9"/>',
+ nas8:'<rect x="5" y="10" width="38" height="28" rx="2.5" fill="#2b2e31"/><g fill="#3c4146"><rect x="9" y="14" width="3.6" height="20" rx=".6"/><rect x="13.6" y="14" width="3.6" height="20" rx=".6"/><rect x="18.2" y="14" width="3.6" height="20" rx=".6"/><rect x="22.8" y="14" width="3.6" height="20" rx=".6"/><rect x="27.4" y="14" width="3.6" height="20" rx=".6"/><rect x="32" y="14" width="3.6" height="20" rx=".6"/><rect x="36.6" y="14" width="3.6" height="20" rx=".6"/></g><g fill="#36b24a"><circle cx="10.8" cy="31.5" r=".6"/><circle cx="15.4" cy="31.5" r=".6"/><circle cx="20" cy="31.5" r=".6"/><circle cx="24.6" cy="31.5" r=".6"/></g>',
+ nuc:'<rect x="10" y="14" width="28" height="20" rx="3" fill="#33373a"/><rect x="10" y="30" width="28" height="4" rx="1.5" fill="#25282a"/><circle cx="15" cy="22" r="2" fill="none" stroke="#4a9bd9" stroke-width="1.2"/><rect x="21" y="20.5" width="5" height="2.6" rx=".4" fill="#1b1d1f"/><rect x="28" y="20.5" width="5" height="2.6" rx=".4" fill="#1b1d1f"/>',
+ pi:'<rect x="7" y="12" width="34" height="24" rx="2.5" fill="#2f8a4a"/><rect x="11" y="16" width="9" height="9" rx="1" fill="#1d1f20"/><rect x="24" y="16" width="6" height="5" fill="#c7ccd0"/><rect x="32" y="16" width="7" height="14" rx="1" fill="#c7ccd0"/><path d="M10 33h18" stroke="#e9c75e" stroke-width="2" stroke-dasharray="1 1"/><circle cx="10" cy="15" r="1.1" fill="#e9c75e"/>',
+ mini:'<rect x="11" y="15" width="26" height="18" rx="4" fill="#e9eaeb" stroke="#8a8f93"/><circle cx="17" cy="24" r="1.6" fill="#36b24a"/><path d="M23 21.5h9M23 26.5h6" stroke="#b3b7ba" stroke-width="1.6" stroke-linecap="round"/>',
+ usv:'<rect x="14" y="6" width="20" height="36" rx="2.5" fill="#2b2e31"/><rect x="17" y="10" width="14" height="7" rx="1" fill="#9fd6ff"/><path d="M19 13.5h6" stroke="#2b5c86" stroke-width="1.4"/><circle cx="24" cy="23" r="2.4" fill="none" stroke="#e7e9ea" stroke-width="1.3"/><path d="M18 30h12M18 33h12M18 36h12" stroke="#43484c"/>',
+ drucker:'<rect x="8" y="6" width="32" height="36" rx="3" fill="#2f3235"/><rect x="11.5" y="10" width="25" height="22" rx="1.5" fill="#7a8a96"/><rect x="14" y="27" width="20" height="2.5" fill="#3a3d40"/><path d="M24 13v8" stroke="#e5e7e8" stroke-width="1.4"/><rect x="21.5" y="20" width="5" height="3" fill="#e5e7e8"/><rect x="18" y="23.5" width="12" height="3" rx=".5" fill="#f0a73a"/><rect x="12" y="35" width="10" height="3" rx="1" fill="#46494c"/>',
+ tv:'<rect x="5" y="9" width="38" height="24" rx="2" fill="#26292b"/><rect x="7.5" y="11.5" width="33" height="19" fill="#3b4a5a"/><path d="m21 17 7 4-7 4z" fill="#e5e7e8"/><path d="M18 38h12M24 33v5" stroke="#6d7276" stroke-width="2" stroke-linecap="round"/>',
+ modul:'<rect x="8" y="12" width="32" height="24" rx="2.5" fill="#33373a"/><rect x="8" y="12" width="5" height="24" rx="1.5" fill="#25282a"/><circle cx="10.5" cy="16" r="1" fill="#36b24a"/>',
+ spule:'<circle cx="24" cy="24" r="16" fill="#3a3d40"/><circle cx="24" cy="24" r="12.5" fill="#e07b2a"/><circle cx="24" cy="24" r="12.5" fill="none" stroke="#c56419" stroke-dasharray="1 2"/><circle cx="24" cy="24" r="5" fill="#3a3d40"/><circle cx="24" cy="24" r="2.2" fill="#e6e8e9"/>'};
+const MODUL_ZEICHEN={schild:'<path d="M27 17.5 21 20v4.5c0 3.6 2.6 6.7 6 8 3.4-1.3 6-4.4 6-8V20z" fill="#36b24a"/>',werke:'<g fill="#9aa1a6"><rect x="19" y="18" width="5" height="5" rx=".6"/><rect x="26" y="18" width="5" height="5" rx=".6"/><rect x="19" y="25" width="5" height="5" rx=".6"/><rect x="26" y="25" width="5" height="5" rx=".6"/></g>'};
+const SYMBOLE={};
 function symbolFuer(d){const n=(d.name+' '+(d.rolle||'')).toLowerCase();
- if(d.art==='router'||/fritz/.test(n))return'router';if(d.art==='nas'||/ds1819|dscloud|synology/.test(n))return'nas';
- if(d.art==='ha'||/home assistant/.test(n))return'haus';if(d.art==='usv'||/usv|zinto/.test(n))return'usv';
- if(d.art==='pi'||/pi-hole|raspberry/.test(n))return'pi';if(/adguard/.test(n))return'schild';if(/plex|kino|film/.test(n))return'film';
- if(d.art==='server'||/nuc|proxmox/.test(n))return'server';if(/bambu|drucker/.test(n))return'drucker';if(/schichtlohn/.test(n))return'spule';if(/werke|pulswerk/.test(n))return'werke';
- if(d.art==='server'||/nuc|proxmox/.test(n))return'server';return'geraet'}
-const symbolSvg=k=>`<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYMBOLE[k]}</svg>`;
+ if(d.art==='router'||/fritz/.test(n))return'router';if(/ds1819/.test(n))return'nas8';if(d.art==='nas'||/dscloud|synology/.test(n))return'nas2';
+ if(d.art==='usv'||/usv|zinto/.test(n))return'usv';if(d.art==='pi'||/pi-hole|raspberry/.test(n))return'pi';
+ if(d.art==='ha'||/home assistant/.test(n))return'mini';if(d.art==='server'||/nuc|proxmox/.test(n))return'nuc';
+ if(/bambu|drucker/.test(n))return'drucker';if(/plex|kino|film/.test(n))return'tv';if(/schichtlohn/.test(n))return'spule';
+ if(/adguard/.test(n))return'modul:schild';if(/werke|pulswerk/.test(n))return'modul:werke';return'modul'}
+const symbolSvg=k=>{const [g,z]=k.split(':');return `<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">${GERAETE[g]||GERAETE.modul}${z?MODUL_ZEICHEN[z]:''}</svg>`};
 function pauseBlatt(){blatt('<div class="etikett erst">AdGuard pausieren</div>'+[1,5,15,30,60].map(m=>`<button onclick="schutz(false,${m})">${m} Minuten</button>`).join('')+'<button class="rot" onclick="schutz(false,0)">Ganz ausschalten</button><button onclick="blattZu()">Abbrechen</button>')}
 async function schutz(an,min){blattZu();try{await senden('api/app/schutz',{an,minuten:min||0});toast(an?'Schutz eingeschaltet':min?`Schutz für ${min} Min. pausiert`:'Schutz ausgeschaltet');uebersichtLaden();if(reiter==='adguard')agLaden()}catch(e){toast(e.message)}}
 
