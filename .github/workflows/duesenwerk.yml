@@ -1,0 +1,44 @@
+name: Düsenwerk (Container)
+
+# Baut das Düsenwerk (Bambu Studio + OrcaSlicer als Kommandozeile) für den Proxmox-NUC und legt es unter
+# ghcr.io/mitkiprogrammieren/duesenwerk ab. Der NUC holt nur noch das fertige Bild.
+on:
+  push:
+    branches: [main]
+    paths: ["duesenwerk/**", ".github/workflows/duesenwerk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: duesenwerk
+          platforms: linux/amd64
+          push: true
+          load: false
+          # nur für die Abfrage der Bambu-Studio-Downloads; als Build-Geheimnis landet es nicht im Bild
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
+          tags: |
+            ghcr.io/mitkiprogrammieren/duesenwerk:latest
+            ghcr.io/mitkiprogrammieren/duesenwerk:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/MitKIprogrammieren/Schichtlohn
+            org.opencontainers.image.description=Düsenwerk: vom Handy slicen und an Bambu-Drucker schicken
+            org.opencontainers.image.licenses=AGPL-3.0
+      - name: Schnelltest im fertigen Bild
+        run: |
+          docker run --rm ghcr.io/mitkiprogrammieren/duesenwerk:latest /opt/venv/bin/python -c "import slicer,sys;v=slicer.verfuegbar();print(v);sys.exit(0 if all(x['da'] for x in v.values()) else 1)"

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Düsenwerk – Slicen mit Bambu Studio und OrcaSlicer (Kommandozeile), Drucken über LAN
 FROM ubuntu:24.04
 
@@ -25,9 +26,10 @@ RUN set -eux; git clone -q --depth 1 --branch "${ORCA_VERSION}" --filter=blob:no
     test -f "/opt/profile/orca/BBL/machine/Bambu Lab H2S 0.4 nozzle.json"
 
 # ---------- Bambu Studio ----------
-RUN set -eux; url="${BAMBU_URL}"; \
+RUN --mount=type=secret,id=github_token set -eux; url="${BAMBU_URL}"; \
+    set +x; auth=""; [ -s /run/secrets/github_token ] && auth="Authorization: Bearer $(cat /run/secrets/github_token)"; \
     if [ -z "$url" ]; then \
-      curl -fsSL --retry 3 "https://api.github.com/repos/bambulab/BambuStudio/releases/tags/${BAMBU_VERSION}" -o /tmp/rel.json; \
+      curl -fsSL --retry 3 ${auth:+-H "$auth"} "https://api.github.com/repos/bambulab/BambuStudio/releases/tags/${BAMBU_VERSION}" -o /tmp/rel.json; unset auth; set -x; \
       jq -r '.assets[].name' /tmp/rel.json; \
       url=$(jq -r '[.assets[] | select(.name | test("(?i)ubuntu.*24\\.04.*\\.AppImage$"))][0].browser_download_url // empty' /tmp/rel.json); \
       [ -n "$url" ] || url=$(jq -r '[.assets[] | select(.name | test("(?i)(linux|ubuntu).*\\.AppImage$"))][0].browser_download_url // empty' /tmp/rel.json); \
