@@ -63,12 +63,25 @@ def quellen_ordnen(g, liste):
     pos = {k: i for i, k in enumerate(rf)}
     for i, q in enumerate(liste):
         q["versteckt"] = q["id"] in aus
+        q["bild"] = eigenes_bild(g, q["id"]) is not None
         if namen.get(q["id"]):
             q["original"] = q["name"]
             q["name"] = namen[q["id"]]
         q["_i"] = (pos.get(q["id"], len(rf) + i))
     liste.sort(key=lambda q: q.pop("_i"))
     return liste
+
+
+def bild_name(g, app_id):
+    return "eigen_" + g + "_" + "".join(c if c.isalnum() or c in ".-_" else "_" for c in app_id)[:120]
+
+
+def eigenes_bild(g, app_id):
+    pfad = os.path.join(DATEN, "icons", bild_name(g, app_id))
+    for endung in (".png", ".jpg"):
+        if os.path.exists(pfad + endung):
+            return pfad + endung
+    return None
 
 
 def ip_aus_arp(macs):
@@ -759,6 +772,11 @@ async def icon_nach_name(name, sitzung):
 
 async def icon(req):
     g, app_id = req.match_info["g"], req.match_info["id"]
+    eigen = eigenes_bild(g, app_id)
+    if eigen:
+        with open(eigen, "rb") as f:
+            return web.Response(body=f.read(), content_type="image/jpeg" if eigen.endswith(".jpg") else "image/png",
+                                headers={"Cache-Control": "no-cache"})
     name = g + "_" + "".join(c if c.isalnum() or c in ".-_" else "_" for c in app_id)[:120]
     pfad = os.path.join(ICONS, name)
     if os.path.exists(pfad + ".leer"):
@@ -811,6 +829,41 @@ async def marke(req):
     return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=604800"})
 
 
+async def bild(req):
+    """Eigenes Bild für einen Eintrag: App-Store-Suche per Name, hochgeladenes Foto oder entfernen."""
+    g = req.match_info["g"]
+    os.makedirs(ICONS, exist_ok=True)
+    if req.content_type.startswith("multipart/"):
+        form = await req.post()
+        app_id, datei = str(form.get("id")), form.get("datei")
+        daten = datei.file.read() if datei is not None else b""
+        if not daten or len(daten) > 8 * 1024 * 1024:
+            return web.json_response({"ok": False, "text": "Bild fehlt oder zu groß"}, status=400)
+        typ = ".png" if daten[:4] == b"\x89PNG" else ".jpg"
+    else:
+        d = await req.json()
+        app_id = str(d.get("id"))
+        if d.get("weg"):
+            for e in (".png", ".jpg"):
+                try:
+                    os.remove(os.path.join(ICONS, bild_name(g, app_id) + e))
+                except OSError:
+                    pass
+            return web.json_response({"ok": True, "text": "Bild entfernt"})
+        r = await icon_nach_name(str(d.get("suche", "")), req.app["sitzung"])
+        if not r:
+            return web.json_response({"ok": False, "text": "Nichts gefunden"}, status=404)
+        daten, typ = r[0], (".jpg" if "jpeg" in r[1] else ".png")
+    for e in (".png", ".jpg"):
+        try:
+            os.remove(os.path.join(ICONS, bild_name(g, app_id) + e))
+        except OSError:
+            pass
+    with open(os.path.join(ICONS, bild_name(g, app_id) + typ), "wb") as f:
+        f.write(daten)
+    return web.json_response({"ok": True, "text": "Bild gespeichert"})
+
+
 async def leiste(req):
     g = req.match_info["g"]
     d = await req.json()
@@ -833,7 +886,7 @@ async def start(app):
 
 
 def main():
-    app = web.Application()
+    app = web.Application(client_max_size=10 * 1024 * 1024)
     app.on_startup.append(start)
     app.router.add_get("/", datei("index.html", "text/html"))
     app.router.add_get("/icon.png", datei("icon.png", "image/png"))
@@ -842,6 +895,7 @@ def main():
     app.router.add_get("/api/zustand", zustand)
     app.router.add_post("/api/{g}/koppeln", koppeln)
     app.router.add_post("/api/{g}/leiste", leiste)
+    app.router.add_post("/api/{g}/bild", bild)
     app.router.add_post("/api/{g}", aktion)
     app.router.add_get("/api/{g}/icon/{id}", icon)
     app.router.add_get("/api/marke/{t}", marke)

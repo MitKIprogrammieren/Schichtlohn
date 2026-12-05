@@ -163,6 +163,11 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .segment button.aktiv{background:#636366;color:#fff}
 .markebild{width:28px;height:28px;border-radius:7px;flex:none;object-fit:cover}
 .markesym{background:none;overflow:hidden}.markesym img{width:100%;height:100%;object-fit:cover;border-radius:9px}
+.bildwahl{position:relative;display:grid;cursor:pointer;flex:none}
+.bildwahl::after{content:"";position:absolute;right:-4px;bottom:-4px;width:14px;height:14px;border-radius:50%;background:#636366 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3C/svg%3E") center/8px no-repeat}
+.fotoknopf{display:inline-flex;cursor:pointer}
+.leiste.voll .chip{flex:1 1 0;justify-content:center;min-width:0}
+.leiste.voll .chip .cn{overflow:hidden;text-overflow:ellipsis}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -261,11 +266,17 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
   <h4>Tonausgabe</h4><div class="wahl" id="toene"></div></div>
 <div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
   <div id="anordnen"></div><div class="hinweis2">Auf den Namen tippen zum Umbenennen · leer lassen = Originalname</div></div>
+<div class="blatt" id="b-foto"><div class="griff"></div><h3 id="fotoTitel">Bild</h3>
+  <h4>Schnellauswahl</h4><div class="wahl" id="fotoSchnell"></div>
+  <h4>App-Symbol suchen</h4><div class="eingabe"><input id="fotoSuche" placeholder="z. B. PlayStation" autocomplete="off" enterkeyhint="search"><button id="fotoOk">Suchen</button></div>
+  <h4>Eigenes Foto</h4><label class="chip fotoknopf">Foto wählen …<input type="file" id="fotoDatei" accept="image/*" hidden></label>
+  <button class="chip" id="fotoWeg" style="margin-top:12px;color:var(--rot)">Bild entfernen</button></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Geräte</h3>
   <div id="geraetInhalt">
     <div class="liste gruppe" id="geraete"></div>
     <div class="liste gruppe"><div class="z klapp" id="wledKlapp"><span class="sym plus">+</span><span class="nm">WLED per IP hinzufügen</span></div>
       <div class="z" id="wledFeld" hidden><div class="eingabe" style="flex:1"><input id="wledIp" placeholder="192.168.1.50" inputmode="decimal"><button id="wledDazu">OK</button></div></div></div>
+    <div class="liste gruppe"><div class="z klapp" id="ordnenZeile"><span class="sym" style="background:#636366;color:#fff;font-size:16px">≡</span><span class="nm">Leiste anordnen<small id="ordnenFuer"></small></span></div></div>
     <h4>LG-Steuerung</h4>
     <div class="segment" id="lgArt"><button data-art="feld">Touchfeld</button><button data-art="kreuz">Steuerkreuz</button></div>
     <h4>Kurzbefehle fürs Kontrollzentrum</h4>
@@ -364,8 +375,10 @@ $("#wechsel").addEventListener("click",()=>{ if(WISCH){WISCH=false;return;}
   $$("#kurz [data-url]").forEach(r=>r.onclick=()=>{ const t=r.dataset.url;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Adresse kopiert")).catch(()=>{ const i=document.createElement("textarea");i.value=t;document.body.appendChild(i);i.select();document.execCommand("copy");i.remove();toast("Adresse kopiert");}); });
   $("#wledFeld").hidden=true;
+  $("#ordnenFuer").textContent="Apps und Eingänge für "+(GER==="atv"?(Z.atv.name||"Apple TV"):"LG-TV")+" · oder Eintrag lange drücken";
   blatt("geraet");
 });
+$("#ordnenZeile").onclick=()=>{ const g=GER.startsWith("wled:")?"lg":GER; anordnen(g); };
 $("#wledKlapp").onclick=()=>{ $("#wledFeld").hidden=!$("#wledFeld").hidden; if(!$("#wledFeld").hidden) setTimeout(()=>$("#wledIp").focus(),50); };
 
 // WLED
@@ -443,19 +456,22 @@ lgArt(localStorage.getItem("fw-lgart")||"feld");
 $$("#lgArt [data-art]").forEach(b=>b.addEventListener("click",()=>lgArt(b.dataset.art)));
 
 // Leiste: Logos, Reihenfolge, Ausblenden
-function logo(g,q){ return `<img class="logo" src="api/${g}/icon/${encodeURIComponent(q.id)}" alt="" onerror="this.outerHTML='<span class=buch>${buch(q.name)}</span>'">`; }
+let BV=Date.now();
+function logo(g,q){ return `<img class="logo" src="api/${g}/icon/${encodeURIComponent(q.id)}${q.bild?"?v="+BV:""}" alt="" onerror="this.outerHTML='<span class=buch>${buch(q.name)}</span>'">`; }
+function nummer(q){ return `<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`; }
 function leisteZeigen(el,g,z){
   const qs=(z.quellen||[]).filter(q=>!q.versteckt);
   el.innerHTML=qs.map(q=>{const akt=q.typ==="eingang"?q.app===z.app:q.id===z.app;
-    const bild=q.typ==="eingang"?`<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`:logo(g,q);
-    return `<button class="chip ${akt?"aktiv":""}" data-q="${esc(q.id)}" data-typ="${q.typ}">${bild}${esc(q.name)}</button>`;}).join("")
-    +`<button class="chip ordnen" data-ordnen>Anordnen</button>`;
-  el.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>los(b.dataset.typ==="eingang"?"eingang":"app",b.dataset.q,g));
-  el.querySelector("[data-ordnen]").onclick=()=>anordnen(g);
+    const bild=q.typ==="eingang"&&!q.bild?nummer(q):logo(g,q);
+    return `<button class="chip ${akt?"aktiv":""}" data-q="${esc(q.id)}" data-typ="${q.typ}">${bild}<span class="cn">${esc(q.name)}</span></button>`;}).join("")
+    +(qs.length?"":`<button class="chip ordnen" data-ordnen>Leiste einrichten</button>`);
+  el.classList.toggle("voll",qs.length>0&&qs.length<=3);
+  el.querySelectorAll("[data-q]").forEach(b=>knopf(b,()=>los(b.dataset.typ==="eingang"?"eingang":"app",b.dataset.q,g),()=>anordnen(g)));
+  const o=el.querySelector("[data-ordnen]"); if(o) o.onclick=()=>anordnen(g);
 }
 let ORD=null;
 function anordnen(g){ const z=Z[g]||{}; ORD={g,liste:(z.quellen||[]).map(q=>({...q}))}; ordnenZeigen(); blatt("anordnen"); }
-function bildVon(g,q){ return q.typ==="eingang"?`<span class="buch">${esc((q.id||"").replace(/\D/g,"")||buch(q.name))}</span>`:logo(g,q); }
+function bildVon(g,q){ return `<span class="bildwahl" data-bild="${esc(q.id)}">${q.typ==="eingang"&&!q.bild?nummer(q):logo(g,q)}</span>`; }
 function ordnenZeigen(){
   const {g,liste}=ORD;
   const an=liste.filter(q=>!q.versteckt), aus=liste.filter(q=>q.versteckt).sort((a,b)=>a.name.localeCompare(b.name,"de"));
@@ -470,6 +486,7 @@ function ordnenZeigen(){
     q.versteckt=!q.versteckt;
     if(q.versteckt) liste.push(q); else { const letzte=liste.map(x=>!x.versteckt).lastIndexOf(true); liste.splice(letzte+1,0,q); }
     ordnenSpeichern(); });
+  $$("#anordnen [data-bild]").forEach(el=>el.onclick=()=>bildWahl(ORD.liste.find(x=>x.id===el.dataset.bild)));
   $$("#anordnen [data-name]").forEach(el=>el.onclick=()=>{
     const q=ORD.liste.find(x=>x.id===el.dataset.name);
     const inp=document.createElement("input"); inp.className="umbenennen"; inp.value=q.name; inp.placeholder=q.original||q.name; inp.maxLength=40;
@@ -501,6 +518,27 @@ function ziehenEinrichten(){
     box.addEventListener("pointermove",bewegen); box.addEventListener("pointerup",ende); box.addEventListener("pointercancel",ende);
   }));
 }
+// Bild für einen Eintrag wählen
+let BW=null;
+const SCHNELL=["Apple TV","PlayStation","Xbox","Nintendo Switch","Fire TV","MagentaTV","Sky Go","Netflix"];
+function bildWahl(q){ BW=q; $("#fotoTitel").textContent="Bild für „"+q.name+"“";
+  $("#fotoSchnell").innerHTML=SCHNELL.map(n=>`<button class="chip" data-such="${esc(n)}">${esc(n)}</button>`).join("");
+  $$("#fotoSchnell [data-such]").forEach(b=>b.onclick=()=>bildSuchen(b.dataset.such));
+  $("#fotoSuche").value=""; $("#fotoWeg").hidden=!q.bild; blatt("foto"); }
+async function bildFertig(r){ const d=await r.json(); toast(d.text); if(d.ok){ BW.bild=!$("#fotoWeg").dataset.weg; BV=Date.now(); } delete $("#fotoWeg").dataset.weg;
+  QSIG=ASIG=""; await holen(); const g=ORD.g; ORD.liste.forEach(q=>{const n=(Z[g].quellen||[]).find(x=>x.id===q.id); if(n) q.bild=n.bild;}); ordnenZeigen(); blatt("anordnen"); }
+function bildSuchen(n){ if(!n) return; toast("Suche „"+n+"“ …");
+  fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,suche:n})}).then(bildFertig); }
+$("#fotoOk").onclick=()=>bildSuchen($("#fotoSuche").value.trim());
+$("#fotoSuche").addEventListener("keydown",e=>{if(e.key==="Enter")bildSuchen($("#fotoSuche").value.trim());});
+$("#fotoWeg").onclick=()=>{ $("#fotoWeg").dataset.weg="1"; fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,weg:true})}).then(bildFertig); };
+$("#fotoDatei").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return;
+  const img=new Image(); img.src=URL.createObjectURL(f); await img.decode();
+  const c=document.createElement("canvas"), m=Math.min(img.width,img.height); c.width=c.height=256;
+  c.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,256,256);
+  c.toBlob(b=>{ const fd=new FormData(); fd.append("id",BW.id); fd.append("datei",b,"bild.jpg");
+    fetch("api/"+ORD.g+"/bild",{method:"POST",body:fd}).then(bildFertig); e.target.value=""; },"image/jpeg",.9); });
+
 function ordnenSpeichern(){
   const {g,liste}=ORD; ordnenZeigen();
   Z[g].quellen=liste.map(q=>({...q})); QSIG=ASIG=""; zeigen();
@@ -529,10 +567,8 @@ function lgZeigen(z){
   else if(z.status==="abgelehnt"){k.hidden=false;k.innerHTML='<b>Kopplung abgelehnt</b>Nochmal versuchen?<br><button class="los" id="lgNeu">Neu koppeln</button>';$("#lgNeu").onclick=()=>fetch("api/lg/koppeln",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(()=>toast("Am TV bestätigen"));}
   else if(z.status==="nicht gefunden"){k.hidden=false;k.innerHTML="<b>TV nicht gefunden</b>Ist der TV im WLAN/LAN und einmal eingeschaltet?";}
   else k.hidden=true;
-  if(z.verbunden&&z.an){
-    const e=(z.eingaenge||[]).find(e=>e.app===z.app), a=(z.apps||[]).find(a=>a.id===z.app);
-    zeile=(e?e.name:(a?a.name:"An"))+(z.lautstaerke!=null?` · Lautstärke ${z.lautstaerke}`:"")+(z.stumm?" · stumm":"");
-  } else if(!z.koppeln && z.status!=="nicht gefunden") zeile="TV ist aus · Power zum Einschalten";
+  if(z.verbunden&&z.an){ zeile=""; }
+  else if(!z.koppeln && z.status!=="nicht gefunden") zeile="TV ist aus · Power zum Einschalten";
   $("#zeile").textContent=zeile;
   const sig=JSON.stringify([z.quellen,z.app]);
   if(sig!==QSIG){ QSIG=sig; leisteZeigen($("#quellen"),"lg",z); }
