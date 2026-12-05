@@ -883,6 +883,15 @@ class H(BaseHTTPRequestHandler):
             self.senden(200, json.dumps(plan()).encode(), "application/json")
         elif pfad == "/api/werte":
             self.senden(200, json.dumps(werte()).encode(), "application/json")
+        elif pfad in ("/netzwerk", "/netzwerk/", "/netzwerk.html", "/netzwerk-icon.png", "/apple-touch-icon.png"):
+            name = "netzwerk-icon.png" if pfad.endswith(".png") else "netzwerk.html"
+            inhalt = nw_datei(name)
+            if inhalt is None:
+                self.senden(503, "Netzwerk-App wird noch geladen – gleich nochmal versuchen.".encode(), "text/plain; charset=utf-8")
+            else:
+                self.senden(200, inhalt, NW_DATEIEN[name])
+        elif pfad == "/netzwerk.webmanifest":
+            self.senden(200, NW_MANIFEST, "application/manifest+json")
         elif pfad in ("/", "/index.html"):
             self.senden(200, lesen(HTML).encode(), "text/html; charset=utf-8")
         else:
@@ -1294,6 +1303,42 @@ def app_post(pfad, d):
     return None
 
 
+# ----- Netzwerk als Web-App für den Home-Bildschirm (/netzwerk) -----
+NW_DATEIEN = {"netzwerk.html": "text/html; charset=utf-8", "netzwerk-icon.png": "image/png"}
+NW_MANIFEST = json.dumps({"name": "Netzwerk", "short_name": "Netzwerk", "start_url": "/netzwerk", "display": "standalone",
+                          "background_color": "#050706", "theme_color": "#050706",
+                          "icons": [{"src": "/netzwerk-icon.png", "sizes": "512x512", "type": "image/png"}]}).encode()
+
+
+def nw_laden():
+    """Holt netzwerk.html und das Icon zum selben Commit wie server.py (start.py lädt nur server.py/index.html)."""
+    ordner = os.path.dirname(HTML)
+    sha = lesen(os.path.join(ordner, "STAND")).strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return
+    for name in NW_DATEIEN:
+        try:
+            req = urllib.request.Request(f"https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@{sha}/pulswerk/{name}",
+                                         headers={"User-Agent": "pulswerk-nuc"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                inhalt = r.read()
+            with open(os.path.join(ordner, name + ".tmp"), "wb") as f:
+                f.write(inhalt)
+            os.replace(os.path.join(ordner, name + ".tmp"), os.path.join(ordner, name))
+        except Exception as e:
+            print(f"{name} nicht geladen:", e, flush=True)
+
+
+def nw_datei(name):
+    for pfad in (os.path.join(os.path.dirname(HTML), name), os.path.join(os.path.dirname(os.path.abspath(__file__)), name)):
+        try:
+            with open(pfad, "rb") as f:
+                return f.read()
+        except OSError:
+            continue
+    return None
+
+
 class StillerServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -1303,6 +1348,7 @@ class StillerServer(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     verlauf_laden()
+    threading.Thread(target=nw_laden, daemon=True).start()
     threading.Thread(target=verlauf_schleife, daemon=True).start()
     strom_verlauf_laden()
     threading.Thread(target=mqtt_schleife, daemon=True).start()
