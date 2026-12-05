@@ -218,6 +218,11 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .pfrage b{flex:1;font-size:15px;font-variant-numeric:tabular-nums}
 .pfrage button{height:40px;padding:0 14px;border-radius:20px;background:var(--knopf2);font-weight:600;font-size:14px}
 .pfrage button[data-ja]{background:#e5a00d;color:#000}
+#stecker .z{position:relative}
+.sfrage{position:absolute;inset:0;background:#2c2c2e;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;z-index:2}
+.sfrage b{flex:1;font-size:15px;display:flex;flex-direction:column}.sfrage b small{font-weight:400;font-size:12px;color:var(--orange)}
+.sfrage button{height:36px;padding:0 14px;border-radius:18px;background:#3a3a3c;font-weight:600;font-size:14px}
+.sfrage button[data-ja]{background:var(--rot);color:#fff}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -459,7 +464,7 @@ $("#wledKlapp").onclick=()=>{ $("#wledFeld").hidden=!$("#wledFeld").hidden; if(!
 const LFARBEN=[["warm",370],["neutral",270],["kalt",160],[[255,80,40]],[[40,120,255]],[[150,60,255]],[[40,220,120]]];
 const BIRNE='<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
 const STECK='<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>';
-let ZZIEH=false, ZSIG="";
+let ZZIEH=false, ZSIG="", ZFRAGE=false;
 function zschick(a,name,w){ los(a,w,"zigbee|"+name); }
 function zigbeeZeigen(licht){
   const z=Z.zigbee||{}, k=$(licht?"#zKarte1":"#zKarte2");
@@ -487,13 +492,18 @@ function zigbeeZeigen(licht){
         const ende=()=>{ if(!an) return; an=false; ZZIEH=false; ZSIG=""; if(v) zschick("hell",n,v); };
         hb.addEventListener("pointerup",ende); hb.addEventListener("pointercancel",ende); } });
   } else { $("#power").style.visibility="hidden";
-    const sig=JSON.stringify(z.stecker); if(sig===ZSIG) return; ZSIG=sig;
+    if(ZFRAGE) return; const sig=JSON.stringify(z.stecker); if(sig===ZSIG) return; ZSIG=sig;
     $("#stecker").innerHTML=(z.stecker||[]).map(st=>`<div class="z ${st.an?"ein":""}" data-n="${esc(st.name)}" data-w="${st.watt||0}"><span class="steck">${STECK}</span>
       <span class="nm">${esc(st.name)}<small>${st.erreichbar?(st.an?(st.watt!=null?Math.round(st.watt)+" W":"An"):"Aus"):"nicht erreichbar"}${st.kwh!=null?" · "+(+st.kwh).toFixed(1)+" kWh":""}</small></span>
       <button class="sw ${st.an?"an":""}" data-sw aria-label="Ein/Aus"></button></div>`).join("")||'<div class="leer">Keine Steckdosen gefunden</div>';
     $$("#stecker [data-sw]").forEach(b=>b.onclick=()=>{ const r=b.closest(".z"), n=r.dataset.n, w=+r.dataset.w;
-      if(r.classList.contains("ein") && w>30 && !confirm(`„${n}“ zieht gerade ${Math.round(w)} W. Wirklich ausschalten?`)) return;
-      zschick(r.classList.contains("ein")?"aus":"an",n); }); }
+      if(!r.classList.contains("ein")){ zschick("an",n); return; }
+      // Ausschalten immer erst bestätigen
+      ZFRAGE=true; const f=document.createElement("div"); f.className="sfrage";
+      f.innerHTML=`<b>${esc(n)} ausschalten?${w>1?`<small>zieht gerade ${Math.round(w)} W</small>`:""}</b><button data-nein>Abbrechen</button><button data-ja>Aus</button>`;
+      r.appendChild(f);
+      f.querySelector("[data-nein]").onclick=()=>{ f.remove(); ZFRAGE=false; };
+      f.querySelector("[data-ja]").onclick=()=>{ f.remove(); ZFRAGE=false; zschick("aus",n); ZSIG=""; }; }); }
 }
 // Plex „Läuft gerade“ (in den TV-Ansichten)
 const ZEIT=ms=>{ms=Math.max(0,Math.round(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0");};
