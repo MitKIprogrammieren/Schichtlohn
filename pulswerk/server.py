@@ -11,6 +11,7 @@ import socket
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -1416,7 +1417,6 @@ def fb_sid(neu=False):
         antwort = f"{s2}${h2.hex()}"
     else:
         antwort = ch + "-" + hashlib.md5(f"{ch}-{p}".encode("utf-16le")).hexdigest()
-    import urllib.parse
     x = urllib.request.urlopen(FB_WEB + "/login_sid.lua?version=2",
                                data=urllib.parse.urlencode({"username": u, "response": antwort}).encode(), timeout=10).read().decode()
     sid = re.search(r"<SID>(.*?)</SID>", x).group(1)
@@ -1427,7 +1427,6 @@ def fb_sid(neu=False):
 
 
 def fb_data(**k):
-    import urllib.parse
     for versuch in (0, 1):
         k.update(xhr=1, sid=fb_sid(neu=bool(versuch)), lang="de")
         roh = urllib.request.urlopen(FB_WEB + "/data.lua", data=urllib.parse.urlencode(k).encode(), timeout=20).read().decode()
