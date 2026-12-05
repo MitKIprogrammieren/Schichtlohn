@@ -72,6 +72,7 @@ class Drucker:
         self.zuletzt = 0
         self.sperre = threading.Lock()
         self.client = None
+        self.antwort = {}  # letzte Antwort des Druckers auf einen Druckbefehl
 
     # ---------- MQTT ----------
     def starten(self):
@@ -119,6 +120,8 @@ class Drucker:
         except ValueError:
             return
         p = d.get("print")
+        if isinstance(p, dict) and p.get("command") == "project_file" and ("result" in p or "reason" in p or "err_code" in p):
+            self.antwort = {**p, "zeit": time.time()}
         if isinstance(p, dict):
             with self.sperre:
                 _mischen(self.daten, p)
@@ -263,8 +266,23 @@ class Drucker:
             "profile_id": "0", "project_id": nr, "subtask_id": nr, "task_id": nr,
             "ams_mapping": flach, "ams_mapping2": ams2,
         }}
+        self.antwort = {}
+        start = time.time()
         if not self.senden(befehl):
             raise RuntimeError("Druckbefehl konnte nicht gesendet werden")
+        # Auf die Antwort des Druckers warten: Ablehnung (z. B. ohne Entwicklermodus) oder Druckstart
+        while time.time() - start < 12:
+            a = self.antwort
+            if a:
+                ergebnis = str(a.get("result") or "").lower()
+                if ergebnis in ("success", "ok") and not a.get("err_code"):
+                    return name
+                grund = a.get("reason") or a.get("err_code") or a.get("result") or "unbekannt"
+                raise RuntimeError(f"{self.name} hat den Druck abgelehnt ({grund}). Am Drucker LAN-Modus und Entwicklermodus "
+                                   "einschalten – ohne ihn nimmt die Bambu-Firmware keine fremden Druckbefehle an.")
+            if self.daten.get("gcode_state") in ("PREPARE", "RUNNING", "SLICING"):
+                return name
+            time.sleep(0.3)
         return name
 
 

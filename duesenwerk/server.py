@@ -209,7 +209,7 @@ class H(BaseHTTPRequestHandler):
                     return self.fehler(404, "Drucker nicht gefunden")
                 platte = int(r.get("platte") or (a.ergebnis["platten"][0]["platte"] if a.ergebnis and a.ergebnis["platten"] else 1))
                 name = d.drucken(a.datei, platte, r.get("zuordnung") or [], r.get("optionen") or {})
-                return self.senden(200, {"ok": True, "text": f"„{name}“ an {d.name} geschickt"})
+                return self.senden(200, {"ok": True, "text": f"„{name}“ läuft auf {d.name} an"})
             self.fehler(404, "nicht gefunden")
         except ValueError as e:
             self.fehler(400, str(e))
