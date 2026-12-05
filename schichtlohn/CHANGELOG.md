@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.46.0 – 05.12.2026
+- Neues Aussehen „Klar“ (jetzt Standard): hell wie eine iPhone-App, im Dunkelmodus automatisch dunkel. Weiße, stark gerundete Karten, große Seitentitel und eine schwebende Leiste unten.
+- Neuer Reiter „Statistik“: Erfolgsquote, Druckzeit, verbrauchtes Filament, Druckdauer, Material je Sorte, Drucke je Drucker und die letzten Drucke – für 7 Tage, 30 Tage, ein Jahr oder alles.
+- Auf dem Handy stehen unten jetzt Heute, Drucker, Lager und Statistik, alles andere (auch Preise) unter „Mehr“.
+- Das alte Aussehen gibt es weiter unter Einstellungen → Design → Stil.
+
 ## 3.45.0 – 04.12.2026
 - Neu: Bambuddy kann das SchichtLohn-Lager direkt nutzen. In Bambuddy unter Spoolman als Adresse `http://sl.home:8093/spoolman` eintragen – Bambuddy sieht dann jede Spule aus dem Lager, ordnet sie den AMS-Fächern zu und bucht nach jedem Druck hier ab (steht unter „Zuletzt abgebucht“ mit „Bambuddy“).
 - Wenn Bambuddy abbucht, in SchichtLohn die automatische Abbuchung ausschalten, sonst wird doppelt abgezogen.
