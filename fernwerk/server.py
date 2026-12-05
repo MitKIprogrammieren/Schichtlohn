@@ -476,8 +476,151 @@ class ATV:
         return "ok"
 
 
+# ------------------------------------------------------------------ WLED
+class WLED:
+    """Alle WLED-ESPs im Heimnetz: automatisch per mDNS gefunden oder per IP eingetragen."""
+
+    def __init__(self):
+        self.geraete = {}  # id -> Daten
+        for gid, d in CFG.get("wled", {}).get("geraete", {}).items():
+            self.geraete[gid] = {"id": gid, "name": d.get("name") or d.get("ip"), "ip": d.get("ip"), "verbunden": False}
+        self.sitzung = None
+
+    def merken(self):
+        CFG.setdefault("wled", {})["geraete"] = {g: {"name": d["name"], "ip": d["ip"]} for g, d in self.geraete.items()}
+        speichern()
+
+    async def suchen(self):
+        from zeroconf import ServiceStateChange
+        from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
+        gefunden = set()
+        az = AsyncZeroconf()
+        try:
+            def h(zeroconf, service_type, name, state_change):
+                if state_change is ServiceStateChange.Added:
+                    gefunden.add(name)
+            br = AsyncServiceBrowser(az.zeroconf, "_wled._tcp.local.", handlers=[h])
+            await asyncio.sleep(4)
+            ips = []
+            for n in gefunden:
+                info = AsyncServiceInfo("_wled._tcp.local.", n)
+                if await info.async_request(az.zeroconf, 3000):
+                    adr = info.parsed_addresses()
+                    if adr:
+                        ips.append(adr[0])
+            await br.async_cancel()
+        finally:
+            await az.async_close()
+        for ip in ips:
+            await self.hinzufuegen(ip, still=True)
+
+    async def hinzufuegen(self, ip, still=False):
+        async with self.sitzung.get(f"http://{ip}/json/info", timeout=ClientTimeout(total=4)) as r:
+            info = await r.json(content_type=None)
+        gid = (info.get("mac") or ip).lower()
+        neu = gid not in self.geraete or self.geraete[gid].get("ip") != ip
+        alt = self.geraete.get(gid, {})
+        self.geraete[gid] = {**alt, "id": gid, "name": info.get("name") or ip, "ip": ip}
+        if neu:
+            self.merken()
+            LOG.info("WLED gefunden: %s (%s)", info.get("name"), ip)
+        return self.geraete[gid]
+
+    async def lesen(self, d):
+        try:
+            async with self.sitzung.get(f"http://{d['ip']}/json/state", timeout=ClientTimeout(total=3)) as r:
+                st = await r.json(content_type=None)
+            seg = (st.get("seg") or [{}])[0]
+            col = (seg.get("col") or [[255, 255, 255]])[0]
+            d.update(verbunden=True, an=bool(st.get("on")), hell=st.get("bri", 0), ps=st.get("ps", -1),
+                     fx=seg.get("fx", 0), farbe=col[:3] if col else [255, 255, 255])
+            if "effekte" not in d:
+                async with self.sitzung.get(f"http://{d['ip']}/json/effects", timeout=ClientTimeout(total=4)) as r:
+                    d["effekte"] = await r.json(content_type=None)
+            if "presets" not in d or d.get("_pz", 0) < time_now() - 60:
+                try:
+                    async with self.sitzung.get(f"http://{d['ip']}/presets.json", timeout=ClientTimeout(total=4)) as r:
+                        pr = await r.json(content_type=None)
+                    d["presets"] = sorted(({"id": int(k), "name": v.get("n") or f"Preset {k}"} for k, v in pr.items()
+                                           if k != "0" and isinstance(v, dict) and v), key=lambda x: x["id"])
+                except Exception:
+                    d.setdefault("presets", [])
+                d["_pz"] = time_now()
+        except Exception:
+            d["verbunden"] = False
+
+    async def schleife(self):
+        self.sitzung = ClientSession()
+        for ip in CFG.get("wled", {}).get("manuell", []):
+            try:
+                await self.hinzufuegen(ip, still=True)
+            except Exception:
+                pass
+        runde = 0
+        while True:
+            if runde % 100 == 0:
+                try:
+                    await self.suchen()
+                except Exception as e:
+                    LOG.info("WLED-Suche: %s", e)
+            await asyncio.gather(*(self.lesen(d) for d in list(self.geraete.values())))
+            runde += 1
+            await asyncio.sleep(3)
+
+    def zustand(self):
+        return [{k: v for k, v in d.items() if not k.startswith("_")} for d in self.geraete.values()]
+
+    async def senden(self, d, daten):
+        async with self.sitzung.post(f"http://{d['ip']}/json/state", json={**daten, "v": True}, timeout=ClientTimeout(total=4)) as r:
+            st = await r.json(content_type=None)
+        seg = (st.get("seg") or [{}])[0]
+        d.update(an=bool(st.get("on")), hell=st.get("bri", 0), ps=st.get("ps", -1), fx=seg.get("fx", 0),
+                 farbe=((seg.get("col") or [[255, 255, 255]])[0] or [255, 255, 255])[:3])
+
+    async def aktion(self, a, w=None, gid=None):
+        if a == "hinzufuegen":
+            d = await self.hinzufuegen(str(w).strip())
+            manuell = CFG.setdefault("wled", {}).setdefault("manuell", [])
+            if d["ip"] not in manuell:
+                manuell.append(d["ip"])
+            speichern()
+            return f"{d['name']} hinzugefügt"
+        d = self.geraete.get(gid) or next((x for x in self.geraete.values() if x["name"].lower() == str(gid).lower()), None)
+        if not d:
+            raise RuntimeError("WLED nicht gefunden")
+        if a == "entfernen":
+            self.geraete.pop(d["id"], None)
+            m = CFG.setdefault("wled", {}).setdefault("manuell", [])
+            if d["ip"] in m:
+                m.remove(d["ip"])
+            self.merken()
+            return "Entfernt"
+        if a in ("an", "aus", "power"):
+            await self.senden(d, {"on": {"an": True, "aus": False, "power": "t"}[a]})
+        elif a == "hell":
+            await self.senden(d, {"on": True, "bri": max(1, min(255, int(w)))})
+        elif a == "farbe":
+            rgb = [max(0, min(255, int(x))) for x in w][:3]
+            await self.senden(d, {"on": True, "seg": [{"id": 0, "col": [rgb], "fx": 0}]})
+        elif a == "preset":
+            await self.senden(d, {"ps": int(w)})
+        elif a == "effekt":
+            await self.senden(d, {"on": True, "seg": [{"id": 0, "fx": int(w)}]})
+        elif a in ("heller", "dunkler"):
+            await self.senden(d, {"on": True, "bri": max(1, min(255, (d.get("hell") or 128) + (25 if a == "heller" else -25)))})
+        else:
+            raise ValueError("unbekannte Aktion")
+        return "ok"
+
+
+def time_now():
+    import time
+    return time.time()
+
+
 LGTV = LG()
 APPLE = ATV()
+LICHT = WLED()
 GERAETE = {"lg": LGTV, "atv": APPLE}
 
 
@@ -490,10 +633,17 @@ def datei(name, typ):
 
 
 async def zustand(_):
-    return web.json_response({"lg": LGTV.zustand(), "atv": APPLE.zustand()})
+    return web.json_response({"lg": LGTV.zustand(), "atv": APPLE.zustand(), "wled": LICHT.zustand()})
 
 
 async def aktion(req):
+    if req.match_info["g"] == "wled":
+        d = await req.json()
+        try:
+            text = await asyncio.wait_for(LICHT.aktion(d.get("aktion"), d.get("wert"), d.get("id")), 15)
+            return web.json_response({"ok": True, "text": text})
+        except Exception as e:
+            return web.json_response({"ok": False, "text": str(e) or type(e).__name__}, status=400)
     g = GERAETE.get(req.match_info["g"])
     if not g:
         raise web.HTTPNotFound()
@@ -528,6 +678,15 @@ async def kurzbefehl(req):
         a = "abspielen" if g.spielt else "pause"
     try:
         text = await asyncio.wait_for(g.aktion(a, w), 15)
+        return web.Response(text=text if text != "ok" else "Erledigt")
+    except Exception as e:
+        return web.Response(text=f"Fehler: {e}", status=400)
+
+
+async def kurz_wled(req):
+    a = {"umschalten": "power"}.get(req.match_info["a"], req.match_info["a"])
+    try:
+        text = await asyncio.wait_for(LICHT.aktion(a, None, req.match_info["name"]), 10)
         return web.Response(text=text if text != "ok" else "Erledigt")
     except Exception as e:
         return web.Response(text=f"Fehler: {e}", status=400)
@@ -646,6 +805,7 @@ async def start(app):
     app["sitzung"] = ClientSession(timeout=ClientTimeout(total=8))
     asyncio.create_task(LGTV.schleife())
     asyncio.create_task(APPLE.schleife())
+    asyncio.create_task(LICHT.schleife())
 
 
 def main():
@@ -660,6 +820,7 @@ def main():
     app.router.add_post("/api/{g}/leiste", leiste)
     app.router.add_post("/api/{g}", aktion)
     app.router.add_get("/api/{g}/icon/{id}", icon)
+    app.router.add_get("/k/wled/{name}/{a}", kurz_wled)
     app.router.add_get("/k/{g}/{a}", kurzbefehl)
     LOG.info("Fernwerk läuft auf Port %s", PORT)
     web.run_app(app, port=PORT, print=None, access_log=None)

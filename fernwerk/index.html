@@ -24,7 +24,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 /* Kopf */
 .kopf{display:flex;align-items:center;gap:12px}
 .geraet{flex:1;height:68px;border-radius:34px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:19px;min-width:0}
-.geraet .marke{width:26px;height:20px;border-radius:5px;background:#fff;color:#000;font:700 10px/20px -apple-system,sans-serif;text-align:center;flex:none}
+.geraet .marke{min-width:26px;padding:0 4px;height:20px;border-radius:5px;background:#fff;color:#000;font:700 10px/20px -apple-system,sans-serif;text-align:center;flex:none}
 .geraet .pfeil{width:16px;height:16px;color:var(--schrift3);stroke-width:3}
 .punkt{width:8px;height:8px;border-radius:50%;background:var(--schrift3);flex:none}
 .punkt.ok{background:var(--gruen)}.punkt.warte{background:var(--orange)}
@@ -89,7 +89,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .wahl .chip{background:var(--knopf2)}
 .wahl .chip.aktiv{background:#fff}
 .eingabe{display:flex;gap:8px}
-.eingabe input{flex:1;height:48px;border-radius:12px;border:0;background:var(--knopf2);color:#fff;font:17px -apple-system,sans-serif;padding:0 14px;outline:none;-webkit-user-select:text;user-select:text}
+.eingabe input{flex:1;min-width:0;height:48px;border-radius:12px;border:0;background:var(--knopf2);color:#fff;font:17px -apple-system,sans-serif;padding:0 14px;outline:none;-webkit-user-select:text;user-select:text}
 .eingabe button{height:48px;padding:0 16px;border-radius:12px;background:#fff;color:#000;font-weight:600}
 .eingabe+.wahl{margin-top:10px}
 .hinweis2{color:var(--schrift3);font-size:13px;margin-top:10px;text-align:center}
@@ -126,6 +126,23 @@ main>*{flex:none}main>.feld{flex:1 1 auto}
 .liste .z .nm{display:flex;align-items:center;gap:6px;cursor:text}
 .liste .z .nm .stift{width:14px;height:14px;color:var(--schrift3);flex:none}
 .liste .z input.umbenennen{flex:1;min-width:0;height:36px;border-radius:9px;border:0;background:rgba(255,255,255,.1);color:#fff;font:16px -apple-system,sans-serif;padding:0 10px;outline:none;-webkit-user-select:text;user-select:text}
+#wled{overflow-y:auto;margin:0 -18px;padding:0 18px 8px}
+.licht{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px;flex:1 1 auto;min-height:300px;max-height:470px}
+.hell{position:relative;border-radius:34px;background:var(--knopf);overflow:hidden;touch-action:none;box-shadow:inset 0 0 0 .5px var(--rand)}
+.hell .fuell{position:absolute;left:0;right:0;bottom:0;background:#f5f5f7;transition:height .12s}
+.hell svg{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:34px;height:34px;color:#8e8e93;mix-blend-mode:difference}
+.hell span{position:absolute;top:16px;left:0;right:0;text-align:center;font-weight:600;font-size:17px;mix-blend-mode:difference;color:#fff}
+.farben{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-content:space-between}
+.farben button{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);position:relative;transition:transform .08s}
+.farben button:active{transform:scale(.9)}
+.farben button.aktiv{box-shadow:0 0 0 3px #000,0 0 0 5px #fff}
+.farben label{aspect-ratio:1;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden}
+.farben label input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.effekt{display:flex;align-items:center;gap:10px;width:100%;height:60px;margin-top:14px;padding:0 18px;border-radius:30px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand)}
+.effekt span{color:var(--schrift2)}.effekt b{flex:1;text-align:right;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.effekt svg{width:18px;height:18px;color:var(--schrift3)}
+h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2);text-transform:uppercase}
+#fxListe .z{cursor:pointer}#fxListe .z.aktiv{color:var(--gruen)}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -194,7 +211,24 @@ main>*{flex:none}main>.feld{flex:1 1 auto}
   </div>
 </main>
 
+<!-- WLED -->
+<main id="wled" hidden>
+  <div class="karte" id="wledKarte" hidden></div>
+  <div class="licht">
+    <div class="hell" id="hell"><div class="fuell" id="hellFuell"></div>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <span id="hellWert"></span></div>
+    <div class="farben" id="farben"></div>
+  </div>
+  <button class="effekt drueck" id="effektKnopf"><span>Effekt</span><b id="effektName">–</b><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  <h4 class="ueber" id="presetTitel">Presets</h4>
+  <div class="wahl" id="presets"></div>
+</main>
+
 <div class="schleier" id="schleier"></div>
+<div class="blatt" id="b-effekte"><div class="griff"></div><h3>Effekt</h3>
+  <div class="eingabe"><input id="fxSuche" placeholder="Suchen …" autocomplete="off"></div>
+  <div class="liste" id="fxListe" style="margin-top:10px;max-height:56vh"></div></div>
 <div class="blatt" id="b-ziffern"><div class="griff"></div><h3>Ziffern</h3>
   <div class="tasten" id="ziffern"></div>
   <div class="hinweis2">Für Live-TV: Senderplatz eintippen</div></div>
@@ -208,6 +242,7 @@ main>*{flex:none}main>.feld{flex:1 1 auto}
 <div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
   <div id="anordnen"></div><div class="hinweis2">Auf den Namen tippen zum Umbenennen · leer lassen = Originalname</div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Gerät</h3><div class="wahl" id="geraete" style="justify-content:center"></div>
+  <h4>WLED per IP hinzufügen</h4><div class="eingabe"><input id="wledIp" placeholder="192.168.1.50" inputmode="decimal"><button id="wledDazu">Hinzufügen</button></div>
   <h4>LG-Steuerung</h4><div class="wahl" id="lgArt"><button class="chip" data-art="feld">Touchfeld</button><button class="chip" data-art="kreuz">Steuerkreuz</button></div>
   <h4>Kurzbefehle fürs Kontrollzentrum</h4><div class="hinweis2" id="kurz" style="text-align:left;line-height:1.6;-webkit-user-select:text;user-select:text"></div></div>
 <div class="toast" id="toast"></div>
@@ -220,7 +255,8 @@ try{ if(new URLSearchParams(location.search).get("g")) GER = new URLSearchParams
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("zeigen");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove("zeigen"),1800);}
 async function los(aktion, wert, g=GER){
   try{
-    const r = await fetch("api/"+g,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktion,wert})});
+    const w = g.startsWith("wled:"), body = w?{aktion,wert,id:g.slice(5)}:{aktion,wert};
+    const r = await fetch("api/"+(w?"wled":g),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const d = await r.json(); if(!d.ok) toast(d.text||"Fehler"); else if(d.text && d.text!=="ok") toast(d.text);
     setTimeout(holen,350);
   }catch(e){toast("Werk nicht erreichbar");}
@@ -263,13 +299,52 @@ $("#enter").addEventListener("click",()=>GER==="lg"?los("enter"):los("ok"));
 
 // Gerätewahl
 $("#wechsel").addEventListener("click",()=>{
-  const g=[["lg","LG-TV"],["atv",Z.atv.name||"Apple TV"]];
+  const g=[["lg","LG-TV"],["atv",Z.atv.name||"Apple TV"]].concat((Z.wled||[]).map(d=>["wled:"+d.id,d.name]));
   $("#geraete").innerHTML=g.map(([k,n])=>`<button class="chip ${k===GER?"aktiv":""}" data-g="${k}">${esc(n)}</button>`).join("");
   $$("#geraete [data-g]").forEach(b=>b.addEventListener("click",()=>{GER=b.dataset.g;localStorage.setItem("fw-geraet",GER);zu();zeigen();}));
   const u=location.origin+location.pathname.replace(/[^/]*$/,"");
-  $("#kurz").innerHTML=["lg/umschalten","lg/hdmi1","lg/hdmi2","lg/lauter","lg/leiser","atv/umschalten","atv/playpause"].map(k=>esc(u+"k/"+k)).join("<br>");
+  $("#kurz").innerHTML=["lg/umschalten","lg/hdmi1","lg/hdmi2","lg/lauter","lg/leiser","atv/umschalten","atv/playpause"].concat((Z.wled||[]).map(d=>"wled/"+encodeURIComponent(d.name)+"/umschalten")).map(k=>esc(u+"k/"+k)).join("<br>");
   blatt("geraet");
 });
+
+// WLED
+$("#wledDazu").onclick=()=>{const ip=$("#wledIp").value.trim(); if(!ip) return; toast("Suche …");
+  fetch("api/wled",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktion:"hinzufuegen",wert:ip})}).then(r=>r.json()).then(d=>{toast(d.text);$("#wledIp").value="";holen();});};
+const FARBEN=[[255,180,107],[255,255,255],[255,0,0],[255,110,0],[255,210,0],[0,255,0],[0,255,200],[0,90,255],[150,0,255],[255,0,150],[255,60,60]];
+$("#farben").innerHTML=FARBEN.map((c,i)=>`<button data-f="${i}" style="background:rgb(${c})" aria-label="Farbe"></button>`).join("")+`<label aria-label="Eigene Farbe"><input type="color" id="eigeneFarbe"></label>`;
+$$("#farben [data-f]").forEach(b=>b.onclick=()=>los("farbe",FARBEN[+b.dataset.f]));
+$("#eigeneFarbe").addEventListener("input",e=>{const h=e.target.value;clearTimeout(window._ft);window._ft=setTimeout(()=>los("farbe",[1,3,5].map(i=>parseInt(h.substr(i,2),16))),120);});
+(()=>{ const el=$("#hell"); let an=false, t=0, letzt=null;
+  const setz=e=>{ const r=el.getBoundingClientRect(); const v=Math.max(1,Math.min(255,Math.round((r.bottom-e.clientY)/r.height*255)));
+    $("#hellFuell").style.height=(v/255*100)+"%"; $("#hellWert").textContent=Math.round(v/255*100)+" %"; letzt=v;
+    const jetzt=Date.now(); if(jetzt-t>150){t=jetzt; los("hell",v);} };
+  el.addEventListener("pointerdown",e=>{an=true;el.setPointerCapture(e.pointerId);setz(e);WZIEH=true;});
+  el.addEventListener("pointermove",e=>{if(an)setz(e);});
+  const ende=()=>{ if(!an) return; an=false; WZIEH=false; if(letzt) los("hell",letzt); };
+  el.addEventListener("pointerup",ende); el.addEventListener("pointercancel",ende);
+})();
+let WZIEH=false;
+$("#effektKnopf").onclick=()=>{ fxZeigen(); blatt("effekte"); };
+$("#fxSuche").addEventListener("input",()=>fxZeigen());
+function fxZeigen(){ const d=wledAkt()||{}; const q=$("#fxSuche").value.toLowerCase();
+  $("#fxListe").innerHTML=(d.effekte||[]).map((n,i)=>[n,i]).filter(([n])=>n&&n!=="RSVD"&&n!=="-"&&n.toLowerCase().includes(q))
+    .map(([n,i])=>`<div class="z ${i===d.fx?"aktiv":""}" data-fx="${i}"><span class="nm">${esc(n)}</span></div>`).join("");
+  $$("#fxListe [data-fx]").forEach(r=>r.onclick=()=>{los("effekt",+r.dataset.fx);zu();}); }
+function wledAkt(){ return GER.startsWith("wled:")?(Z.wled||[]).find(d=>d.id===GER.slice(5)):null; }
+function wledZeigen(d){
+  const k=$("#wledKarte");
+  if(!d){k.hidden=false;k.innerHTML="<b>WLED nicht gefunden</b>Oben auf den Namen tippen und ein anderes Gerät wählen.";return;}
+  k.hidden=d.verbunden!==false; if(!k.hidden) k.innerHTML="<b>Nicht erreichbar</b>"+esc(d.ip)+" antwortet gerade nicht.";
+  $("#zeile").textContent="";
+  if(!WZIEH){ const v=d.an?(d.hell||0):0; $("#hellFuell").style.height=(v/255*100)+"%"; $("#hellWert").textContent=d.an?Math.round(v/255*100)+" %":"Aus"; }
+  $$("#farben [data-f]").forEach(b=>b.classList.toggle("aktiv",d.fx===0&&JSON.stringify(FARBEN[+b.dataset.f])===JSON.stringify(d.farbe)));
+  $("#effektName").textContent=(d.effekte||[])[d.fx]||"–";
+  const pr=d.presets||[]; $("#presetTitel").hidden=!pr.length;
+  const sig=JSON.stringify([pr,d.ps]);
+  if($("#presets").dataset.sig!==sig){ $("#presets").dataset.sig=sig;
+    $("#presets").innerHTML=pr.map(p=>`<button class="chip ${p.id===d.ps?"aktiv":""}" data-ps="${p.id}">${esc(p.name)}</button>`).join("");
+    $$("#presets [data-ps]").forEach(b=>b.onclick=()=>los("preset",+b.dataset.ps)); }
+}
 
 // Touchfeld: wie beim Original – beim Wischen geht es Schritt für Schritt weiter, solange der Finger sich bewegt
 function touchfeld(f, richtung, ok, oklang){
@@ -372,16 +447,17 @@ function ordnenSpeichern(){
 
 // Anzeige
 function zeigen(){
-  const lg=GER==="lg", z=Z[GER]||{};
-  $("#lg").hidden=!lg; $("#atv").hidden=lg;
-  $("#marke").textContent=lg?"LG":"tv";
-  $("#gname").textContent=lg?"LG-TV":(z.name||"Apple TV");
+  const wl=GER.startsWith("wled:"), lg=GER==="lg", z=wl?(wledAkt()||{}):(Z[GER]||{});
+  $("#lg").hidden=!lg; $("#atv").hidden=GER!=="atv"; $("#wled").hidden=!wl;
+  $("#marke").textContent=lg?"LG":(wl?"WLED":"tv");
+  $("#gname").textContent=lg?"LG-TV":(z.name||(wl?"WLED":"Apple TV"));
   $("#punkt").className="punkt "+(z.verbunden?"ok":(z.status==="verbinde"||z.status==="koppeln"||z.paarung?"warte":""));
   $("#punkt2").className="punkt "+(z.verbunden&&z.an?"ok":"");
   $("#power").classList.toggle("an",!!z.an);
   $("#stumm").classList.toggle("rot",lg&&!!z.stumm);
   $("#stumm").style.visibility=lg?"":"hidden";
-  if(lg) lgZeigen(z); else atvZeigen(z);
+  if(wl){ document.body.classList.remove("aus"); $("#stumm").style.visibility="hidden"; wledZeigen(wledAkt()); }
+  else if(lg) lgZeigen(z); else atvZeigen(z);
 }
 let QSIG="";
 function lgZeigen(z){
