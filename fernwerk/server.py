@@ -805,7 +805,8 @@ class PLEX:
                                           "bild": v.get("grandparentThumb") or v.get("thumb") or v.get("parentThumb") or "",
                                           "position": v.get("viewOffset", 0), "dauer": v.get("duration", 0),
                                           "zustand": p.get("state", ""), "geraet": p.get("title") or p.get("product", ""),
-                                          "client": p.get("machineIdentifier", ""), "zeit": time_now()})
+                                          "client": p.get("machineIdentifier", ""), "adresse": p.get("address", ""),
+                                          "produkt": p.get("product", ""), "zeit": time_now()})
                         self.sitzungen = liste
                         self.fehler = ""
             except Exception as e:
@@ -826,10 +827,32 @@ class PLEX:
         else:
             raise ValueError("unbekannte Aktion")
         params["commandID"] = str(int(time_now()))
-        async with self.sitzung.get(self.url + pfad, params=params, headers=self._kopf(client)) as r:
-            if r.status >= 400:
-                raise RuntimeError(f"Plex-Gerät antwortet nicht ({r.status})")
-        return "ok"
+        s = next((x for x in self.sitzungen if x["client"] == client), None)
+        # 1. über den Plex-Server weiterreichen
+        try:
+            async with self.sitzung.get(self.url + pfad, params=params, headers=self._kopf(client)) as r:
+                if r.status < 400:
+                    return "ok"
+                LOG.info("Plex-Server %s: %s", pfad, r.status)
+        except Exception as e:
+            LOG.info("Plex-Server %s: %s", pfad, e)
+        # 2. direkt an die Plex-App auf dem Gerät (Port 32500)
+        if s and s.get("adresse"):
+            try:
+                async with self.sitzung.get(f"http://{s['adresse']}:32500{pfad}", params=params, headers=self._kopf(client)) as r:
+                    if r.status < 400:
+                        return "ok"
+                    LOG.info("Plex-App %s: %s", pfad, r.status)
+            except Exception as e:
+                LOG.info("Plex-App %s: %s", pfad, e)
+        # 3. Apple TV selbst (Play/Pause und ±10 s gehen immer)
+        if APPLE.atv is not None and a in ("playpause", "pause", "abspielen", "zurueck", "vor"):
+            await APPLE.aktion({"playpause": "playpause", "pause": "playpause", "abspielen": "playpause",
+                                "zurueck": "zurueck10", "vor": "vor10"}[a])
+            return "ok"
+        if a == "springen":
+            raise RuntimeError("Springen nimmt die Plex-App gerade nicht an – in Plex auf dem Apple TV „Als Player anzeigen“ einschalten")
+        raise RuntimeError("Plex-Gerät nimmt keine Befehle an")
 
     async def bild(self, pfad):
         q = {"width": "240", "height": "360", "minSize": "1", "upscale": "1", "url": pfad}
