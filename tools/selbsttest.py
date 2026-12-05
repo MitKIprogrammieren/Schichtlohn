@@ -668,6 +668,28 @@ def studio_profile_pruefen():
            [("P1a", "Flashforge PLA Pro", "PLA"), ("P2b", "Jayo PETG", "PETG")], l)
 
 
+def werke_fern_pruefen():
+    """Werke-Erweiterung „Fern-LXCs“: lädt, meldet ihre Werkzeuge an und steht in dateien.txt."""
+    print("Werke Fern-LXCs")
+    code = r"""
+import importlib.util, sys, types
+sp = importlib.util.spec_from_file_location("fern", sys.argv[1]); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+sw = types.SimpleNamespace(WERKZEUGE=[], W_NACH_NAME={"lxc_anlegen": ("lxc_anlegen", "", {}, [], False, lambda a: {})})
+n = m.erweitern(sw)
+namen = [w[0] for w in sw.WERKZEUGE]
+gut = n == len(namen) and {"fern_lxc_anlegen", "fern_stack_speichern", "fern_kopieren", "fern_liste"} <= set(namen)
+gut = gut and all(len(w) == 6 and callable(w[5]) for w in sw.WERKZEUGE)
+try: m._sauber("Böse Name"); gut = False
+except RuntimeError: pass
+print(gut)
+"""
+    pfad = os.path.join(REPO, "werke", "server", "erweiterungen", "fern.py")
+    r = subprocess.run([sys.executable, "-c", code, pfad], capture_output=True, text=True)
+    liste = open(os.path.join(REPO, "werke", "server", "dateien.txt")).read().split()
+    pruefe("Fern-LXCs: Erweiterung lädt und meldet ihre Werkzeuge an", r.stdout.strip().endswith("True"), r.stdout[-600:] + r.stderr[-800:])
+    pruefe("Fern-LXCs: in dateien.txt eingetragen", "erweiterungen/fern.py" in liste, liste)
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
@@ -680,6 +702,7 @@ def main():
     pulswerk_strom_pruefen()
     kraftwerk_pruefen()
     lichtwerk_pruefen()
+    werke_fern_pruefen()
     studio_profile_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
