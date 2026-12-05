@@ -321,11 +321,30 @@ function uZeichnen(u){
  if(wl.length)z.push(['WLAN',[...new Set(wl.map(x=>x.ssid))].map(esc).join(', ')+' auf '+wl.map(x=>x.band==='2400'?'2,4':x.band==='5000'?'5':x.band==='6000'?'6':x.band).join(' und ')+' GHz']);
  $('wZeilen').innerHTML=z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span class="rechts wert">${r}</span></div>`).join('');
  $('dienste').innerHTML=ds.map(d=>`<div class="zeile"><div class="links" style="display:flex;gap:10px;align-items:center"><span class="punkt" style="--c:${d.aus?'var(--schalterAus)':d.online?'var(--gruen)':'var(--rot)'}"></span><div style="min-width:0"><div class="name">${esc(d.name)}</div><div class="klein name">${esc(d.rolle||'')}</div></div></div><span class="rechts klein">${esc(d.ip)}</span></div>`).join('');
- const kurz=d=>({'FritzBox':'FB','DsCLoud':'DS','DS1819+':'DS2','Home Assistant':'HA','USV Zinto 1000':'USV','Pi-hole':'Pi'})[d.name]||(/NUC10/.test(d.name)?'N10':/NUC8/.test(d.name)?'N8':d.name.replace(/[^A-Za-zÄÖÜ0-9]/g,'').slice(0,3));
- $('tasterfeld').innerHTML=ds.map(d=>`<button class="taster" onclick="toast('${esc(d.name)}: ${d.aus?'abgeschaltet':d.online?'erreichbar':'nicht erreichbar'} (${esc(d.ip)})')"><b style="--c:${d.aus?'var(--schalterAus)':d.online?'var(--gruen)':'var(--rot)'}">${esc(kurz(d))}</b>${esc(d.name.replace(/ · .*/,''))}<small>${esc(String(d.ip).replace('192.168.1.','.'))}</small></button>`).join('');
+ $('tasterfeld').innerHTML=ds.map(d=>`<button class="taster" onclick="toast('${esc(d.name)}: ${d.aus?'abgeschaltet':d.online?'erreichbar':'nicht erreichbar'} (${esc(d.ip)})')"><b style="--c:${d.aus?'var(--schalterAus)':d.online?'var(--gruen)':'var(--rot)'}">${symbolSvg(symbolFuer(d))}</b>${esc(d.name.replace(/ · .*/,''))}<small>${esc(String(d.ip).replace('192.168.1.','.'))}</small></button>`).join('');
  if(a.ok)$('notruf').innerHTML=`<button aria-label="AdGuard pausieren oder einschalten" onclick="${a.schutz?'pauseBlatt()':'schutz(true)'}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><div><div style="font:600 20px 'Barlow Condensed',sans-serif">${a.schutz?'Schutz aktiv':a.pause_sek?'Pausiert':'Schutz aus'}</div><div class="klein">${a.schutz?'Taster drücken zum Pausieren':a.pause_sek?`Noch ${dauer(a.pause_sek+59)}, Taster schaltet wieder ein`:'Taster schaltet wieder ein'}</div></div>`;
  const wa=n.warnungen||[];$('warnBlock').style.display=wa.length?'':'none';
  $('warn').innerHTML=wa.map(x=>`<div class="zeile"><div class="links"><div>${x.art==='neu'?'Neues Gerät':'Viel Datenverkehr'}</div><div class="klein">${esc(x.text)}</div></div><span class="rechts klein">${wann(x.ts)}</span></div>`).join('')}
+const SYMBOLE={
+ router:'<rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 13V7M17 13V7"/><circle cx="7.5" cy="16.5" r=".9" fill="currentColor"/><circle cx="11" cy="16.5" r=".9" fill="currentColor"/>',
+ nas:'<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 11h8"/><circle cx="12" cy="17" r="1.4"/>',
+ server:'<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 12h2"/><circle cx="16" cy="12" r=".9" fill="currentColor"/>',
+ haus:'<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v10h11V10"/><path d="M10.5 20v-5h3v5"/>',
+ usv:'<rect x="4" y="7" width="15" height="11" rx="1.5"/><path d="M19 10.5h1.5v4H19"/><path d="M12.5 9 9.5 13h3l-1 3.5"/>',
+ pi:'<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M6.5 8.5h1M6.5 11h1M6.5 13.5h1"/><rect x="11" y="9" width="5" height="5"/>',
+ schild:'<path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+ film:'<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="m10 9.5 5 2.5-5 2.5z"/>',
+ drucker:'<path d="M5 20V8h14v12"/><path d="M8 8V4h8v4"/><path d="M9 16h6"/><path d="M12 11v3"/>',
+ spule:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5.5M12 14.5V20"/>',
+ werke:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+ geraet:'<rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="2"/>'};
+function symbolFuer(d){const n=(d.name+' '+(d.rolle||'')).toLowerCase();
+ if(d.art==='router'||/fritz/.test(n))return'router';if(d.art==='nas'||/ds1819|dscloud|synology/.test(n))return'nas';
+ if(d.art==='ha'||/home assistant/.test(n))return'haus';if(d.art==='usv'||/usv|zinto/.test(n))return'usv';
+ if(d.art==='pi'||/pi-hole|raspberry/.test(n))return'pi';if(/adguard/.test(n))return'schild';if(/plex|kino|film/.test(n))return'film';
+ if(d.art==='server'||/nuc|proxmox/.test(n))return'server';if(/bambu|drucker/.test(n))return'drucker';if(/schichtlohn/.test(n))return'spule';if(/werke|pulswerk/.test(n))return'werke';
+ if(d.art==='server'||/nuc|proxmox/.test(n))return'server';return'geraet'}
+const symbolSvg=k=>`<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYMBOLE[k]}</svg>`;
 function pauseBlatt(){blatt('<div class="etikett erst">AdGuard pausieren</div>'+[1,5,15,30,60].map(m=>`<button onclick="schutz(false,${m})">${m} Minuten</button>`).join('')+'<button class="rot" onclick="schutz(false,0)">Ganz ausschalten</button><button onclick="blattZu()">Abbrechen</button>')}
 async function schutz(an,min){blattZu();try{await senden('api/app/schutz',{an,minuten:min||0});toast(an?'Schutz eingeschaltet':min?`Schutz für ${min} Min. pausiert`:'Schutz ausgeschaltet');uebersichtLaden();if(reiter==='adguard')agLaden()}catch(e){toast(e.message)}}
 
