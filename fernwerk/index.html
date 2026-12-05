@@ -143,6 +143,24 @@ main>*{flex:none}main>.feld{flex:1 1 auto}
 .effekt svg{width:18px;height:18px;color:var(--schrift3)}
 h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2);text-transform:uppercase}
 #fxListe .z{cursor:pointer}#fxListe .z.aktiv{color:var(--gruen)}
+#geraetInhalt .nm{align-items:flex-start!important;text-align:left!important;cursor:pointer!important}
+#geraetInhalt{max-height:74vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.gruppe{margin-bottom:14px;max-height:none}
+.gruppe .z{min-height:56px;cursor:pointer}
+.gruppe .z:active{background:rgba(255,255,255,.05)}
+.gruppe .nm{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.gruppe .z{justify-content:flex-start}.gruppe .z .nm{flex:1}
+.gruppe .nm small{font-size:13px;color:var(--schrift2);font-weight:400}
+.sym{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;font:700 11px/1 -apple-system,sans-serif}
+.lgsym{background:#fff;color:#000}.atvsym{background:#fff;color:#000;font-size:12px}
+.wledsym{background:linear-gradient(135deg,#ff9f0a,#ff375f)}.wledsym svg{width:20px;height:20px;color:#fff}
+.sym.plus{background:var(--gruen);color:#fff;font-size:22px;font-weight:500;border-radius:50%;width:28px;height:28px;margin:0 3px}
+.haken{width:22px;height:22px;color:var(--gruen);stroke-width:2.6}
+.kopier svg{width:20px;height:20px;color:var(--schrift3)}
+.kopier small{font-family:ui-monospace,monospace;font-size:12px!important}
+.segment{display:flex;background:var(--knopf2);border-radius:10px;padding:2px}
+.segment button{flex:1;height:36px;border-radius:8px;font-size:15px;font-weight:500;color:var(--schrift2)}
+.segment button.aktiv{background:#636366;color:#fff}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -241,10 +259,17 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
   <h4>Tonausgabe</h4><div class="wahl" id="toene"></div></div>
 <div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
   <div id="anordnen"></div><div class="hinweis2">Auf den Namen tippen zum Umbenennen · leer lassen = Originalname</div></div>
-<div class="blatt" id="b-geraet"><div class="griff"></div><h3>Gerät</h3><div class="wahl" id="geraete" style="justify-content:center"></div>
-  <h4>WLED per IP hinzufügen</h4><div class="eingabe"><input id="wledIp" placeholder="192.168.1.50" inputmode="decimal"><button id="wledDazu">Hinzufügen</button></div>
-  <h4>LG-Steuerung</h4><div class="wahl" id="lgArt"><button class="chip" data-art="feld">Touchfeld</button><button class="chip" data-art="kreuz">Steuerkreuz</button></div>
-  <h4>Kurzbefehle fürs Kontrollzentrum</h4><div class="hinweis2" id="kurz" style="text-align:left;line-height:1.6;-webkit-user-select:text;user-select:text"></div></div>
+<div class="blatt" id="b-geraet"><div class="griff"></div><h3>Geräte</h3>
+  <div id="geraetInhalt">
+    <div class="liste gruppe" id="geraete"></div>
+    <div class="liste gruppe"><div class="z klapp" id="wledKlapp"><span class="sym plus">+</span><span class="nm">WLED per IP hinzufügen</span></div>
+      <div class="z" id="wledFeld" hidden><div class="eingabe" style="flex:1"><input id="wledIp" placeholder="192.168.1.50" inputmode="decimal"><button id="wledDazu">OK</button></div></div></div>
+    <h4>LG-Steuerung</h4>
+    <div class="segment" id="lgArt"><button data-art="feld">Touchfeld</button><button data-art="kreuz">Steuerkreuz</button></div>
+    <h4>Kurzbefehle fürs Kontrollzentrum</h4>
+    <div class="liste gruppe" id="kurz"></div>
+    <div class="hinweis2">Antippen kopiert die Adresse – in Kurzbefehle unter „Inhalte von URL abrufen“ einfügen.</div>
+  </div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -298,14 +323,23 @@ $("#loeschen").addEventListener("click",()=>los(GER==="lg"?"loeschen":"text",GER
 $("#enter").addEventListener("click",()=>GER==="lg"?los("enter"):los("ok"));
 
 // Gerätewahl
+const SYM={lg:'<span class="sym lgsym">LG</span>',atv:'<span class="sym atvsym">tv</span>',wled:'<span class="sym wledsym"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>'};
+function statusText(z){ if(!z) return ""; if(z.verbunden===false||z.status==="nicht gefunden") return "Nicht erreichbar"; return z.an?"An":"Aus"; }
 $("#wechsel").addEventListener("click",()=>{
-  const g=[["lg","LG-TV"],["atv",Z.atv.name||"Apple TV"]].concat((Z.wled||[]).map(d=>["wled:"+d.id,d.name]));
-  $("#geraete").innerHTML=g.map(([k,n])=>`<button class="chip ${k===GER?"aktiv":""}" data-g="${k}">${esc(n)}</button>`).join("");
+  const g=[["lg","LG-TV",Z.lg,"lg"],["atv",Z.atv.name||"Apple TV",Z.atv,"atv"]].concat((Z.wled||[]).map(d=>["wled:"+d.id,d.name,d,"wled"]));
+  $("#geraete").innerHTML=g.map(([k,n,z,t])=>`<div class="z wahlz" data-g="${k}">${SYM[t]}<span class="nm">${esc(n)}<small>${statusText(z)}</small></span>${k===GER?'<svg class="haken" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>':""}</div>`).join("");
   $$("#geraete [data-g]").forEach(b=>b.addEventListener("click",()=>{GER=b.dataset.g;localStorage.setItem("fw-geraet",GER);zu();zeigen();}));
   const u=location.origin+location.pathname.replace(/[^/]*$/,"");
-  $("#kurz").innerHTML=["lg/umschalten","lg/hdmi1","lg/hdmi2","lg/lauter","lg/leiser","atv/umschalten","atv/playpause"].concat((Z.wled||[]).map(d=>"wled/"+encodeURIComponent(d.name)+"/umschalten")).map(k=>esc(u+"k/"+k)).join("<br>");
+  const k=[["LG ein/aus","lg/umschalten"],["LG auf HDMI 1","lg/hdmi1"],["LG auf HDMI 2","lg/hdmi2"],["LG lauter","lg/lauter"],["LG leiser","lg/leiser"],
+           [(Z.atv.name||"Apple TV")+" ein/aus","atv/umschalten"],[(Z.atv.name||"Apple TV")+" Play/Pause","atv/playpause"]]
+           .concat((Z.wled||[]).map(d=>[d.name+" ein/aus","wled/"+encodeURIComponent(d.name)+"/umschalten"]));
+  $("#kurz").innerHTML=k.map(([n,p])=>`<div class="z kopier" data-url="${esc(u+"k/"+p)}"><span class="nm">${esc(n)}<small>/k/${esc(p)}</small></span><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div>`).join("");
+  $$("#kurz [data-url]").forEach(r=>r.onclick=()=>{ const t=r.dataset.url;
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Adresse kopiert")).catch(()=>{ const i=document.createElement("textarea");i.value=t;document.body.appendChild(i);i.select();document.execCommand("copy");i.remove();toast("Adresse kopiert");}); });
+  $("#wledFeld").hidden=true;
   blatt("geraet");
 });
+$("#wledKlapp").onclick=()=>{ $("#wledFeld").hidden=!$("#wledFeld").hidden; if(!$("#wledFeld").hidden) setTimeout(()=>$("#wledIp").focus(),50); };
 
 // WLED
 $("#wledDazu").onclick=()=>{const ip=$("#wledIp").value.trim(); if(!ip) return; toast("Suche …");
