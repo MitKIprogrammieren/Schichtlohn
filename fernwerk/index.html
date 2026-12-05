@@ -168,6 +168,13 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .fotoknopf{display:inline-flex;cursor:pointer}
 .leiste.voll .chip{flex:1 1 0;justify-content:center;min-width:0}
 .leiste.voll .chip .cn{overflow:hidden;text-overflow:ellipsis}
+#fotoInhalt{max-height:72vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.raster{display:grid;grid-template-columns:repeat(5,1fr);gap:12px 8px;margin-top:4px}
+#fotoTreffer{margin-top:12px}
+.tref{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.tref img{width:54px;height:54px;border-radius:13px;object-fit:cover;background:var(--knopf2)}
+.tref span{font-size:11px;color:var(--schrift2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tref:active img{transform:scale(.92)}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -267,10 +274,13 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 <div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
   <div id="anordnen"></div><div class="hinweis2">Auf den Namen tippen zum Umbenennen · leer lassen = Originalname</div></div>
 <div class="blatt" id="b-foto"><div class="griff"></div><h3 id="fotoTitel">Bild</h3>
-  <h4>Schnellauswahl</h4><div class="wahl" id="fotoSchnell"></div>
-  <h4>App-Symbol suchen</h4><div class="eingabe"><input id="fotoSuche" placeholder="z. B. PlayStation" autocomplete="off" enterkeyhint="search"><button id="fotoOk">Suchen</button></div>
-  <h4>Eigenes Foto</h4><label class="chip fotoknopf">Foto wählen …<input type="file" id="fotoDatei" accept="image/*" hidden></label>
-  <button class="chip" id="fotoWeg" style="margin-top:12px;color:var(--rot)">Bild entfernen</button></div>
+  <div id="fotoInhalt">
+  <h4>Gerätesymbole</h4><div class="raster" id="fotoSymbole"></div>
+  <h4>App-Symbol suchen</h4><div class="eingabe"><input id="fotoSuche" placeholder="z. B. PlayStation, Plex …" autocomplete="off" enterkeyhint="search"></div>
+  <div class="raster" id="fotoTreffer"></div>
+  <div class="wahl" style="margin-top:14px"><label class="chip fotoknopf">Eigenes Foto …<input type="file" id="fotoDatei" accept="image/*" hidden></label>
+  <button class="chip" id="fotoWeg" style="color:var(--rot)">Bild entfernen</button></div>
+  </div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Geräte</h3>
   <div id="geraetInhalt">
     <div class="liste gruppe" id="geraete"></div>
@@ -520,18 +530,39 @@ function ziehenEinrichten(){
 }
 // Bild für einen Eintrag wählen
 let BW=null;
-const SCHNELL=["Apple TV","PlayStation","Xbox","Nintendo Switch","Fire TV","MagentaTV","Sky Go","Netflix"];
+const GSYM={
+ "Mac mini":'<rect x="3" y="9" width="18" height="7" rx="2.5"/><path d="M6 16v1.5M18 16v1.5"/><circle cx="17.5" cy="12.5" r=".6" fill="currentColor"/>',
+ "PC":'<rect x="7" y="3" width="10" height="18" rx="1.5"/><circle cx="12" cy="7" r="1.2"/><path d="M9.5 11h5M9.5 13.5h5"/>',
+ "Laptop":'<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 18h18"/>',
+ "Konsole":'<path d="M7 8h10a4 4 0 0 1 3.9 4.8l-.8 3.6a2.4 2.4 0 0 1-4.3.9L14.5 16h-5l-1.3 1.3a2.4 2.4 0 0 1-4.3-.9l-.8-3.6A4 4 0 0 1 7 8z"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="11.5" r=".7" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".7" fill="currentColor"/>',
+ "TV-Box":'<rect x="3" y="8" width="18" height="9" rx="2"/><path d="m10.5 10.5 3.5 2-3.5 2z"/>',
+ "Stick":'<rect x="9" y="3" width="6" height="14" rx="2"/><path d="M10.5 17v3h3v-3"/><circle cx="12" cy="7" r="1"/>',
+ "Receiver":'<rect x="3" y="11" width="18" height="7" rx="1.5"/><path d="M6 14.5h6"/><circle cx="17" cy="14.5" r="1"/><path d="M8 11 12 5l4 6"/>',
+ "Blu-ray":'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/>',
+ "Kamera":'<rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/>',
+ "Musik":'<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>'};
+const GFARBE=["#3a3a3c","#2c3e50","#1f4f3a","#4a2c5e","#5e2c2c","#2c4a5e"];
+function symbolSvg(name,farbe){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="256" height="256"><rect width="24" height="24" rx="5" fill="${farbe}"/><g transform="translate(3.6 3.6) scale(.7)" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${GSYM[name]}</g></svg>`; }
 function bildWahl(q){ BW=q; $("#fotoTitel").textContent="Bild für „"+q.name+"“";
-  $("#fotoSchnell").innerHTML=SCHNELL.map(n=>`<button class="chip" data-such="${esc(n)}">${esc(n)}</button>`).join("");
-  $$("#fotoSchnell [data-such]").forEach(b=>b.onclick=()=>bildSuchen(b.dataset.such));
-  $("#fotoSuche").value=""; $("#fotoWeg").hidden=!q.bild; blatt("foto"); }
-async function bildFertig(r){ const d=await r.json(); toast(d.text); if(d.ok){ BW.bild=!$("#fotoWeg").dataset.weg; BV=Date.now(); } delete $("#fotoWeg").dataset.weg;
+  $("#fotoSymbole").innerHTML=Object.keys(GSYM).map((n,i)=>`<button class="tref" data-sym="${esc(n)}" data-farbe="${GFARBE[i%GFARBE.length]}"><img src="data:image/svg+xml,${encodeURIComponent(symbolSvg(n,GFARBE[i%GFARBE.length]))}" alt=""><span>${esc(n)}</span></button>`).join("");
+  $$("#fotoSymbole [data-sym]").forEach(b=>b.onclick=()=>symbolSenden(b.dataset.sym,b.dataset.farbe));
+  $("#fotoSuche").value=q.typ==="eingang"?(q.original?q.name:""):(q.original||q.name); $("#fotoWeg").hidden=!q.bild; blatt("foto"); suchen(); }
+let ST=null;
+$("#fotoSuche").addEventListener("input",()=>{clearTimeout(ST);ST=setTimeout(suchen,350);});
+$("#fotoSuche").addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(ST);suchen();$("#fotoSuche").blur();}});
+async function suchen(){ const q=$("#fotoSuche").value.trim(); const t=$("#fotoTreffer");
+  if(!q){t.innerHTML="";return;} t.innerHTML='<div class="hinweis2">Suche …</div>';
+  try{ const l=await (await fetch("api/bildsuche?q="+encodeURIComponent(q))).json();
+    if($("#fotoSuche").value.trim()!==q) return;
+    t.innerHTML=l.length?l.map(e=>`<button class="tref" data-url="${esc(e.bild)}"><img src="${esc(e.bild)}" alt="" loading="lazy"><span>${esc(e.name)}</span></button>`).join(""):'<div class="hinweis2">Nichts gefunden</div>';
+    $$("#fotoTreffer [data-url]").forEach(b=>b.onclick=()=>{ fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,url:b.dataset.url})}).then(bildFertig); });
+  }catch(e){ t.innerHTML='<div class="hinweis2">Suche nicht möglich</div>'; } }
+async function symbolSenden(n,farbe){ const img=new Image(); img.src="data:image/svg+xml,"+encodeURIComponent(symbolSvg(n,farbe)); await img.decode();
+  const c=document.createElement("canvas"); c.width=c.height=256; c.getContext("2d").drawImage(img,0,0,256,256);
+  c.toBlob(b=>{ const fd=new FormData(); fd.append("id",BW.id); fd.append("datei",b,"bild.png"); fetch("api/"+ORD.g+"/bild",{method:"POST",body:fd}).then(bildFertig); },"image/png"); }
+async function bildFertig(r){ const d=await r.json(); toast(d.text); BV=Date.now();
   QSIG=ASIG=""; await holen(); const g=ORD.g; ORD.liste.forEach(q=>{const n=(Z[g].quellen||[]).find(x=>x.id===q.id); if(n) q.bild=n.bild;}); ordnenZeigen(); blatt("anordnen"); }
-function bildSuchen(n){ if(!n) return; toast("Suche „"+n+"“ …");
-  fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,suche:n})}).then(bildFertig); }
-$("#fotoOk").onclick=()=>bildSuchen($("#fotoSuche").value.trim());
-$("#fotoSuche").addEventListener("keydown",e=>{if(e.key==="Enter")bildSuchen($("#fotoSuche").value.trim());});
-$("#fotoWeg").onclick=()=>{ $("#fotoWeg").dataset.weg="1"; fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,weg:true})}).then(bildFertig); };
+$("#fotoWeg").onclick=()=>fetch("api/"+ORD.g+"/bild",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:BW.id,weg:true})}).then(bildFertig);
 $("#fotoDatei").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return;
   const img=new Image(); img.src=URL.createObjectURL(f); await img.decode();
   const c=document.createElement("canvas"), m=Math.min(img.width,img.height); c.width=c.height=256;

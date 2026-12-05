@@ -829,6 +829,27 @@ async def marke(req):
     return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=604800"})
 
 
+async def bildsuche(req):
+    """App-Store-Symbole zur Auswahl (iPhone/iPad- und Mac-Apps)."""
+    q = req.query.get("q", "").strip()
+    if not q:
+        return web.json_response([])
+    erg, gesehen = [], set()
+    for entity, n in (("software", 12), ("macSoftware", 6)):
+        try:
+            async with req.app["sitzung"].get("https://itunes.apple.com/search",
+                                              params={"term": q, "country": "de", "entity": entity, "limit": n}) as r:
+                d = await r.json(content_type=None)
+            for e in d.get("results", []):
+                url = (e.get("artworkUrl512") or e.get("artworkUrl100") or "").replace("512x512bb", "128x128bb").replace("100x100bb", "128x128bb")
+                if url and url not in gesehen:
+                    gesehen.add(url)
+                    erg.append({"name": e.get("trackName", ""), "bild": url})
+        except Exception:
+            pass
+    return web.json_response(erg)
+
+
 async def bild(req):
     """Eigenes Bild für einen Eintrag: App-Store-Suche per Name, hochgeladenes Foto oder entfernen."""
     g = req.match_info["g"]
@@ -843,6 +864,22 @@ async def bild(req):
     else:
         d = await req.json()
         app_id = str(d.get("id"))
+        if d.get("url"):
+            url = str(d["url"])
+            from urllib.parse import urlparse
+            if not urlparse(url).hostname or not urlparse(url).hostname.endswith("mzstatic.com"):
+                return web.json_response({"ok": False, "text": "Ungültige Bildadresse"}, status=400)
+            async with req.app["sitzung"].get(url) as r:
+                daten = await r.read()
+            typ = ".png" if daten[:4] == b"\x89PNG" else ".jpg"
+            for e in (".png", ".jpg"):
+                try:
+                    os.remove(os.path.join(ICONS, bild_name(g, app_id) + e))
+                except OSError:
+                    pass
+            with open(os.path.join(ICONS, bild_name(g, app_id) + typ), "wb") as f:
+                f.write(daten)
+            return web.json_response({"ok": True, "text": "Bild gespeichert"})
         if d.get("weg"):
             for e in (".png", ".jpg"):
                 try:
@@ -896,6 +933,7 @@ def main():
     app.router.add_post("/api/{g}/koppeln", koppeln)
     app.router.add_post("/api/{g}/leiste", leiste)
     app.router.add_post("/api/{g}/bild", bild)
+    app.router.add_get("/api/bildsuche", bildsuche)
     app.router.add_post("/api/{g}", aktion)
     app.router.add_get("/api/{g}/icon/{id}", icon)
     app.router.add_get("/api/marke/{t}", marke)
