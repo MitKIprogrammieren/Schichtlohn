@@ -883,13 +883,14 @@ class H(BaseHTTPRequestHandler):
             self.senden(200, json.dumps(plan()).encode(), "application/json")
         elif pfad == "/api/werte":
             self.senden(200, json.dumps(werte()).encode(), "application/json")
-        elif pfad in ("/netzwerk", "/netzwerk/", "/netzwerk.html", "/netzwerk-icon.png", "/apple-touch-icon.png"):
-            name = "netzwerk-icon.png" if pfad.endswith(".png") else "netzwerk.html"
+        elif pfad in ("/netzwerk", "/netzwerk/", "/netzwerk.html", "/apple-touch-icon.png") or pfad.lstrip("/") in NW_DATEIEN:
+            name = "netzwerk.html" if pfad.startswith("/netzwerk") and not pfad.endswith(".png") else \
+                "netzwerk-icon.png" if pfad.endswith(".png") else pfad.lstrip("/")
             inhalt = nw_datei(name)
             if inhalt is None:
                 self.senden(503, "Netzwerk-App wird noch geladen – gleich nochmal versuchen.".encode(), "text/plain; charset=utf-8")
             else:
-                self.senden(200, inhalt, NW_DATEIEN[name])
+                self.senden(200, inhalt, NW_DATEIEN[name])  # Schriften ändern sich selten, Seite kurz gecacht
         elif pfad == "/netzwerk.webmanifest":
             self.senden(200, NW_MANIFEST, "application/manifest+json")
         elif pfad in ("/", "/index.html"):
@@ -1425,7 +1426,9 @@ def app_post(pfad, d):
 
 
 # ----- Netzwerk als Web-App für den Home-Bildschirm (/netzwerk) -----
-NW_DATEIEN = {"netzwerk.html": "text/html; charset=utf-8", "netzwerk-icon.png": "image/png"}
+NW_DATEIEN = {"netzwerk.html": "text/html; charset=utf-8", "netzwerk-icon.png": "image/png",
+              "nw-barlow-400.woff2": "font/woff2", "nw-barlow-500.woff2": "font/woff2",
+              "nw-barlow-cond-600.woff2": "font/woff2", "nw-doto-800.woff2": "font/woff2"}
 NW_MANIFEST = json.dumps({"name": "Netzwerk", "short_name": "Netzwerk", "start_url": "/netzwerk", "display": "standalone",
                           "background_color": "#050706", "theme_color": "#050706",
                           "icons": [{"src": "/netzwerk-icon.png", "sizes": "512x512", "type": "image/png"}]}).encode()

@@ -2,315 +2,334 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Netzwerk"><meta name="theme-color" content="#030504">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Netzwerk"><meta name="theme-color" content="#d6d7d1">
 <link rel="apple-touch-icon" href="netzwerk-icon.png"><link rel="icon" href="netzwerk-icon.png"><link rel="manifest" href="netzwerk.webmanifest">
 <title>Netzwerk</title>
 <style>
-:root{--bg:#030504;--glas:rgba(255,255,255,.045);--glas2:rgba(255,255,255,.07);--linie:rgba(255,255,255,.07);--t:#f1f6f2;--t2:#9fb0a5;--t3:#5f6e65;
---gruen:#3fe08a;--blau:#55a8ff;--lila:#a98bff;--gelb:#ffc15e;--rot:#ff6b60;--rund:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
+@font-face{font-family:Barlow;font-weight:400;src:url(nw-barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;src:url(nw-barlow-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(nw-barlow-cond-600.woff2) format("woff2")}
+@font-face{font-family:Doto;font-weight:800;src:url(nw-doto-800.woff2) format("woff2")}
+/* Schaltschrank: RAL 7035 Lichtgrau, RAL 7016 Anthrazit, Signalfarben nach RAL */
+:root{--grund:#d6d7d1;--blech:#e3e4df;--falz:#bfc1ba;--schrift:#2f3539;--schrift2:#5b6266;--schrift3:#868b88;
+ --gruen:#2f8f46;--gelb:#e8a200;--rot:#c8251f;--blau:#1f68a8;--anzeige:#1a1c1b;--ziffer:#ffb21f;--ziffer2:#7d5a19;--etikett:#fbfbf7;--etikettSchrift:#111;
+ --schalterAus:#b5b7b0}
+[data-stil=dunkel]{--grund:#25292b;--blech:#2e3335;--falz:#434a4d;--schrift:#e3e5e1;--schrift2:#a3aaa8;--schrift3:#737b7a;
+ --gruen:#46b863;--gelb:#f2b21b;--rot:#ec4a3f;--blau:#4c94d6;--anzeige:#0f1110;--etikett:#e9e9e2;--schalterAus:#4b5255}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--t);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-text-size-adjust:100%}
-body{padding:calc(env(safe-area-inset-top) + 10px) 16px calc(110px + env(safe-area-inset-bottom));min-height:100vh;
- background:radial-gradient(120% 50% at 50% -10%,rgba(63,224,138,.16),transparent 60%),radial-gradient(80% 40% at 100% 0%,rgba(85,168,255,.10),transparent 60%),var(--bg);background-attachment:fixed}
-h1{font:700 34px/1.1 var(--rund);margin:8px 2px 4px;letter-spacing:-.02em}
-.unter{display:flex;align-items:center;gap:8px;margin:0 2px 16px;color:var(--t2);font-size:13px}
-h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--t3);margin:22px 6px 8px}
-.pl{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-.pl::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
-.karte{background:var(--glas);border:1px solid var(--linie);border-radius:24px;padding:16px;margin-bottom:12px;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
-.kt{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;margin-bottom:12px}.kt .r{margin-left:auto}
-.ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;background:var(--c);flex:none}
-.raster{display:grid;grid-template-columns:1fr 1fr;gap:10px}.raster.drei{grid-template-columns:1fr 1fr 1fr}
-.ka{background:var(--glas);border-radius:16px;padding:11px 12px;min-width:0}
-.ka small{display:block;color:var(--t2);font-size:12px;margin-bottom:2px}
-.ka b,.zahl{font:600 22px/1.1 var(--rund);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}.ka b span,.zahl span{font:500 12px var(--rund);color:var(--t3);margin-left:3px}
-.zeile{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:10px 0;border-top:1px solid var(--linie)}
-.zeile:first-child{border-top:0}.zeile>span:first-child{color:var(--t2)}.zeile>span:last-child{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-button{font:inherit;font-size:14px;font-weight:600;color:var(--gruen);background:var(--glas2);border:0;border-radius:12px;padding:8px 13px;cursor:pointer}
-button:active{transform:scale(.97)}button:disabled{opacity:.45}
-button.voll{width:100%;background:linear-gradient(135deg,#3fe08a,#28b6a0);color:#03150b;font-size:17px;padding:15px;border-radius:18px}
-button.chip{padding:7px 12px;border-radius:99px;font-size:13px}
-.seg{display:flex;background:var(--glas);border-radius:14px;padding:3px;margin-bottom:12px}
-.seg button{flex:1;background:none;color:var(--t2);padding:7px;font-size:13px;border-radius:11px}.seg button.an{background:var(--glas2);color:var(--t);box-shadow:0 1px 6px rgba(0,0,0,.4)}
-input,select,textarea{font:inherit;font-size:16px;color:var(--t);background:var(--glas);border:1px solid var(--linie);border-radius:14px;padding:10px 13px;width:100%;outline:none}
-input:focus,textarea:focus{border-color:rgba(63,224,138,.5)}
-textarea{font-family:ui-monospace,"SF Mono",monospace;font-size:13px;min-height:90px;resize:vertical}
-.such{display:flex;gap:8px;margin-bottom:12px}.such select{width:44%}
-.li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:9px 0;border-top:1px solid var(--linie)}
-.li:first-child{border-top:0}
-.av{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font:700 15px var(--rund);color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);position:relative}
-.av i{position:absolute;right:-3px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:var(--rot);border:2.5px solid #0b0f0c}
-.n{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u{font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rt{text-align:right;font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums;white-space:nowrap}
-.block .n{color:var(--rot)}.block{background:linear-gradient(90deg,rgba(255,107,96,.07),transparent 70%);margin:0 -16px;padding-left:16px;padding-right:16px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block;box-shadow:0 0 8px var(--c)}
-.balken{height:5px;border-radius:3px;background:var(--glas2);margin-top:5px;overflow:hidden}.balken div{height:100%;border-radius:3px;background:linear-gradient(90deg,#ff8a5c,var(--rot))}
-/* Schalter */
-.sw{position:relative;width:51px;height:31px;flex:none;display:inline-block}.sw input{opacity:0;width:0;height:0;position:absolute}
-.sw i{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.14);transition:.25s}
-.sw i::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:.25s}
-.sw input:checked+i{background:var(--gruen)}.sw input:checked+i::after{transform:translateX(20px)}
-/* Ring */
-.held{display:grid;grid-template-columns:118px 1fr;gap:16px;align-items:center}
-.ring{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--rot) calc(var(--p)*1%),rgba(255,255,255,.07) 0);position:relative}
-.ring::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#0b100d}
-.ring div{position:relative;text-align:center}.ring b{font:700 26px var(--rund)}.ring small{display:block;font-size:11px;color:var(--t2)}
-.pausen{display:flex;gap:6px;margin-top:14px}.pausen button{flex:1;padding:8px 2px}
-/* Leiste */
-.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:2px;padding:6px;border-radius:30px;
- background:rgba(22,28,24,.72);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.09);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:5}
-.tabs button{background:none;color:var(--t2);font-size:10px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 11px;border-radius:22px;min-width:62px}
-.tabs button.an{color:var(--gruen);background:rgba(63,224,138,.13)}
-.seite{display:none;animation:rein .25s ease}.seite.an{display:block}@keyframes rein{from{opacity:0;transform:translateY(6px)}}
-.fehler{color:var(--rot);font-size:13px;margin:4px 2px 10px}.fehler:empty{display:none}
-.leise{color:var(--t3);font-size:13px}
-.blatt{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:9;backdrop-filter:blur(4px)}.blatt.an{display:flex}
-.blatt>div{background:#121914;width:100%;border-radius:26px 26px 0 0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;animation:hoch .25s ease}
-.blatt>div::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:0 auto 14px}
-@keyframes hoch{from{transform:translateY(40px);opacity:.5}}
-.blatt button{width:100%;margin-top:8px;padding:14px;border-radius:14px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:rgba(40,52,44,.95);padding:10px 18px;border-radius:99px;font-size:14px;font-weight:600;display:none;z-index:10;white-space:nowrap}
-svg.ch{display:block;width:100%}
-.tacho{display:block;width:100%;max-width:300px;margin:0 auto}
-.dienste{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.dienst{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:var(--glas);border:1px solid transparent;font-size:12px;text-align:center;color:var(--t2);cursor:pointer}
-.dienst img{width:26px;height:26px;filter:invert(1);opacity:.85}.dienst span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.dienst.aus{border-color:rgba(255,107,96,.55);background:rgba(255,107,96,.1);color:var(--rot)}.dienst.aus img{filter:invert(55%) sepia(80%) saturate(2000%) hue-rotate(330deg)}
-.gruppe{font-size:12px;color:var(--t3);margin:14px 2px 8px;font-weight:600}
+html,body{margin:0;background:var(--grund);color:var(--schrift);font:400 16px/1.45 Barlow,"Arial Narrow",sans-serif;-webkit-text-size-adjust:100%}
+body{padding:calc(env(safe-area-inset-top) + 12px) 18px calc(92px + env(safe-area-inset-bottom));min-height:100vh}
+h1{font:600 38px/1 "Barlow Condensed",sans-serif;margin:6px 0 0;letter-spacing:-.005em}
+.kopf{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.kopf small{color:var(--schrift3);font-size:13px}
+.leuchten{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 16px;font-size:14px;color:var(--schrift2)}
+.lampe{display:inline-flex;align-items:center;gap:7px}
+.lampe::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c,var(--schalterAus));border:1.5px solid rgba(0,0,0,.22)}
+.etikett{display:inline-block;background:var(--etikett);color:var(--etikettSchrift);font:600 17px/1 "Barlow Condensed",sans-serif;padding:6px 10px 5px;border-radius:3px;margin:26px 0 10px;border:1px solid rgba(0,0,0,.12)}
+.etikett.erst{margin-top:6px}
+.feld{background:var(--blech);border:1px solid var(--falz);border-radius:6px;padding:2px 14px}
+.zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--falz)}
+.zeile:first-child{border-top:0}
+.zeile>.links{min-width:0}.zeile>.rechts{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--schrift2)}
+.zeile .wert{color:var(--schrift);font-variant-numeric:tabular-nums}
+.klein{font-size:13px;color:var(--schrift3)}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anzeige{background:var(--anzeige);border-radius:4px;padding:14px 16px 12px;border:3px solid #9a9c97;color:var(--ziffer);position:relative}
+[data-stil=dunkel] .anzeige{border-color:#55595b}
+.anzeige .reihe{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.anzeige .z{font:800 50px/1 Doto,monospace;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.anzeige .z.klein2{font-size:34px}
+.anzeige .e{font:500 13px Barlow,sans-serif;color:var(--ziffer2);margin-left:4px}
+.anzeige .unten{display:flex;justify-content:space-between;font:500 13px Barlow,sans-serif;color:var(--ziffer2);margin-top:10px;padding-top:8px;border-top:1px dashed #3a3226}
+.anzeige .unten b{color:var(--ziffer);font-weight:500}
+.pfeil{font:500 13px Barlow,sans-serif;color:var(--ziffer2);display:block;margin-bottom:2px}
+.segmente{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin-top:12px}
+.segmente i{height:9px;background:#2b2720;border-radius:1px}.segmente i.an{background:var(--ziffer)}
+.kipp{position:relative;width:52px;height:30px;flex:none;display:inline-block}
+.kipp input{position:absolute;opacity:0;width:0;height:0}
+.kipp i{position:absolute;inset:0;border-radius:5px;background:var(--schalterAus);border:1px solid rgba(0,0,0,.2);transition:background .15s}
+.kipp i::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:3px;background:#f4f4f0;border:1px solid rgba(0,0,0,.25);transition:transform .15s}
+.kipp input:checked+i{background:var(--gruen)}.kipp input:checked+i::after{transform:translateX(22px)}
+.kipp input:focus-visible+i{outline:2px solid var(--blau);outline-offset:2px}
+button{font:500 15px Barlow,sans-serif;color:var(--schrift);background:var(--blech);border:1px solid var(--falz);border-bottom-width:2px;border-radius:5px;padding:8px 13px;cursor:pointer}
+button:active{transform:translateY(1px);border-bottom-width:1px}button:disabled{opacity:.5}
+button.haupt{width:100%;background:var(--schrift);color:var(--grund);border-color:var(--schrift);font:600 20px "Barlow Condensed",sans-serif;padding:13px}
+button.rot{color:var(--rot)}
+.tasten{display:flex;gap:6px}.tasten button{flex:1;padding:9px 2px}
+.wahl{display:flex;border:1px solid var(--falz);border-radius:5px;overflow:hidden;margin-bottom:10px}
+.wahl button{flex:1;border:0;border-radius:0;border-left:1px solid var(--falz);background:var(--blech);color:var(--schrift2);padding:8px 4px}
+.wahl button:first-child{border-left:0}.wahl button.an{background:var(--schrift);color:var(--grund)}
+input,select,textarea{font:400 16px Barlow,sans-serif;color:var(--schrift);background:var(--etikett);border:1px solid var(--falz);border-radius:5px;padding:9px 11px;width:100%;outline:none}
+[data-stil=dunkel] input,[data-stil=dunkel] select,[data-stil=dunkel] textarea{background:#1f2325}
+input:focus,textarea:focus,select:focus{border-color:var(--blau)}
+textarea{font-size:14px;min-height:84px;resize:vertical}
+.such{display:flex;gap:8px;margin-bottom:10px}.such select{width:44%}
+.punkt{width:10px;height:10px;border-radius:50%;background:var(--c);border:1.5px solid rgba(0,0,0,.2);flex:none;display:inline-block}
+.zeile.gesperrt .name{color:var(--rot)}
+.marke{font:600 13px "Barlow Condensed",sans-serif;color:#fff;background:var(--rot);padding:2px 6px 1px;border-radius:2px}
+.balken{height:4px;background:var(--falz);margin-top:5px}.balken div{height:100%;background:var(--rot)}
+.leiste{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--blech);border-top:1px solid var(--falz);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.leiste button{flex:1;border:0;background:none;font:500 12px Barlow,sans-serif;color:var(--schrift2);display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 0}
+.leiste button::before{content:"";width:22px;height:5px;border-radius:2px;background:var(--falz)}
+.leiste button.an{color:var(--schrift)}.leiste button.an::before{background:var(--gruen)}
+.seite{display:none}.seite.an{display:block}
+.fehler{color:var(--rot);font-size:14px;margin:8px 0}.fehler:empty{display:none}
+.blatt{position:fixed;inset:0;background:rgba(20,22,23,.45);display:none;align-items:flex-end;z-index:9}.blatt.an{display:flex}
+.blatt>div{background:var(--grund);width:100%;border-top:1px solid var(--falz);border-radius:10px 10px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.blatt button{width:100%;margin-top:8px;padding:12px}
+.meldung{position:fixed;left:18px;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--schrift);color:var(--grund);padding:11px 14px;border-radius:5px;font-size:15px;display:none;z-index:10}
+svg.kurve{display:block;width:100%;margin:10px 0 4px}
+.dienste{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dienst{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px 8px;border-radius:5px;background:var(--blech);border:1px solid var(--falz);font-size:13px;color:var(--schrift2);cursor:pointer;position:relative}
+.dienst img{width:24px;height:24px;opacity:.75}[data-stil=dunkel] .dienst img{filter:invert(1)}
+.dienst span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dienst.aus{border-color:var(--rot);color:var(--rot)}.dienst.aus::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--rot)}
+.gruppe{font:600 16px "Barlow Condensed",sans-serif;color:var(--schrift2);margin:14px 0 6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute"><defs>
-<symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></g></symbol>
-<symbol id="i-live" viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-7h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-schild" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
-<symbol id="i-geraete" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="14" height="10" rx="1.5"/><path d="M1 18h16"/><rect x="18" y="8" width="5" height="11" rx="1.2"/></g></symbol>
-<symbol id="i-speed" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/></g></symbol>
-<symbol id="i-router" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M8 9a6 6 0 0 1 8 0M5.5 6.5a10 10 0 0 1 13 0"/></g></symbol>
-<symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></g></symbol>
-<symbol id="i-kurve" viewBox="0 0 24 24"><path d="M3 18l5-6 4 3 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
-<symbol id="i-glocke" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-</defs></svg>
 
-<!-- Übersicht -->
 <section class="seite an" id="s-uebersicht">
-<h1>Netzwerk</h1>
-<div class="unter"><span class="pl" id="netzPl" style="--c:var(--t3)">lädt …</span><span id="stand"></span></div>
+<div class="kopf"><h1>Netzwerk</h1><small id="stand"></small></div>
+<div class="leuchten" id="leuchten"></div>
 <div id="uFehler" class="fehler"></div>
-<div class="karte">
- <div class="kt"><span class="ico" style="--c:linear-gradient(135deg,#3fe08a,#1fa77a);background:linear-gradient(135deg,#3fe08a,#1fa77a)"><svg width="17" height="17"><use href="#i-schild"/></svg></span>AdGuard<span class="r" id="agSchalter"></span></div>
- <div class="held"><div class="ring" id="agRing" style="--p:0"><div><b id="agPro">–</b><small>blockiert</small></div></div>
-  <div><div id="agStatus" style="margin-bottom:10px"></div><div class="zahl" id="agAnf">–</div><div class="leise">Anfragen in 24 h</div>
-  <div class="zahl" style="margin-top:8px;font-size:18px" id="agBlo">–</div><div class="leise">davon blockiert</div></div></div>
- <div class="pausen" id="agPausen"></div>
+<div class="anzeige">
+ <div class="reihe"><div><span class="pfeil">Download</span><span class="z" id="wDown">--</span><span class="e">Mbit/s</span></div>
+ <div style="text-align:right"><span class="pfeil">Upload</span><span class="z klein2" id="wUp">--</span><span class="e">Mbit/s</span></div></div>
+ <div class="unten"><span><b id="wGer">--</b> Geräte aktiv</span><span><b id="wHeute">--</b> heute</span></div>
 </div>
-<div class="karte">
- <div class="kt"><span class="ico" style="background:linear-gradient(135deg,#55a8ff,#6f6bff)"><svg width="17" height="17"><use href="#i-router"/></svg></span>Internet<span class="r leise" id="wArt"></span></div>
- <div class="raster"><div class="ka"><small>↓ Download jetzt</small><b id="wDown" style="color:var(--blau)">–</b></div><div class="ka"><small>↑ Upload jetzt</small><b id="wUp" style="color:var(--gruen)">–</b></div>
- <div class="ka"><small>Geräte aktiv</small><b id="wGer">–</b></div><div class="ka"><small>Heute übertragen</small><b id="wHeute">–</b></div></div>
- <svg class="ch" id="chart24" viewBox="0 0 320 110" style="margin-top:14px"></svg>
- <div id="wZeilen" style="margin-top:6px"></div>
+
+<div class="etikett">AdGuard</div>
+<div class="feld">
+ <div class="zeile"><div class="links">Schutz<div class="klein" id="agStatus"></div></div><span id="agSchalter"></span></div>
+ <div class="zeile" id="agPausenZeile"><div class="tasten" id="agPausen" style="width:100%"></div></div>
+ <div class="zeile"><span>Anfragen in 24 Stunden</span><span class="rechts wert" id="agAnf">–</span></div>
+ <div class="zeile"><span>Davon blockiert</span><span class="rechts wert" id="agBlo">–</span></div>
+ <div class="zeile" style="display:block"><div class="klein" style="margin-bottom:4px">Am häufigsten blockiert</div><div id="agTop"></div></div>
 </div>
-<div class="karte"><div class="kt"><span class="ico" style="background:linear-gradient(135deg,#a98bff,#6f6bff)"><svg width="17" height="17"><use href="#i-server"/></svg></span>Geräte und Dienste<span class="r leise" id="dZahl"></span></div><div id="dienste"></div></div>
-<div class="karte" id="warnKarte" style="display:none"><div class="kt"><span class="ico" style="background:linear-gradient(135deg,#ffc15e,#ff8a5c)"><svg width="17" height="17"><use href="#i-glocke"/></svg></span>Warnungen</div><div id="warn"></div></div>
+
+<div class="etikett">Internet</div>
+<div class="feld">
+ <svg class="kurve" id="chart24" viewBox="0 0 320 90"></svg>
+ <div id="wZeilen"></div>
+</div>
+
+<div class="etikett">Geräte und Dienste</div>
+<div class="feld"><div id="dienste"></div></div>
+
+<div id="warnBlock" style="display:none"><div class="etikett">Warnungen</div><div class="feld"><div id="warn"></div></div></div>
+
+<div class="etikett">Darstellung</div>
+<div class="wahl" id="stilWahl"><button data-v="hell">Schaltschrank (hell)</button><button data-v="dunkel">Fahrkorb (dunkel)</button></div>
 </section>
 
-<!-- Live -->
 <section class="seite" id="s-live">
-<h1>Live</h1>
-<div class="unter"><span class="pl" id="livePl" style="--c:var(--gruen)">live</span><span>DNS-Anfragen in Echtzeit</span><button class="chip" style="margin-left:auto" id="pauseBtn" onclick="pause()">Pause</button></div>
-<div class="karte"><div class="raster"><div class="ka"><small>↓ Download</small><b id="lDown" style="color:var(--blau)">–</b></div><div class="ka"><small>↑ Upload</small><b id="lUp" style="color:var(--gruen)">–</b></div></div>
-<svg class="ch" id="chartLive" viewBox="0 0 320 60" style="margin-top:10px"></svg></div>
-<div class="seg" id="liveSeg"><button class="an" data-v="">Alle</button><button data-v="b">Blockiert</button></div>
+<div class="kopf"><h1>Live</h1><button id="pauseBtn" onclick="pause()">Anhalten</button></div>
+<div class="leuchten"><span class="lampe" id="liveLampe" style="--c:var(--gruen)">läuft, alle 2 Sekunden</span></div>
+<div class="anzeige">
+ <div class="reihe"><div><span class="pfeil">Download</span><span class="z klein2" id="lDown">--</span><span class="e">Mbit/s</span></div>
+ <div style="text-align:right"><span class="pfeil">Upload</span><span class="z klein2" id="lUp">--</span><span class="e">Mbit/s</span></div></div>
+ <svg class="kurve" id="chartLive" viewBox="0 0 320 44" style="margin-bottom:0"></svg>
+</div>
+<div style="height:14px"></div>
+<div class="wahl" id="liveSeg"><button class="an" data-v="">Alle</button><button data-v="b">Blockiert</button></div>
 <div class="such"><input id="lSuche" placeholder="Domain oder Gerät" autocapitalize="off" autocorrect="off" oninput="liveZeichnen()"><select id="lGer" onchange="liveZeichnen()"><option value="">Alle Geräte</option></select></div>
 <div id="lFehler" class="fehler"></div>
-<div class="karte" style="padding:4px 16px"><div id="liveListe"><div class="leise" style="padding:12px 0">Warte auf Anfragen …</div></div></div>
+<div class="feld"><div id="liveListe"><div class="zeile klein">Warte auf Anfragen …</div></div></div>
 </section>
 
-<!-- AdGuard -->
 <section class="seite" id="s-adguard">
-<h1>AdGuard</h1>
-<div class="unter" id="agVersion">Einstellungen</div>
+<div class="kopf"><h1>AdGuard</h1><small id="agVersion"></small></div>
 <div id="aFehler" class="fehler"></div>
-<div class="karte" style="padding:6px 16px">
- <div class="zeile"><span style="color:var(--t)">Schutz</span><label class="sw"><input type="checkbox" id="aSchutz" onchange="schutz(this.checked)"><i></i></label></div>
- <div class="zeile"><span style="color:var(--t)">Filterung<div class="leise">alle Filterlisten und eigenen Regeln</div></span><label class="sw"><input type="checkbox" id="aFilterung" onchange="agAktion({aktion:'filterung',an:this.checked})"><i></i></label></div>
- <div class="zeile"><span style="color:var(--t)">Sicher surfen<div class="leise">sperrt Phishing und Schadseiten</div></span><label class="sw"><input type="checkbox" id="aSicher" onchange="agAktion({aktion:'sicher_surfen',an:this.checked})"><i></i></label></div>
- <div class="zeile"><span style="color:var(--t)">Jugendschutz<div class="leise">sperrt Seiten für Erwachsene</div></span><label class="sw"><input type="checkbox" id="aJugend" onchange="agAktion({aktion:'jugendschutz',an:this.checked})"><i></i></label></div>
- <div class="zeile"><span style="color:var(--t)">Sichere Suche<div class="leise">Google, Bing, YouTube … gefiltert</div></span><label class="sw"><input type="checkbox" id="aSuche" onchange="agAktion({aktion:'sichere_suche',werte:{enabled:this.checked}})"><i></i></label></div>
+<div class="etikett">Schutz</div>
+<div class="feld">
+ <div class="zeile"><div class="links">Schutz</div><label class="kipp"><input type="checkbox" id="aSchutz" onchange="schutz(this.checked)"><i></i></label></div>
+ <div class="zeile"><div class="links">Filterung<div class="klein">Alle Filterlisten und eigenen Regeln</div></div><label class="kipp"><input type="checkbox" id="aFilterung" onchange="agAktion({aktion:'filterung',an:this.checked})"><i></i></label></div>
+ <div class="zeile"><div class="links">Sicher surfen<div class="klein">Sperrt Phishing und Schadseiten</div></div><label class="kipp"><input type="checkbox" id="aSicher" onchange="agAktion({aktion:'sicher_surfen',an:this.checked})"><i></i></label></div>
+ <div class="zeile"><div class="links">Jugendschutz<div class="klein">Sperrt Seiten für Erwachsene</div></div><label class="kipp"><input type="checkbox" id="aJugend" onchange="agAktion({aktion:'jugendschutz',an:this.checked})"><i></i></label></div>
+ <div class="zeile"><div class="links">Sichere Suche<div class="klein">Google, Bing und YouTube gefiltert</div></div><label class="kipp"><input type="checkbox" id="aSuche" onchange="agAktion({aktion:'sichere_suche',werte:{enabled:this.checked}})"><i></i></label></div>
 </div>
 
-<h3>Filterlisten</h3>
-<div class="karte" style="padding:6px 16px"><div id="aFilter"></div></div>
-<div style="display:flex;gap:8px;margin:-2px 0 12px"><button class="chip" onclick="filterNeu()">+ Liste hinzufügen</button><button class="chip" id="aAktBtn" onclick="filterAkt()">Jetzt aktualisieren</button></div>
+<div class="etikett">Filterlisten</div>
+<div class="feld"><div id="aFilter"></div></div>
+<div class="tasten" style="margin-top:8px"><button onclick="filterNeu()">Liste hinzufügen</button><button id="aAktBtn" onclick="filterAkt()">Jetzt aktualisieren</button></div>
 
-<h3>Dienste sperren</h3>
-<div class="such"><input id="aDSuche" placeholder="TikTok, YouTube, Steam …" autocapitalize="off" oninput="diensteZeichnen()"></div>
-<div class="seg" id="aDSeg"><button class="an" data-v="">Alle</button><button data-v="g">Gesperrt <span id="aDZahl"></span></button></div>
+<div class="etikett">Dienste sperren</div>
+<div class="such"><input id="aDSuche" placeholder="TikTok, YouTube, Steam" autocapitalize="off" oninput="diensteZeichnen()"></div>
+<div class="wahl" id="aDSeg"><button class="an" data-v="">Alle</button><button data-v="g">Gesperrt</button></div>
 <div id="aDienste"></div>
 
-<h3>DNS-Umschreibungen</h3>
-<div class="karte" style="padding:6px 16px"><div id="aUmschr"></div></div>
-<div class="such"><input id="aUDom" placeholder="name.home" autocapitalize="off"><input id="aUZiel" placeholder="192.168.1.x" autocapitalize="off" style="width:46%"><button onclick="umschrNeu()">+</button></div>
+<div class="etikett">DNS-Umschreibungen</div>
+<div class="feld"><div id="aUmschr"></div></div>
+<div class="such" style="margin-top:8px"><input id="aUDom" placeholder="name.home" autocapitalize="off"><input id="aUZiel" placeholder="192.168.1.x" autocapitalize="off" style="width:44%"><button onclick="umschrNeu()">Anlegen</button></div>
 
-<h3>Eigene Regeln</h3>
-<div class="karte" style="padding:6px 16px"><div id="regeln" class="leise" style="padding:8px 0">–</div></div>
-<div class="such"><input id="neuDom" placeholder="domain.de" autocapitalize="off" autocorrect="off"><button onclick="neueRegel('blockieren')" style="color:var(--rot)">Sperren</button><button onclick="neueRegel('freigeben')">Erlauben</button></div>
+<div class="etikett">Eigene Regeln</div>
+<div class="feld"><div id="regeln"><div class="zeile klein">–</div></div></div>
+<div class="such" style="margin-top:8px"><input id="neuDom" placeholder="domain.de" autocapitalize="off" autocorrect="off"><button class="rot" onclick="neueRegel('blockieren')">Sperren</button><button onclick="neueRegel('freigeben')">Erlauben</button></div>
 
-<h3>Upstream-DNS</h3>
-<div class="karte">
+<div class="etikett">Upstream-DNS</div>
+<div class="feld" style="padding:12px 14px">
  <textarea id="aUp" spellcheck="false"></textarea>
- <div class="seg" id="aModus" style="margin:10px 0"><button data-v="load_balance">Verteilt</button><button data-v="parallel">Parallel</button><button data-v="fastest_addr">Schnellste</button></div>
- <button class="voll" style="font-size:15px;padding:12px" onclick="upstreamSpeichern()">Testen und speichern</button>
- <div style="margin-top:8px">
- <div class="zeile"><span>DNSSEC</span><label class="sw"><input type="checkbox" id="aDnssec" onchange="agAktion({aktion:'dns_schalter',feld:'dnssec_enabled',an:this.checked})"><i></i></label></div>
- <div class="zeile"><span>Zwischenspeicher</span><label class="sw"><input type="checkbox" id="aCache" onchange="agAktion({aktion:'dns_schalter',feld:'cache_enabled',an:this.checked})"><i></i></label></div>
- <div class="zeile"><span>Vorausschauender Speicher</span><label class="sw"><input type="checkbox" id="aOpt" onchange="agAktion({aktion:'dns_schalter',feld:'cache_optimistic',an:this.checked})"><i></i></label></div>
- <div class="zeile"><span>Zwischenspeicher leeren</span><button class="chip" onclick="agAktion({aktion:'cache_leeren'},'Zwischenspeicher geleert')">Leeren</button></div></div>
+ <div class="wahl" id="aModus" style="margin:10px 0"><button data-v="load_balance">Verteilt</button><button data-v="parallel">Parallel</button><button data-v="fastest_addr">Schnellster</button></div>
+ <button style="width:100%" onclick="upstreamSpeichern()">Testen und speichern</button>
+ <div style="margin-top:6px">
+ <div class="zeile"><span>DNSSEC</span><label class="kipp"><input type="checkbox" id="aDnssec" onchange="agAktion({aktion:'dns_schalter',feld:'dnssec_enabled',an:this.checked})"><i></i></label></div>
+ <div class="zeile"><span>Zwischenspeicher</span><label class="kipp"><input type="checkbox" id="aCache" onchange="agAktion({aktion:'dns_schalter',feld:'cache_enabled',an:this.checked})"><i></i></label></div>
+ <div class="zeile"><span>Vorausschauend speichern</span><label class="kipp"><input type="checkbox" id="aOpt" onchange="agAktion({aktion:'dns_schalter',feld:'cache_optimistic',an:this.checked})"><i></i></label></div>
+ <div class="zeile"><span>Zwischenspeicher leeren</span><button onclick="agAktion({aktion:'cache_leeren'},'Zwischenspeicher geleert')">Leeren</button></div></div>
 </div>
 </section>
 
-<!-- Geräte -->
 <section class="seite" id="s-geraete">
-<h1>Geräte</h1><div class="unter">aus der FritzBox</div>
-<div class="seg" id="gSeg"><button class="an" data-v="a">Aktiv</button><button data-v="">Alle</button></div>
+<div class="kopf"><h1>Geräte</h1><small>aus der FritzBox</small></div>
+<div style="height:14px"></div>
+<div class="wahl" id="gSeg"><button class="an" data-v="a">Aktiv</button><button data-v="">Alle</button></div>
 <div class="such"><input id="gSuche" placeholder="Name, IP oder MAC" autocapitalize="off" autocorrect="off" oninput="geraeteZeichnen()"></div>
 <div id="gFehler" class="fehler"></div>
-<div class="karte" style="padding:4px 16px"><div id="gListe"><div class="leise" style="padding:12px 0">lädt …</div></div></div>
+<div class="feld"><div id="gListe"><div class="zeile klein">Wird geladen …</div></div></div>
 </section>
 
-<!-- Speedtest -->
 <section class="seite" id="s-speed">
-<h1>Speedtest</h1><div class="unter" id="spText"></div>
-<div class="seg" id="spSeg"><button class="an" data-v="0">Leitung</button><button data-v="1">Dieses iPhone</button></div>
-<div class="karte"><svg class="tacho" id="tacho" viewBox="0 0 240 150"></svg>
-<div class="raster drei" style="margin-top:6px"><div class="ka"><small>↑ Upload</small><b id="spUp" style="color:var(--gruen)">–</b></div><div class="ka"><small>Ping</small><b id="spPing">–</b></div><div class="ka"><small>Jitter</small><b id="spJit">–</b></div></div></div>
+<div class="kopf"><h1>Speedtest</h1></div>
+<div style="height:14px"></div>
+<div class="wahl" id="spSeg"><button class="an" data-v="0">Leitung</button><button data-v="1">Dieses iPhone</button></div>
+<div class="anzeige">
+ <span class="pfeil" id="spTitel">Download</span>
+ <div><span class="z" id="spZahl" style="font-size:64px">--</span><span class="e">Mbit/s</span></div>
+ <div class="segmente" id="spSeg24"></div>
+ <div class="unten"><span>Upload <b id="spUp">--</b></span><span>Ping <b id="spPing">--</b></span><span>Jitter <b id="spJit">--</b></span></div>
+</div>
+<p class="klein" id="spText" style="margin:10px 2px 12px"></p>
 <div id="spFehler" class="fehler"></div>
-<button class="voll" id="spBtn" onclick="speedStart()">Test starten</button>
-<h3>Letzte Tests</h3>
-<div class="karte" style="padding:6px 16px"><div id="spVerlauf" class="leise" style="padding:8px 0">Noch keine Messung</div></div>
+<button class="haupt" id="spBtn" onclick="speedStart()">Test starten</button>
+<div class="etikett">Letzte Messungen</div>
+<div class="feld"><div id="spVerlauf"><div class="zeile klein">Noch keine Messung</div></div></div>
 </section>
 
-<nav class="tabs">
-<button class="an" data-s="uebersicht"><svg width="22" height="22"><use href="#i-home"/></svg>Übersicht</button>
-<button data-s="live"><svg width="22" height="22"><use href="#i-live"/></svg>Live</button>
-<button data-s="adguard"><svg width="22" height="22"><use href="#i-schild"/></svg>AdGuard</button>
-<button data-s="geraete"><svg width="22" height="22"><use href="#i-geraete"/></svg>Geräte</button>
-<button data-s="speed"><svg width="22" height="22"><use href="#i-speed"/></svg>Speed</button>
+<nav class="leiste">
+<button class="an" data-s="uebersicht">Übersicht</button>
+<button data-s="live">Live</button>
+<button data-s="adguard">AdGuard</button>
+<button data-s="geraete">Geräte</button>
+<button data-s="speed">Speedtest</button>
 </nav>
 <div class="blatt" id="blatt" onclick="if(event.target===this)blattZu()"><div id="blattInhalt"></div></div>
-<div class="toast" id="toast"></div>
+<div class="meldung" id="toast"></div>
 
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const zahl=(x,n=0)=>(x||0).toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n});
 const mbit=b=>{const m=(b||0)/1e6;return zahl(m,m>=100?0:1)};
-const gb=b=>(b||0)>=1e9?zahl(b/1e9,1)+'<span>GB</span>':(b||0)>=1e6?zahl(b/1e6)+'<span>MB</span>':zahl((b||0)/1e3)+'<span>kB</span>';
-const gbT=b=>gb(b).replace(/<\/?span>/g,' ').trim();
-const dauer=s=>{const t=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return t?`${t} T ${h} h`:h?`${h} h ${m} min`:`${m} min`};
+const gb=b=>(b||0)>=1e9?zahl(b/1e9,1)+' GB':(b||0)>=1e6?zahl(b/1e6)+' MB':zahl((b||0)/1e3)+' kB';
+const dauer=s=>{const t=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return t?`${t} Tage ${h} Std.`:h?`${h} Std. ${m} Min.`:`${m} Min.`};
 function wann(ts){const d=new Date(ts*1000),h=new Date(),z=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
- if(d.toDateString()===h.toDateString())return 'heute '+z;h.setDate(h.getDate()-1);if(d.toDateString()===h.toDateString())return 'gestern '+z;
- return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+z}
+ if(d.toDateString()===h.toDateString())return 'heute, '+z;h.setDate(h.getDate()-1);if(d.toDateString()===h.toDateString())return 'gestern, '+z;
+ return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+', '+z}
 const uhr=iso=>{const m=/T(\d\d:\d\d:\d\d)/.exec(iso||'');return m?m[1]:''};
 async function holen(p){const r=await fetch(p,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.fehler||('Pulswerk meldet '+r.status));return j}
 async function senden(p,d){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d||{})});const j=await r.json().catch(()=>({}));if(!r.ok||j.ok===false)throw new Error(j.fehler||('Pulswerk meldet '+r.status));return j}
-function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2500)}
-function seg(id,fn){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('an',x===b));fn(b.dataset.v)})}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+function wahl(id,fn){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('an',x===b));fn(b.dataset.v)})}
 function blatt(html){$('blattInhalt').innerHTML=html;$('blatt').classList.add('an')}
 function blattZu(){$('blatt').classList.remove('an')}
-const sw=(an,fn)=>`<label class="sw"><input type="checkbox" ${an?'checked':''} onchange="${fn}"><i></i></label>`;
+const kipp=(an,fn)=>`<label class="kipp"><input type="checkbox" ${an?'checked':''} onchange="${fn}"><i></i></label>`;
+const lampe=(farbe,text)=>`<span class="lampe" style="--c:${farbe}">${esc(text)}</span>`;
 
-/* Reiter */
+function stil(v){try{localStorage.setItem('stil',v)}catch(e){}document.documentElement.dataset.stil=v;
+ document.querySelector('meta[name=theme-color]').content=v==='dunkel'?'#25292b':'#d6d7d1';
+ $('stilWahl').querySelectorAll('button').forEach(b=>b.classList.toggle('an',b.dataset.v===v))}
+wahl('stilWahl',stil);
+let gespeichert='hell';try{gespeichert=new URLSearchParams(location.search).get('stil')||localStorage.getItem('stil')||'hell'}catch(e){}
+stil(gespeichert);
+
 let reiter='uebersicht';
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{reiter=b.dataset.s;
- document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('an',x===b));
+document.querySelectorAll('.leiste button').forEach(b=>b.onclick=()=>{reiter=b.dataset.s;
+ document.querySelectorAll('.leiste button').forEach(x=>x.classList.toggle('an',x===b));
  document.querySelectorAll('.seite').forEach(s=>s.classList.toggle('an',s.id==='s-'+reiter));scrollTo(0,0);
  ({geraete:geraeteLaden,speed:speedLaden,uebersicht:uebersichtLaden,adguard:agLaden}[reiter]||(()=>{}))()});
 
-/* Weiche Kurven */
-function pfad(pts){if(!pts.length)return'';let d=`M${pts[0][0]},${pts[0][1]}`;
- for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i],mx=(x0+x1)/2;d+=`C${mx},${y0} ${mx},${y1} ${x1},${y1}`}return d}
-function kurven(svg,punkte,W,H,achse){
- if(punkte.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#5f6e65" font-size="12">Daten sammeln sich …</text>`;return}
- const max=Math.max(1e5,...punkte.map(p=>Math.max(p.down,p.up)))*1.15,t0=punkte[0].t,t1=punkte[punkte.length-1].t;
- const x=t=>+((t-t0)/Math.max(1,t1-t0)*W).toFixed(1),y=v=>+(H-3-v/max*(H-12)).toFixed(1);
- const dn=pfad(punkte.map(p=>[x(p.t),y(p.down)])),up=pfad(punkte.map(p=>[x(p.t),y(p.up)])),id=svg.id;
- svg.innerHTML=`<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55a8ff" stop-opacity=".45"/><stop offset="1" stop-color="#55a8ff" stop-opacity="0"/></linearGradient></defs>
- <path d="${dn}L${W},${H}L0,${H}Z" fill="url(#${id}g)"/><path d="${dn}" fill="none" stroke="#55a8ff" stroke-width="2"/><path d="${up}" fill="none" stroke="#3fe08a" stroke-width="1.8" opacity=".9"/>`+
- (achse?`<text x="2" y="10" fill="#5f6e65" font-size="10">${mbit(max/1.15)} Mbit/s · 24 h</text>`:'')}
+function kurven(svg,punkte,W,H,achse,farbeDown,farbeUp){
+ if(punkte.length<2){svg.innerHTML=`<text x="0" y="${H/2}" fill="currentColor" opacity=".5" font-size="13">Daten werden gesammelt</text>`;return}
+ const max=Math.max(1e5,...punkte.map(p=>Math.max(p.down,p.up)))*1.1,t0=punkte[0].t,t1=punkte[punkte.length-1].t;
+ const x=t=>((t-t0)/Math.max(1,t1-t0)*W).toFixed(1),y=v=>(H-2-v/max*(H-14)).toFixed(1);
+ const l=k=>punkte.map((p,i)=>(i?'L':'M')+x(p.t)+','+y(p[k])).join('');
+ let gitter='';for(let i=1;i<4;i++)gitter+=`<line x1="0" x2="${W}" y1="${(H-2-(H-14)*i/3).toFixed(1)}" y2="${(H-2-(H-14)*i/3).toFixed(1)}" stroke="currentColor" opacity=".12"/>`;
+ svg.innerHTML=gitter+`<path d="${l('down')}" fill="none" stroke="${farbeDown}" stroke-width="1.6" stroke-linejoin="round"/><path d="${l('up')}" fill="none" stroke="${farbeUp}" stroke-width="1.3" stroke-linejoin="round"/>`+
+ (achse?`<text x="0" y="10" fill="currentColor" opacity=".55" font-size="11">bis ${mbit(max/1.1)} Mbit/s, letzte 24 Stunden</text>`:'')}
 
-/* Übersicht */
-let agStand=null;
 async function uebersichtLaden(){
  try{const u=await holen('api/app/uebersicht');$('uFehler').textContent='';uZeichnen(u)}catch(e){$('uFehler').textContent=e.message}
- try{const v=await holen('api/app/verlauf');kurven($('chart24'),v.verlauf.map(p=>({t:p.ts,down:p.down,up:p.up})),320,110,true)}catch(e){}}
+ try{const v=await holen('api/app/verlauf');const css=getComputedStyle(document.documentElement);
+  kurven($('chart24'),v.verlauf.map(p=>({t:p.ts,down:p.down,up:p.up})),320,90,true,css.getPropertyValue('--blau'),css.getPropertyValue('--gruen'))}catch(e){}}
 function uZeichnen(u){
- const w=u.wan||{},a=u.adguard||{},n=u.netz||{};agStand=a;
- $('netzPl').style.setProperty('--c',w.verbunden?'var(--gruen)':'var(--rot)');$('netzPl').textContent=w.verbunden?'Internet da':'Internet weg';
+ const w=u.wan||{},a=u.adguard||{},n=u.netz||{},ds=u.dienste||[];
  $('stand').textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
- if(!a.ok){$('agStatus').innerHTML=`<span class="fehler">${esc(a.fehler||'AdGuard nicht erreichbar')}</span>`}
+ const nas=ds.find(d=>d.name==='DsCLoud'),nuc=ds.find(d=>/NUC10/.test(d.name));
+ const f=ok=>ok===true?'var(--gruen)':ok===false?'var(--rot)':'var(--schalterAus)';
+ $('leuchten').innerHTML=lampe(f(w.verbunden),'Internet')+lampe(!a.ok?'var(--rot)':a.schutz?'var(--gruen)':'var(--gelb)','AdGuard')+(nas?lampe(f(nas.online),'DsCLoud'):'')+(nuc?lampe(f(nuc.online),'NUC'):'');
+ if(!a.ok){$('agStatus').textContent=a.fehler||'AdGuard antwortet nicht';$('agSchalter').innerHTML=''}
  else{
-  $('agStatus').innerHTML=a.schutz?'<span class="pl" style="--c:var(--gruen)">Schutz an</span>':a.pause_sek?`<span class="pl" style="--c:var(--gelb)">Pause · ${dauer(a.pause_sek+59)}</span>`:'<span class="pl" style="--c:var(--rot)">Schutz aus</span>';
-  $('agSchalter').innerHTML=sw(a.schutz,'schutz(this.checked)');
-  $('agRing').style.setProperty('--p',Math.min(100,a.prozent||0));$('agPro').textContent=zahl(a.prozent,1)+'%';
-  $('agAnf').textContent=zahl(a.anfragen);$('agBlo').textContent=zahl(a.blockiert);
-  $('agPausen').innerHTML=a.schutz?[1,5,15,30,60].map(m=>`<button class="chip" onclick="schutz(false,${m})">${m===1?'Pause ':''}${m} min</button>`).join(''):''}
- $('wArt').textContent=(w.art||'').replace('X_AVM-DE_','').replace('Cable','Kabel');
- $('wDown').innerHTML=mbit(w.down??n.live?.down)+'<span>Mbit/s</span>';$('wUp').innerHTML=mbit(w.up??n.live?.up)+'<span>Mbit/s</span>';
- $('wGer').textContent=u.fritz?.aktiv||n.online||0;$('wHeute').innerHTML=gb(n.heute);
+  $('agStatus').textContent=a.schutz?'Werbung und Tracker werden gesperrt':a.pause_sek?`Pausiert, noch ${dauer(a.pause_sek+59)}`:'Ausgeschaltet';
+  $('agSchalter').innerHTML=kipp(a.schutz,'schutz(this.checked)');
+  $('agPausenZeile').style.display=a.schutz?'':'none';
+  $('agPausen').innerHTML='<span class="klein" style="align-self:center;flex:none;margin-right:4px">Pause in Min.</span>'+[1,5,15,30,60].map(m=>`<button aria-label="${m} Minuten pausieren" onclick="schutz(false,${m})">${m}</button>`).join('');
+  $('agAnf').textContent=zahl(a.anfragen);$('agBlo').textContent=`${zahl(a.blockiert)} (${zahl(a.prozent,1)} %)`;
+  const top=(a.top_blockiert||[]).slice(0,5),m=top[0]?.anzahl||1;
+  $('agTop').innerHTML=top.map(t=>`<div style="padding:5px 0"><div style="display:flex;justify-content:space-between;gap:10px"><span class="name">${esc(t.name)}</span><span class="klein">${zahl(t.anzahl)}</span></div><div class="balken"><div style="width:${Math.max(2,t.anzahl/m*100)}%"></div></div></div>`).join('')||'<span class="klein">Noch nichts</span>'}
+ $('wDown').textContent=mbit(w.down??n.live?.down);$('wUp').textContent=mbit(w.up??n.live?.up);
+ $('wGer').textContent=u.fritz?.aktiv||n.online||0;$('wHeute').textContent=gb(n.heute);
  const z=[];
- if(w.max_down)z.push(['Leitung',`${mbit(w.max_down)} / ${mbit(w.max_up)} Mbit/s`]);
- if(w.ip)z.push(['Öffentliche IP',esc(w.ip)]);if(w.online_sek)z.push(['Online seit',dauer(w.online_sek)]);
+ if(w.max_down)z.push(['Leitung',`${mbit(w.max_down)} / ${mbit(w.max_up)} Mbit/s${w.art&&/Cable/.test(w.art)?', Kabel':''}`]);
+ if(w.ip)z.push(['Öffentliche IP',esc(w.ip)]);if(w.online_sek)z.push(['Verbunden seit',dauer(w.online_sek)]);
  if(u.speedtest)z.push(['Letzter Speedtest',`${mbit(u.speedtest.down)} / ${mbit(u.speedtest.up)} Mbit/s`]);
- const wl=(u.fritz?.wlan||[]).filter(x=>x.an);if(wl.length)z.push(['WLAN',[...new Set(wl.map(x=>x.ssid))].map(esc).join(', ')+' · '+wl.map(x=>x.band==='2400'?'2,4':x.band==='5000'?'5':x.band==='6000'?'6':x.band).join(' / ')+' GHz']);
- $('wZeilen').innerHTML=z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span>${r}</span></div>`).join('');
- const ds=u.dienste||[];$('dZahl').textContent=ds.filter(d=>d.online&&!d.aus).length+' von '+ds.filter(d=>!d.aus).length+' online';
- $('dienste').innerHTML=ds.map(d=>`<div class="li" style="grid-template-columns:12px minmax(0,1fr) auto"><span class="dot" style="--c:${d.aus?'var(--t3)':d.online?'var(--gruen)':'var(--rot)'}"></span><div><div class="n">${esc(d.name)}</div><div class="u">${esc(d.rolle||'')}</div></div><div class="rt">${esc(String(d.ip).replace('192.168.1.','.'))}</div></div>`).join('');
- const wa=n.warnungen||[];$('warnKarte').style.display=wa.length?'':'none';
- $('warn').innerHTML=wa.map(x=>`<div class="li"><div class="av" style="--c:${x.art==='neu'?'var(--blau)':'var(--gelb)'}">${x.art==='neu'?'+':'!'}</div><div><div class="n">${x.art==='neu'?'Neues Gerät':'Viel Datenverkehr'}</div><div class="u">${esc(x.text)}</div></div><div class="rt">${wann(x.ts)}</div></div>`).join('')}
-async function schutz(an,min){blattZu();try{await senden('api/app/schutz',{an,minuten:min||0});toast(an?'Schutz ist an':min?`Pause für ${min} min`:'Schutz ist aus');uebersichtLaden();if(reiter==='adguard')agLaden()}catch(e){toast(e.message)}}
+ const wl=(u.fritz?.wlan||[]).filter(x=>x.an);
+ if(wl.length)z.push(['WLAN',[...new Set(wl.map(x=>x.ssid))].map(esc).join(', ')+' auf '+wl.map(x=>x.band==='2400'?'2,4':x.band==='5000'?'5':x.band==='6000'?'6':x.band).join(' und ')+' GHz']);
+ $('wZeilen').innerHTML=z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span class="rechts wert">${r}</span></div>`).join('');
+ $('dienste').innerHTML=ds.map(d=>`<div class="zeile"><div class="links" style="display:flex;gap:10px;align-items:center"><span class="punkt" style="--c:${d.aus?'var(--schalterAus)':d.online?'var(--gruen)':'var(--rot)'}"></span><div style="min-width:0"><div class="name">${esc(d.name)}</div><div class="klein name">${esc(d.rolle||'')}</div></div></div><span class="rechts klein">${esc(d.ip)}</span></div>`).join('');
+ const wa=n.warnungen||[];$('warnBlock').style.display=wa.length?'':'none';
+ $('warn').innerHTML=wa.map(x=>`<div class="zeile"><div class="links"><div>${x.art==='neu'?'Neues Gerät':'Viel Datenverkehr'}</div><div class="klein">${esc(x.text)}</div></div><span class="rechts klein">${wann(x.ts)}</span></div>`).join('')}
+async function schutz(an,min){blattZu();try{await senden('api/app/schutz',{an,minuten:min||0});toast(an?'Schutz eingeschaltet':min?`Schutz für ${min} Min. pausiert`:'Schutz ausgeschaltet');uebersichtLaden();if(reiter==='adguard')agLaden()}catch(e){toast(e.message)}}
 
-/* AdGuard-Einstellungen */
 let ag=null,nurGesperrt=false;
-const GRUPPEN={social_network:'Soziale Netzwerke',messenger:'Messenger',streaming:'Video und Streaming',gaming:'Spiele',shopping:'Shopping',ai:'KI',software:'Software',privacy:'Privatsphäre',dating:'Dating',gambling:'Glücksspiel',hosting:'Hosting',music:'Musik'};
-seg('aDSeg',v=>{nurGesperrt=v==='g';diensteZeichnen()});
-seg('aModus',v=>agAktion({aktion:'upstream_modus',modus:v},'Modus gespeichert'));
+const GRUPPEN={social_network:'Soziale Netzwerke',messenger:'Messenger',streaming:'Video und Streaming',gaming:'Spiele',shopping:'Einkaufen',ai:'KI',software:'Software',privacy:'Privatsphäre',dating:'Dating',gambling:'Glücksspiel',hosting:'Hosting',music:'Musik'};
+wahl('aDSeg',v=>{nurGesperrt=v==='g';diensteZeichnen()});
+wahl('aModus',v=>agAktion({aktion:'upstream_modus',modus:v},'Modus gespeichert'));
 async function agLaden(){try{ag=await holen('api/app/adguard');$('aFehler').textContent='';agZeichnen()}catch(e){$('aFehler').textContent=e.message}regelnLaden()}
 async function agAktion(d,meldung){try{ag=await senden('api/app/adguard',d);agZeichnen();if(meldung)toast(meldung)}catch(e){toast(e.message);agLaden()}}
 function agZeichnen(){if(!ag)return;
- $('agVersion').textContent='AdGuard Home '+(ag.version||'');
+ $('agVersion').textContent='Version '+(ag.version||'').replace(/^v/,'');
  $('aSchutz').checked=ag.schutz;$('aFilterung').checked=ag.filterung.an;$('aSicher').checked=ag.sicher_surfen;$('aJugend').checked=ag.jugendschutz;$('aSuche').checked=!!ag.sichere_suche?.enabled;
- $('aFilter').innerHTML=ag.filter.map(f=>`<div class="zeile"><span style="min-width:0;color:var(--t)"><div class="n" style="font-size:14px">${esc(f.name)}</div><div class="leise">${f.an?zahl(f.regeln)+' Regeln':'aus'}${f.stand?' · '+new Date(f.stand).toLocaleDateString('de-DE'):''}</div></span>
-  <span style="display:flex;gap:8px;align-items:center"><button class="chip" style="color:var(--t3);padding:6px 9px" onclick="filterWeg('${esc(f.url)}','${esc(f.name)}')">✕</button>${sw(f.an,`agAktion({aktion:'filter_schalten',url:'${esc(f.url)}',an:this.checked})`)}</span></div>`).join('')||'<div class="leise" style="padding:8px 0">Keine Listen</div>';
+ $('aFilter').innerHTML=ag.filter.map(f=>`<div class="zeile"><div class="links" style="min-width:0"><div class="name">${esc(f.name)}</div><div class="klein">${f.an?zahl(f.regeln)+' Regeln':'Ausgeschaltet'}${f.an&&f.stand?', Stand '+new Date(f.stand).toLocaleDateString('de-DE'):''}</div></div>
+  <span style="display:flex;gap:8px;align-items:center"><button class="rot" style="padding:5px 9px" aria-label="Entfernen" onclick="filterWeg('${esc(f.url)}','${esc(f.name)}')">✕</button>${kipp(f.an,`agAktion({aktion:'filter_schalten',url:'${esc(f.url)}',an:this.checked})`)}</span></div>`).join('')||'<div class="zeile klein">Keine Listen</div>';
  diensteZeichnen();
- $('aUmschr').innerHTML=ag.umschreibungen.map(r=>`<div class="zeile"><span style="color:var(--t);min-width:0"><div class="n" style="font-size:14px">${esc(r.domain)}</div><div class="leise">→ ${esc(r.answer)}</div></span><span style="display:flex;gap:8px;align-items:center"><button class="chip" style="color:var(--t3);padding:6px 9px" onclick="umschrWeg('${esc(r.domain)}','${esc(r.answer)}')">✕</button>${sw(r.enabled!==false,`agAktion({aktion:'umschreibung_schalten',domain:'${esc(r.domain)}',ziel:'${esc(r.answer)}',an:this.checked})`)}</span></div>`).join('')||'<div class="leise" style="padding:8px 0">Keine Umschreibungen</div>';
+ $('aUmschr').innerHTML=ag.umschreibungen.map(r=>`<div class="zeile"><div class="links" style="min-width:0"><div class="name">${esc(r.domain)}</div><div class="klein">zeigt auf ${esc(r.answer)}</div></div><span style="display:flex;gap:8px;align-items:center"><button class="rot" style="padding:5px 9px" aria-label="Löschen" onclick="umschrWeg('${esc(r.domain)}','${esc(r.answer)}')">✕</button>${kipp(r.enabled!==false,`agAktion({aktion:'umschreibung_schalten',domain:'${esc(r.domain)}',ziel:'${esc(r.answer)}',an:this.checked})`)}</span></div>`).join('')||'<div class="zeile klein">Keine Umschreibungen</div>';
  if(document.activeElement!==$('aUp'))$('aUp').value=(ag.dns.upstream_dns||[]).join('\n');
  $('aModus').querySelectorAll('button').forEach(b=>b.classList.toggle('an',b.dataset.v===ag.dns.upstream_mode));
  $('aDnssec').checked=!!ag.dns.dnssec_enabled;$('aCache').checked=!!ag.dns.cache_enabled;$('aOpt').checked=!!ag.dns.cache_optimistic}
 function diensteZeichnen(){if(!ag)return;const q=$('aDSuche').value.toLowerCase(),g=new Set(ag.dienste.gesperrt);
- $('aDZahl').textContent=g.size||'';
+ $('aDSeg').children[1].textContent=g.size?`Gesperrt (${g.size})`:'Gesperrt';
  const l=ag.dienste.alle.filter(d=>(!nurGesperrt||g.has(d.id))&&(!q||d.name.toLowerCase().includes(q)));
  const gr={};for(const d of l)(gr[d.gruppe]=gr[d.gruppe]||[]).push(d);
  const reihen=Object.keys(gr).sort((a,b)=>(GRUPPEN[a]||a).localeCompare(GRUPPEN[b]||b));
- $('aDienste').innerHTML=reihen.map(k=>`<div class="gruppe">${esc(GRUPPEN[k]||k)}</div><div class="dienste">`+gr[k].map(d=>`<div class="dienst${g.has(d.id)?' aus':''}" onclick="dienstUm('${esc(d.id)}')">${d.icon?`<img src="data:image/svg+xml;base64,${d.icon}" alt="">`:'<b>'+esc(d.name[0])+'</b>'}<span>${esc(d.name)}</span></div>`).join('')+'</div>').join('')||'<div class="leise">Nichts gefunden</div>'}
+ $('aDienste').innerHTML=reihen.map(k=>`<div class="gruppe">${esc(GRUPPEN[k]||k)}</div><div class="dienste">`+gr[k].map(d=>`<div class="dienst${g.has(d.id)?' aus':''}" role="button" onclick="dienstUm('${esc(d.id)}')">${d.icon?`<img src="data:image/svg+xml;base64,${d.icon}" alt="">`:''}<span>${esc(d.name)}</span></div>`).join('')+'</div>').join('')||'<p class="klein">Kein Dienst gefunden</p>'}
 function dienstUm(id){const g=new Set(ag.dienste.gesperrt);const weg=g.has(id);weg?g.delete(id):g.add(id);ag.dienste.gesperrt=[...g];diensteZeichnen();
- const name=ag.dienste.alle.find(d=>d.id===id)?.name||id;agAktion({aktion:'dienste',ids:[...g]},weg?name+' wieder frei':name+' gesperrt')}
-function filterNeu(){blatt(`<div class="kt">Filterliste hinzufügen</div><input id="fName" placeholder="Name"><div style="height:8px"></div><input id="fUrl" placeholder="https://…/liste.txt" autocapitalize="off"><button style="background:var(--gruen);color:#03150b" onclick="filterNeuOk()">Hinzufügen</button><button style="color:var(--t2)" onclick="blattZu()">Abbrechen</button>`)}
-async function filterNeuOk(){const url=$('fUrl').value.trim(),name=$('fName').value.trim();blattZu();toast('Liste wird geladen …');await agAktion({aktion:'filter_neu',name,url},'Liste hinzugefügt')}
-function filterWeg(url,name){blatt(`<div class="kt">„${name}“ entfernen?</div><button style="color:var(--rot)" onclick="blattZu();agAktion({aktion:'filter_loeschen',url:'${url}'},'Liste entfernt')">Entfernen</button><button style="color:var(--t2)" onclick="blattZu()">Abbrechen</button>`)}
-async function filterAkt(){$('aAktBtn').disabled=true;$('aAktBtn').textContent='Lädt …';await agAktion({aktion:'filter_aktualisieren'},'Filterlisten aktualisiert');$('aAktBtn').disabled=false;$('aAktBtn').textContent='Jetzt aktualisieren'}
-function umschrNeu(){const domain=$('aUDom').value.trim(),ziel=$('aUZiel').value.trim();if(!domain||!ziel)return toast('Name und Ziel angeben');$('aUDom').value=$('aUZiel').value='';agAktion({aktion:'umschreibung_neu',domain,ziel},domain+' → '+ziel)}
-function umschrWeg(domain,ziel){blatt(`<div class="kt">${domain} entfernen?</div><button style="color:var(--rot)" onclick="blattZu();agAktion({aktion:'umschreibung_loeschen',domain:'${domain}',ziel:'${ziel}'},'Umschreibung entfernt')">Entfernen</button><button style="color:var(--t2)" onclick="blattZu()">Abbrechen</button>`)}
-async function upstreamSpeichern(){toast('Server werden getestet …');await agAktion({aktion:'upstream',liste:$('aUp').value.split('\n')},'Upstream-DNS gespeichert')}
+ const name=ag.dienste.alle.find(d=>d.id===id)?.name||id;agAktion({aktion:'dienste',ids:[...g]},weg?name+' freigegeben':name+' gesperrt')}
+function filterNeu(){blatt(`<div class="etikett erst">Filterliste hinzufügen</div><input id="fName" placeholder="Name der Liste"><div style="height:8px"></div><input id="fUrl" placeholder="https://…/liste.txt" autocapitalize="off"><button class="haupt" style="margin-top:12px" onclick="filterNeuOk()">Hinzufügen</button><button onclick="blattZu()">Abbrechen</button>`)}
+async function filterNeuOk(){const url=$('fUrl').value.trim(),name=$('fName').value.trim();blattZu();toast('Liste wird geladen');await agAktion({aktion:'filter_neu',name,url},'Liste hinzugefügt')}
+function filterWeg(url,name){blatt(`<div class="etikett erst">${name}</div><p>Diese Filterliste aus AdGuard entfernen?</p><button class="rot" onclick="blattZu();agAktion({aktion:'filter_loeschen',url:'${url}'},'Liste entfernt')">Entfernen</button><button onclick="blattZu()">Abbrechen</button>`)}
+async function filterAkt(){$('aAktBtn').disabled=true;$('aAktBtn').textContent='Wird aktualisiert';await agAktion({aktion:'filter_aktualisieren'},'Filterlisten aktualisiert');$('aAktBtn').disabled=false;$('aAktBtn').textContent='Jetzt aktualisieren'}
+function umschrNeu(){const domain=$('aUDom').value.trim(),ziel=$('aUZiel').value.trim();if(!domain||!ziel)return toast('Name und Ziel-Adresse eintragen');$('aUDom').value=$('aUZiel').value='';agAktion({aktion:'umschreibung_neu',domain,ziel},domain+' zeigt jetzt auf '+ziel)}
+function umschrWeg(domain,ziel){blatt(`<div class="etikett erst">${domain}</div><p>Umschreibung auf ${ziel} löschen?</p><button class="rot" onclick="blattZu();agAktion({aktion:'umschreibung_loeschen',domain:'${domain}',ziel:'${ziel}'},'Umschreibung gelöscht')">Löschen</button><button onclick="blattZu()">Abbrechen</button>`)}
+async function upstreamSpeichern(){toast('Server werden getestet');await agAktion({aktion:'upstream',liste:$('aUp').value.split('\n')},'Upstream-DNS gespeichert')}
 async function regelnLaden(){try{const r=await holen('api/app/regeln');
- $('regeln').innerHTML=r.regeln.length?r.regeln.map(x=>`<div class="zeile"><span style="color:var(--t);display:flex;gap:10px;align-items:center;min-width:0"><span class="dot" style="--c:${x.art==='frei'?'var(--gruen)':'var(--rot)'}"></span><span class="n" style="font-size:14px">${esc(x.domain)}</span></span><button class="chip" style="color:var(--t3)" onclick="regel('${esc(x.domain)}','entfernen')">Entfernen</button></div>`).join(''):'<div class="leise" style="padding:8px 0">Keine eigenen Regeln</div>';$('regeln').className=''}catch(e){$('regeln').textContent=e.message}}
-async function regel(dom,aktion){blattZu();try{await senden('api/app/regel',{domain:dom,aktion});toast(aktion==='blockieren'?dom+' wird blockiert':aktion==='freigeben'?dom+' ist erlaubt':'Regel entfernt');regelnLaden()}catch(e){toast(e.message)}}
+ $('regeln').innerHTML=r.regeln.length?r.regeln.map(x=>`<div class="zeile"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${x.art==='frei'?'var(--gruen)':'var(--rot)'}"></span><span class="name">${esc(x.domain)}</span></div><button onclick="regel('${esc(x.domain)}','entfernen')">Entfernen</button></div>`).join(''):'<div class="zeile klein">Keine eigenen Regeln</div>'}catch(e){$('regeln').innerHTML=`<div class="zeile fehler">${esc(e.message)}</div>`}}
+async function regel(dom,aktion){blattZu();try{await senden('api/app/regel',{domain:dom,aktion});toast(aktion==='blockieren'?dom+' gesperrt':aktion==='freigeben'?dom+' erlaubt':'Regel entfernt');regelnLaden()}catch(e){toast(e.message)}}
 function neueRegel(a){const d=$('neuDom').value.trim();if(!d)return;$('neuDom').value='';regel(d,a)}
 
-/* Live */
 let eintraege=[],raten=[],nurBlock=false,pausiert=false;
-seg('liveSeg',v=>{nurBlock=v==='b';liveZeichnen()});
-function pause(){pausiert=!pausiert;$('pauseBtn').textContent=pausiert?'Weiter':'Pause';$('livePl').textContent=pausiert?'pausiert':'live';$('livePl').style.setProperty('--c',pausiert?'var(--gelb)':'var(--gruen)')}
+wahl('liveSeg',v=>{nurBlock=v==='b';liveZeichnen()});
+function pause(){pausiert=!pausiert;$('pauseBtn').textContent=pausiert?'Fortsetzen':'Anhalten';$('liveLampe').textContent=pausiert?'angehalten':'läuft, alle 2 Sekunden';$('liveLampe').style.setProperty('--c',pausiert?'var(--gelb)':'var(--gruen)')}
 async function liveHolen(){
  if(pausiert||document.hidden)return;
  const seit=eintraege[0]?.ts||'';
@@ -318,59 +337,49 @@ async function liveHolen(){
   if(a.eintraege.length){const bek=new Set(eintraege.slice(0,300).map(e=>e.ts+e.domain+e.ip+e.typ));
    eintraege=a.eintraege.filter(e=>!bek.has(e.ts+e.domain+e.ip+e.typ)).concat(eintraege).slice(0,800)}
   if(a.live){raten.push({t:Date.now()/1000,down:a.live.down||0,up:a.live.up||0});raten=raten.slice(-90)}
-  $('lDown').innerHTML=mbit(raten.at(-1)?.down)+'<span>Mbit/s</span>';$('lUp').innerHTML=mbit(raten.at(-1)?.up)+'<span>Mbit/s</span>';
-  kurven($('chartLive'),raten,320,60,false);if(reiter==='live')liveZeichnen()}
+  $('lDown').textContent=mbit(raten.at(-1)?.down);$('lUp').textContent=mbit(raten.at(-1)?.up);
+  kurven($('chartLive'),raten,320,44,false,'#ffb21f','#7d5a19');if(reiter==='live')liveZeichnen()}
  catch(e){$('lFehler').textContent=e.message}}
-function basis(d){const t=String(d).split('.');return t.length>=2?t[t.length-2]:d}
-const FARBEN=['#55a8ff','#3fe08a','#a98bff','#ffc15e','#5fd3d3','#ff8ad8'];
-const farbe=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return FARBEN[Math.abs(h)%FARBEN.length]};
 function liveZeichnen(){
  const q=$('lSuche').value.toLowerCase(),g=$('lGer').value;
  const namen=[...new Set(eintraege.map(e=>e.geraet))].sort();const sel=$('lGer');
  if(sel.options.length-1!==namen.length){sel.innerHTML='<option value="">Alle Geräte</option>'+namen.map(n=>`<option>${esc(n)}</option>`).join('');sel.value=g}
- $('liveSeg').children[0].textContent='Alle '+eintraege.length;$('liveSeg').children[1].textContent='Blockiert '+eintraege.filter(e=>e.blockiert).length;
+ $('liveSeg').children[0].textContent=`Alle (${eintraege.length})`;$('liveSeg').children[1].textContent=`Blockiert (${eintraege.filter(e=>e.blockiert).length})`;
  const l=eintraege.filter(e=>(!nurBlock||e.blockiert)&&(!g||e.geraet===g)&&(!q||e.domain.toLowerCase().includes(q)||e.geraet.toLowerCase().includes(q))).slice(0,250);
- $('liveListe').innerHTML=l.length?l.map(e=>`<div class="li${e.blockiert?' block':''}" onclick="anfrage(${eintraege.indexOf(e)})"><div class="av" style="--c:${e.blockiert?'var(--rot)':farbe(basis(e.domain))}">${esc(basis(e.domain)[0]?.toUpperCase()||'?')}${e.blockiert?'<i></i>':''}</div><div><div class="n">${esc(e.domain)}</div><div class="u">${esc(e.geraet)}</div></div><div class="rt">${uhr(e.ts)}</div></div>`).join(''):`<div class="leise" style="padding:12px 0">${eintraege.length?'Nichts passend':'Warte auf Anfragen …'}</div>`}
+ $('liveListe').innerHTML=l.length?l.map(e=>`<div class="zeile${e.blockiert?' gesperrt':''}" role="button" onclick="anfrage(${eintraege.indexOf(e)})"><div class="links" style="min-width:0"><div class="name">${esc(e.domain)}</div><div class="klein name">${esc(e.geraet)}</div></div><div class="rechts" style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">${e.blockiert?'<span class="marke">gesperrt</span>':''}<span class="klein">${uhr(e.ts)}</span></div></div>`).join(''):`<div class="zeile klein">${eintraege.length?'Keine passenden Anfragen':'Warte auf Anfragen …'}</div>`}
 function anfrage(i){const e=eintraege[i];if(!e)return;
- const z=[['Gerät',e.geraet],['IP',e.ip],['Zeit',uhr(e.ts)],['Typ',e.typ],['Ergebnis',e.blockiert?'blockiert':e.cache?'aus dem Zwischenspeicher':'erlaubt']];
+ const z=[['Gerät',e.geraet],['IP-Adresse',e.ip],['Uhrzeit',uhr(e.ts)],['Art',e.typ],['Ergebnis',e.blockiert?'gesperrt':e.cache?'aus dem Zwischenspeicher':'erlaubt']];
  if(e.regel)z.push(['Regel',e.regel]);if(e.ms!=null)z.push(['Antwortzeit',zahl(e.ms,1)+' ms']);
- blatt(`<div class="kt" style="word-break:break-all">${esc(e.domain)}</div>`+z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span>${esc(r)}</span></div>`).join('')+
-  (e.blockiert?`<button onclick="regel('${esc(e.domain)}','freigeben')">Immer erlauben</button>`:`<button style="color:var(--rot)" onclick="regel('${esc(e.domain)}','blockieren')">Immer blockieren</button>`)+
-  `<button style="color:var(--t2)" onclick="regel('${esc(e.domain)}','entfernen')">Eigene Regel entfernen</button><div class="leise" style="margin-top:10px;text-align:center">Wirkt für alle Geräte im Heimnetz.</div>`)}
+ blatt(`<div class="etikett erst" style="word-break:break-all">${esc(e.domain)}</div><div class="feld">`+z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span class="rechts wert">${esc(r)}</span></div>`).join('')+`</div>`+
+  (e.blockiert?`<button class="haupt" style="margin-top:14px" onclick="regel('${esc(e.domain)}','freigeben')">Immer erlauben</button>`:`<button class="haupt" style="margin-top:14px;background:var(--rot);border-color:var(--rot);color:#fff" onclick="regel('${esc(e.domain)}','blockieren')">Immer sperren</button>`)+
+  `<button onclick="regel('${esc(e.domain)}','entfernen')">Eigene Regel entfernen</button><p class="klein">Gilt für alle Geräte im Heimnetz.</p>`)}
 
-/* Geräte */
 let geraete=[],nurAktiv=true;
-seg('gSeg',v=>{nurAktiv=v==='a';geraeteZeichnen()});
+wahl('gSeg',v=>{nurAktiv=v==='a';geraeteZeichnen()});
 async function geraeteLaden(){try{const g=await holen('api/app/geraete');geraete=g.geraete;$('gFehler').textContent=g.ok?'':(g.fehler||'');geraeteZeichnen()}catch(e){$('gFehler').textContent=e.message}}
 function geraeteZeichnen(){const q=$('gSuche').value.toLowerCase();
- $('gSeg').children[0].textContent='Aktiv '+geraete.filter(g=>g.aktiv).length;$('gSeg').children[1].textContent='Alle '+geraete.length;
+ $('gSeg').children[0].textContent=`Aktiv (${geraete.filter(g=>g.aktiv).length})`;$('gSeg').children[1].textContent=`Alle (${geraete.length})`;
  const l=geraete.filter(g=>(!nurAktiv||g.aktiv)&&(!q||(g.name+g.ip+g.mac).toLowerCase().includes(q)));
- $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'LAN':'–';
-  return `<div class="li"><div class="av" style="--c:${g.aktiv?(g.art==='wlan'?'var(--blau)':'var(--gruen)'):'var(--t3)'}">${esc((g.name[0]||'?').toUpperCase())}</div><div><div class="n">${esc(g.name)}${g.gast?' <span style="color:var(--gelb);font-size:11px">Gast</span>':''}</div><div class="u" style="font-family:ui-monospace,monospace">${esc(g.ip||g.mac)}</div></div><div class="rt">${g.heute?gbT(g.heute)+'<br>':''}${art}${g.tempo?' · '+g.tempo+' Mbit/s':''}</div></div>`}).join('')||'<div class="leise" style="padding:12px 0">Keine Geräte</div>'}
+ $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'Kabel':'';
+  return `<div class="zeile"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein">${esc(g.ip||g.mac)}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
 
-/* Speedtest */
 let quelle='0',spZ=null,iph={laeuft:false,phase:'',wert:0,erg:null,fehler:''};
-seg('spSeg',v=>{quelle=v;speedZeichnen()});
+wahl('spSeg',v=>{quelle=v;speedZeichnen()});
 async function speedLaden(){try{spZ=await holen('api/app/speedtest')}catch(e){}speedZeichnen()}
-function tacho(wert,titel,farbe){const max=wert>500e6?1000:wert>100e6?500:wert>50e6?100:50,p=Math.min(1,(wert/1e6)/max);
- const r=95,cx=120,cy=120,a0=Math.PI,a=a0+p*Math.PI,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
- $('tacho').innerHTML=`<defs><linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#3fe08a"/><stop offset="1" stop-color="#55a8ff"/></linearGradient></defs>
- <path d="M25,120 A95,95 0 0 1 215,120" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="14" stroke-linecap="round"/>
- ${p>0.005?`<path d="M25,120 A95,95 0 0 1 ${x.toFixed(1)},${y.toFixed(1)}" fill="none" stroke="${farbe||'url(#tg)'}" stroke-width="14" stroke-linecap="round"/>`:''}
- <text x="120" y="105" text-anchor="middle" fill="#f1f6f2" style="font:700 44px ui-rounded,-apple-system,sans-serif">${wert?mbit(wert):'–'}</text>
- <text x="120" y="130" text-anchor="middle" fill="#9fb0a5" font-size="13">Mbit/s · ${titel}</text>
- <text x="25" y="146" text-anchor="middle" fill="#5f6e65" font-size="10">0</text><text x="215" y="146" text-anchor="middle" fill="#5f6e65" font-size="10">${max}</text>`}
 function speedZeichnen(){
- $('spText').textContent=quelle==='0'?'Der NUC misst die Leitung direkt am Kabel':'Misst WLAN und Internet zusammen';
+ $('spText').textContent=quelle==='0'?'Der NUC misst die Leitung direkt am Kabel, ohne WLAN dazwischen.':'Misst WLAN und Internet zusammen, so wie dieses iPhone sie gerade erlebt.';
  const l=quelle==='0'?!!spZ?.laeuft:iph.laeuft,ph=quelle==='0'?spZ?.phase:iph.phase,wert=quelle==='0'?spZ?.wert:iph.wert;
  const erg=quelle==='0'?(spZ?.ergebnis||(spZ?.verlauf||[]).find(x=>x.quelle!=='iPhone')):iph.erg||(spZ?.verlauf||[]).find(x=>x.quelle==='iPhone');
- const live=l&&(ph==='down'||ph==='up');
- tacho(live?wert:erg?.down||0,l?(ph==='ping'?'Ping …':ph==='up'?'Upload':'Download'):'Download',live&&ph==='up'?'#3fe08a':null);
- $('spUp').innerHTML=erg?mbit(erg.up)+'<span>Mbit/s</span>':'–';$('spPing').innerHTML=erg?zahl(erg.ping)+'<span>ms</span>':'–';$('spJit').innerHTML=erg?zahl(erg.jitter)+'<span>ms</span>':'–';
- $('spBtn').disabled=l;$('spBtn').textContent=l?'Läuft …':'Test starten';
+ const live=l&&(ph==='down'||ph==='up'),zeig=live?wert:erg?.down||0;
+ $('spTitel').textContent=l?(ph==='ping'?'Ping wird gemessen':ph==='up'?'Upload':'Download'):'Download';
+ $('spZahl').textContent=zeig?mbit(zeig):'--';
+ const skala=[50,100,250,500,1000].find(s=>zeig/1e6<=s)||1000,an=Math.round(Math.min(1,zeig/1e6/skala)*24);
+ $('spSeg24').innerHTML=Array.from({length:24},(_,i)=>`<i class="${i<an?'an':''}"></i>`).join('');
+ $('spUp').textContent=erg?mbit(erg.up):'--';$('spPing').textContent=erg?zahl(erg.ping)+' ms':'--';$('spJit').textContent=erg?zahl(erg.jitter)+' ms':'--';
+ $('spBtn').disabled=l;$('spBtn').textContent=l?'Messung läuft':'Test starten';
  $('spFehler').textContent=(quelle==='0'?(spZ?.phase==='fehler'?spZ.fehler:''):iph.fehler)||'';
  const v=(spZ?.verlauf||[]).filter(x=>quelle==='0'?x.quelle!=='iPhone':x.quelle==='iPhone').slice(0,15);
- $('spVerlauf').innerHTML=v.length?v.map(x=>`<div class="zeile" style="font-variant-numeric:tabular-nums"><span>${wann(x.zeit)}</span><span><span style="color:var(--blau)">↓ ${mbit(x.down)}</span> &nbsp;<span style="color:var(--gruen)">↑ ${mbit(x.up)}</span> &nbsp;<span class="leise">${zahl(x.ping)} ms</span></span></div>`).join(''):'Noch keine Messung';$('spVerlauf').className=v.length?'':'leise'}
+ $('spVerlauf').innerHTML=v.length?v.map(x=>`<div class="zeile"><span>${wann(x.zeit)}</span><span class="rechts wert">${mbit(x.down)} / ${mbit(x.up)} Mbit/s <span class="klein">${zahl(x.ping)} ms</span></span></div>`).join(''):'<div class="zeile klein">Noch keine Messung</div>'}
 async function speedStart(){
  if(quelle==='0'){try{spZ=await senden('api/app/speedtest');speedZeichnen();
    while(spZ.laeuft){await new Promise(r=>setTimeout(r,700));spZ=await holen('api/app/speedtest');speedZeichnen()}}catch(e){$('spFehler').textContent=e.message}}
@@ -384,7 +393,7 @@ async function iphoneTest(){
   iph.phase='down';const down=await messen(true);iph.phase='up';iph.wert=0;const up=await messen(false);
   iph.erg={zeit:Date.now()/1000,down,up,ping,jitter,quelle:'iPhone'};
   await senden('api/app/speedtest/iphone',{down,up,ping,jitter}).catch(()=>{});
- }catch(e){iph.fehler='speed.cloudflare.com nicht erreichbar: '+e.message}
+ }catch(e){iph.fehler='Der Messserver (speed.cloudflare.com) antwortet nicht: '+e.message}
  iph.laeuft=false;iph.phase='';await speedLaden()}
 function messen(runter,dauer=9000){return new Promise(fertig=>{
  let bytes=0,warmB=0,warmT=0,aus=false;const start=performance.now(),ctrl=new AbortController(),xhrs=[];
@@ -398,7 +407,6 @@ function messen(runter,dauer=9000){return new Promise(fertig=>{
   if(!warmT&&t-start>=1500){warmT=t;warmB=bytes}else if(warmT){iph.wert=(bytes-warmB)*8/((t-warmT)/1000);speedZeichnen()}
   if(t-start>=dauer){aus=true;clearInterval(tick);ctrl.abort();xhrs.forEach(x=>x.abort());fertig(warmT?(bytes-warmB)*8/((t-warmT)/1000):0)}},400)})}
 
-/* Start und Takt */
 uebersichtLaden();liveHolen();
 setInterval(()=>{if(reiter==='uebersicht'&&!document.hidden)uebersichtLaden()},15000);
 setInterval(liveHolen,2000);
