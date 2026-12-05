@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+ <defs>
+  <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#20d86c"/><stop offset="1" stop-color="#05a64a"/></linearGradient>
+  <pattern id="streifen" width="1024" height="60" patternUnits="userSpaceOnUse" y="214"><rect width="1024" height="42" fill="url(#g)"/></pattern>
+  <mask id="m">
+   <path d="M346 214h332a24 24 0 0 1 24 24v376l-60 60v62H382v-62l-60-60V238a24 24 0 0 1 24-24z" fill="#fff"/>
+   <g fill="#000">
+    <rect x="356" y="214" width="20" height="42"/><rect x="396" y="214" width="20" height="42"/><rect x="436" y="214" width="20" height="42"/><rect x="476" y="214" width="20" height="42"/>
+    <rect x="528" y="214" width="20" height="42"/><rect x="568" y="214" width="20" height="42"/><rect x="608" y="214" width="20" height="42"/><rect x="648" y="214" width="20" height="42"/>
+   </g>
+   <rect x="446" y="334" width="132" height="162" rx="16" fill="#000"/>
+  </mask>
+ </defs>
+ <rect width="1024" height="1024" fill="#1f2023"/>
+ <rect width="1024" height="1024" fill="url(#streifen)" mask="url(#m)"/>
+ <path d="M512 764v100" stroke="#1ed760" stroke-width="30" stroke-linecap="round" fill="none"/>
+</svg>
