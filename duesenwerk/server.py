@@ -22,7 +22,7 @@ MAX_GROESSE = 300 * 1024 * 1024
 DUESE_STANDARD = "0.4"
 
 os.makedirs(MODELLE, exist_ok=True)
-PARK = Druckerpark(os.path.join(DATEN, "drucker.json"))
+PARK = Druckerpark(os.path.join(DATEN, "drucker.json"), os.environ.get("SL_URL", "http://192.168.1.28:8093"))
 SLICER = sl.Slicer(os.path.join(DATEN, "auftraege"))
 TYPEN = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
          ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json"}
@@ -117,7 +117,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/gesund":
                 return self.senden(200, {"ok": True})
             if p == "/api/status":
-                return self.senden(200, {"slicer": sl.verfuegbar(), "drucker": PARK.fuer_oberflaeche()})
+                return self.senden(200, {"slicer": sl.verfuegbar(), "drucker": PARK.fuer_oberflaeche(), "schichtlohn": {**PARK.sl, "url": PARK.sl_url}})
             if p == "/api/profile":
                 return self.senden(200, profile(q.get("slicer", "bambu"), q.get("modell", ""), q.get("duese", DUESE_STANDARD), q.get("maschine")))
             m = re.fullmatch(r"/api/modell/([0-9a-f]{12})/bild/(\d+)", p)
@@ -195,6 +195,10 @@ class H(BaseHTTPRequestHandler):
                     return self.fehler(400, "Drucker- und Prozessprofil fehlen")
                 a = SLICER.starten(r, pfad)
                 return self.senden(200, a.als_dict())
+            if p == "/api/schichtlohn":
+                PARK.sl_holen()
+                PARK.laden()
+                return self.senden(200, {"ok": PARK.sl["ok"], "text": PARK.sl["fehler"] or f"{PARK.sl['anzahl']} Drucker aus SchichtLohn"})
             if p == "/api/drucken":
                 r = self.json_koerper()
                 a = SLICER.auftraege.get(r.get("auftrag", ""))

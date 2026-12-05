@@ -69,13 +69,18 @@ input[type=text],input[type=password]{max-width:none;width:100%}
 
   <section id="ansicht-einrichten" class="versteckt">
     <div class="karte einstellungen">
-      <p class="titel">Drucker (LAN-Modus mit Entwicklermodus)</p>
+      <p class="titel">Aus SchichtLohn</p>
+      <div id="sl-liste" style="font-size:14px"></div>
+      <div style="display:flex;gap:8px;margin:8px 0 4px"><button class="klein" id="sl-holen">Neu holen</button></div>
+    </div>
+    <div class="karte einstellungen">
+      <p class="titel">Weitere Drucker (nur im Düsenwerk)</p>
       <div id="drucker-liste"></div>
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="klein" id="drucker-neu">+ Drucker</button>
         <button class="klein" id="drucker-speichern" style="margin-left:auto">Speichern</button>
       </div>
-      <p class="hinweis leise">IP, Seriennummer und Zugangscode stehen am Drucker unter Einstellungen → Netzwerk bzw. Gerät. Der Zugangscode wird nicht wieder angezeigt; leer lassen, um den alten zu behalten.</p>
+      <p class="hinweis leise">Nur nötig für Drucker, die nicht in SchichtLohn stehen. Gleiche Seriennummer wie in SchichtLohn überschreibt dort einzelne Angaben. Der Zugangscode wird nicht wieder angezeigt; leer lassen, um den alten zu behalten.</p>
     </div>
   </section>
 
@@ -328,7 +333,17 @@ let entwurf = [];
 $('#zahnrad').onclick = () => {
   const an = $('#ansicht-einrichten').classList.toggle('versteckt');
   $('#ansicht-haupt').classList.toggle('versteckt', !an); $('#leiste').classList.toggle('versteckt', !an);
-  if (!an) { entwurf = S.status.drucker.map(d => ({name: d.name, modell: d.modell, ip: d.ip, seriennummer: d.seriennummer, zugangscode: '', gesetzt: d.code_gesetzt})); zeigeEntwurf(); }
+  if (!an) { entwurf = S.status.drucker.filter(d => d.quelle !== 'schichtlohn').map(d => ({name: d.name, modell: d.modell, ip: d.ip, seriennummer: d.seriennummer, zugangscode: '', gesetzt: d.code_gesetzt})); zeigeEntwurf(); zeigeSL(); }
+};
+function zeigeSL() {
+  const sl = S.status.schichtlohn || {}, box = $('#sl-liste');
+  const liste = S.status.drucker.filter(d => (d.quelle || '').startsWith('schichtlohn'));
+  const kopf = sl.ok ? `<p class="gut" style="margin:0 0 6px">Verbunden · ${esc(sl.url)}</p>` : `<p class="schlecht" style="margin:0 0 6px">${esc(sl.fehler || 'Noch nicht abgefragt')}</p>`;
+  box.innerHTML = kopf + (liste.map(d => `<div class="zeile" style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--linie)"><span>${esc(d.name)} <span class="leise">· ${esc(d.modell)}</span></span><span class="leise">${esc(d.ip || 'keine IP')}${d.code_gesetzt ? '' : ' · kein Code'}</span></div>`).join('') || '<p class="leise" style="margin:0">Keine Drucker in SchichtLohn.</p>');
+}
+$('#sl-holen').onclick = async () => {
+  try { const r = await api('/api/schichtlohn', {method: 'POST'}); meldung(r.text); } catch (e) { meldung(e.message); }
+  await statusHolen(); zeigeSL(); profileHolen(true);
 };
 function zeigeEntwurf() {
   $('#drucker-liste').innerHTML = entwurf.map((d, i) => `<div class="eintrag" data-i="${i}">

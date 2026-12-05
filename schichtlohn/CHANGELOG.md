@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.49.0 – 05.12.2026
+- Düsenwerk holt sich die Drucker jetzt direkt aus SchichtLohn: Name, Modell, IP, Seriennummer und Zugangscode muss man dort nicht noch einmal eintragen.
+- Die Zugangscodes gibt SchichtLohn dafür nur an die Werke im Heimnetz heraus (Adresse 192.168.1.43), sonst bleiben sie verborgen.
+
 ## 3.48.1 – 05.12.2026
 - Update-Fenster: Gibt es noch kein neues Server-Paket (z. B. weil GitHub die gerade hochgeladene Version noch baut), bleibt das Fenster offen und erklärt das, statt sich nach dem Suchen einfach zu schließen.
 

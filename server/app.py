@@ -89,7 +89,8 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.48.1"
+VERSION = "3.49.0"
+WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
 
@@ -371,6 +372,28 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         return u.path.rstrip("/") or "/", parse_qs(u.query)
 
+    def _werke_drucker(self, q):
+        """Druckerzugänge (IP, Seriennummer, Zugangscode) für die eigenen Werke, z. B. das Düsenwerk.
+
+        Die Codes gehen sonst nur maskiert raus. Hier bekommt sie nur, wer von einer freigegebenen Werke-Adresse
+        anfragt (Einstellung „werke_ips“, Standard 192.168.1.43) oder den Server-Schlüssel mitschickt.
+        """
+        ip = self.client_address[0] if self.client_address else ""
+        if ip.startswith("::ffff:"):
+            ip = ip[7:]
+        erlaubt_ips = [x.strip() for x in (einstellungen().get("werke_ips") or WERKE_IPS) if str(x).strip()]
+        mit_schluessel = bool(token_aktuell()) and self._darf(q)
+        if ip not in erlaubt_ips and not mit_schluessel:
+            raise Fehler(403, f"Nur für die Werke ({', '.join(erlaubt_ips)}) – Anfrage kam von {ip}")
+        aus = []
+        for d in einstellungen()["drucker"]:
+            if d.get("typ") == "snapmaker":
+                continue
+            m = d.get("modell") or drucker_mod.modell_aus_serie(d.get("serial"))
+            aus.append({"name": d.get("name") or drucker_mod.MODELL_NAMEN.get(m, "Drucker"), "modell": drucker_mod.MODELL_NAMEN.get(m, m),
+                        "seriennummer": str(d.get("serial") or "").upper(), "ip": d.get("ip") or "", "zugangscode": d.get("code") or ""})
+        return self._json(200, {"drucker": aus})
+
     def _darf(self, q):
         tok = token_aktuell()
         if not tok:
@@ -519,6 +542,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self._darf(q):
             raise Fehler(401, "Falscher oder fehlender Schlüssel")
         teile = [unquote(x) for x in pfad.split("/")[2:]]
+        if teile == ["werke", "drucker"] and methode == "GET":
+            return self._werke_drucker(q)
         if teile and teile[0] == "m20_druckbruecke":
             return self._druckbruecke(methode, pfad)
         if teile and teile[0] == "waagen_update" and methode == "GET":

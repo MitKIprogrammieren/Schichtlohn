@@ -269,10 +269,57 @@ class Drucker:
 
 
 class Druckerpark:
-    def __init__(self, datei: str):
+    """Drucker kommen aus SchichtLohn (/api/werke/drucker); eigene Einträge ergänzen oder überschreiben sie."""
+
+    def __init__(self, datei: str, sl_url: str = ""):
         self.datei = datei
+        self.sl_url = sl_url.rstrip("/")
+        self.sl_cache = os.path.join(os.path.dirname(datei), "schichtlohn_drucker.json")
+        self.sl = {"ok": False, "fehler": "", "anzahl": 0, "zeit": 0}
+        self.sl_liste: list[dict] = []
         self.drucker: dict[str, Drucker] = {}
+        self._stand = None
+        try:
+            with open(self.sl_cache, encoding="utf-8") as f:
+                self.sl_liste = json.load(f)
+        except (OSError, ValueError):
+            pass
+        self.sl_holen()
         self.laden()
+        if self.sl_url:
+            threading.Thread(target=self._schleife, daemon=True).start()
+
+    def _schleife(self):
+        while True:
+            time.sleep(300)
+            if self.sl_holen():
+                self.laden()
+
+    def sl_holen(self) -> bool:
+        """Druckerliste aus SchichtLohn holen. True, wenn sie sich geändert hat."""
+        if not self.sl_url:
+            return False
+        import urllib.request
+        try:
+            with urllib.request.urlopen(self.sl_url + "/api/werke/drucker", timeout=10) as r:
+                liste = json.loads(r.read()).get("drucker") or []
+        except Exception as e:  # noqa: BLE001
+            text = str(e)
+            if "403" in text:
+                text = "SchichtLohn gibt die Drucker nicht heraus – Adresse des Düsenwerks dort freigeben (werke_ips)"
+            self.sl.update(ok=False, fehler=text)
+            return False
+        self.sl.update(ok=True, fehler="", anzahl=len(liste), zeit=time.time())
+        if liste == self.sl_liste:
+            return False
+        self.sl_liste = liste
+        try:
+            with open(self.sl_cache + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(liste, f, ensure_ascii=False)
+            os.replace(self.sl_cache + ".tmp", self.sl_cache)
+        except OSError:
+            pass
+        return True
 
     def liste_roh(self) -> list[dict]:
         try:
@@ -281,13 +328,31 @@ class Druckerpark:
         except (OSError, ValueError):
             return []
 
+    def gesamt(self) -> list[dict]:
+        aus = {}
+        for d in self.sl_liste:
+            if d.get("seriennummer"):
+                aus[d["seriennummer"].upper()] = {**d, "quelle": "schichtlohn"}
+        for i, d in enumerate(self.liste_roh()):
+            key = (d.get("seriennummer") or f"d{i}").upper()
+            basis = aus.get(key, {})
+            # leere Felder im eigenen Eintrag nehmen den Wert aus SchichtLohn
+            aus[key] = {**basis, **{k: v for k, v in d.items() if v}, "quelle": "eigen" if not basis else "schichtlohn+eigen"}
+        return list(aus.values())
+
     def laden(self):
+        liste = self.gesamt()
+        stand = json.dumps(liste, sort_keys=True)
+        if stand == self._stand:
+            return
+        self._stand = stand
         for d in self.drucker.values():
             d.stoppen()
         self.drucker = {}
-        for i, cfg in enumerate(self.liste_roh()):
-            key = cfg.get("seriennummer") or f"d{i}"
+        for i, cfg in enumerate(liste):
+            key = (cfg.get("seriennummer") or f"d{i}").upper()
             dr = Drucker(cfg)
+            dr.quelle = cfg.get("quelle", "eigen")
             self.drucker[key] = dr
             dr.starten()
 
@@ -306,6 +371,6 @@ class Druckerpark:
         aus = []
         for key, d in self.drucker.items():
             z = d.zustand()
-            z.update({"id": key, "ip": d.ip, "seriennummer": d.sn, "code_gesetzt": bool(d.code)})
+            z.update({"id": key, "ip": d.ip, "seriennummer": d.sn, "code_gesetzt": bool(d.code), "quelle": getattr(d, "quelle", "eigen")})
             aus.append(z)
         return aus

@@ -458,6 +458,8 @@ def server_pruefen(basis, nas):
     pruefe("WhatsApp-Test kommt beim Meldewerk an", ok, (c, d, empfangen))
     c, d = anfrage(basis, "GET", "/api/einstellungen")
     pruefe("Einstellungen gespeichert, Schlüssel verdeckt", c == 200 and "test-schluessel" not in json.dumps(d), d)
+    c, d = anfrage(basis, "GET", "/api/werke/drucker")
+    pruefe("Druckerzugänge für Werke nur von freigegebener Adresse", c == 403, (c, d))
     mw.shutdown()
     # Zugang aus Rechnungen: Amazon-Rechnung → Probelauf → eintragen (neue Sorte mit Prüf-Vermerk, vorhandene Sorte +1)
     anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "eSUN PLA · Bone White", "description": json.dumps(
