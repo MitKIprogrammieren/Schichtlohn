@@ -302,7 +302,7 @@ function uZeichnen(u){
  $('wDown').textContent=mbit(w.down??n.live?.down);$('wUp').textContent=mbit(w.up??n.live?.up);
  $('wGer').textContent=u.fritz?.aktiv||n.online||0;$('wHeute').textContent=gb(n.heute);
  const z=[];
- if(w.max_down)z.push(['Leitung',`${mbit(w.max_down)} / ${mbit(w.max_up)} Mbit/s${w.art&&/Cable/.test(w.art)?', Kabel':''}`]);
+ if(w.max_down)z.push(['Leitung',`${mbit(w.max_down)} / ${mbit(w.max_up)} Mbit/s${w.art&&/Cable/.test(w.art)?', Kabelanschluss':''}`]);
  if(w.ip)z.push(['Öffentliche IP',esc(w.ip)]);if(w.online_sek)z.push(['Verbunden seit',dauer(w.online_sek)]);
  if(u.speedtest)z.push(['Letzter Speedtest',`${mbit(u.speedtest.down)} / ${mbit(u.speedtest.up)} Mbit/s`]);
  const wl=(u.fritz?.wlan||[]).filter(x=>x.an);
@@ -437,7 +437,7 @@ async function geraeteLaden(){try{const g=await holen('api/app/geraete');geraete
 function geraeteZeichnen(){const q=$('gSuche').value.toLowerCase();
  $('gSeg').children[0].textContent=`Aktiv (${geraete.filter(g=>g.aktiv).length})`;$('gSeg').children[1].textContent=`Alle (${geraete.length})`;$('gSeg').children[2].textContent=`Ohne feste IP (${geraete.filter(g=>g.fest===false).length})`;
  const l=geraete.filter(g=>(!nurAktiv||g.aktiv)&&(!nurOhne||g.fest===false)&&(!q||(g.name+g.ip+g.mac).toLowerCase().includes(q)));
- $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'Kabel':'';
+ $('gListe').innerHTML=l.map(g=>{const art=g.art==='wlan'?'WLAN':g.art==='lan'?'LAN':'';
   return `<div class="zeile" role="button" onclick="geraetOeffnen('${esc(g.mac)}')"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${g.aktiv?'var(--gruen)':'var(--schalterAus)'}"></span><div style="min-width:0"><div class="name">${esc(g.name)}${g.gast?' <span class="klein">(Gast)</span>':''}</div><div class="klein" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${esc(g.ip||g.mac)}${ipMarke(g)}</div></div></div><div class="rechts klein">${art}${g.tempo?', '+g.tempo+' Mbit/s':''}${g.heute?'<br>'+gb(g.heute)+' heute':''}</div></div>`}).join('')||'<div class="zeile klein">Keine Geräte gefunden</div>'}
 
 
@@ -447,7 +447,7 @@ async function geraetOeffnen(mac){const g=geraete.find(x=>x.mac===mac);if(!g)ret
  blatt(`<div class="etikett erst">${esc(g.name)}</div><p>Wird geladen …</p>`);
  try{const d=await holen('api/app/fritz/geraet?uid='+encodeURIComponent(g.uid));geraetBlatt(d)}catch(e){blatt(`<div class="etikett erst">${esc(g.name)}</div><p class="fehler">${esc(e.message)}</p><button onclick="blattZu()">Schließen</button>`)}}
 function geraetBlatt(d){const v=d.aenderbar?'':'disabled';
- const info=[['MAC-Adresse',d.mac],['Verbindung',d.art==='wlan'?`WLAN ${d.wlan?.band||''}, ${d.wlan?.curRate||''} Mbit/s, Signal ${d.wlan?.signalstrength||'?'} dBm`:d.art==='lan'?`Kabel, ${d.lan}`:d.art],['Status',/ACTIVE|ONLINE/.test(d.zustand)?'verbunden':'nicht verbunden']];
+ const info=[['MAC-Adresse',d.mac],['Verbindung',d.art==='wlan'?`WLAN ${d.wlan?.band||''}, ${d.wlan?.curRate||''} Mbit/s, Signal ${d.wlan?.signalstrength||'?'} dBm`:d.art==='lan'?`LAN, ${d.lan}`:d.art],['Status',/ACTIVE|ONLINE/.test(d.zustand)?'verbunden':'nicht verbunden']];
  blatt(`<div class="etikett erst">${esc(d.name)}</div>
  <div class="feld">
   <div class="zeile"><span style="flex:none;width:96px">Name</span><input id="fbName" value="${esc(d.name)}" ${v} autocapitalize="off" autocorrect="off" style="background:none;padding:0;text-align:right"></div>
@@ -468,7 +468,7 @@ let quelle='0',spZ=null,iph={laeuft:false,phase:'',wert:0,erg:null,fehler:''};
 wahl('spSeg',v=>{quelle=v;speedZeichnen()});
 async function speedLaden(){try{spZ=await holen('api/app/speedtest')}catch(e){}speedZeichnen()}
 function speedZeichnen(){
- $('spText').textContent=quelle==='0'?'Der NUC misst die Leitung direkt am Kabel, ohne WLAN dazwischen.':'Misst WLAN und Internet zusammen, so wie dieses iPhone sie gerade erlebt.';
+ $('spText').textContent=quelle==='0'?'Der NUC misst die Leitung direkt per LAN, ohne WLAN dazwischen.':'Misst WLAN und Internet zusammen, so wie dieses iPhone sie gerade erlebt.';
  const l=quelle==='0'?!!spZ?.laeuft:iph.laeuft,ph=quelle==='0'?spZ?.phase:iph.phase,wert=quelle==='0'?spZ?.wert:iph.wert;
  const erg=quelle==='0'?(spZ?.ergebnis||(spZ?.verlauf||[]).find(x=>x.quelle!=='iPhone')):iph.erg||(spZ?.verlauf||[]).find(x=>x.quelle==='iPhone');
  const live=l&&(ph==='down'||ph==='up'),zeig=live?wert:erg?.down||0;
