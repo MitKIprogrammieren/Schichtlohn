@@ -421,6 +421,9 @@ class ATV:
                 pass
 
     async def aktion(self, a, w=None):
+        if a in ("lauter", "leiser") and LGTV.verbunden() and LGTV.client.tv_state.is_on:
+            await LGTV.aktion(a)
+            return "ok"
         if self.atv is None:
             raise RuntimeError("Apple TV nicht verbunden")
         rc = self.atv.remote_control
@@ -436,10 +439,12 @@ class ATV:
             await rc.skip_forward(10)
         elif a == "zurueck10":
             await rc.skip_backward(10)
-        elif a == "lauter":
-            await self.atv.audio.volume_up()
-        elif a == "leiser":
-            await self.atv.audio.volume_down()
+        elif a in ("lauter", "leiser"):
+            # Ton läuft meist über den LG: dort direkt regeln (zuverlässig, ohne auf Rückmeldung zu warten)
+            if LGTV.verbunden() and LGTV.client.tv_state.is_on:
+                await LGTV.aktion(a)
+                return "ok"
+            await (rc.volume_up() if a == "lauter" else rc.volume_down())
         elif a in ("an", "aus", "power"):
             an = self.atv.power.power_state == PowerState.On
             if a == "aus" or (a == "power" and an):
