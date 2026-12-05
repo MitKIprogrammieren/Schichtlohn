@@ -113,6 +113,48 @@ def ergebnis_lesen(pfad: str) -> dict:
     return aus
 
 
+def nachbearbeiten(ergebnis: str, quelle: str, b: Bibliothek):
+    """Was Bambu Studio sonst selbst einträgt: Modell-ID des Druckers und Vorschaubilder der Platten.
+
+    Die Kommandozeile lässt printer_model_id leer und Bambu Studio rendert ohne Bildschirm keine Bilder –
+    die Bilder holen wir dann aus der Quell-3MF (MakerWorld-Projekte haben sie).
+    """
+    with zipfile.ZipFile(ergebnis) as z:
+        inhalt = {n: z.read(n) for n in z.namelist()}
+    geaendert = False
+    try:
+        ps = json.loads(inhalt.get("Metadata/project_settings.config", b"{}"))
+        modell = ps.get("printer_model") or ""
+        mid = b.roh(modell).get("model_id", "") if modell in b.index else ""
+    except (ValueError, KeyError, OSError):
+        mid = ""
+    si = inhalt.get("Metadata/slice_info.config", b"").decode("utf-8")
+    if mid and '<metadata key="printer_model_id" value=""/>' in si:
+        inhalt["Metadata/slice_info.config"] = si.replace('<metadata key="printer_model_id" value=""/>',
+                                                          f'<metadata key="printer_model_id" value="{mid}"/>').encode("utf-8")
+        geaendert = True
+    if quelle.lower().endswith(".3mf"):
+        try:
+            with zipfile.ZipFile(quelle) as q:
+                qn = set(q.namelist())
+                for n in list(inhalt):
+                    m = re.fullmatch(r"Metadata/plate_(\d+)\.gcode", n)
+                    if not m:
+                        continue
+                    for bild in (f"Metadata/plate_{m.group(1)}.png", f"Metadata/plate_{m.group(1)}_small.png"):
+                        if bild not in inhalt and bild in qn:
+                            inhalt[bild] = q.read(bild)
+                            geaendert = True
+        except (OSError, zipfile.BadZipFile):
+            pass
+    if geaendert:
+        tmp = ergebnis + ".tmp"
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, d in inhalt.items():
+                z.writestr(n, d)
+        os.replace(tmp, ergebnis)
+
+
 # ---------- Aufträge ----------
 
 class Auftrag:
@@ -225,6 +267,10 @@ class Slicer:
             if detail and detail != "Success.":
                 text += f": {detail}"
             raise RuntimeError(text)
+        try:
+            nachbearbeiten(ergebnis, ziel_modell, bibliothek(sl))
+        except Exception as e:  # noqa: BLE001 – Nachbearbeitung ist nur Komfort
+            a.log += f"\nNachbearbeitung übersprungen: {e}"
         a.datei = ergebnis
         erg = ergebnis_lesen(ergebnis)
         erg["warnungen"] = [w.get("msg") or w.get("text") or str(w) for w in res.get("warnings", []) if w] + \

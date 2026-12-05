@@ -268,6 +268,8 @@ $('#k-slicen').onclick = async () => {
   if (!projekt) {
     anfrage.maschine = $('#maschine').value; anfrage.prozess = $('#prozess').value; anfrage.platte_typ = $('#plattentyp').value;
     anfrage.filamente = [...document.querySelectorAll('#filamente select')].map(s => ({name: s.value, farbe: s.dataset.farbe || null}));
+    const pj = S.modell.projekt, d = druckerAktiv();
+    if (pj && pj.drucker && d && !pj.drucker.includes(d.modell)) anfrage.anordnen = true; // anderes Druckbett: Teile neu verteilen
   }
   S.laeuft = true; knoepfe(); S.ergebnis = null;
   const k = $('#k-slicen'); k.innerHTML = '<span class="drehen"></span>Slict …';
