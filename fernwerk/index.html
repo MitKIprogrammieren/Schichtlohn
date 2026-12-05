@@ -11,16 +11,19 @@
  --gruen:#30d158;--rot:#ff453a;--orange:#ff9f0a;--akzent:#19d36b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;background:var(--grund);color:var(--schrift);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;overscroll-behavior:none}
-body{padding:calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 18px);min-height:100vh;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
+body{padding:calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 14px);min-height:100vh;min-height:100dvh;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
-.rund{width:58px;height:58px;border-radius:50%;background:var(--knopf);display:grid;place-items:center;box-shadow:inset 0 0 0 .5px var(--rand);transition:transform .08s,background .15s}
+.rund{width:68px;height:68px;border-radius:50%;background:var(--knopf);display:grid;place-items:center;box-shadow:inset 0 0 0 .5px var(--rand);transition:transform .08s,background .15s}
 .rund:active,.drueck:active{transform:scale(.93);background:var(--knopf2)}
-.rund.gross{width:84px;height:84px}.rund.gross svg{width:30px;height:30px}
+.rund.gross{width:104px;height:104px}.rund.gross svg{width:38px;height:38px}
+.rund svg{width:28px;height:28px}
+main{flex:1;display:flex;flex-direction:column}
+#lg{justify-content:space-evenly}
 .rund.an{color:var(--gruen)}.rund.rot{color:var(--rot)}
 /* Kopf */
 .kopf{display:flex;align-items:center;gap:12px}
-.geraet{flex:1;height:58px;border-radius:29px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:19px;min-width:0}
+.geraet{flex:1;height:68px;border-radius:34px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:19px;min-width:0}
 .geraet .marke{width:26px;height:20px;border-radius:5px;background:#fff;color:#000;font:700 10px/20px -apple-system,sans-serif;text-align:center;flex:none}
 .geraet .pfeil{width:16px;height:16px;color:var(--schrift3);stroke-width:3}
 .punkt{width:8px;height:8px;border-radius:50%;background:var(--schrift3);flex:none}
@@ -29,40 +32,40 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* Quellen */
 .leiste{display:flex;gap:10px;overflow-x:auto;margin:14px -18px 0;padding:2px 18px 4px;scrollbar-width:none}
 .leiste::-webkit-scrollbar{display:none}
-.chip{flex:none;height:40px;padding:0 16px;border-radius:20px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;white-space:nowrap}
+.chip{flex:none;height:46px;padding:0 18px;border-radius:23px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;white-space:nowrap}
 .chip img{width:24px;height:24px;border-radius:6px;object-fit:cover}
 .chip .buch{width:24px;height:24px;border-radius:6px;background:var(--knopf2);display:grid;place-items:center;font-size:12px;font-weight:700}
 .chip.aktiv{background:#fff;color:#000}
 .chip.aktiv .buch{background:rgba(0,0,0,.08)}
 /* Steuerkreuz */
-.kreuz{position:relative;width:min(74vw,272px);aspect-ratio:1;margin:22px auto 0;border-radius:50%;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand)}
+.kreuz{position:relative;width:min(88vw,360px);aspect-ratio:1;margin:18px auto 0;border-radius:50%;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand)}
 .kreuz>button{position:absolute;display:grid;place-items:center;color:var(--schrift2)}
-.kreuz>button svg{width:30px;height:30px}
+.kreuz>button svg{width:38px;height:38px}
 .kreuz .o,.kreuz .u{left:30%;width:40%;height:30%}.kreuz .o{top:0}.kreuz .u{bottom:0}
 .kreuz .l,.kreuz .r{top:30%;height:40%;width:30%}.kreuz .l{left:0}.kreuz .r{right:0}
 .kreuz>button:active{color:#fff}
-.kreuz .ok{inset:31%;border-radius:50%;background:var(--knopf2);box-shadow:0 0 0 .5px var(--rand);font-weight:600;font-size:18px;color:#fff;transition:transform .08s}
+.kreuz .ok{inset:31%;border-radius:50%;background:var(--knopf2);box-shadow:0 0 0 .5px var(--rand);font-weight:600;font-size:22px;color:#fff;transition:transform .08s}
 .kreuz .ok:active{transform:scale(.94);background:#3a3a3c}
 .reihe{display:flex;justify-content:space-between;align-items:center;margin-top:22px;padding:0 6px}
 /* Wippen */
-.unten{display:grid;grid-template-columns:64px 1fr 64px;gap:16px;align-items:center;margin-top:22px}
-.wippe{width:64px;height:156px;border-radius:32px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;overflow:hidden}
+.unten{display:grid;grid-template-columns:76px 1fr 76px;gap:16px;align-items:center;margin-top:22px}
+.wippe{width:76px;height:186px;border-radius:38px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;overflow:hidden}
 .wippe button{width:100%;flex:1;display:grid;place-items:center}
 .wippe button:active{background:var(--knopf2)}
 .wippe small{font-size:12px;font-weight:600;color:var(--schrift3);letter-spacing:.04em}
 .mitte{display:grid;grid-template-columns:1fr 1fr;gap:14px;justify-items:center}
-.mitte .rund{width:62px;height:62px}
+.mitte .rund{width:74px;height:74px}
 .mitte .zif{font-weight:600;font-size:16px}
 /* Apple TV */
-.feld{position:relative;flex:1;min-height:300px;margin-top:16px;border-radius:30px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);touch-action:none;overflow:hidden}
+.feld{position:relative;flex:1;min-height:340px;margin-top:16px;border-radius:30px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);touch-action:none;overflow:hidden}
 .feld .hinweis{position:absolute;top:44%;left:0;right:0;text-align:center;color:var(--schrift3);font-size:14px;pointer-events:none;transition:opacity .4s}
 .feld .spur{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none;opacity:0;transition:opacity .2s}
 .feld .spur.an{opacity:1;transition:none}
 .feld .knoepfe{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:space-around}
-.feld .knoepfe button{width:52px;height:52px;display:grid;place-items:center;border-radius:50%}
+.feld .knoepfe button{width:64px;height:64px;display:grid;place-items:center;border-radius:50%}
 .feld .knoepfe button:active{background:rgba(255,255,255,.08)}
-.feld .knoepfe svg{width:28px;height:28px}
-.waag{height:52px;border-radius:26px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;margin-top:16px;overflow:hidden}
+.feld .knoepfe svg{width:34px;height:34px}
+.waag{height:64px;border-radius:32px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);display:flex;align-items:center;margin-top:16px;overflow:hidden}
 .waag button{flex:1;height:100%;display:grid;place-items:center}.waag button:active{background:var(--knopf2)}
 .waag span{color:var(--schrift3)}
 /* Karten & Blätter */
@@ -145,7 +148,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
     </div>
   </div>
   <div class="waag"><button data-v="leiser" data-wdh aria-label="Leiser"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span><button data-v="lauter" data-wdh aria-label="Lauter"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-  <div class="reihe" style="padding:0 14px">
+  <div class="reihe" style="padding:0 4px;margin-top:18px">
     <button class="rund" data-blatt="tastatur" aria-label="Tastatur"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
     <button class="rund gross" data-v="zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <button class="rund" data-v="home" data-lang="home_lang" aria-label="TV"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg></button>
@@ -198,7 +201,7 @@ function knopf(el, kurz, lang){
 }
 $$("[data-t]").forEach(b=>knopf(b,()=>los("taste",b.dataset.t,"lg")));
 $$("[data-a]").forEach(b=>knopf(b,()=>los(b.dataset.a,null,"lg")));
-$$("[data-v]").forEach(b=>knopf(b,()=>los(b.dataset.v,null,"atv"), b.dataset.lang?()=>los(b.dataset.lang,null,"atv"):null));
+$$("[data-v]").forEach(b=>knopf(b,()=>schick(b.dataset.v), b.dataset.lang?()=>schick(b.dataset.lang):null));
 knopf($("#lgPlay"),()=>{spielt=!spielt; los(spielt?"abspielen":"pause",null,"lg");});
 knopf($("#power"),()=>los("power"));
 knopf($("#stumm"),()=>GER==="lg"?los("stumm"):los("leiser"));
@@ -226,18 +229,32 @@ $("#wechsel").addEventListener("click",()=>{
   blatt("geraet");
 });
 
-// Apple-TV-Touchfeld
+// Apple-TV-Touchfeld: wie beim Original – beim Wischen geht es Schritt für Schritt weiter, solange der Finger sich bewegt
 (()=>{
   const f=$("#feld"), s=$("#spur"); let st=null;
-  const pos=e=>{const r=f.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height};};
-  f.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; st={...pos(e),t:Date.now()}; s.style.left=st.x+"px";s.style.top=st.y+"px";s.classList.add("an"); $("#feldHinweis").style.opacity=0; });
-  f.addEventListener("pointermove",e=>{ if(!st) return; const p=pos(e); s.style.left=p.x+"px";s.style.top=p.y+"px"; });
-  const ende=e=>{ if(!st) return; s.classList.remove("an"); const p=pos(e), dx=p.x-st.x, dy=p.y-st.y, ms=Date.now()-st.t;
-    if(Math.hypot(dx,dy)<14){ ms>600?los("ok_lang",null,"atv"):los("ok",null,"atv"); }
-    else los("wisch",{x0:Math.round(st.x/p.w*1000),y0:Math.round(st.y/p.h*1000),x1:Math.round(Math.min(Math.max(p.x,0),p.w)/p.w*1000),y1:Math.round(Math.min(Math.max(p.y,0),p.h)/p.h*1000),ms:Math.max(80,Math.min(ms,800))},"atv");
+  const SCHRITT=38;
+  const pos=e=>{const r=f.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
+  f.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; f.setPointerCapture(e.pointerId);
+    const p=pos(e); st={x:p.x,y:p.y,ax:p.x,ay:p.y,t:Date.now(),weit:0,lang:null};
+    s.style.left=p.x+"px";s.style.top=p.y+"px";s.classList.add("an"); $("#feldHinweis").style.opacity=0;
+    st.lang=setTimeout(()=>{ if(st&&st.weit<12){ st.fertig=true; schick("ok_lang"); } },650); });
+  f.addEventListener("pointermove",e=>{ if(!st) return; const p=pos(e); s.style.left=p.x+"px";s.style.top=p.y+"px";
+    st.weit=Math.max(st.weit,Math.hypot(p.x-st.x,p.y-st.y));
+    let dx=p.x-st.ax, dy=p.y-st.ay;
+    while(Math.abs(dx)>=SCHRITT||Math.abs(dy)>=SCHRITT){
+      if(Math.abs(dx)>=Math.abs(dy)){ schick(dx>0?"rechts":"links"); st.ax+=Math.sign(dx)*SCHRITT; }
+      else { schick(dy>0?"unten":"oben"); st.ay+=Math.sign(dy)*SCHRITT; }
+      dx=p.x-st.ax; dy=p.y-st.ay; st.bewegt=true;
+    } });
+  const ende=()=>{ if(!st) return; clearTimeout(st.lang); s.classList.remove("an");
+    if(!st.bewegt && !st.fertig && st.weit<12) schick("ok");
     st=null; };
-  f.addEventListener("pointerup",ende); f.addEventListener("pointercancel",()=>{st=null;s.classList.remove("an");});
+  f.addEventListener("pointerup",ende); f.addEventListener("pointercancel",ende);
 })();
+// Befehle der Reihe nach, ohne auf die Antwort zu warten (schneller wie beim Original)
+let KETTE=Promise.resolve();
+function schick(a){ if(navigator.vibrate) navigator.vibrate(8);
+  KETTE=KETTE.then(()=>fetch("api/atv",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktion:a}),keepalive:true}).then(r=>r.json()).then(d=>{if(!d.ok)toast(d.text);}).catch(()=>{})); }
 
 // Anzeige
 function zeigen(){
