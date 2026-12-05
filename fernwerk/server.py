@@ -110,6 +110,7 @@ class LG:
         self.fehler = ""
         self.koppeln = False
         self.icons = {}
+        self.namen = {}
         self.bildmodus = None
         self.fehlversuche = 0
 
@@ -197,6 +198,7 @@ class LG:
             if aid in eingang_apps or aid.startswith("com.webos.app.hdmi"):
                 continue
             apps.append({"id": aid, "name": a.get("title") or aid})
+            self.namen[aid] = a.get("title") or aid
             if a.get("icon") or a.get("largeIcon"):
                 self.icons[aid] = a.get("largeIcon") or a.get("icon")
         z["apps"] = apps
@@ -568,11 +570,39 @@ async def atv_icon(app_id, sitzung):
         return await r.read(), r.headers.get("Content-Type", "image/jpeg")
 
 
+BEKANNT = {"youtube": "com.google.ios.youtube", "netflix": "com.netflix.Netflix", "disney+": "com.disney.disneyplus",
+           "prime video": "com.amazon.aiv.AIVApp", "plex": "com.plexapp.plex", "joyn": "de.prosiebensat1digital.seventv",
+           "wow": "de.sky.online", "rakuten tv": "com.rakuten.tv", "spotify": "com.spotify.client", "apple tv": "com.apple.tv",
+           "dazn": "com.dazn.theApp", "ard mediathek": "de.swr.avp.ard.phone", "zdfmediathek": "de.zdf.mediathek.universal"}
+
+
+async def icon_nach_name(name, sitzung):
+    """Logo im App Store über den App-Namen suchen (wenn der TV keins liefert)."""
+    n = (name or "").strip()
+    if not n:
+        return None
+    bid = BEKANNT.get(n.lower())
+    if bid:
+        r = await atv_icon(bid, sitzung)
+        if r:
+            return r
+    async with sitzung.get("https://itunes.apple.com/search", params={"term": n, "country": "de", "entity": "software", "limit": 5}) as r:
+        d = await r.json(content_type=None)
+    for erg in d.get("results", []):
+        if n.lower() in (erg.get("trackName") or "").lower():
+            url = (erg.get("artworkUrl512") or erg.get("artworkUrl100") or "").replace("512x512bb", "128x128bb").replace("100x100bb", "128x128bb")
+            if url:
+                async with sitzung.get(url) as r2:
+                    if r2.status == 200:
+                        return await r2.read(), r2.headers.get("Content-Type", "image/jpeg")
+    return None
+
+
 async def icon(req):
     g, app_id = req.match_info["g"], req.match_info["id"]
     name = g + "_" + "".join(c if c.isalnum() or c in ".-_" else "_" for c in app_id)[:120]
     pfad = os.path.join(ICONS, name)
-    if os.path.exists(pfad + ".leer") and g == "atv":
+    if os.path.exists(pfad + ".leer"):
         raise web.HTTPNotFound()
     for endung, typ in ((".png", "image/png"), (".jpg", "image/jpeg")):
         if os.path.exists(pfad + endung):
@@ -582,9 +612,14 @@ async def icon(req):
         r = await (LGTV.icon(app_id, req.app["sitzung"]) if g == "lg" else atv_icon(app_id, req.app["sitzung"]))
     except Exception:
         r = None
+    if g == "lg" and (not r or len(r[0]) < 300):  # TV liefert nichts Brauchbares → App Store
+        try:
+            r = await icon_nach_name(LGTV.namen.get(app_id), req.app["sitzung"])
+        except Exception:
+            r = None
     os.makedirs(ICONS, exist_ok=True)
     if not r:
-        if g == "atv":
+        if g == "atv" or LGTV.namen.get(app_id):
             open(pfad + ".leer", "w").close()
         raise web.HTTPNotFound()
     endung = ".jpg" if "jpeg" in r[1] else ".png"
