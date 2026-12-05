@@ -22,7 +22,7 @@ services:
                 print("Fernwerk: konnte", f, "nicht laden:", e)
         PY
         [ -f /app/server.py ] || { echo "Fernwerk: keine Programmdateien – Internet prüfen"; exit 1; }
-        if ! cmp -s requirements.txt /daten/venv/.stand; then
+        if [ "$$(cat requirements.txt)" != "$$(cat /daten/venv/.stand 2>/dev/null)" ]; then
           python -m venv /daten/venv && /daten/venv/bin/pip install -q --no-cache-dir -r requirements.txt && cp requirements.txt /daten/venv/.stand
         fi
         exec /daten/venv/bin/python -u server.py
