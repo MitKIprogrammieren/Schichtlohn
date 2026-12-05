@@ -59,9 +59,13 @@ def quellen_ordnen(g, liste):
     e = CFG.get("leiste", {}).get(g, {})
     rf = e.get("reihenfolge", [])
     aus = set(e.get("versteckt", []))
+    namen = e.get("namen", {})
     pos = {k: i for i, k in enumerate(rf)}
     for i, q in enumerate(liste):
         q["versteckt"] = q["id"] in aus
+        if namen.get(q["id"]):
+            q["original"] = q["name"]
+            q["name"] = namen[q["id"]]
         q["_i"] = (pos.get(q["id"], len(rf) + i))
     liste.sort(key=lambda q: q.pop("_i"))
     return liste
@@ -593,7 +597,8 @@ async def leiste(req):
     g = req.match_info["g"]
     d = await req.json()
     CFG.setdefault("leiste", {})[g] = {"reihenfolge": [str(x) for x in d.get("reihenfolge", [])][:200],
-                                       "versteckt": [str(x) for x in d.get("versteckt", [])][:200]}
+                                       "versteckt": [str(x) for x in d.get("versteckt", [])][:200],
+                                       "namen": {str(k): str(v)[:40] for k, v in (d.get("namen") or {}).items() if str(v).strip()}}
     speichern()
     return web.json_response({"ok": True})
 

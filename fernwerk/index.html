@@ -123,6 +123,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 main>*{flex:none}main>.feld{flex:1 1 auto}
 .leds{display:flex;gap:5px;flex:none}
 #lg .reihe{margin-top:14px}.unten{margin-top:14px}
+.liste .z .nm{display:flex;align-items:center;gap:6px;cursor:text}
+.liste .z .nm .stift{width:14px;height:14px;color:var(--schrift3);flex:none}
+.liste .z input.umbenennen{flex:1;min-width:0;height:36px;border-radius:9px;border:0;background:rgba(255,255,255,.1);color:#fff;font:16px -apple-system,sans-serif;padding:0 10px;outline:none;-webkit-user-select:text;user-select:text}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -203,7 +206,7 @@ main>*{flex:none}main>.feld{flex:1 1 auto}
   <h4>Bildmodus</h4><div class="wahl" id="bildmodi"></div>
   <h4>Tonausgabe</h4><div class="wahl" id="toene"></div></div>
 <div class="blatt" id="b-anordnen"><div class="griff"></div><h3>Leiste anordnen</h3>
-  <div id="anordnen"></div></div>
+  <div id="anordnen"></div><div class="hinweis2">Auf den Namen tippen zum Umbenennen · leer lassen = Originalname</div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Gerät</h3><div class="wahl" id="geraete" style="justify-content:center"></div>
   <h4>LG-Steuerung</h4><div class="wahl" id="lgArt"><button class="chip" data-art="feld">Touchfeld</button><button class="chip" data-art="kreuz">Steuerkreuz</button></div>
   <h4>Kurzbefehle fürs Kontrollzentrum</h4><div class="hinweis2" id="kurz" style="text-align:left;line-height:1.6;-webkit-user-select:text;user-select:text"></div></div>
@@ -321,7 +324,7 @@ function ordnenZeigen(){
   const an=liste.filter(q=>!q.versteckt), aus=liste.filter(q=>q.versteckt).sort((a,b)=>a.name.localeCompare(b.name,"de"));
   const zeile=(q,drin)=>`<div class="z" data-id="${esc(q.id)}">
      <button class="knopfr ${drin?"weg2":"dazu"}" data-schalt="${esc(q.id)}" aria-label="${drin?"Entfernen":"Hinzufügen"}">${drin?"−":"+"}</button>
-     ${bildVon(g,q)}<span class="nm">${esc(q.name)}</span>
+     ${bildVon(g,q)}<span class="nm" data-name="${esc(q.id)}">${esc(q.name)}<svg class="stift" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>
      ${drin?'<div class="ziehen" aria-label="Ziehen"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 12h16M4 16h16"/></svg></div>':""}</div>`;
   $("#anordnen").innerHTML=`<h4>In der Leiste · zum Sortieren am Griff ziehen</h4><div class="liste" id="ordAn">${an.map(q=>zeile(q,true)).join("")||'<div class="leer">Nichts ausgewählt</div>'}</div>
     <h4>Weitere</h4><div class="liste">${aus.map(q=>zeile(q,false)).join("")||'<div class="leer">Alles ist in der Leiste</div>'}</div>`;
@@ -330,6 +333,14 @@ function ordnenZeigen(){
     q.versteckt=!q.versteckt;
     if(q.versteckt) liste.push(q); else { const letzte=liste.map(x=>!x.versteckt).lastIndexOf(true); liste.splice(letzte+1,0,q); }
     ordnenSpeichern(); });
+  $$("#anordnen [data-name]").forEach(el=>el.onclick=()=>{
+    const q=ORD.liste.find(x=>x.id===el.dataset.name);
+    const inp=document.createElement("input"); inp.className="umbenennen"; inp.value=q.name; inp.placeholder=q.original||q.name; inp.maxLength=40;
+    el.replaceWith(inp); inp.focus(); inp.select();
+    const fertig=()=>{ const v=inp.value.trim(); if(v && v!==(q.original||q.name)){ if(!q.original) q.original=q.name; q.name=v; }
+      else if(!v || v===q.original){ if(q.original){ q.name=q.original; delete q.original; } } ordnenSpeichern(); };
+    inp.addEventListener("blur",fertig,{once:true}); inp.addEventListener("keydown",e=>{ if(e.key==="Enter") inp.blur(); });
+  });
   ziehenEinrichten();
 }
 // Ziehen zum Sortieren (Finger am Griff)
@@ -356,7 +367,7 @@ function ziehenEinrichten(){
 function ordnenSpeichern(){
   const {g,liste}=ORD; ordnenZeigen();
   Z[g].quellen=liste.map(q=>({...q})); QSIG=ASIG=""; zeigen();
-  fetch("api/"+g+"/leiste",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reihenfolge:liste.map(q=>q.id),versteckt:liste.filter(q=>q.versteckt).map(q=>q.id)})});
+  fetch("api/"+g+"/leiste",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reihenfolge:liste.map(q=>q.id),versteckt:liste.filter(q=>q.versteckt).map(q=>q.id),namen:Object.fromEntries(liste.filter(q=>q.original).map(q=>[q.id,q.name]))})});
 }
 
 // Anzeige
