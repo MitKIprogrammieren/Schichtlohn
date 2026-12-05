@@ -445,7 +445,7 @@ async function geraetOeffnen(mac){const g=geraete.find(x=>x.mac===mac);if(!g)ret
  blatt(`<div class="etikett erst">${esc(g.name)}</div><p>Wird geladen …</p>`);
  try{const d=await holen('api/app/fritz/geraet?uid='+encodeURIComponent(g.uid));geraetBlatt(d)}catch(e){blatt(`<div class="etikett erst">${esc(g.name)}</div><p class="fehler">${esc(e.message)}</p><button onclick="blattZu()">Schließen</button>`)}}
 function geraetBlatt(d){const v=d.aenderbar?'':'disabled';
- const info=[['MAC-Adresse',d.mac],['Verbindung',d.art==='wlan'?`WLAN ${d.wlan?.band||''}, ${d.wlan?.curRate||''} Mbit/s, Signal ${d.wlan?.signalstrength||'?'} dBm`:d.art==='lan'?`Kabel, ${d.lan}`:d.art],['Status',d.zustand==='ACTIVE'?'verbunden':'nicht verbunden']];
+ const info=[['MAC-Adresse',d.mac],['Verbindung',d.art==='wlan'?`WLAN ${d.wlan?.band||''}, ${d.wlan?.curRate||''} Mbit/s, Signal ${d.wlan?.signalstrength||'?'} dBm`:d.art==='lan'?`Kabel, ${d.lan}`:d.art],['Status',/ACTIVE|ONLINE/.test(d.zustand)?'verbunden':'nicht verbunden']];
  blatt(`<div class="etikett erst">${esc(d.name)}</div>
  <div class="feld">
   <div class="zeile"><span style="flex:none;width:96px">Name</span><input id="fbName" value="${esc(d.name)}" ${v} autocapitalize="off" autocorrect="off" style="background:none;padding:0;text-align:right"></div>
