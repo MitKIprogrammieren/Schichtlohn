@@ -822,6 +822,16 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if self.path.startswith("/api/app/"):
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                d = json.loads(self.rfile.read(min(n, 20000)) or b"{}")
+                erg = app_post(self.path.split("?")[0], d)
+            except Exception as e:
+                return self.senden(400, json.dumps({"ok": False, "fehler": str(e)}).encode(), "application/json")
+            if erg is None:
+                return self.senden(404, b'{"ok":false}', "application/json")
+            return self.senden(200, json.dumps(erg).encode(), "application/json")
         if self.path.startswith("/api/netz/"):
             n = int(self.headers.get("Content-Length") or 0)
             return self.senden(*netz_weiter("POST", self.path, self.rfile.read(min(n, 10000))))
@@ -850,6 +860,15 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         pfad = self.path.split("?")[0]
+        if pfad.startswith("/api/app/"):
+            import urllib.parse
+            try:
+                erg = app_get(pfad, urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query))
+            except Exception as e:
+                return self.senden(500, json.dumps({"ok": False, "fehler": str(e)}).encode(), "application/json")
+            if erg is None:
+                return self.senden(404, b'{"ok":false}', "application/json")
+            return self.senden(200, json.dumps(erg).encode(), "application/json")
         if pfad.startswith("/api/netz/"):
             return self.senden(*netz_weiter("GET", self.path))
         if pfad == "/api/verlauf":
@@ -893,6 +912,357 @@ def netz_weiter(methode, pfad, daten=None):
         return e.code, e.read(), "application/json"
     except Exception:
         return 502, b'{"ok":false,"fehler":"Netzwerk-App nicht erreichbar"}', "application/json"
+
+
+# ---------- Netzwerk-App (iPhone): AdGuard, FritzBox-Leitung, Live-Protokoll, Speedtest ----------
+AG = os.environ.get("AG_URL", "http://192.168.1.34").rstrip("/")
+APP = {"wan": {"zeit": 0, "daten": None}, "stand": {"zeit": 0, "daten": None}}
+SPEED = {"laeuft": False, "phase": "", "wert": 0.0, "fehler": "", "ergebnis": None}
+SPEED_DATEI = os.path.join(DATEN, "speedtest.json")
+CF = "https://speed.cloudflare.com"
+
+
+def env_wert(name):
+    if os.environ.get(name):
+        return os.environ[name]
+    for z in lesen(FB_ENV).splitlines():
+        k, _, v = z.partition("=")
+        if k.strip() == name:
+            return v.strip()
+    return ""
+
+
+def ag(pfad, daten=None, timeout=8):
+    import base64
+    u, p = env_wert("AG_USER"), env_wert("AG_PASS")
+    req = urllib.request.Request(AG + pfad, data=None if daten is None else json.dumps(daten).encode(),
+                                 method="GET" if daten is None else "POST")
+    req.add_header("Content-Type", "application/json")
+    if u:
+        req.add_header("Authorization", "Basic " + base64.b64encode(f"{u}:{p}".encode()).decode())
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        roh = r.read()
+    try:
+        return json.loads(roh) if roh.strip() else {}
+    except ValueError:
+        return {}
+
+
+def ag_uebersicht():
+    try:
+        st = ag("/control/status")
+        stats = ag("/control/stats")
+    except Exception as e:
+        return {"ok": False, "fehler": "AdGuard: " + str(e)}
+    anfragen = int(stats.get("num_dns_queries") or 0)
+    blockiert = sum(int(stats.get(k) or 0) for k in ("num_blocked_filtering", "num_replaced_safebrowsing",
+                                                      "num_replaced_parental", "num_replaced_safesearch"))
+    paar = lambda liste: [{"name": k, "anzahl": v} for x in (liste or [])[:8] for k, v in x.items()]
+    rest = st.get("protection_disabled_duration") or 0
+    return {"ok": True, "schutz": bool(st.get("protection_enabled")), "pause_sek": int(rest / 1000) if rest else 0,
+            "anfragen": anfragen, "blockiert": blockiert, "prozent": round(blockiert / anfragen * 100, 1) if anfragen else 0,
+            "antwort_ms": round(float(stats.get("avg_processing_time") or 0) * 1000, 1),
+            "top_blockiert": paar(stats.get("top_blocked_domains")), "top_domains": paar(stats.get("top_queried_domains")),
+            "top_clients": paar(stats.get("top_clients")), "version": st.get("version", "")}
+
+
+def feld(x, name):
+    m = re.search(f"<New{name}>(.*?)</New{name}>", x, re.S)
+    return m.group(1) if m else ""
+
+
+def wan():
+    if APP["wan"]["daten"] and time.time() - APP["wan"]["zeit"] < 4:
+        return APP["wan"]["daten"]
+    z = fb_zugang()
+    d = {"ok": False}
+    if not z[0]:
+        d["fehler"] = "Keine FritzBox-Zugangsdaten"
+        return d
+    svc = "urn:dslforum-org:service:WANCommonInterfaceConfig:1"
+    try:
+        x = soap("/upnp/control/wancommonifconfig1", svc, "GetCommonLinkProperties", z)
+        d.update(ok=True, art=feld(x, "WANAccessType"), leitung=feld(x, "PhysicalLinkStatus"),
+                 max_down=int(feld(x, "Layer1DownstreamMaxBitRate") or 0), max_up=int(feld(x, "Layer1UpstreamMaxBitRate") or 0))
+        x = soap("/upnp/control/wancommonifconfig1", svc, "GetAddonInfos", z)
+        d.update(down=int(feld(x, "ByteReceiveRate") or 0) * 8, up=int(feld(x, "ByteSendRate") or 0) * 8)
+    except Exception as e:
+        d["fehler"] = "FritzBox: " + str(e)
+    for pfad, s in (("/upnp/control/wanipconnection1", "urn:dslforum-org:service:WANIPConnection:1"),
+                    ("/upnp/control/wanpppconn1", "urn:dslforum-org:service:WANPPPConnection:1")):
+        try:
+            x = soap(pfad, s, "GetStatusInfo", z)
+            d.update(verbunden=feld(x, "ConnectionStatus") == "Connected", online_sek=int(feld(x, "Uptime") or 0))
+            d["ip"] = feld(soap(pfad, s, "GetExternalIPAddress", z), "ExternalIPAddress")
+            if d.get("verbunden"):
+                break
+        except Exception:
+            continue
+    APP["wan"].update(zeit=time.time(), daten=d)
+    return d
+
+
+def netz_stand():
+    if APP["stand"]["daten"] and time.time() - APP["stand"]["zeit"] < 5:
+        return APP["stand"]["daten"]
+    try:
+        with urllib.request.urlopen(NETZ + "/api/stand", timeout=8) as r:
+            d = json.loads(r.read())
+    except Exception:
+        d = {}
+    APP["stand"].update(zeit=time.time(), daten=d)
+    return d
+
+
+def app_uebersicht():
+    erg = {}
+    faeden = [threading.Thread(target=lambda k=k, f=f: erg.__setitem__(k, f()))
+              for k, f in (("adguard", ag_uebersicht), ("wan", wan), ("netz", netz_stand), ("plan", plan))]
+    for t in faeden:
+        t.start()
+    for t in faeden:
+        t.join(12)
+    n, p = erg.get("netz") or {}, erg.get("plan") or {}
+    fr = p.get("fritz") or {}
+    geraete = [{"name": g["name"], "rolle": g.get("rolle", ""), "ip": g["ip"], "online": g.get("online"),
+                "aus": bool(g.get("aus")), "art": g.get("art", "")} for g in p.get("geraete", [])]
+    geraete += [{"name": x["name"], "rolle": x.get("rolle", ""), "ip": x.get("ip", ""), "online": True, "aus": False, "art": "lxc"}
+                for x in p.get("gaeste", []) if x.get("ip")]
+    return {"zeit": int(time.time()), "adguard": erg.get("adguard") or {"ok": False}, "wan": erg.get("wan") or {"ok": False},
+            "netz": {"online": n.get("online", 0), "heute": n.get("heute", 0), "monat": n.get("monat_gesamt", 0),
+                     "live": n.get("live", {}), "warnungen": (n.get("warnungen") or [])[:5]},
+            "fritz": {"aktiv": sum(1 for g in fr.get("geraete", []) if g.get("aktiv")), "wlan": fr.get("wlan", [])},
+            "dienste": geraete, "speedtest": speed_letzte()}
+
+
+def app_geraete():
+    p = plan()
+    fr = p.get("fritz") or {}
+    n = netz_stand()
+    heute = {r["ip"]: r["rx"] + r["tx"] for r in n.get("tag", [])}
+    liste = [dict(g, heute=heute.get(g.get("ip"), 0)) for g in fr.get("geraete", [])]
+    liste.sort(key=lambda g: (not g.get("aktiv"), g.get("name", "").lower()))
+    return {"ok": fr.get("ok", False), "fehler": fr.get("fehler", ""), "geraete": liste, "wlan": fr.get("wlan", [])}
+
+
+def app_live(seit=""):
+    try:
+        d = ag("/control/querylog?limit=150")
+        fehler = ""
+    except Exception as e:
+        d, fehler = {}, "AdGuard: " + str(e)
+    namen = {g["ip"]: g["name"] for g in netz_stand().get("geraete", []) if g.get("name")}
+    eintraege = []
+    for e in d.get("data", []):
+        ts = e.get("time", "")
+        if seit and ts <= seit:
+            break
+        grund = e.get("reason", "")
+        ip = e.get("client", "")
+        info = e.get("client_info") or {}
+        eintraege.append({"ts": ts, "domain": (e.get("question") or {}).get("name", ""), "typ": (e.get("question") or {}).get("type", ""),
+                          "ip": ip, "geraet": namen.get(ip) or info.get("name") or ip,
+                          "blockiert": grund.startswith("Filtered") and grund != "NotFilteredAllowList",
+                          "grund": grund, "regel": ((e.get("rules") or [{}])[0] or {}).get("text", ""),
+                          "ms": round(float(e.get("elapsedMs") or 0), 1), "cache": bool(e.get("cached"))})
+    w = wan()
+    live = {"down": w.get("down"), "up": w.get("up")} if w.get("ok") and w.get("down") is not None else netz_stand().get("live", {})
+    return {"zeit": time.time(), "eintraege": eintraege, "live": live, "fehler": fehler}
+
+
+def app_schutz(d):
+    an = bool(d.get("an"))
+    minuten = int(d.get("minuten") or 0)
+    daten = {"enabled": an}
+    if not an and minuten > 0:
+        daten["duration"] = minuten * 60000
+    ag("/control/protection", daten)
+    return {"ok": True, **ag_uebersicht()}
+
+
+def app_regel(d):
+    domain = re.sub(r"[^a-z0-9.\-_]", "", str(d.get("domain", "")).lower()).strip(".")
+    aktion = d.get("aktion")
+    if not domain or aktion not in ("blockieren", "freigeben", "entfernen"):
+        raise ValueError("Domain oder Aktion fehlt")
+    regeln = [r for r in (ag("/control/filtering/status").get("user_rules") or [])
+              if r not in (f"||{domain}^", f"@@||{domain}^")]
+    if aktion == "blockieren":
+        regeln.append(f"||{domain}^")
+    elif aktion == "freigeben":
+        regeln.append(f"@@||{domain}^")
+    ag("/control/filtering/set_rules", {"rules": regeln})
+    return {"ok": True, "domain": domain, "aktion": aktion}
+
+
+def app_regeln():
+    regeln = ag("/control/filtering/status").get("user_rules") or []
+    liste = []
+    for r in regeln:
+        m = re.fullmatch(r"(@@)?\|\|([^\^]+)\^", r.strip())
+        if m:
+            liste.append({"domain": m.group(2), "art": "frei" if m.group(1) else "block"})
+    return {"ok": True, "regeln": liste}
+
+
+# ----- Speedtest (vom NUC aus, misst die Leitung) -----
+def speed_verlauf():
+    try:
+        with open(SPEED_DATEI) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def speed_letzte():
+    v = speed_verlauf()
+    return v[-1] if v else None
+
+
+def _cf_ping():
+    werte = []
+    for _ in range(8):
+        t = time.time()
+        try:
+            urllib.request.urlopen(CF + "/__down?bytes=0", timeout=5).read()
+            werte.append((time.time() - t) * 1000)
+        except Exception:
+            pass
+    if not werte:
+        raise RuntimeError("speed.cloudflare.com nicht erreichbar")
+    werte.sort()
+    return werte[0], (werte[-1] - werte[0]) if len(werte) > 1 else 0
+
+
+def _messen(art, dauer=10.0, faeden=4):
+    import http.client
+    import ssl
+    zaehler = [0]
+    sperre = threading.Lock()
+    start = time.time()
+    warm = start + 1.5
+    ende = start + dauer
+
+    def zaehlen(n):
+        with sperre:
+            if time.time() >= warm:
+                zaehler[0] += n
+
+    def runter():
+        while time.time() < ende:
+            try:
+                with urllib.request.urlopen(CF + "/__down?bytes=100000000", timeout=10) as r:
+                    while time.time() < ende:
+                        b = r.read(65536)
+                        if not b:
+                            break
+                        zaehlen(len(b))
+            except Exception:
+                time.sleep(0.3)
+
+    def hoch():
+        stueck = os.urandom(65536)
+        while time.time() < ende:
+            try:
+                c = http.client.HTTPSConnection("speed.cloudflare.com", timeout=10, context=ssl.create_default_context())
+                c.putrequest("POST", "/__up")
+                c.putheader("Content-Type", "application/octet-stream")
+                c.putheader("Content-Length", str(50000000))
+                c.endheaders()
+                gesendet = 0
+                while time.time() < ende and gesendet < 50000000:
+                    c.send(stueck)
+                    gesendet += len(stueck)
+                    zaehlen(len(stueck))
+                c.close()
+            except Exception:
+                time.sleep(0.3)
+
+    ts = [threading.Thread(target=runter if art == "down" else hoch, daemon=True) for _ in range(faeden)]
+    for t in ts:
+        t.start()
+    while time.time() < ende:
+        time.sleep(0.5)
+        jetzt = time.time()
+        if jetzt > warm:
+            SPEED["wert"] = zaehler[0] * 8 / (jetzt - warm)
+    for t in ts:
+        t.join(3)
+    return zaehler[0] * 8 / max(0.1, time.time() - warm)
+
+
+def speed_lauf():
+    try:
+        SPEED.update(phase="ping", wert=0.0, fehler="")
+        ping, jitter = _cf_ping()
+        SPEED.update(phase="down", wert=0.0)
+        down = _messen("down")
+        SPEED.update(phase="up", wert=0.0)
+        up = _messen("up", dauer=8.0)
+        erg = {"zeit": int(time.time()), "down": round(down), "up": round(up), "ping": round(ping, 1),
+               "jitter": round(jitter, 1), "quelle": "Leitung"}
+        v = speed_verlauf()[-99:] + [erg]
+        with open(SPEED_DATEI + ".tmp", "w") as f:
+            json.dump(v, f)
+        os.replace(SPEED_DATEI + ".tmp", SPEED_DATEI)
+        SPEED.update(ergebnis=erg, phase="fertig")
+    except Exception as e:
+        SPEED.update(fehler=str(e), phase="fehler")
+    finally:
+        SPEED["laeuft"] = False
+
+
+def speed_starten():
+    with SPERRE:
+        if SPEED["laeuft"]:
+            return False
+        SPEED["laeuft"] = True
+    threading.Thread(target=speed_lauf, daemon=True).start()
+    return True
+
+
+def speed_zustand():
+    return {"laeuft": SPEED["laeuft"], "phase": SPEED["phase"], "wert": round(SPEED["wert"]), "fehler": SPEED["fehler"],
+            "ergebnis": SPEED["ergebnis"], "verlauf": speed_verlauf()[-30:][::-1]}
+
+
+def speed_iphone_speichern(d):
+    erg = {"zeit": int(time.time()), "down": round(float(d.get("down") or 0)), "up": round(float(d.get("up") or 0)),
+           "ping": round(float(d.get("ping") or 0), 1), "jitter": round(float(d.get("jitter") or 0), 1), "quelle": "iPhone"}
+    v = speed_verlauf()[-99:] + [erg]
+    with open(SPEED_DATEI + ".tmp", "w") as f:
+        json.dump(v, f)
+    os.replace(SPEED_DATEI + ".tmp", SPEED_DATEI)
+    return {"ok": True}
+
+
+def app_get(pfad, query):
+    if pfad == "/api/app/uebersicht":
+        return app_uebersicht()
+    if pfad == "/api/app/live":
+        return app_live(query.get("seit", [""])[0])
+    if pfad == "/api/app/geraete":
+        return app_geraete()
+    if pfad == "/api/app/speedtest":
+        return speed_zustand()
+    if pfad == "/api/app/regeln":
+        return app_regeln()
+    if pfad == "/api/app/verlauf":
+        n = netz_stand()
+        return {"verlauf": n.get("verlauf", []), "tag": n.get("tag", []), "monat": n.get("monat", [])[:15]}
+    return None
+
+
+def app_post(pfad, d):
+    if pfad == "/api/app/schutz":
+        return app_schutz(d)
+    if pfad == "/api/app/regel":
+        return app_regel(d)
+    if pfad == "/api/app/speedtest":
+        return {"ok": True, "gestartet": speed_starten(), **speed_zustand()}
+    if pfad == "/api/app/speedtest/iphone":
+        return speed_iphone_speichern(d)
+    return None
 
 
 class StillerServer(ThreadingHTTPServer):

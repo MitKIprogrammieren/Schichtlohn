@@ -1,0 +1,43 @@
+name: Netzwerk
+options:
+  bundleIdPrefix: de.mitkiprogrammieren
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: de
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_LANGUAGE: de
+targets:
+  Netzwerk:
+    type: application
+    platform: iOS
+    sources:
+      - Netzwerk
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.mitkiprogrammieren.netzwerk
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Netzwerk/Info.plist
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Netzwerk/Info.plist
+      properties:
+        CFBundleDisplayName: Netzwerk
+        CFBundleDevelopmentRegion: de
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSLocalNetworkUsageDescription: Netzwerk liest AdGuard, FritzBox und deine Geräte über Pulswerk im Heimnetz.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true

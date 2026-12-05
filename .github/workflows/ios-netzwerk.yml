@@ -1,0 +1,70 @@
+name: Netzwerk-App (iOS)
+
+# Baut die Netzwerk-iPhone-App ohne Signatur. SideStore signiert sie beim Installieren mit der eigenen Apple-ID.
+# Die fertige Netzwerk.ipa liegt danach unter Releases → „Netzwerk-App (neueste)“.
+on:
+  push:
+    paths:
+      - "ios-netzwerk/**"
+      - ".github/workflows/ios-netzwerk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-netzwerk
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt erzeugen
+        working-directory: ios-netzwerk
+        run: xcodegen generate
+
+      - name: App bauen (ohne Signatur)
+        working-directory: ios-netzwerk
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Netzwerk.xcodeproj \
+            -scheme Netzwerk \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: .*Netzwerk/|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/Netzwerk.app
+
+      - name: IPA packen
+        working-directory: ios-netzwerk
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Netzwerk.app Payload/
+          zip -qry Netzwerk.ipa Payload
+          ls -la Netzwerk.ipa
+
+      - name: Als Artefakt ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Netzwerk-ipa
+          path: ios-netzwerk/Netzwerk.ipa
+
+      - name: Release „Netzwerk-App (neueste)“ aktualisieren
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view netzwerk-ios-neueste >/dev/null 2>&1 || \
+            gh release create netzwerk-ios-neueste --prerelease --title "Netzwerk-App (neueste)" \
+              --notes "Neueste Netzwerk-iPhone-App (AdGuard, FritzBox, Live, Speedtest). Auf dem iPhone herunterladen und in SideStore öffnen (Teilen → SideStore)."
+          gh release upload netzwerk-ios-neueste ios-netzwerk/Netzwerk.ipa --clobber
