@@ -14,6 +14,7 @@ services:
       - TZ=Europe/Berlin
       - PORT=8088
       - SENSOR=http://192.168.1.5:9105/werte
+      - PLAN_STAND=2
     configs:
       - source: start
         target: /srv/start.py
