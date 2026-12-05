@@ -3,94 +3,101 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Netzwerk"><meta name="theme-color" content="#d6d7d1">
+<meta name="apple-mobile-web-app-title" content="Netzwerk"><meta name="theme-color" content="#f2f2f7">
 <link rel="apple-touch-icon" href="netzwerk-icon.png"><link rel="icon" href="netzwerk-icon.png"><link rel="manifest" href="netzwerk.webmanifest">
 <title>Netzwerk</title>
 <style>
-@font-face{font-family:Barlow;font-weight:400;src:url(nw-barlow-400.woff2) format("woff2")}
-@font-face{font-family:Barlow;font-weight:500;src:url(nw-barlow-500.woff2) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(nw-barlow-cond-600.woff2) format("woff2")}
-@font-face{font-family:Doto;font-weight:800;src:url(nw-doto-800.woff2) format("woff2")}
-/* Hell: RAL 7035 Lichtgrau, RAL 7016 Anthrazit, Signalfarben nach RAL */
-:root{--grund:#d6d7d1;--blech:#e3e4df;--falz:#bfc1ba;--schrift:#2f3539;--schrift2:#5b6266;--schrift3:#868b88;
- --gruen:#2f8f46;--gelb:#e8a200;--rot:#c8251f;--blau:#1f68a8;--anzeige:#1a1c1b;--ziffer:#ffb21f;--ziffer2:#7d5a19;--etikett:#fbfbf7;--etikettSchrift:#111;
- --schalterAus:#b5b7b0}
-[data-stil=dunkel]{--grund:#25292b;--blech:#2e3335;--falz:#434a4d;--schrift:#e3e5e1;--schrift2:#a3aaa8;--schrift3:#737b7a;
- --gruen:#46b863;--gelb:#f2b21b;--rot:#ec4a3f;--blau:#4c94d6;--anzeige:#0f1110;--etikett:#e9e9e2;--schalterAus:#4b5255}
+/* iPhone-Stil: Farben und Maße wie iOS (Einstellungen-App) */
+:root{--grund:#f2f2f7;--blech:#fff;--falz:rgba(60,60,67,.18);--schrift:#000;--schrift2:rgba(60,60,67,.6);--schrift3:rgba(60,60,67,.45);
+ --gruen:#34c759;--gelb:#ffcc00;--orange:#ff9500;--rot:#ff3b30;--blau:#007aff;--schalterAus:#e9e9eb;--fuell:rgba(118,118,128,.12);--leiste:rgba(249,249,249,.94)}
+[data-stil=dunkel]{--grund:#000;--blech:#1c1c1e;--falz:rgba(84,84,88,.55);--schrift:#fff;--schrift2:rgba(235,235,245,.6);--schrift3:rgba(235,235,245,.38);
+ --gruen:#30d158;--gelb:#ffd60a;--orange:#ff9f0a;--rot:#ff453a;--blau:#0a84ff;--schalterAus:#39393d;--fuell:rgba(118,118,128,.24);--leiste:rgba(22,22,24,.92)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--grund);color:var(--schrift);font:400 16px/1.45 Barlow,"Arial Narrow",sans-serif;-webkit-text-size-adjust:100%}
-body{padding:calc(env(safe-area-inset-top) + 12px) 18px calc(92px + env(safe-area-inset-bottom));min-height:100vh}
-h1{font:600 38px/1 "Barlow Condensed",sans-serif;margin:6px 0 0;letter-spacing:-.005em}
-.kopf{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.kopf small{color:var(--schrift3);font-size:13px}
-.leuchten{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 16px;font-size:14px;color:var(--schrift2)}
-.lampe{display:inline-flex;align-items:center;gap:7px}
-.lampe::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c,var(--schalterAus));border:1.5px solid rgba(0,0,0,.22)}
-.etikett{display:inline-block;background:var(--etikett);color:var(--etikettSchrift);font:600 17px/1 "Barlow Condensed",sans-serif;padding:6px 10px 5px;border-radius:3px;margin:26px 0 10px;border:1px solid rgba(0,0,0,.12)}
-.etikett.erst{margin-top:6px}
-.feld{background:var(--blech);border:1px solid var(--falz);border-radius:6px;padding:2px 14px}
-.zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--falz)}
+html,body{margin:0;background:var(--grund);color:var(--schrift);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-text-size-adjust:100%;letter-spacing:-.01em}
+body{padding:calc(env(safe-area-inset-top) + 8px) 16px calc(96px + env(safe-area-inset-bottom));min-height:100vh}
+h1{font:700 34px/1.15 -apple-system,"SF Pro Display",sans-serif;margin:10px 4px 0;letter-spacing:.01em}
+.kopf{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.kopf small{color:var(--schrift2);font-size:15px;margin-bottom:6px}
+.kopf>button{margin-bottom:4px}
+.leuchten{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 4px 16px;font-size:15px;color:var(--schrift2)}
+.lampe{display:inline-flex;align-items:center;gap:6px}
+.lampe::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--schrift3))}
+.etikett{display:block;color:var(--schrift2);font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:0;margin:24px 16px 7px}
+.etikett.erst{margin-top:4px;font-size:17px;font-weight:600;text-transform:none;color:var(--schrift);margin-left:0}
+.feld{background:var(--blech);border-radius:10px;padding:0 0 0 16px;overflow:hidden}
+.zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:11px 16px 11px 0;border-top:.5px solid var(--falz)}
 .zeile:first-child{border-top:0}
-.zeile>.links{min-width:0;flex:1}.zeile>.rechts{flex:none;max-width:45%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--schrift2)}
-.zeile .wert{color:var(--schrift);font-variant-numeric:tabular-nums}
-.klein{font-size:13px;color:var(--schrift3)}
+.zeile>.links{min-width:0;flex:1}.zeile>.rechts{flex:none;max-width:50%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--schrift2)}
+.zeile .wert{color:var(--schrift2);font-variant-numeric:tabular-nums}
+.klein{font-size:13px;color:var(--schrift2)}
 .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.anzeige{background:var(--anzeige);border-radius:4px;padding:14px 16px 12px;border:3px solid #9a9c97;color:var(--ziffer);position:relative}
-[data-stil=dunkel] .anzeige{border-color:#55595b}
+/* Kopfkarte mit großen Zahlen (wie ein Widget) */
+.anzeige{background:var(--blech);border-radius:16px;padding:14px 16px}
 .anzeige .reihe{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
-.anzeige .z{font:800 50px/1 Doto,monospace;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.anzeige .z.klein2{font-size:34px}
-.anzeige .e{font:500 13px Barlow,sans-serif;color:var(--ziffer2);margin-left:4px}
-.anzeige .unten{display:flex;justify-content:space-between;font:500 13px Barlow,sans-serif;color:var(--ziffer2);margin-top:10px;padding-top:8px;border-top:1px dashed #3a3226}
-.anzeige .unten b{color:var(--ziffer);font-weight:500}
-.pfeil{font:500 13px Barlow,sans-serif;color:var(--ziffer2);display:block;margin-bottom:2px}
-.segmente{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin-top:12px}
-.segmente i{height:9px;background:#2b2720;border-radius:1px}.segmente i.an{background:var(--ziffer)}
-.kipp{position:relative;width:52px;height:30px;flex:none;display:inline-block}
+.anzeige .z{font:600 40px/1.05 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.anzeige .reihe>div:first-child .z{color:var(--blau)}.anzeige .reihe>div:last-child .z{color:var(--gruen)}
+.anzeige .z.klein2{font-size:30px}
+.anzeige .e{font-size:15px;color:var(--schrift2);margin-left:4px}
+.anzeige .unten{display:flex;justify-content:space-between;font-size:15px;color:var(--schrift2);margin-top:12px;padding-top:10px;border-top:.5px solid var(--falz)}
+.anzeige .unten b{color:var(--schrift);font-weight:600}
+.pfeil{font-size:13px;color:var(--schrift2);display:block;margin-bottom:2px;font-weight:500}
+.segmente{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--fuell);margin-top:14px}
+.segmente i{flex:1}.segmente i.an{background:var(--blau)}
+/* iOS-Schalter */
+.kipp{position:relative;width:51px;height:31px;flex:none;display:inline-block;cursor:pointer}
 .kipp input{position:absolute;opacity:0;width:0;height:0}
-.kipp i{position:absolute;inset:0;border-radius:5px;background:var(--schalterAus);border:1px solid rgba(0,0,0,.2);transition:background .15s}
-.kipp i::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:3px;background:#f4f4f0;border:1px solid rgba(0,0,0,.25);transition:transform .15s}
-.kipp input:checked+i{background:var(--gruen)}.kipp input:checked+i::after{transform:translateX(22px)}
+.kipp i{position:absolute;inset:0;border-radius:16px;background:var(--schalterAus);transition:background .2s}
+.kipp i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
+.kipp input:checked+i{background:var(--gruen)}.kipp input:checked+i::after{transform:translateX(20px)}
 .kipp input:focus-visible+i{outline:2px solid var(--blau);outline-offset:2px}
-button{font:500 15px Barlow,sans-serif;color:var(--schrift);background:var(--blech);border:1px solid var(--falz);border-bottom-width:2px;border-radius:5px;padding:8px 13px;cursor:pointer}
-button:active{transform:translateY(1px);border-bottom-width:1px}button:disabled{opacity:.5}
-button.haupt{width:100%;background:var(--schrift);color:var(--grund);border-color:var(--schrift);font:600 20px "Barlow Condensed",sans-serif;padding:13px}
+/* Tasten */
+button{font:400 17px -apple-system,sans-serif;color:var(--blau);background:none;border:0;padding:6px 4px;cursor:pointer}
+button:active{opacity:.4}button:disabled{opacity:.35}
+button.haupt{width:100%;background:var(--blau);color:#fff;font-weight:600;padding:14px;border-radius:12px}
 button.rot{color:var(--rot)}
-.tasten{display:flex;gap:6px}.tasten button{flex:1;padding:9px 2px}
-.wahl{display:flex;border:1px solid var(--falz);border-radius:5px;overflow:hidden;margin-bottom:10px}
-.wahl button{flex:1;border:0;border-radius:0;border-left:1px solid var(--falz);background:var(--blech);color:var(--schrift2);padding:8px 4px}
-.wahl button:first-child{border-left:0}.wahl button.an{background:var(--schrift);color:var(--grund)}
-input,select,textarea{font:400 16px Barlow,sans-serif;color:var(--schrift);background:var(--etikett);border:1px solid var(--falz);border-radius:5px;padding:9px 11px;width:100%;outline:none}
-[data-stil=dunkel] input,[data-stil=dunkel] select,[data-stil=dunkel] textarea{background:#1f2325}
-input:focus,textarea:focus,select:focus{border-color:var(--blau)}
-textarea{font-size:14px;min-height:84px;resize:vertical}
-.such{display:flex;gap:8px;margin-bottom:10px}.such select{width:44%}
-.punkt{width:10px;height:10px;border-radius:50%;background:var(--c);border:1.5px solid rgba(0,0,0,.2);flex:none;display:inline-block}
-.zeile.gesperrt .name{color:var(--rot)}.zeile.gesperrt .klein.name{color:var(--schrift3)}
-.marke{font:600 13px "Barlow Condensed",sans-serif;color:#fff;background:var(--rot);padding:2px 6px 1px;border-radius:2px}
-.balken{height:4px;background:var(--falz);margin-top:5px}.balken div{height:100%;background:var(--rot)}
-.leiste{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--blech);border-top:1px solid var(--falz);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
-.leiste button{flex:1;border:0;background:none;font:500 12px Barlow,sans-serif;color:var(--schrift2);display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 0}
-.leiste button::before{content:"";width:22px;height:5px;border-radius:2px;background:var(--falz)}
-.leiste button.an{color:var(--schrift)}.leiste button.an::before{background:var(--gruen)}
+button.chip,.tasten button{background:var(--fuell);border-radius:8px;padding:7px 10px;font-size:15px}
+.tasten{display:flex;gap:6px}.tasten button{flex:1;padding:8px 2px}
+.zeile button{font-size:17px}
+/* Segment-Umschalter */
+.wahl{display:flex;background:var(--fuell);border-radius:9px;padding:2px;margin-bottom:12px;gap:0}
+.wahl button{flex:1;border-radius:7px;color:var(--schrift);font-size:13px;font-weight:500;padding:6px 4px}
+.wahl button.an{background:var(--blech);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+[data-stil=dunkel] .wahl button.an{background:#636366}
+/* Eingaben */
+input,select,textarea{font:17px -apple-system,sans-serif;color:var(--schrift);background:var(--fuell);border:0;border-radius:10px;padding:9px 12px;width:100%;outline:none;-webkit-appearance:none;appearance:none}
+textarea{font:14px ui-monospace,"SF Mono",monospace;min-height:84px;resize:vertical;background:var(--blech);margin:12px 0 0;border-radius:0;padding:0 16px 0 0}
+.such{display:flex;gap:8px;margin-bottom:12px;align-items:center}.such select{width:42%}.such button{flex:none}
+.punkt{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
+.zeile.gesperrt .name{color:var(--rot)}.zeile.gesperrt .klein.name{color:var(--schrift2)}
+.marke{font-size:12px;font-weight:600;color:var(--rot);background:color-mix(in srgb,var(--rot) 14%,transparent);padding:2px 7px;border-radius:6px}
+.balken{height:4px;border-radius:2px;background:var(--fuell);margin-top:6px;overflow:hidden}.balken div{height:100%;background:var(--rot);border-radius:2px}
+/* Tab-Leiste */
+.leiste{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--leiste);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--falz);padding:6px 4px calc(2px + env(safe-area-inset-bottom));z-index:5}
+.leiste button{flex:1;font-size:10px;font-weight:500;color:#8e8e93;display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 0;letter-spacing:.01em}
+.leiste button svg{width:26px;height:26px}
+.leiste button.an{color:var(--blau)}
 .seite{display:none}.seite.an{display:block}
-.fehler{color:var(--rot);font-size:14px;margin:8px 0}.fehler:empty{display:none}
-.blatt{position:fixed;inset:0;background:rgba(20,22,23,.45);display:none;align-items:flex-end;z-index:9}.blatt.an{display:flex}
-.blatt>div{background:var(--grund);width:100%;border-top:1px solid var(--falz);border-radius:10px 10px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
-.blatt button{width:100%;margin-top:8px;padding:12px}
-.meldung{position:fixed;left:18px;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--schrift);color:var(--grund);padding:11px 14px;border-radius:5px;font-size:15px;display:none;z-index:10}
-svg.kurve{display:block;width:100%;margin:10px 0 4px}
-.dienste{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.dienst{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px 8px;border-radius:5px;background:var(--blech);border:1px solid var(--falz);font-size:13px;color:var(--schrift2);cursor:pointer;position:relative}
-.dienst img{width:24px;height:24px;opacity:.75}[data-stil=dunkel] .dienst img{filter:invert(1)}
+.fehler{color:var(--rot);font-size:15px;margin:8px 4px}.fehler:empty{display:none}
+/* Aktionsblatt wie iOS */
+.blatt{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;z-index:9}.blatt.an{display:flex}
+.blatt>div{background:var(--grund);width:100%;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.blatt>div>button{display:block;width:100%;margin-top:8px;padding:14px;background:var(--blech);border-radius:12px;font-size:17px}
+.blatt p{margin:6px 4px 12px;color:var(--schrift2);font-size:15px}
+.meldung{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));max-width:calc(100% - 40px);background:rgba(60,60,67,.9);color:#fff;padding:11px 18px;border-radius:22px;font-size:15px;font-weight:500;display:none;z-index:10;text-align:center;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
+.feld>svg.kurve{width:calc(100% - 16px)}
+/* Dienste-Raster */
+.dienste{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dienst{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:12px;background:var(--blech);font-size:13px;color:var(--schrift);cursor:pointer;position:relative}
+.dienst img{width:26px;height:26px;opacity:.85}[data-stil=dunkel] .dienst img{filter:invert(1)}
 .dienst span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dienst.aus{border-color:var(--rot);color:var(--rot)}.dienst.aus::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--rot)}
-.gruppe{font:600 16px "Barlow Condensed",sans-serif;color:var(--schrift2);margin:14px 0 6px}
-
-.geraetbild{position:relative;flex:none;width:42px;height:42px;border-radius:8px;background:var(--grund);border:1px solid var(--falz);display:grid;place-items:center}
-.geraetbild svg{width:36px;height:36px}
-.geraetbild .punkt{position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border:2px solid var(--blech)}
-[data-stil=dunkel] .geraetbild{background:#e4e6e3}
+.dienst.aus{background:color-mix(in srgb,var(--rot) 14%,var(--blech));color:var(--rot)}
+.dienst.aus::after{content:"gesperrt";position:absolute;top:6px;right:7px;font-size:10px;font-weight:600;color:var(--rot)}
+.gruppe{font-size:13px;color:var(--schrift2);text-transform:uppercase;margin:18px 16px 7px}
+/* Gerätebilder wie App-Symbole */
+.geraetbild{position:relative;flex:none;width:36px;height:36px;border-radius:8px;background:#f4f4f6;display:grid;place-items:center;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
+.geraetbild svg{width:32px;height:32px}
+.geraetbild .punkt{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border:2px solid var(--blech)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -173,10 +180,10 @@ svg.kurve{display:block;width:100%;margin:10px 0 4px}
 <div class="such" style="margin-top:8px"><input id="neuDom" placeholder="domain.de" autocapitalize="off" autocorrect="off"><button class="rot" onclick="neueRegel('blockieren')">Sperren</button><button onclick="neueRegel('freigeben')">Erlauben</button></div>
 
 <div class="etikett">Upstream-DNS</div>
-<div class="feld" style="padding:12px 14px">
+<div class="feld">
  <textarea id="aUp" spellcheck="false"></textarea>
- <div class="wahl" id="aModus" style="margin:10px 0"><button data-v="load_balance">Verteilt</button><button data-v="parallel">Parallel</button><button data-v="fastest_addr">Schnellster</button></div>
- <button style="width:100%" onclick="upstreamSpeichern()">Testen und speichern</button>
+ <div class="wahl" id="aModus" style="margin:10px 16px 10px 0"><button data-v="load_balance">Verteilt</button><button data-v="parallel">Parallel</button><button data-v="fastest_addr">Schnellster</button></div>
+ <div class="zeile"><button style="padding:0" onclick="upstreamSpeichern()">Testen und speichern</button></div>
  <div style="margin-top:6px">
  <div class="zeile"><span>DNSSEC</span><label class="kipp"><input type="checkbox" id="aDnssec" onchange="agAktion({aktion:'dns_schalter',feld:'dnssec_enabled',an:this.checked})"><i></i></label></div>
  <div class="zeile"><span>Zwischenspeicher</span><label class="kipp"><input type="checkbox" id="aCache" onchange="agAktion({aktion:'dns_schalter',feld:'cache_enabled',an:this.checked})"><i></i></label></div>
@@ -212,11 +219,11 @@ svg.kurve{display:block;width:100%;margin:10px 0 4px}
 </section>
 
 <nav class="leiste">
-<button class="an" data-s="uebersicht">Übersicht</button>
-<button data-s="live">Live</button>
-<button data-s="adguard">AdGuard</button>
-<button data-s="geraete">Geräte</button>
-<button data-s="speed">Speedtest</button>
+<button class="an" data-s="uebersicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Übersicht</button>
+<button data-s="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.5-6 4 12 3-8 1.5 2h4"/></svg>Live</button>
+<button data-s="adguard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/></svg>AdGuard</button>
+<button data-s="geraete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h16"/><rect x="18" y="8" width="4.5" height="11" rx="1.2"/></svg>Geräte</button>
+<button data-s="speed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18a8.5 8.5 0 1 1 15 0"/><path d="m12 14 4-4.5"/></svg>Speedtest</button>
 </nav>
 <div class="blatt" id="blatt" onclick="if(event.target===this)blattZu()"><div id="blattInhalt"></div></div>
 <div class="meldung" id="toast"></div>
@@ -244,7 +251,7 @@ const lampe=(farbe,text)=>`<span class="lampe" style="--c:${farbe}">${esc(text)}
 const systemDunkel=matchMedia('(prefers-color-scheme: dark)');
 function stil(v){if(!['hell','dunkel','auto'].includes(v))v='auto';try{localStorage.setItem('stil',v)}catch(e){}
  const echt=v==='auto'?(systemDunkel.matches?'dunkel':'hell'):v;document.documentElement.dataset.stil=echt;
- document.querySelector('meta[name=theme-color]').content=echt==='dunkel'?'#25292b':'#d6d7d1';
+ document.querySelector('meta[name=theme-color]').content=echt==='dunkel'?'#000000':'#f2f2f7';
  $('stilWahl').querySelectorAll('button').forEach(b=>b.classList.toggle('an',b.dataset.v===v))}
 wahl('stilWahl',stil);
 let gespeichert='auto';try{gespeichert=new URLSearchParams(location.search).get('stil')||localStorage.getItem('stil')||'auto'}catch(e){}
@@ -331,9 +338,9 @@ function agZeichnen(){if(!ag)return;
  $('agVersion').textContent='Version '+(ag.version||'').replace(/^v/,'');
  $('aSchutz').checked=ag.schutz;$('aFilterung').checked=ag.filterung.an;$('aSicher').checked=ag.sicher_surfen;$('aJugend').checked=ag.jugendschutz;$('aSuche').checked=!!ag.sichere_suche?.enabled;
  $('aFilter').innerHTML=ag.filter.map(f=>`<div class="zeile"><div class="links" style="min-width:0"><div class="name">${esc(f.name)}</div><div class="klein">${f.an?zahl(f.regeln)+' Regeln':'Ausgeschaltet'}${f.an&&f.stand?', Stand '+new Date(f.stand).toLocaleDateString('de-DE'):''}</div></div>
-  <span style="display:flex;gap:8px;align-items:center"><button class="rot" style="padding:5px 9px" aria-label="Entfernen" onclick="filterWeg('${esc(f.url)}','${esc(f.name)}')">✕</button>${kipp(f.an,`agAktion({aktion:'filter_schalten',url:'${esc(f.url)}',an:this.checked})`)}</span></div>`).join('')||'<div class="zeile klein">Keine Listen</div>';
+  <span style="display:flex;gap:8px;align-items:center"><button style="padding:2px;line-height:0" aria-label="Entfernen" onclick="filterWeg('${esc(f.url)}','${esc(f.name)}')"><svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="var(--rot)"/><path d="M6.5 11h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button>${kipp(f.an,`agAktion({aktion:'filter_schalten',url:'${esc(f.url)}',an:this.checked})`)}</span></div>`).join('')||'<div class="zeile klein">Keine Listen</div>';
  diensteZeichnen();
- $('aUmschr').innerHTML=ag.umschreibungen.map(r=>`<div class="zeile"><div class="links" style="min-width:0"><div class="name">${esc(r.domain)}</div><div class="klein">zeigt auf ${esc(r.answer)}</div></div><span style="display:flex;gap:8px;align-items:center"><button class="rot" style="padding:5px 9px" aria-label="Löschen" onclick="umschrWeg('${esc(r.domain)}','${esc(r.answer)}')">✕</button>${kipp(r.enabled!==false,`agAktion({aktion:'umschreibung_schalten',domain:'${esc(r.domain)}',ziel:'${esc(r.answer)}',an:this.checked})`)}</span></div>`).join('')||'<div class="zeile klein">Keine Umschreibungen</div>';
+ $('aUmschr').innerHTML=ag.umschreibungen.map(r=>`<div class="zeile"><div class="links" style="min-width:0"><div class="name">${esc(r.domain)}</div><div class="klein">zeigt auf ${esc(r.answer)}</div></div><span style="display:flex;gap:8px;align-items:center"><button style="padding:2px;line-height:0" aria-label="Löschen" onclick="umschrWeg('${esc(r.domain)}','${esc(r.answer)}')"><svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="var(--rot)"/><path d="M6.5 11h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button>${kipp(r.enabled!==false,`agAktion({aktion:'umschreibung_schalten',domain:'${esc(r.domain)}',ziel:'${esc(r.answer)}',an:this.checked})`)}</span></div>`).join('')||'<div class="zeile klein">Keine Umschreibungen</div>';
  if(document.activeElement!==$('aUp'))$('aUp').value=(ag.dns.upstream_dns||[]).join('\n');
  $('aModus').querySelectorAll('button').forEach(b=>b.classList.toggle('an',b.dataset.v===ag.dns.upstream_mode));
  $('aDnssec').checked=!!ag.dns.dnssec_enabled;$('aCache').checked=!!ag.dns.cache_enabled;$('aOpt').checked=!!ag.dns.cache_optimistic}
@@ -350,7 +357,7 @@ async function filterNeuOk(){const url=$('fUrl').value.trim(),name=$('fName').va
 function filterWeg(url,name){blatt(`<div class="etikett erst">${name}</div><p>Diese Filterliste aus AdGuard entfernen?</p><button class="rot" onclick="blattZu();agAktion({aktion:'filter_loeschen',url:'${url}'},'Liste entfernt')">Entfernen</button><button onclick="blattZu()">Abbrechen</button>`)}
 async function filterAkt(){$('aAktBtn').disabled=true;$('aAktBtn').textContent='Wird aktualisiert';await agAktion({aktion:'filter_aktualisieren'},'Filterlisten aktualisiert');$('aAktBtn').disabled=false;$('aAktBtn').textContent='Jetzt aktualisieren'}
 function umschrNeu(){const domain=$('aUDom').value.trim(),ziel=$('aUZiel').value.trim();if(!domain||!ziel)return toast('Name und Ziel-Adresse eintragen');$('aUDom').value=$('aUZiel').value='';agAktion({aktion:'umschreibung_neu',domain,ziel},domain+' zeigt jetzt auf '+ziel)}
-function umschrWeg(domain,ziel){blatt(`<div class="etikett erst">${domain}</div><p>Umschreibung auf ${ziel} löschen?</p><button class="rot" onclick="blattZu();agAktion({aktion:'umschreibung_loeschen',domain:'${domain}',ziel:'${ziel}'},'Umschreibung gelöscht')">Löschen</button><button onclick="blattZu()">Abbrechen</button>`)}
+function umschrWeg(domain,ziel){blatt(`<div class="etikett erst">${domain}</div><p>Umschreibung auf ${ziel} löschen?</p><button class="rot" onclick="blattZu();agAktion({aktion:'umschreibung_loeschen',domain:'${domain}',ziel:'${ziel}'},'Umschreibung gelöscht')"><svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="var(--rot)"/><path d="M6.5 11h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button><button onclick="blattZu()">Abbrechen</button>`)}
 async function upstreamSpeichern(){toast('Server werden getestet');await agAktion({aktion:'upstream',liste:$('aUp').value.split('\n')},'Upstream-DNS gespeichert')}
 async function regelnLaden(){try{const r=await holen('api/app/regeln');
  $('regeln').innerHTML=r.regeln.length?r.regeln.map(x=>`<div class="zeile"><div class="links" style="display:flex;gap:10px;align-items:center;min-width:0"><span class="punkt" style="--c:${x.art==='frei'?'var(--gruen)':'var(--rot)'}"></span><span class="name">${esc(x.domain)}</span></div><button onclick="regel('${esc(x.domain)}','entfernen')">Entfernen</button></div>`).join(''):'<div class="zeile klein">Keine eigenen Regeln</div>'}catch(e){$('regeln').innerHTML=`<div class="zeile fehler">${esc(e.message)}</div>`}}
@@ -369,7 +376,7 @@ async function liveHolen(){
    eintraege=a.eintraege.filter(e=>!bek.has(e.ts+e.domain+e.ip+e.typ)).concat(eintraege).slice(0,800)}
   if(a.live){raten.push({t:Date.now()/1000,down:a.live.down||0,up:a.live.up||0});raten=raten.slice(-90)}
   $('lDown').textContent=mbit(raten.at(-1)?.down);$('lUp').textContent=mbit(raten.at(-1)?.up);
-  kurven($('chartLive'),raten,320,44,false,'#ffb21f','#7d5a19');if(reiter==='live')liveZeichnen()}
+  kurven($('chartLive'),raten,320,44,false,getComputedStyle(document.documentElement).getPropertyValue('--blau'),getComputedStyle(document.documentElement).getPropertyValue('--gruen'));if(reiter==='live')liveZeichnen()}
  catch(e){$('lFehler').textContent=e.message}}
 function liveZeichnen(){
  const q=$('lSuche').value.toLowerCase(),g=$('lGer').value;
@@ -412,7 +419,7 @@ function speedZeichnen(){
  $('spBtn').disabled=l;$('spBtn').textContent=l?'Messung läuft':'Test starten';
  $('spFehler').textContent=(quelle==='0'?(spZ?.phase==='fehler'?spZ.fehler:''):iph.fehler)||'';
  const v=(spZ?.verlauf||[]).filter(x=>quelle==='0'?x.quelle!=='iPhone':x.quelle==='iPhone').slice(0,15);
- $('spVerlauf').innerHTML=v.length?v.map(x=>`<div class="zeile"><span>${wann(x.zeit)}</span><span class="rechts wert">${mbit(x.down)} / ${mbit(x.up)} Mbit/s <span class="klein">${zahl(x.ping)} ms</span></span></div>`).join(''):'<div class="zeile klein">Noch keine Messung</div>'}
+ $('spVerlauf').innerHTML=v.length?v.map(x=>`<div class="zeile"><span>${wann(x.zeit)}</span><span class="rechts wert" style="max-width:65%">↓ ${mbit(x.down)}  ↑ ${mbit(x.up)}  <span class="klein">${zahl(x.ping)} ms</span></span></div>`).join(''):'<div class="zeile klein">Noch keine Messung</div>'}
 async function speedStart(){
  if(quelle==='0'){try{spZ=await senden('api/app/speedtest');speedZeichnen();
    while(spZ.laeuft){await new Promise(r=>setTimeout(r,700));spZ=await holen('api/app/speedtest');speedZeichnen()}}catch(e){$('spFehler').textContent=e.message}}
