@@ -130,21 +130,21 @@ document.getElementById("favicon").href = "data:image/svg+xml,"+encodeURICompone
 // lan = Heimnetz, ts = per Tailscale (null = unterwegs nicht erreichbar)
 const WERKE = [
   {g:"Werke", n:"SchichtLohn", d:"Rechner, Lager & Drucker", lan:"http://sl.home:8093/app/", ts:"http://sl-server.tail293912.ts.net:8093/app/"},
-  {g:"Werke", n:"ModelBrowser", d:"Modellarchiv mit 3MF & STL", lan:"http://192.168.1.30:8091/", ts:"https://nuc-schichtlohn.tail293912.ts.net:8443/"},
-  {g:"Werke", n:"Etikettwerk", d:"Etiketten für M110 & M20 Pro", lan:"http://192.168.1.30:8096/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8096/"},
-  {g:"Werke", n:"Gridwerk", d:"Gridfinity-Generator", lan:"http://192.168.1.30:8099/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8099/"},
-  {g:"Werke", n:"Kraftwerk", d:"Träger und Schrauben nachrechnen", lan:"http://192.168.1.30:8074/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8074/"},
-  {g:"Werke", n:"Formwerk", d:"Druckvorbereitung, Teilen, Tiefziehen", lan:"http://192.168.1.30:8092/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8092/"},
-  {g:"Werke", n:"Konturwerk", d:"Werkzeugeinsätze aus Foto (Tooltrace)", lan:"http://192.168.1.30:8089/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8089/"},
+  {g:"Werke", n:"ModelBrowser", d:"Modellarchiv mit 3MF & STL", lan:"http://192.168.1.43:8091/", ts:"http://nuc-werke.tail293912.ts.net:8091/"},
+  {g:"Werke", n:"Etikettwerk", d:"Etiketten für M110 & M20 Pro", lan:"http://192.168.1.43:8096/", ts:"http://nuc-werke.tail293912.ts.net:8096/"},
+  {g:"Werke", n:"Gridwerk", d:"Gridfinity-Generator", lan:"http://192.168.1.43:8099/", ts:"http://nuc-werke.tail293912.ts.net:8099/"},
+  {g:"Werke", n:"Kraftwerk", d:"Träger und Schrauben nachrechnen", lan:"http://192.168.1.43:8074/", ts:"http://nuc-werke.tail293912.ts.net:8074/"},
+  {g:"Werke", n:"Formwerk", d:"Druckvorbereitung, Teilen, Tiefziehen", lan:"http://192.168.1.43:8092/", ts:"http://nuc-werke.tail293912.ts.net:8092/"},
+  {g:"Werke", n:"Konturwerk", d:"Werkzeugeinsätze aus Foto (Tooltrace)", lan:"http://192.168.1.43:8089/", ts:"http://nuc-werke.tail293912.ts.net:8089/"},
   {g:"Werke", n:"Meldewerk", d:"WhatsApp-Meldungen von SL & HA", lan:"http://192.168.1.43:8077/", ts:"http://nuc-werke.tail293912.ts.net:8077/"},
-  {g:"Werke", n:"Paketwerk", d:"Paketverfolgung aus Mails & Rechnungen", lan:"http://192.168.1.30:8079/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8079/"},
+  {g:"Werke", n:"Paketwerk", d:"Paketverfolgung aus Mails & Rechnungen", lan:"http://192.168.1.43:8079/", ts:"http://nuc-werke.tail293912.ts.net:8079/"},
   {g:"Werke", n:"Pulswerk", d:"NUC, Netzwerk & aufgerufene Seiten", lan:"http://192.168.1.43:8088/", ts:"http://nuc-werke.tail293912.ts.net:8088/"},
-  {g:"Werke", n:"Skizze → Zeichnung", l:"Skizze", d:"Skizzen umwandeln", lan:"http://192.168.1.30:8095/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8095/"},
-  {g:"Werke", n:"ZeichneMichNach", d:"Nachzeichnen", lan:"http://192.168.1.30:8094/", ts:"http://nuc-schichtlohn.tail293912.ts.net:8094/"},
+  {g:"Werke", n:"Skizze → Zeichnung", l:"Skizze", d:"Skizzen umwandeln", lan:"http://192.168.1.43:8095/", ts:"http://nuc-werke.tail293912.ts.net:8095/"},
+  {g:"Werke", n:"ZeichneMichNach", d:"Nachzeichnen", lan:"http://192.168.1.43:8094/", ts:"http://nuc-werke.tail293912.ts.net:8094/"},
   {g:"Werke", n:"Filamentwaage", d:"bambu-scale", lan:"http://192.168.1.96/", ts:null},
 
   {g:"Server & Netz", n:"Home Assistant", d:"Smart Home", lan:"http://192.168.1.66:8123/", ts:null},
-  {g:"Server & Netz", n:"Proxmox", d:"NUC „pxx“", lan:"https://192.168.1.5:8006/", ts:null},
+  {g:"Server & Netz", n:"Proxmox", d:"NUC10 „pve10“", lan:"https://192.168.1.5:8006/", ts:null},
   {g:"Server & Netz", n:"DsCLoud", d:"Synology DS718+", lan:"https://dscloud.tail293912.ts.net/", ts:"https://dscloud.tail293912.ts.net/"},
   {g:"Server & Netz", n:"AdGuard", d:"Werbeblocker & Kindersperre", lan:"http://192.168.1.34/", ts:null},
   {g:"Server & Netz", n:"FRITZ!Box", d:"Router", lan:"http://192.168.1.1/", ts:null},
@@ -701,7 +701,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) srvLaden
 setInterval(()=>{ if(!document.hidden && schicht.hidden && !srvAnmelden) srvLaden(); },15000);
 
 // Ports: alle belegten Ports (Container, Werke-Kacheln, feste Dienste) – klickbar
-const NUC_IP = "192.168.1.30";
+const NUC_IP = "192.168.1.43";
 const PORT_EXTRA = [
   {host:NUC_IP, port:"8085", name:"Piwerk", art:"Dienst"},
   {host:"192.168.1.21", port:"32400", name:"Plex", art:"Dienst", pfad:"/web"},
@@ -720,7 +720,7 @@ function portListe(){
   return out.sort((a,b)=>(b.host===NUC_IP)-(a.host===NUC_IP) || a.host.localeCompare(b.host,undefined,{numeric:true}) || (+a.port)-(+b.port));
 }
 function portLink(x){
-  const host = x.host===NUC_IP && netz==="ts" ? "nuc-schichtlohn.tail293912.ts.net" : x.host;
+  const host = x.host===NUC_IP && netz==="ts" ? "nuc-werke.tail293912.ts.net" : x.host;
   const schema = x.https || x.port==="443" || x.port==="8006" || x.port==="8443" ? "https" : "http";
   const std = (schema==="https"&&x.port==="443")||(schema==="http"&&x.port==="80");
   return `${schema}://${host}${std?"":":"+x.port}${x.pfad||"/"}`;
