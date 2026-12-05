@@ -253,6 +253,28 @@ console.log(ok);
     pruefe("Kraftwerk rechnet Träger und Schrauben richtig", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-800:])
 
 
+def lichtwerk_pruefen():
+    """Lichtwerk: index.html passt zu src/, Lampen werden gebaut, Lichtstrahlen gehen frei durch die Projektionsschrift."""
+    print("Lichtwerk")
+    ordner = os.path.join(REPO, "lichtwerk")
+    vorher = open(os.path.join(ordner, "index.html"), encoding="utf-8").read()
+    subprocess.run([sys.executable, os.path.join(ordner, "build.py")], capture_output=True)
+    nachher = open(os.path.join(ordner, "index.html"), encoding="utf-8").read()
+    pruefe("Lichtwerk: index.html ist aus src/ gebaut", vorher == nachher, "python3 lichtwerk/build.py ausführen und index.html mitcommitten")
+    schrift = None
+    for wurzel in (os.path.join(REPO, "tools", "node_modules"), os.environ.get("NODE_PATH", "")):
+        k = os.path.join(wurzel, "@fontsource", "nunito", "files", "nunito-latin-800-normal.woff") if wurzel else ""
+        if k and os.path.exists(k) and os.path.exists(os.path.join(wurzel, "manifold-3d")):
+            schrift, nm = k, wurzel
+            break
+    if not schrift:
+        print("  (Geometrie-Test übersprungen – für ihn: cd tools && npm i manifold-3d@3.5.5 opentype.js@1.3.4 @fontsource/nunito@5.3.0)")
+        return
+    r = subprocess.run(["node", os.path.join(REPO, "tools", "lichtwerk_test.mjs"), os.path.join(ordner, "src", "lampe.js"), schrift, nm],
+                       capture_output=True, text=True, cwd=os.path.join(REPO, "tools"))
+    pruefe("Lichtwerk baut Lampen mit freien Lichtwegen", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-1200:])
+
+
 def pulswerk_strom_pruefen():
     """Strom-Wächter (Messdienst): Ausfall nur bei Zinto auf Batterie oder Fühler weg + Router da, Herunterfahren
     nur scharf; Pulswerk-Server: Steckdosen-Belegung wird geprüft, Token nie ausgeliefert."""
@@ -657,6 +679,7 @@ def main():
     meldewerk_alexa_pruefen()
     pulswerk_strom_pruefen()
     kraftwerk_pruefen()
+    lichtwerk_pruefen()
     studio_profile_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")

@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00a33e">
+<title>Lichtwerk – Projektionslampen</title>
+<script type="importmap">
+{ "imports": {
+  "three": "./cdn/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "./cdn/npm/three@0.170.0/examples/jsm/",
+  "manifold-3d": "./cdn/npm/manifold-3d@3.5.5/manifold.js",
+  "opentype": "./cdn/npm/opentype.js@1.3.4/dist/opentype.module.js",
+  "fflate": "./cdn/npm/fflate@0.8.3/esm/browser.js"
+} }
+</script>
+<style>
+:root{--gruen:#00a33e;--gruen2:#e6f6ec;--bg:#f4f5f3;--karte:#fff;--text:#1d1f1c;--grau:#6b716a;--linie:#e1e4df;--r:14px;--raum:#2a2c30}
+@media (prefers-color-scheme:dark){:root{--bg:#141614;--karte:#1e211e;--text:#eef0ec;--grau:#9aa198;--linie:#2f332f;--gruen2:#183322}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--karte);border-bottom:1px solid var(--linie);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--gruen);display:grid;place-items:center}
+h1{font-size:18px;margin:0;font-weight:700}
+h1 small{display:block;font-size:12px;color:var(--grau);font-weight:500}
+header .rechts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;border:1px solid var(--linie);background:var(--karte);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;white-space:nowrap}
+button:hover{border-color:var(--gruen)}
+button.primaer{background:var(--gruen);border-color:var(--gruen);color:#fff}
+button.klein{padding:5px 10px;font-size:13px}
+button.gefahr{color:#c62828}
+main{display:grid;grid-template-columns:minmax(260px,320px) 1fr;gap:16px;padding:16px;max-width:1500px;margin:0 auto}
+.karte{background:var(--karte);border:1px solid var(--linie);border-radius:var(--r)}
+.liste .kopf{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--linie)}
+.liste .kopf b{flex:1}
+#eintraege{padding:8px;display:flex;flex-direction:column;gap:4px}
+.eintrag{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer;border:2px solid transparent}
+.eintrag:hover{background:var(--bg)}
+.eintrag.aktiv{border-color:var(--gruen);background:var(--gruen2)}
+.eintrag svg{flex:0 0 auto;width:54px;height:54px}
+.eintrag .info{min-width:0;font-size:12px;color:var(--grau)}
+.eintrag .info b{display:block;color:var(--text);font-size:15px}
+.rechtsSpalte{display:flex;flex-direction:column;gap:16px;min-width:0}
+#ansicht{position:relative;height:420px;overflow:hidden;background:var(--raum)}
+#ansicht canvas{display:block;width:100%;height:100%;border-radius:var(--r)}
+#status{position:absolute;left:12px;bottom:12px;font-size:12px;color:#ddd;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:20px}
+.ansichtKnoepfe{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ansichtKnoepfe button{background:rgba(0,0,0,.45);color:#eee;border-color:transparent;font-size:12px;padding:5px 10px}
+.ansichtKnoepfe button.an{background:var(--gruen);color:#fff}
+#warnungen{display:flex;flex-direction:column;gap:6px}
+.warnung{font-size:13px;color:#8a4b00;background:#fff4e0;border-radius:10px;padding:8px 12px}
+.felder{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 14px}
+.felder h3{grid-column:1/-1;margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--grau);display:flex;align-items:center;gap:8px}
+.voll{grid-column:1/-1}
+.breit{grid-column:span 2}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--grau);font-weight:600}
+input,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--linie);border-radius:9px;padding:8px 10px;width:100%}
+input[type=color]{padding:2px;height:38px}
+input[type=range]{padding:0;accent-color:var(--gruen)}
+input:focus,select:focus{outline:2px solid var(--gruen);outline-offset:-1px}
+.check{flex-direction:row;align-items:center;gap:8px;padding-top:20px}
+.check input{width:auto}
+.segment{display:flex;background:var(--bg);border-radius:11px;padding:3px;gap:2px;border:1px solid var(--linie)}
+.segment button{flex:1;border:none;background:none;padding:7px 10px;border-radius:8px;font-size:13px}
+.segment button.aktiv{background:var(--karte);color:var(--gruen);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.formen{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.formKachel{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:10px;border:2px solid var(--linie);background:var(--karte);font-size:11px;font-weight:600}
+.formKachel svg{width:46px;height:40px}
+.formKachel.aktiv{border-color:var(--gruen);background:var(--gruen2)}
+.flaeche{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 12px;padding:12px;border:1px solid var(--linie);border-radius:12px;background:var(--bg)}
+.flaeche .titel{grid-column:1/-1;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+.flaeche .titel span{font-weight:500;font-size:12px;color:var(--grau)}
+.flaeche input,.flaeche select{background:var(--karte)}
+.hinweis{font-size:12px;color:var(--grau);font-weight:400}
+#laden{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:20;font-weight:600;color:var(--grau)}
+@media (max-width:820px){
+  main{grid-template-columns:1fr;padding:10px}
+  .rechtsSpalte{order:-1}
+  #ansicht{height:300px}
+  header{padding:10px 12px}
+  .felder{grid-template-columns:1fr 1fr;gap:10px}
+  #eintraege{flex-direction:row;overflow-x:auto}
+  .eintrag{flex:0 0 auto}
+}
+</style>
+</head>
+<body>
+<div id="laden">Lichtwerk wird geladen …</div>
+<header>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V10l8-6 8 6v11z" fill="#fff" stroke="none"/><path d="M12 1v1M3 4l1 1M21 4l-1 1" /><path d="M9 21v-5h6v5" stroke="#00a33e"/></svg></div>
+  <h1>Lichtwerk<small>Projektionslampen für die KAPPLAKE</small></h1>
+  <div class="rechts">
+    <button id="bRing" title="Nur den Klemmring für die KAPPLAKE drucken – zum Testen der Passung">Probering</button>
+    <button id="bStl">STL</button>
+    <button id="b3mf" class="primaer">3MF für Bambu</button>
+  </div>
+</header>
+<main>
+  <section class="karte liste">
+    <div class="kopf"><b>Lampen</b>
+      <button class="klein" id="bKopie" title="Lampe kopieren">Kopie</button>
+      <button class="klein primaer" id="bNeu">+ Lampe</button>
+    </div>
+    <div id="eintraege"></div>
+  </section>
+  <section class="rechtsSpalte">
+    <div class="karte" id="ansicht">
+      <div class="ansichtKnoepfe">
+        <button id="vLampe">Lampe</button><button id="vRaum">Raum</button>
+        <button id="vProj" class="an">Projektion</button><button id="vAus">Auseinander</button><button id="vDunkel" class="an">Licht aus</button>
+      </div>
+      <div id="status">…</div>
+    </div>
+    <div id="warnungen"></div>
+    <div class="karte"><div class="felder" id="fForm"></div></div>
+    <div class="karte"><div class="felder" id="fFront"></div></div>
+    <div class="karte"><div class="felder" id="fFlaechen"></div></div>
+    <div class="karte"><div class="felder" id="fRaum"></div></div>
+  </section>
+</main>
+<input type="file" id="svgDatei" accept=".svg,image/svg+xml" hidden>
+
+<script type="module">
+import Module from 'manifold-3d';
+import opentype from 'opentype';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
+import { zipSync, strToU8 } from 'fflate';
+
+/*LAMPE*/
+
+const SCHRIFTEN = {
+  'nunito-800': ['Nunito fett', 'nunito', '5.3.0', 800], 'fredoka-600': ['Fredoka rund', 'fredoka', '5.3.0', 600],
+  'rubik-700': ['Rubik', 'rubik', '5.3.0', 700], 'montserrat-800': ['Montserrat', 'montserrat', '5.3.0', 800],
+  'oswald-600': ['Oswald schmal', 'oswald', '5.3.0', 600], 'roboto-slab-700': ['Roboto Slab', 'roboto-slab', '5.3.0', 700],
+  'pacifico-400': ['Pacifico Schreibschrift', 'pacifico', '5.3.0', 400],
+};
+const schriftUrl = k => { const [, p, ver, w] = SCHRIFTEN[k]; return `cdn/npm/@fontsource/${p}@${ver}/files/${p}-latin-${w}-normal.woff`; };
+const DRUCKER = { mitte: [175, 160] };
+
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter(x => x !== null && x !== undefined)); return e; };
+const neueId = () => Math.random().toString(36).slice(2, 10);
+
+const STANDARD_EINST = { abstandDecke: 1200, abstandSeite: 800, abstandHinten: 300, abstandGerade: 500, wand: 1.6, front: 2.0, spiel: 0.25, rand: 6, steg: 1.0, lichtWinkel: 80 };
+const NEUE_LAMPE = (name = 'NAME') => ({
+  id: neueId(), name, form: 'haus', breite: 110, hoehe: 125, tiefe: 60, dach: 35, ecken: 4, montage: 'stehend', fuellung: 'transparent',
+  schrift: 'nunito-800', farbe: '#2b2f36', lichtfarbe: '#ffffff',
+  front: { typ: 'text', text: name, groesse: 100 },
+  flaechen: { 'Dach links': { typ: 'text', text: 'PAPA', ziel: 'auto', groesse: 100 }, 'Dach rechts': { typ: 'text', text: 'MAMA', ziel: 'auto', groesse: 100 } },
+});
+let S = { lampen: [], sel: null, einst: { ...STANDARD_EINST }, svgs: {} };
+
+// ---------- Laden / Speichern ----------
+async function laden() {
+  try { const r = await fetch('api/liste'); if (r.ok) { const d = await r.json(); if (d && d.lampen) return d; } } catch {}
+  try { const d = JSON.parse(localStorage.getItem('lichtwerk') || 'null'); if (d && d.lampen) return d; } catch {}
+  return null;
+}
+let speicherTimer;
+function speichern() {
+  clearTimeout(speicherTimer);
+  speicherTimer = setTimeout(async () => {
+    const d = JSON.stringify({ lampen: S.lampen, sel: S.sel, einst: S.einst, svgs: S.svgs });
+    try { localStorage.setItem('lichtwerk', d); } catch {}
+    try { await fetch('api/liste', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: d }); } catch {}
+  }, 600);
+}
+
+// ---------- Geometrie ----------
+const wasm = await Module(); wasm.setup();
+const { baue, flaechen, form, autoZiel } = makeLampe(wasm);
+const fontCache = {};
+function schrift(k) {
+  if (!SCHRIFTEN[k]) k = 'nunito-800';
+  if (!fontCache[k]) fontCache[k] = fetch(schriftUrl(k)).then(r => { if (!r.ok) throw new Error('Schrift nicht ladbar'); return r.arrayBuffer(); }).then(b => opentype.parse(b));
+  return fontCache[k];
+}
+async function fontsFuer(L) {
+  const keys = new Set([L.schrift || 'nunito-800']);
+  for (const i of [L.front, ...Object.values(L.flaechen || {})]) if (i && i.schrift) keys.add(i.schrift);
+  const f = {};
+  for (const k of keys) f[k] = await schrift(k);
+  f._standard = f[L.schrift || 'nunito-800'];
+  return f;
+}
+const svgPolys = () => Object.fromEntries(Object.entries(S.svgs).map(([k, v]) => [k, v.polys]));
+const akt = () => S.lampen.find(l => l.id === S.sel) || S.lampen[0];
+
+// ---------- 3D-Ansicht ----------
+const ansicht = $('#ansicht');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+ansicht.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a2c30);
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
+camera.position.set(260, 200, 420);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.6); scene.add(hemi);
+const sonne = new THREE.DirectionalLight(0xffffff, 1.6); sonne.position.set(300, 500, 600); scene.add(sonne);
+const gruppe = new THREE.Group(); scene.add(gruppe);
+const OPT = { proj: true, aus: false, dunkel: true };
+function groesse() { const w = ansicht.clientWidth, h = ansicht.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(groesse).observe(ansicht);
+(function schleife() { requestAnimationFrame(schleife); controls.update(); renderer.render(scene, camera); })();
+
+function geo(m) {
+  const d = meshDaten(m);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
+  g.setIndex(new THREE.BufferAttribute(d.idx, 1));
+  const n = g.toNonIndexed(); n.computeVertexNormals();
+  return n;
+}
+let letzteBox = null, raumBox = null, ersteAnsicht = true;
+function zeigen(r, L) {
+  for (const c of [...gruppe.children]) { gruppe.remove(c); c.traverse?.(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
+  const dunkel = OPT.dunkel;
+  scene.background = new THREE.Color(dunkel ? 0x1a1b1e : 0x2a2c30);
+  hemi.intensity = dunkel ? 0.5 : 1.6; sonne.intensity = dunkel ? 0.5 : 1.6;
+  const lichtFarbe = new THREE.Color(L.lichtfarbe || '#ffffff');
+  const g1 = new THREE.Mesh(geo(r.gehaeuse), new THREE.MeshStandardMaterial({ color: L.farbe || '#2b2f36', roughness: 0.7, side: THREE.DoubleSide }));
+  gruppe.add(g1);
+  if (r.licht) gruppe.add(new THREE.Mesh(geo(r.licht), new THREE.MeshStandardMaterial({ color: lichtFarbe, emissive: dunkel ? new THREE.Color(0xffe2b0) : 0x000000, emissiveIntensity: dunkel ? 0.9 : 0, roughness: 0.4, transparent: true, opacity: 0.92 })));
+  const rk = new THREE.Mesh(geo(r.rueck), new THREE.MeshStandardMaterial({ color: L.farbe || '#2b2f36', roughness: 0.7 }));
+  if (OPT.aus) rk.position.z = -r.tiefe * 0.9;
+  gruppe.add(rk);
+  // Lampe als kleine Scheibe
+  const puck = new THREE.Mesh(new THREE.CylinderGeometry(17.5, 17.5, 10, 48), new THREE.MeshStandardMaterial({ color: 0xf2f2f2, emissive: dunkel ? 0xfff0d0 : 0, emissiveIntensity: 0.6 }));
+  puck.rotation.x = Math.PI / 2;
+  puck.position.set(r.lampe[0], r.lampe[1], L.montage === 'wand' ? r.lampe[2] + 4 : r.lampe[2] - 4);
+  if (OPT.aus && L.montage !== 'wand') puck.position.z -= r.tiefe * 0.9;
+  gruppe.add(puck);
+  const lb = new THREE.Box3().setFromObject(gruppe);
+  letzteBox = lb.clone(); raumBox = lb.clone();
+  if (OPT.proj) for (const p of r.projektionen) {
+    const formen = [];
+    for (const poly of p.polys) { if (poly.length > 2) formen.push(new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, y)))); }
+    // Löcher richtig darstellen: alles als ein ShapeGeometry mit even-odd geht in three nicht → Konturen nach Fläche sortieren
+    const voll = [], loecher = [];
+    for (const poly of p.polys) { let a = 0; for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; a += x1 * y2 - x2 * y1; } (a >= 0 ? voll : loecher).push(poly); }
+    const shapes = voll.map(pl => new THREE.Shape(pl.map(([x, y]) => new THREE.Vector2(x, y))));
+    for (const h of loecher) { const sh = shapes.find(s => punktIn(h[0], s.getPoints())); if (sh) sh.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y)))); }
+    const g = new THREE.ShapeGeometry(shapes);
+    const mat = new THREE.Matrix4().makeBasis(new THREE.Vector3(...p.right), new THREE.Vector3(...p.up), new THREE.Vector3(...p.m).negate());
+    mat.setPosition(...p.F.map((v, i) => v - p.m[i] * 0.5));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: dunkel ? 0.85 : 0.6, side: THREE.DoubleSide }));
+    mesh.applyMatrix4(mat);
+    // Fläche dahinter (Wand/Decke)
+    g.computeBoundingBox(); const bb = g.boundingBox;
+    const w = (bb.max.x - bb.min.x) * 1.5 + 80, h = (bb.max.y - bb.min.y) * 1.5 + 80;
+    const wandG = new THREE.PlaneGeometry(w, h);
+    wandG.translate((bb.max.x + bb.min.x) / 2, (bb.max.y + bb.min.y) / 2, -0.5);
+    const wand = new THREE.Mesh(wandG, new THREE.MeshBasicMaterial({ color: dunkel ? 0x2d2a26 : 0x55524c, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+    wand.applyMatrix4(mat);
+    gruppe.add(wand, mesh);
+    // Lichtstrahlen zu den Ecken
+    const ecken = [[bb.min.x, bb.min.y], [bb.max.x, bb.min.y], [bb.max.x, bb.max.y], [bb.min.x, bb.max.y]].map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(mat));
+    const pts = []; for (const e of ecken) pts.push(new THREE.Vector3(...r.lampe), e);
+    gruppe.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.18 })));
+    raumBox.expandByObject(mesh);
+  }
+  if (ersteAnsicht) { ersteAnsicht = false; blick(OPT.proj && r.projektionen.length ? raumBox : letzteBox); }
+}
+function punktIn([x, y], pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
+function blick(box, raum = box === raumBox && box !== letzteBox) {
+  if (!box) return;
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length();
+  controls.target.copy(c);
+  const dir = (raum ? new THREE.Vector3(0.3, -0.2, 1) : new THREE.Vector3(0.45, 0.3, 1)).normalize();
+  camera.position.copy(c).addScaledVector(dir, s * 1.25);
+  camera.near = Math.max(1, s / 200); camera.far = s * 20; camera.updateProjectionMatrix();
+}
+
+let rechenNr = 0, letztes = null;
+async function rechnen() {
+  const L = akt(); if (!L) return;
+  const nr = ++rechenNr;
+  $('#status').textContent = 'rechnet …';
+  await new Promise(r => setTimeout(r, 10));
+  try {
+    const fonts = await fontsFuer(L);
+    if (nr !== rechenNr) return;
+    const t = performance.now();
+    const r = baue(L, S.einst, fonts, svgPolys());
+    letztes = { r, L };
+    zeigen(r, L);
+    const bb = r.aussen.bounds();
+    $('#status').textContent = `${Math.round(bb.max[0] - bb.min[0])} × ${Math.round(bb.max[1] - bb.min[1])} × ${Math.round(r.tiefe)} mm · ${r.projektionen.length} Projektion${r.projektionen.length === 1 ? '' : 'en'} · ${Math.round(performance.now() - t)} ms`;
+    $('#warnungen').replaceChildren(...r.warnungen.map(w => el('div', { class: 'warnung' }, w)));
+  } catch (e) {
+    console.error(e);
+    $('#status').textContent = 'Fehler: ' + e.message;
+  }
+}
+let rechenTimer;
+const neuRechnen = () => { clearTimeout(rechenTimer); rechenTimer = setTimeout(rechnen, 150); };
+const geaendert = (neuAufbau = false) => { speichern(); neuRechnen(); listeZeichnen(); if (neuAufbau) formularZeichnen(); };
+
+// ---------- Liste ----------
+function formSvg(L, gross = 54) {
+  const f = form({ ...L, breite: L.breite, hoehe: L.hoehe });
+  let pts = f.pts;
+  if (f.curved) { const p = f.curved.toPolygons(); pts = p.reduce((a, b) => b.length > a.length ? b : a, p[0] || []); }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = 40 / Math.max(x1 - x0, y1 - y0);
+  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${(24 + (x - (x0 + x1) / 2) * s).toFixed(1)} ${(24 + ((y0 + y1) / 2 - y) * s).toFixed(1)}`).join('') + 'Z';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.innerHTML = `<path d="${d}" fill="${L.farbe || '#2b2f36'}" stroke="${L.lichtfarbe === '#ffffff' ? '#ffd27a' : L.lichtfarbe}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  return svg;
+}
+function listeZeichnen() {
+  $('#eintraege').replaceChildren(...S.lampen.map(L => {
+    const n = Object.values(L.flaechen || {}).filter(x => x.typ && x.typ !== 'leer').length;
+    return el('div', { class: 'eintrag' + (L.id === S.sel ? ' aktiv' : ''), onclick: () => { S.sel = L.id; ersteAnsicht = true; formularZeichnen(); listeZeichnen(); neuRechnen(); speichern(); } },
+      formSvg(L), el('div', { class: 'info' }, el('b', {}, L.name || 'Lampe'), `${FORMEN[L.form] || ''} · ${L.montage === 'wand' ? 'Wand' : 'stehend'} · ${n} Projektion${n === 1 ? '' : 'en'}`));
+  }));
+}
+
+// ---------- Formular ----------
+const zahl = (L, key, titel, min, max, schritt = 1, neu = false) => el('label', {}, titel, el('input', { type: 'number', min, max, step: schritt, value: L[key], oninput: e => { L[key] = +e.target.value; geaendert(neu); } }));
+const segment = (werte, aktiv, setze) => el('div', { class: 'segment' }, ...Object.entries(werte).map(([k, t]) => el('button', { class: k === aktiv ? 'aktiv' : '', onclick: () => setze(k) }, t)));
+
+function inhaltFelder(inh, setze, mitZiel, L, fl) {
+  const typen = { leer: 'Leer', text: 'Text', motiv: 'Motiv', textmotiv: 'Text + Motiv', svg: 'Eigenes SVG' };
+  const teile = [el('label', {}, 'Inhalt', el('select', { onchange: e => { inh.typ = e.target.value; if (inh.typ === 'motiv' || inh.typ === 'textmotiv') inh.motiv ||= 'stern'; setze(true); } }, ...Object.entries(typen).map(([k, t]) => el('option', { value: k, selected: inh.typ === k }, t))))];
+  if (inh.typ === 'text' || inh.typ === 'textmotiv') {
+    teile.push(el('label', {}, 'Text', el('input', { value: inh.text || '', placeholder: 'z. B. MAJA – „|“ für neue Zeile', oninput: e => { inh.text = e.target.value; setze(); } })));
+    teile.push(el('label', {}, 'Schrift', el('select', { onchange: e => { inh.schrift = e.target.value || undefined; setze(); } }, el('option', { value: '' }, 'wie Lampe'), ...Object.entries(SCHRIFTEN).map(([k, s]) => el('option', { value: k, selected: inh.schrift === k }, s[0])))));
+  }
+  if (inh.typ === 'motiv' || inh.typ === 'textmotiv') teile.push(el('label', {}, 'Motiv', el('select', { onchange: e => { inh.motiv = e.target.value; setze(); } }, ...Object.entries(MOTIVE).map(([k, t]) => el('option', { value: k, selected: inh.motiv === k }, t)))));
+  if (inh.typ === 'svg') {
+    teile.push(el('label', {}, 'SVG', el('select', { onchange: e => { if (e.target.value === '_neu') { svgHochladen(id => { inh.svg = id; setze(true); }); } else { inh.svg = e.target.value; setze(); } } },
+      el('option', { value: '' }, '– wählen –'), ...Object.entries(S.svgs).map(([k, s]) => el('option', { value: k, selected: inh.svg === k }, s.name)), el('option', { value: '_neu' }, 'Hochladen …'))));
+  }
+  if (inh.typ && inh.typ !== 'leer') {
+    teile.push(el('label', {}, `Größe ${inh.groesse || 100} %`, el('input', { type: 'range', min: 30, max: 100, value: inh.groesse || 100, oninput: e => { inh.groesse = +e.target.value; e.target.previousSibling.textContent = `Größe ${inh.groesse} %`; setze(); } })));
+    teile.push(el('label', {}, 'Drehen °', el('input', { type: 'number', step: 15, value: inh.drehen || 0, oninput: e => { inh.drehen = +e.target.value; setze(); } })));
+  }
+  if (mitZiel && inh.typ && inh.typ !== 'leer') {
+    const auto = autoZiel([fl.n[0], fl.n[1], 0], L);
+    teile.push(el('label', {}, 'Landet auf', el('select', { onchange: e => { inh.ziel = e.target.value; setze(); } }, ...Object.entries(ZIELE).map(([k, t]) => el('option', { value: k, selected: (inh.ziel || 'auto') === k }, k === 'auto' ? `Automatisch (${auto ? ZIELE[auto] : 'keins'})` : t)))));
+    teile.push(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!inh.spiegeln, onchange: e => { inh.spiegeln = e.target.checked; setze(); } }), 'Spiegeln'));
+    if (L.fuellung !== 'offen') teile.push(el('label', { class: 'check', title: 'Inseln in Buchstaben (O, A, B …) mit Stegen halten statt nur über die Füllung' }, el('input', { type: 'checkbox', checked: !!inh.schablone, onchange: e => { inh.schablone = e.target.checked; setze(); } }), 'Stege'));
+  }
+  return teile;
+}
+
+function formularZeichnen() {
+  const L = akt(); if (!L) return;
+  // Form
+  $('#fForm').replaceChildren(
+    el('h3', {}, 'Lampe & Form'),
+    el('label', {}, 'Name', el('input', { value: L.name, oninput: e => { const alt = L.name; L.name = e.target.value; if (L.front.typ === 'text' && L.front.text === alt) L.front.text = L.name; geaendert(); } })),
+    el('label', { class: 'breit' }, 'Montage', segment({ stehend: 'Stehend', wand: 'An der Wand' }, L.montage, k => { L.montage = k; geaendert(true); })),
+    el('div', { class: 'formen' }, ...Object.entries(FORMEN).map(([k, t]) => { const k2 = { ...L, form: k }; return el('button', { class: 'formKachel' + (L.form === k ? ' aktiv' : ''), onclick: () => { L.form = k; geaendert(true); } }, formSvg(k2), t); })),
+    zahl(L, 'breite', 'Breite mm', 60, 300, 1, false), zahl(L, 'hoehe', 'Höhe mm', 50, 300, 1, false), zahl(L, 'tiefe', 'Tiefe mm', 30, 150, 1, false),
+    zahl(L, 'ecken', 'Ecken rund mm', 0, 20, 0.5),
+    L.form === 'haus' ? zahl(L, 'dach', 'Dachneigung °', 15, 60) : null,
+    el('label', {}, 'Lampenhöhe mm', el('input', { type: 'number', placeholder: 'automatisch', value: L.lampeY ?? '', oninput: e => { L.lampeY = e.target.value === '' ? undefined : +e.target.value; geaendert(); } })),
+    el('label', { class: 'breit' }, 'Projektionsschrift', segment({ transparent: 'Transparent gefüllt', offen: 'Offen (Schablone)' }, L.fuellung, k => { L.fuellung = k; geaendert(true); })),
+    el('label', {}, 'Schrift', el('select', { onchange: e => { L.schrift = e.target.value; geaendert(); } }, ...Object.entries(SCHRIFTEN).map(([k, s]) => el('option', { value: k, selected: L.schrift === k }, s[0])))),
+    el('label', {}, 'Gehäusefarbe', el('input', { type: 'color', value: L.farbe, oninput: e => { L.farbe = e.target.value; geaendert(); } })),
+    el('label', {}, 'Leuchtfarbe', el('input', { type: 'color', value: L.lichtfarbe, oninput: e => { L.lichtfarbe = e.target.value; geaendert(); } })),
+    el('div', { class: 'aktionen voll', style: 'display:flex;gap:8px' }, el('button', { class: 'klein gefahr', onclick: () => { if (S.lampen.length < 2 || !confirm(`„${L.name}“ löschen?`)) return; S.lampen = S.lampen.filter(x => x !== L); S.sel = S.lampen[0].id; geaendert(true); } }, 'Lampe löschen')),
+  );
+  for (const i of $('#fForm').querySelectorAll('input[type=number]')) i.addEventListener('change', () => formularZeichnen());
+  // Vorderseite
+  $('#fFront').replaceChildren(el('h3', {}, 'Vorderseite', el('span', { class: 'hinweis' }, 'leuchtet in der Lichtfarbe')), ...inhaltFelder(L.front, neu => geaendert(neu), false, L));
+  // Flächen
+  const fl = flaechen(L);
+  L.flaechen ||= {};
+  $('#fFlaechen').replaceChildren(el('h3', {}, 'Projektionen', el('span', { class: 'hinweis' }, L.montage === 'wand' ? 'werden an die Wand um die Lampe geworfen' : 'werden an Decke und Wände geworfen')),
+    ...fl.map(f => {
+      const inh = L.flaechen[f.key] ||= { typ: 'leer', ziel: 'auto', groesse: 100 };
+      return el('div', { class: 'flaeche' }, el('div', { class: 'titel' }, f.name, el('span', {}, `${Math.round(f.len)} mm breit`)), ...inhaltFelder(inh, neu => geaendert(neu), true, L, f));
+    }),
+    fl.length ? null : el('div', { class: 'hinweis voll' }, 'Diese Form hat keine geraden Seiten für Projektionen.'));
+  // Raum
+  const E = S.einst;
+  const ez = (key, titel, min, max, schritt = 1) => el('label', {}, titel, el('input', { type: 'number', min, max, step: schritt, value: E[key], oninput: e => { E[key] = +e.target.value; geaendert(); } }));
+  $('#fRaum').replaceChildren(el('h3', {}, 'Raum & Druck', el('span', { class: 'hinweis' }, 'gilt für alle Lampen')),
+    ez('abstandDecke', 'Lampe bis Decke mm', 200, 4000, 10), ez('abstandSeite', 'Lampe bis Seitenwand mm', 100, 4000, 10), ez('abstandHinten', 'Lampe bis Wand dahinter mm', 50, 4000, 10),
+    ez('wand', 'Wandstärke mm', 1.2, 4, 0.1), ez('front', 'Vorderseite mm', 1.2, 4, 0.1), ez('spiel', 'Spiel Lampenring mm', 0, 1, 0.05), ez('steg', 'Stegbreite mm', 0.6, 3, 0.1), ez('lichtWinkel', 'Abstrahlwinkel LED °', 30, 85, 1),
+    el('div', { class: 'hinweis voll' }, 'Die Abstände bestimmen, wie groß die Schrift an Decke und Wand ankommt. Die Buchstaben werden schräg ausgeschnitten, damit sie dort gerade und unverzerrt erscheinen. Für die KAPPLAKE den Diffusor abnehmen – nur dann wird die Projektion scharf.'));
+}
+
+// ---------- SVG ----------
+let svgRueckruf = null;
+function svgHochladen(cb) { svgRueckruf = cb; $('#svgDatei').value = ''; $('#svgDatei').click(); }
+$('#svgDatei').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const text = await f.text();
+    const data = new SVGLoader().parse(text);
+    const polys = [];
+    for (const p of data.paths) {
+      const st = p.userData?.style || {};
+      if (st.fill === 'none' && st.stroke && st.stroke !== 'none') continue;
+      for (const sh of SVGLoader.createShapes(p)) {
+        polys.push(sh.getPoints(16).map(v => [+v.x.toFixed(2), +(-v.y).toFixed(2)]));
+        for (const h of sh.holes) polys.push(h.getPoints(16).map(v => [+v.x.toFixed(2), +(-v.y).toFixed(2)]));
+      }
+    }
+    if (!polys.length) throw new Error('keine gefüllten Flächen gefunden');
+    const id = neueId();
+    S.svgs[id] = { name: f.name.replace(/\.svg$/i, ''), polys };
+    svgRueckruf && svgRueckruf(id);
+  } catch (err) { alert('SVG nicht lesbar: ' + err.message); }
+};
+
+// ---------- Export ----------
+const dateiname = L => (L.name || 'lampe').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '_') || 'lampe';
+function druckTeile(r) {
+  const D = r.tiefe;
+  const dreh = m => m.rotate([180, 0, 0]).translate([0, 0, D]);
+  const g = dreh(r.gehaeuse), li = r.licht ? dreh(r.licht) : null;
+  const rb = r.rueck.translate([0, 0, 2]);
+  const bg = g.boundingBox(), br = rb.boundingBox();
+  const breite = bg.max[0] - bg.min[0] + 10 + br.max[0] - br.min[0];
+  const x1 = -breite / 2 - bg.min[0], x2 = -breite / 2 + (bg.max[0] - bg.min[0]) + 10 - br.min[0];
+  const cy = m => -(m.boundingBox().min[1] + m.boundingBox().max[1]) / 2;
+  return { gehaeuse: g.translate([x1, cy(g), 0]), licht: li ? li.translate([x1, cy(g), 0]) : null, rueck: rb.translate([x2, cy(rb), 0]) };
+}
+$('#b3mf').onclick = async () => {
+  await rechnen(); if (!letztes) return;
+  const { r, L } = letztes, t = druckTeile(r);
+  const teile = [{ name: 'Gehäuse', mesh: meshDaten(t.gehaeuse), extruder: 1 }];
+  if (t.licht) teile.push({ name: 'Leuchtschrift (transparent)', mesh: meshDaten(t.licht), extruder: 2 });
+  const objs = [{ name: `${L.name} Gehäuse`, x: 0, y: 0, teile }, { name: `${L.name} Rückwand`, x: 0, y: 0, teile: [{ name: 'Rückwand', mesh: meshDaten(t.rueck), extruder: 1 }] }];
+  laden_(bambu3mf(objs, zipSync, strToU8, DRUCKER.mitte, `Lichtwerk ${L.name}`), dateiname(L) + '.3mf', 'model/3mf');
+};
+$('#bStl').onclick = async () => {
+  await rechnen(); if (!letztes) return;
+  const { r, L } = letztes, t = druckTeile(r), z = {};
+  z[`${dateiname(L)}_gehaeuse.stl`] = stl([meshDaten(t.gehaeuse)]);
+  if (t.licht) z[`${dateiname(L)}_leuchtschrift.stl`] = stl([meshDaten(t.licht)]);
+  z[`${dateiname(L)}_rueckwand.stl`] = stl([meshDaten(t.rueck)]);
+  laden_(zipSync(z), dateiname(L) + '_stl.zip', 'application/zip');
+};
+$('#bRing').onclick = () => {
+  const { Manifold, CrossSection: C } = wasm, ri = KAPPLAKE.d / 2 + (+S.einst.spiel || 0.25);
+  let m = Manifold.extrude(C.circle(ri + 1.6, 96).subtract(C.circle(ri, 96)).subtract(C.square([8, 30]).translate([-4, -31])), 8).translate([0, 0, 1.6]);
+  m = m.add(Manifold.extrude(C.circle(ri + 1.6, 96).subtract(C.circle(12, 64)), 1.6));
+  m = m.add(Manifold.union([0, 120, 240].map(a => Manifold.extrude(C.circle(0.7, 16).translate([ri, 0]), 1.6).rotate([0, 0, a + 30]))).translate([0, 0, 8]));
+  laden_(bambu3mf([{ name: 'KAPPLAKE Probering', x: 0, y: 0, teile: [{ name: 'Probering', mesh: meshDaten(m), extruder: 1 }] }], zipSync, strToU8, DRUCKER.mitte, 'Probering'), 'kapplake_probering.3mf', 'model/3mf');
+};
+function laden_(daten, name, typ) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([daten], { type: typ })), download: name });
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+// ---------- Knöpfe ----------
+$('#bNeu').onclick = () => { const L = NEUE_LAMPE('NAME'); S.lampen.push(L); S.sel = L.id; ersteAnsicht = true; geaendert(true); };
+$('#bKopie').onclick = () => { const L = akt(); if (!L) return; const k = JSON.parse(JSON.stringify(L)); k.id = neueId(); k.name += ' Kopie'; S.lampen.push(k); S.sel = k.id; geaendert(true); };
+const umschalten = (id, key) => { $(id).onclick = () => { OPT[key] = !OPT[key]; $(id).classList.toggle('an', OPT[key]); if (letztes) zeigen(letztes.r, letztes.L); }; };
+umschalten('#vProj', 'proj'); umschalten('#vAus', 'aus'); umschalten('#vDunkel', 'dunkel');
+$('#vLampe').onclick = () => blick(letzteBox);
+$('#vRaum').onclick = () => blick(raumBox);
+
+// ---------- Start ----------
+const d = await laden();
+if (d) { S.lampen = d.lampen; S.sel = d.sel; S.einst = { ...STANDARD_EINST, ...(d.einst || {}) }; S.svgs = d.svgs || {}; }
+if (!S.lampen.length) {
+  const a = NEUE_LAMPE('MAJA'), b = NEUE_LAMPE('FELIX');
+  b.farbe = '#22313f';
+  S.lampen = [a, b]; S.sel = a.id;
+}
+if (!S.lampen.some(l => l.id === S.sel)) S.sel = S.lampen[0].id;
+listeZeichnen(); formularZeichnen();
+await rechnen();
+$('#laden').remove();
+</script>
+</body>
+</html>
