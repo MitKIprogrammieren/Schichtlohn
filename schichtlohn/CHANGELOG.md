@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.48.1 – 05.12.2026
+- Update-Fenster: Gibt es noch kein neues Server-Paket (z. B. weil GitHub die gerade hochgeladene Version noch baut), bleibt das Fenster offen und erklärt das, statt sich nach dem Suchen einfach zu schließen.
+
 ## 3.48.0 – 05.12.2026
 - Schutz für das Lager: „Daten übernehmen“ und „Umzug von einem anderen Server“ können ein volles Lager nicht mehr still durch eine leere oder viel kleinere Liste ersetzen. SchichtLohn sagt dann, wie viele Einträge verloren gingen, und fragt ausdrücklich nach.
 - Wird trotzdem bestätigt, legt der Server vorher automatisch eine Sicherung „vor_ersetzen“ an.

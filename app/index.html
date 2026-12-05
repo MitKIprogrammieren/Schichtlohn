@@ -9111,27 +9111,28 @@ const updUhr=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(
 function updFenster(){let d=document.getElementById("updDim");if(!UPD.offen){if(d)d.remove();return}
   if(!d){d=document.createElement("div");d.id="updDim";d.className="upd-dim";d.addEventListener("click",e=>{if(e.target===d||e.target.closest("[data-updzu]")){UPD.offen=false;updFenster();if(!UPD.laeuft){UPD.fehler="";UPD.fertig=false}}});document.body.appendChild(d)}
   const u=UPD.stand||{},off=UPD.off||0,jetzt=Date.now()/1000+off,z=u.zeiten||{};
-  const akt=UPD.fertig?"fertig":UPD.weg?"neustart":(u.schritt||"suchen");const ai=UPD_SCHRITTE.findIndex(x=>x[0]===akt);
+  const akt=UPD.keine?"keine":UPD.fertig?"fertig":UPD.weg?"neustart":(u.schritt||"suchen");const ai=UPD_SCHRITTE.findIndex(x=>x[0]===akt);
   const li=UPD_SCHRITTE.map(([k,t],i)=>{let c="",e="";
+    if(UPD.keine){if(k==="suchen"){c="ok";e="nichts Neues"}return `<li class="${c}"><i></i><span>${t}</span>${e?`<em>${e}</em>`:""}</li>`}
     if(i<ai||(k==="fertig"&&UPD.fertig)){c="ok";const a=z[k],b=z[UPD_SCHRITTE[i+1]&&UPD_SCHRITTE[i+1][0]];if(a&&b)e=updUhr(b-a)}
     else if(i===ai){c=UPD.fehler?"bad":"akt";const a=z[k]||(k==="neustart"&&UPD.weg?UPD.weg/1000+off:0);
       e=(k==="laden"||k==="entpacken")&&u.prozent!=null?u.prozent+" %":a?updUhr(jetzt-a):""}
     return `<li class="${c}"><i></i><span>${t}</span>${e?`<em>${e}</em>`:""}</li>`}).join("");
   const pz=(akt==="laden"||akt==="entpacken")&&u.prozent!=null?u.prozent:null;
-  const gross=UPD.fehler?`<b class="txt" style="color:var(--bad)">Hat nicht geklappt</b>`:UPD.fertig?`<b class="txt">Fertig</b><span>läuft mit ${esc(UPD.ziel||"")}</span>`:pz!=null?`<b>${pz} %</b><span>${u.mbges?`${u.mb} von ${u.mbges} MB`:""}</span>`
+  const gross=UPD.keine?`<b class="txt">Schon aktuell</b><span>${esc(UPD.alt||"")} ist die neueste fertige Version</span>`:UPD.fehler?`<b class="txt" style="color:var(--bad)">Hat nicht geklappt</b>`:UPD.fertig?`<b class="txt">Fertig</b><span>läuft mit ${esc(UPD.ziel||"")}</span>`:pz!=null?`<b>${pz} %</b><span>${u.mbges?`${u.mb} von ${u.mbges} MB`:""}</span>`
     :`<b class="txt">${akt==="neustart"?"Neustart …":"Einen Moment …"}</b><span>${akt==="neustart"?"Server ist kurz nicht erreichbar":"Server fragt nach dem neuen Paket"}</span>`;
-  const balken=UPD.fertig?100:akt==="laden"?(pz||0)*0.8:akt==="entpacken"?80+(pz||0)*0.15:akt==="neustart"?95:2;
+  const balken=UPD.keine?100:UPD.fertig?100:akt==="laden"?(pz||0)*0.8:akt==="entpacken"?80+(pz||0)*0.15:akt==="neustart"?95:2;
   const seit=UPD.t0?updUhr((Date.now()-UPD.t0)/1000):"0:00";
-  d.innerHTML=`<div class="upd" role="dialog" aria-label="Server-Update"><div class="upd-k"><span class="upd-ic">${svg('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}</span><span><b>${UPD.fertig?"Server aktualisiert":"Server wird aktualisiert"}</b><small>${esc(UPD.alt||"")}${UPD.ziel?" → "+esc(UPD.ziel):""}</small></span></div>
-    <div class="upd-gross">${gross}</div><div class="upd-bar${pz==null&&!UPD.fertig&&!UPD.fehler?" unbest":""}"><i style="width:${balken}%"></i></div>
-    <ul class="upd-sch">${li}</ul>${UPD.fehler?`<div class="upd-fehler">${esc(UPD.fehler)}</div>`:""}
+  d.innerHTML=`<div class="upd" role="dialog" aria-label="Server-Update"><div class="upd-k"><span class="upd-ic">${svg('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}</span><span><b>${UPD.keine?"Noch kein neues Paket":UPD.fertig?"Server aktualisiert":"Server wird aktualisiert"}</b><small>${esc(UPD.alt||"")}${UPD.ziel?" → "+esc(UPD.ziel):""}</small></span></div>
+    <div class="upd-gross">${gross}</div><div class="upd-bar${pz==null&&!UPD.fertig&&!UPD.fehler&&!UPD.keine?" unbest":""}"><i style="width:${balken}%"></i></div>
+    <ul class="upd-sch">${li}</ul>${UPD.keine?`<div class="upd-hin">Kein neueres Server-Paket gefunden. Wurde gerade erst eine neue Version hochgeladen, baut GitHub das Paket noch – das dauert meist 5–15 Minuten. Danach einfach nochmal auf „Aktualisieren“ tippen.</div>`:""}${UPD.fehler?`<div class="upd-fehler">${esc(UPD.fehler)}</div>`:""}
     <div class="upd-fuss"><span>${UPD.laeuft?"läuft seit "+seit:UPD.fertig?"Seite lädt neu …":""}</span><button type="button" class="btn sm" data-updzu>${UPD.laeuft?"Ausblenden":"Schließen"}</button></div></div>`}
 setInterval(()=>{if(UPD.offen&&UPD.laeuft)updFenster()},1000);window.updFenster=updFenster;
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-act=updAuf]")){UPD.offen=true;updFenster()}});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act=slUpdate]");if(!b||!window.SRV)return;
   if(UPD.moeglich===false){modal("Update",`<p>Der Server kann sich noch nicht selbst aktualisieren, weil er keinen Zugriff auf Docker hat.</p><p>Bis das eingerichtet ist: in <b>Schaltwerk</b> beim Stack <b>schichtlohn</b> auf <b>Aktualisieren</b> tippen.</p>`,`<a class="btn pri" href="http://${esc(location.hostname)}:8080" target="_blank" rel="noopener">Schaltwerk öffnen</a><button class="btn ghost" data-act="close">Schließen</button>`);return}
   if(UPD.laeuft){UPD.offen=true;updFenster();return}
-  const alt=(S.srvInfo||{}).version;Object.assign(UPD,{laeuft:true,offen:true,fertig:false,fehler:"",weg:0,stand:{schritt:"suchen",zeiten:{}},off:0,t0:Date.now(),alt,ziel:UPD.neu||"",meldung:"Neue Version wird gesucht …"});
+  const alt=(S.srvInfo||{}).version;Object.assign(UPD,{laeuft:true,offen:true,fertig:false,fehler:"",keine:"",weg:0,stand:{schritt:"suchen",zeiten:{}},off:0,t0:Date.now(),alt,ziel:UPD.neu||"",meldung:"Neue Version wird gesucht …"});
   updFenster();ordnen();
   try{await SRV.req("POST","/api/update")}catch(x){UPD.laeuft=false;UPD.fehler="Update ging nicht: "+(x.message||x);updFenster();ordnen();return}
   const ende=()=>{clearInterval(iv);UPD.laeuft=false;ordnen();updFenster()};
@@ -9141,7 +9142,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-act=
       if(u.fehler){UPD.fehler=u.fehler;ende();return}
       if(u.laeuft)UPD.stand=u;
       else if(UPD.stand&&UPD.stand.schritt==="neustart"){/* alter Server noch da, Helfer tauscht gleich */}
-      else if(u.meldung){UPD.neu="";UPD.fehler="";UPD.offen=false;ende();toast(u.meldung);return}
+      else if(u.meldung){UPD.fehler="";UPD.keine=u.meldung;ende();return}
       UPD.meldung=u.meldung||UPD.meldung;updFenster();ordnen()}
     catch(x){if(!UPD.weg)UPD.weg=Date.now();updFenster()}
     if(Date.now()-UPD.t0>6e5){UPD.fehler="Das Update dauert ungewöhnlich lange. Bitte in Schaltwerk beim Stack „schichtlohn“ nachsehen.";ende()}},1500)});
@@ -10711,6 +10712,7 @@ html body #lgTop .lgknopf .lgsp,html body #lgTop .lgknopf .lgrbbtn,html body #lg
 .upd-sch li.bad{color:var(--bad);font-weight:600}.upd-sch li.bad i{border-color:var(--bad);background:var(--bad)}
 @keyframes updDreh{to{transform:rotate(360deg)}}
 .upd-fuss{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12.5px;color:var(--fg-3)}
+.upd-hin{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--glass-2);color:var(--fg-2);font-size:13.5px;line-height:1.45}
 .upd-fehler{margin-top:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);font-size:13.5px}
 .upd-gross b.txt{font-size:24px}
 </style>
