@@ -1,5 +1,6 @@
 name: fernwerk
-# Fernwerk – Fernbedienung für LG-TV und Apple TV (direkt, ohne Home Assistant).
+# Fernwerk – Fernbedienung für LG-TV, Apple TV, WLED, Zigbee-Licht/-Steckdosen und Plex (direkt, ohne Home Assistant).
+# In der .env: MQTT_USER, MQTT_PASS (Mosquitto-Login „fernwerk“), optional PLEX_TOKEN.
 # Holt sich beim Start die neueste Fassung aus dem Schichtlohn-Repo (Ordner fernwerk/). Update = Stack neu starten.
 # network_mode host: nötig für Wake-on-LAN (TV einschalten) und das Finden der Geräte im Heimnetz.
 services:
@@ -43,6 +44,11 @@ services:
       - TZ=Europe/Berlin
       - PORT=8113
       - DATEN=/daten
+      - MQTT_HOST=${MQTT_HOST:-192.168.1.66}
+      - MQTT_USER=${MQTT_USER:-}
+      - MQTT_PASS=${MQTT_PASS:-}
+      - PLEX_URL=${PLEX_URL:-http://192.168.1.21:32400}
+      - PLEX_TOKEN=${PLEX_TOKEN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8113/gesund',timeout=3)"]
       interval: 60s
@@ -50,5 +56,5 @@ services:
       start_period: 240s
     init: true
     stop_grace_period: 5s
-    mem_limit: 256m
+    mem_limit: 320m
     restart: unless-stopped

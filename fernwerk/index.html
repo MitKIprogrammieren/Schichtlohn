@@ -180,6 +180,35 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .zoomzeile{display:flex;align-items:center;gap:10px;margin:16px 4px 0;color:var(--schrift3)}
 .zoomzeile svg{width:20px;height:20px;flex:none}
 .zoomzeile input{flex:1;accent-color:#fff}
+#zlicht,#zstecker{overflow-y:auto;margin:0 -18px;padding:0 18px 8px}
+.lkarte{margin-top:14px;padding:14px 16px;border-radius:22px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand)}
+.lkarte .kopfz{display:flex;align-items:center;gap:12px}
+.lkarte .kopfz b{flex:1;font-weight:600;font-size:17px}
+.lkarte .kopfz small{display:block;font-weight:400;font-size:13px;color:var(--schrift2)}
+.lkarte .birne{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--knopf2);color:var(--schrift3);flex:none}
+.lkarte.an .birne{background:#ffd60a;color:#5a4500}.lkarte .birne svg{width:20px;height:20px}
+.hbalken{position:relative;height:44px;margin-top:12px;border-radius:14px;background:var(--knopf2);overflow:hidden;touch-action:none}
+.hbalken .f{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,#ffd60a 35%,#f2f2f4)}
+.hbalken span{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff;mix-blend-mode:difference}
+.lfarben{display:flex;gap:10px;margin-top:12px;justify-content:space-between}
+.lfarben button{width:30px;height:30px;border-radius:50%;filter:saturate(.7) brightness(.92);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
+.sw{width:51px;height:31px;border-radius:16px;background:#39393d;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.an{background:var(--gruen)}.sw.an::after{transform:translateX(20px)}
+.steck{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--knopf2);color:var(--schrift2);flex:none}
+.steck svg{width:20px;height:20px}.z.ein .steck{background:#30d15822;color:var(--gruen)}
+.plex{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px;border-radius:20px;background:var(--knopf);box-shadow:inset 0 0 0 .5px var(--rand);flex:none}
+.plex img{width:52px;height:78px;border-radius:8px;object-fit:cover;background:var(--knopf2);flex:none}
+.plex .pi{flex:1;min-width:0}
+.plex .pt{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plex .pu{font-size:13px;color:var(--schrift2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plex .pb{height:4px;border-radius:2px;background:var(--knopf2);margin:7px 0 3px;overflow:hidden}.plex .pb div{height:100%;background:#e5a00d}
+.plex .pz{display:flex;justify-content:space-between;font-size:11px;color:var(--schrift3);font-variant-numeric:tabular-nums}
+.plex .pk{display:flex;flex-direction:column;gap:4px}.plex .pk button{width:38px;height:30px;display:grid;place-items:center;border-radius:10px}
+.plex .pk button:active{background:var(--knopf2)}.plex .pk svg{width:20px;height:20px}
+#stecker .nm{display:flex;flex-direction:column;align-items:flex-start!important;text-align:left!important;gap:2px;flex:1}
+#stecker .nm small{font-size:13px;color:var(--schrift2)}
+#stecker .z{min-height:60px;justify-content:flex-start}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -194,6 +223,7 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 <main id="lg">
   <div class="karte" id="lgKarte" hidden></div>
   <div class="leiste" id="quellen"></div>
+  <div class="plex" id="plexLG" hidden></div>
   <div class="feld" id="lgFeld">
     <div class="hinweis">Wischen zum Bewegen · Tippen für OK</div>
     <div class="spur"></div>
@@ -231,6 +261,7 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 <main id="atv" hidden>
   <div class="karte" id="atvKarte" hidden></div>
   <div class="leiste" id="atvApps"></div>
+  <div class="plex" id="plexATV" hidden></div>
   <div class="feld" id="feld">
     <div class="hinweis">Wischen zum Bewegen · Tippen für OK</div>
     <div class="spur"></div>
@@ -261,6 +292,10 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
   <h4 class="ueber" id="presetTitel">Presets</h4>
   <div class="wahl" id="presets"></div>
 </main>
+
+<!-- Zigbee: Licht und Steckdosen -->
+<main id="zlicht" hidden><div class="karte" id="zKarte1" hidden></div><div id="lichter"></div></main>
+<main id="zstecker" hidden><div class="karte" id="zKarte2" hidden></div><div class="liste gruppe" id="stecker" style="margin-top:16px"></div></main>
 
 <div class="schleier" id="schleier"></div>
 <div class="blatt" id="b-effekte"><div class="griff"></div><h3>Effekt</h3>
@@ -315,8 +350,10 @@ try{ if(new URLSearchParams(location.search).get("g")) GER = new URLSearchParams
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("zeigen");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove("zeigen"),1800);}
 async function los(aktion, wert, g=GER){
   try{
-    const w = g.startsWith("wled:"), body = w?{aktion,wert,id:g.slice(5)}:{aktion,wert};
-    const r = await fetch("api/"+(w?"wled":g),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    let ziel=g, body={aktion,wert};
+    if(g.startsWith("wled:")){ ziel="wled"; body.id=g.slice(5); }
+    else if(g.includes("|")){ const [a,b]=g.split("|"); ziel=a; body.id=b; }
+    const r = await fetch("api/"+ziel,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const d = await r.json(); if(!d.ok) toast(d.text||"Fehler"); else if(d.text && d.text!=="ok") toast(d.text);
     setTimeout(holen,350);
   }catch(e){toast("Werk nicht erreichbar");}
@@ -341,7 +378,7 @@ $$("[data-t]").forEach(b=>knopf(b,()=>los("taste",b.dataset.t,"lg")));
 $$("[data-a]").forEach(b=>knopf(b,()=>los(b.dataset.a,null,"lg")));
 $$("[data-v]").forEach(b=>knopf(b,()=>schick(b.dataset.v), b.dataset.lang?()=>schick(b.dataset.lang):null));
 knopf($("#lgPlay"),()=>{spielt=!spielt; los(spielt?"abspielen":"pause",null,"lg");});
-knopf($("#power"),()=>los("power"));
+knopf($("#power"),()=>GER==="zigbee:licht"?lichtPower():los("power"));
 knopf($("#stumm"),()=>GER==="lg"?los("stumm"):los("leiser"));
 
 // Blätter
@@ -369,9 +406,12 @@ function symMarke(t){ return `<span class="sym markesym"><img src="api/marke/${t
 function markeErsatz(img,t){ img.parentNode.outerHTML=SYM0[t]; }
 const SYM0={lg:'<span class="sym lgsym">LG</span>',atv:'<span class="sym atvsym">tv</span>',wled:'<span class="sym wledsym"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>'};
 function statusText(z){ if(!z) return ""; if(z.verbunden===false||z.status==="nicht gefunden") return "Nicht erreichbar"; return z.an?"An":"Aus"; }
-const SYM={lg:SYM0.lg,atv:symMarke("atv"),wled:symMarke("wled")};
+SYM0.licht='<span class="sym" style="background:linear-gradient(135deg,#ffd60a,#ff9f0a)"><svg viewBox="0 0 24 24" style="width:20px;height:20px;color:#3a2a00"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>';
+SYM0.stecker='<span class="sym" style="background:linear-gradient(135deg,#30d158,#0a9f4a)"><svg viewBox="0 0 24 24" style="width:20px;height:20px;color:#fff"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg></span>';
+const SYM={licht:SYM0.licht,stecker:SYM0.stecker,lg:SYM0.lg,atv:symMarke("atv"),wled:symMarke("wled")};
 // Oben über das Namensfeld wischen = Gerät wechseln
-function geraeteListe(){ return ["lg","atv"].concat((Z.wled||[]).map(d=>"wled:"+d.id)); }
+function geraeteListe(){ const z=Z.zigbee||{}; return ["lg","atv"].concat((Z.wled||[]).map(d=>"wled:"+d.id))
+  .concat((z.lichter||[]).length?["zigbee:licht"]:[]).concat((z.stecker||[]).length?["zigbee:stecker"]:[]); }
 let WISCH=false;
 (()=>{ const el=$("#wechsel"); let x0=null,y0=null;
   el.style.touchAction="pan-y";
@@ -386,7 +426,10 @@ let WISCH=false;
   el.addEventListener("pointercancel",()=>{x0=null;});
 })();
 $("#wechsel").addEventListener("click",()=>{ if(WISCH){WISCH=false;return;}
-  const g=[["lg","LG-TV",Z.lg,"lg"],["atv",Z.atv.name||"Apple TV",Z.atv,"atv"]].concat((Z.wled||[]).map(d=>["wled:"+d.id,d.name,d,"wled"]));
+  const zz=Z.zigbee||{};
+  const g=[["lg","LG-TV",Z.lg,"lg"],["atv",Z.atv.name||"Apple TV",Z.atv,"atv"]].concat((Z.wled||[]).map(d=>["wled:"+d.id,d.name,d,"wled"]))
+    .concat((zz.lichter||[]).length?[["zigbee:licht","Drucker-Licht",{verbunden:zz.verbunden,an:(zz.lichter||[]).some(l=>l.an)},"licht"]]:[])
+    .concat((zz.stecker||[]).length?[["zigbee:stecker","Steckdosen",{verbunden:zz.verbunden,an:(zz.stecker||[]).some(l=>l.an)},"stecker"]]:[]);
   $("#geraete").innerHTML=g.map(([k,n,z,t])=>`<div class="z wahlz" data-g="${k}">${SYM[t]}<span class="nm">${esc(n)}<small>${statusText(z)}</small></span>${k===GER?'<svg class="haken" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>':""}</div>`).join("");
   $$("#geraete [data-g]").forEach(b=>b.addEventListener("click",()=>{GER=b.dataset.g;localStorage.setItem("fw-geraet",GER);zu();zeigen();}));
   const u=location.origin+location.pathname.replace(/[^/]*$/,"");
@@ -402,6 +445,68 @@ $("#wechsel").addEventListener("click",()=>{ if(WISCH){WISCH=false;return;}
 });
 $("#ordnenZeile").onclick=()=>{ const g=GER.startsWith("wled:")?"lg":GER; anordnen(g); };
 $("#wledKlapp").onclick=()=>{ $("#wledFeld").hidden=!$("#wledFeld").hidden; if(!$("#wledFeld").hidden) setTimeout(()=>$("#wledIp").focus(),50); };
+
+// Zigbee: Drucker-Licht und Steckdosen
+const LFARBEN=[["warm",370],["neutral",270],["kalt",160],[[255,80,40]],[[40,120,255]],[[150,60,255]],[[40,220,120]]];
+const BIRNE='<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
+const STECK='<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>';
+let ZZIEH=false, ZSIG="";
+function zschick(a,name,w){ los(a,w,"zigbee|"+name); }
+function zigbeeZeigen(licht){
+  const z=Z.zigbee||{}, k=$(licht?"#zKarte1":"#zKarte2");
+  document.body.classList.remove("aus"); $("#stumm").style.visibility="hidden";
+  $("#marke").textContent=licht?"Licht":"Strom"; markeSetzen(null);
+  $("#gname").textContent=licht?"Drucker-Licht":"Steckdosen";
+  $("#punkt").className="punkt "+(z.verbunden?"weg":"");
+  $("#zeile").textContent="";
+  k.hidden=!!z.verbunden; if(!z.verbunden) k.innerHTML="<b>Keine Verbindung zu MQTT</b>"+esc(z.fehler||"");
+  if(licht){ const an=(z.lichter||[]).some(l=>l.an); $("#power").style.visibility=""; $("#power").classList.toggle("an",an);
+    if(ZZIEH) return; const sig=JSON.stringify(z.lichter); if(sig===ZSIG) return; ZSIG=sig;
+    $("#lichter").innerHTML=(z.lichter||[]).map(l=>`<div class="lkarte ${l.an?"an":""}" data-n="${esc(l.name)}">
+      <div class="kopfz"><span class="birne">${BIRNE}</span><b>${esc(l.gruppe?l.name+" (alle)":l.name)}<small>${l.an?(l.hell?Math.round(l.hell/254*100)+" %":"An"):"Aus"}</small></b><button class="sw ${l.an?"an":""}" data-sw aria-label="Ein/Aus"></button></div>
+      ${l.dimmbar?`<div class="hbalken" data-hb><div class="f" style="width:${l.an?Math.round((l.hell||0)/254*100):0}%"></div><span>${l.an?Math.round((l.hell||0)/254*100)+" %":"Aus"}</span></div>`:""}
+      ${l.farbe?`<div class="lfarben">${LFARBEN.map((f,i)=>`<button data-lf="${i}" style="background:${typeof f[0]==="string"?["#ffc178","#fff1dc","#dce8ff"][i]:"rgb("+f[0]+")"}" aria-label="Farbe"></button>`).join("")}</div>`:""}</div>`).join("");
+    $$("#lichter .lkarte").forEach(c=>{ const n=c.dataset.n;
+      c.querySelector("[data-sw]").onclick=()=>{ zschick("umschalten",n); };
+      c.querySelectorAll("[data-lf]").forEach(b=>b.onclick=()=>{ const f=LFARBEN[+b.dataset.lf]; typeof f[0]==="string"?zschick("weiss",n,f[1]):zschick("farbe",n,f[0]); });
+      const hb=c.querySelector("[data-hb]"); if(hb){ let an=false,t=0,v=null;
+        const setz=e=>{ const r=hb.getBoundingClientRect(); v=Math.max(1,Math.min(254,Math.round((e.clientX-r.left)/r.width*254)));
+          hb.querySelector(".f").style.width=(v/254*100)+"%"; hb.querySelector("span").textContent=Math.round(v/254*100)+" %";
+          if(Date.now()-t>200){t=Date.now(); zschick("hell",n,v);} };
+        hb.addEventListener("pointerdown",e=>{an=true;ZZIEH=true;hb.setPointerCapture(e.pointerId);setz(e);});
+        hb.addEventListener("pointermove",e=>{if(an)setz(e);});
+        const ende=()=>{ if(!an) return; an=false; ZZIEH=false; ZSIG=""; if(v) zschick("hell",n,v); };
+        hb.addEventListener("pointerup",ende); hb.addEventListener("pointercancel",ende); } });
+  } else { $("#power").style.visibility="hidden";
+    const sig=JSON.stringify(z.stecker); if(sig===ZSIG) return; ZSIG=sig;
+    $("#stecker").innerHTML=(z.stecker||[]).map(st=>`<div class="z ${st.an?"ein":""}" data-n="${esc(st.name)}" data-w="${st.watt||0}"><span class="steck">${STECK}</span>
+      <span class="nm">${esc(st.name)}<small>${st.erreichbar?(st.an?(st.watt!=null?Math.round(st.watt)+" W":"An"):"Aus"):"nicht erreichbar"}${st.kwh!=null?" · "+(+st.kwh).toFixed(1)+" kWh":""}</small></span>
+      <button class="sw ${st.an?"an":""}" data-sw aria-label="Ein/Aus"></button></div>`).join("")||'<div class="leer">Keine Steckdosen gefunden</div>';
+    $$("#stecker [data-sw]").forEach(b=>b.onclick=()=>{ const r=b.closest(".z"), n=r.dataset.n, w=+r.dataset.w;
+      if(r.classList.contains("ein") && w>30 && !confirm(`„${n}“ zieht gerade ${Math.round(w)} W. Wirklich ausschalten?`)) return;
+      zschick(r.classList.contains("ein")?"aus":"an",n); }); }
+}
+// Plex „Läuft gerade“ (in den TV-Ansichten)
+const ZEIT=ms=>{ms=Math.max(0,Math.round(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0");};
+let PSIG="";
+function plexZeigen(){
+  const ss=((Z.plex||{}).sitzungen||[]); const s=ss.find(x=>x.zustand==="playing")||ss[0];
+  for(const id of ["#plexLG","#plexATV"]){ const el=$(id);
+    if(!s){ el.hidden=true; continue; } el.hidden=false;
+    const pos=s.zustand==="playing"?s.position+(Date.now()/1000-s.zeit)*1000:s.position;
+    const sig=s.titel+s.untertitel+s.bild+s.zustand;
+    if(el.dataset.sig!==sig){ el.dataset.sig=sig;
+      el.innerHTML=`<img src="api/plex/bild?p=${encodeURIComponent(s.bild)}" alt=""><div class="pi"><div class="pt">${esc(s.titel)}</div><div class="pu">${esc(s.untertitel)} · ${esc(s.geraet)}</div>
+        <div class="pb"><div></div></div><div class="pz"><span class="p1"></span><span class="p2"></span></div></div>
+        <div class="pk"><button data-p="zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button data-p="playpause" aria-label="Play/Pause"><svg viewBox="0 0 24 24">${s.zustand==="playing"?'<path d="M8 5v14M16 5v14"/>':'<path d="M6 4v16l13-8z"/>'}</svg></button>
+        <button data-p="vor" aria-label="Vor"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button></div>`;
+      el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>los(b.dataset.p,null,"plex|"+s.client)); }
+    el.querySelector(".pb div").style.width=(s.dauer?Math.min(100,pos/s.dauer*100):0)+"%";
+    el.querySelector(".p1").textContent=ZEIT(pos); el.querySelector(".p2").textContent="-"+ZEIT(s.dauer-pos); }
+}
+setInterval(()=>{ if(((Z.plex||{}).sitzungen||[]).length) plexZeigen(); },1000);
+function lichtPower(){ const l=(Z.zigbee||{}).lichter||[], an=l.some(x=>x.an); const ziel=l.filter(x=>x.gruppe); (ziel.length?ziel:l).forEach(x=>zschick(an?"aus":"an",x.name)); }
 
 // WLED
 $("#wledDazu").onclick=()=>{const ip=$("#wledIp").value.trim(); if(!ip) return; toast("Suche …");
@@ -620,8 +725,12 @@ function ordnenSpeichern(){
 
 // Anzeige
 function zeigen(){
+  const zl=GER==="zigbee:licht", zs=GER==="zigbee:stecker";
+  $("#zlicht").hidden=!zl; $("#zstecker").hidden=!zs;
+  if(zl||zs){ $("#lg").hidden=$("#atv").hidden=$("#wled").hidden=true; zigbeeZeigen(zl); plexZeigen(); return; }
   const wl=GER.startsWith("wled:"), lg=GER==="lg", z=wl?(wledAkt()||{}):(Z[GER]||{});
   $("#lg").hidden=!lg; $("#atv").hidden=GER!=="atv"; $("#wled").hidden=!wl;
+  $("#power").style.visibility="";
   $("#marke").textContent=lg?"LG":(wl?"WLED":"tv");
   markeSetzen(lg?null:(wl?"wled":"atv"));
   $("#gname").textContent=lg?"LG-TV":(z.name||(wl?"WLED":"Apple TV"));
@@ -629,6 +738,7 @@ function zeigen(){
   $("#power").classList.toggle("an",!!z.an);
   $("#stumm").classList.toggle("rot",lg&&!!z.stumm);
   $("#stumm").style.visibility=lg?"":"hidden";
+  plexZeigen();
   if(wl){ document.body.classList.remove("aus"); $("#stumm").style.visibility="hidden"; wledZeigen(wledAkt()); }
   else if(lg) lgZeigen(z); else atvZeigen(z);
 }

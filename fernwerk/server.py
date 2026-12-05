@@ -627,6 +627,220 @@ class WLED:
         return "ok"
 
 
+# ------------------------------------------------------------------ Zigbee (Zigbee2MQTT direkt über MQTT)
+class ZIGBEE:
+    """Lichter und Steckdosen aus Zigbee2MQTT – direkt über den Mosquitto-Broker, ohne Home Assistant."""
+
+    def __init__(self):
+        self.host = os.environ.get("MQTT_HOST", "192.168.1.66")
+        self.user = os.environ.get("MQTT_USER", "")
+        self.pw = os.environ.get("MQTT_PASS", "")
+        self.basis = os.environ.get("Z2M_BASIS", "zigbee2mqtt")
+        self.client = None
+        self.verbunden = False
+        self.fehler = ""
+        self.geraete = {}  # name -> {"art": "licht"|"stecker", "farbe": bool, "gruppe": bool}
+        self.zustaende = {}  # name -> letzter Zustand
+
+    @staticmethod
+    def _merkmale(exposes):
+        art, farbe, hell, leistung = None, False, False, False
+        for e in exposes or []:
+            t = e.get("type")
+            if t == "light":
+                art = "licht"
+                for f in e.get("features", []):
+                    if f.get("name") == "brightness":
+                        hell = True
+                    if f.get("name") in ("color_xy", "color_hs") or f.get("property") == "color":
+                        farbe = True
+            elif t == "switch" and art is None:
+                art = "stecker"
+            elif e.get("name") == "power":
+                leistung = True
+        return art, farbe, hell, leistung
+
+    def _geraete_lesen(self, liste):
+        neu = {}
+        self.ieee = {d.get("ieee_address"): d.get("friendly_name") for d in liste}
+        for d in liste:
+            if d.get("type") == "Coordinator" or not d.get("definition"):
+                continue
+            art, farbe, hell, leistung = self._merkmale(d["definition"].get("exposes"))
+            if art:
+                neu[d["friendly_name"]] = {"art": art, "farbe": farbe, "hell": hell, "leistung": leistung, "gruppe": False,
+                                           "modell": d["definition"].get("description", "")}
+        self.geraete = neu
+        if getattr(self, "roh_gruppen", None):
+            self._gruppen_lesen(self.roh_gruppen)
+
+    def _gruppen_lesen(self, liste):
+        self.roh_gruppen = liste
+        ieee = getattr(self, "ieee", {})
+        for g in liste:
+            mitglieder = [m.get("friendly_name") or ieee.get(m.get("ieee_address"), "") for m in g.get("members", [])]
+            namen = {m for m in mitglieder}
+            lichter = [n for n, d in self.geraete.items() if n in namen and d["art"] == "licht"]
+            if lichter:
+                self.geraete[g["friendly_name"]] = {"art": "licht", "gruppe": True, "hell": True,
+                                                   "farbe": any(self.geraete[n]["farbe"] for n in lichter),
+                                                   "leistung": False, "mitglieder": lichter}
+
+    async def schleife(self):
+        import aiomqtt
+        while True:
+            if not self.user:
+                self.fehler = "Kein MQTT-Login eingetragen"
+                await asyncio.sleep(30)
+                continue
+            try:
+                async with aiomqtt.Client(self.host, 1883, username=self.user, password=self.pw,
+                                          identifier="fernwerk", keepalive=30) as c:
+                    self.client = c
+                    self.verbunden = True
+                    self.fehler = ""
+                    await c.subscribe(f"{self.basis}/#")
+                    abgefragt = False
+                    async for m in c.messages:
+                        thema = str(m.topic)[len(self.basis) + 1:]
+                        try:
+                            daten = json.loads(m.payload or b"null")
+                        except ValueError:
+                            continue
+                        if thema == "bridge/devices" and isinstance(daten, list):
+                            self._geraete_lesen(daten)
+                        elif thema == "bridge/groups" and isinstance(daten, list):
+                            self._gruppen_lesen(daten)
+                            if not abgefragt:  # einmal alle Zustände anfragen
+                                abgefragt = True
+                                for n, d in list(self.geraete.items()):
+                                    await c.publish(f"{self.basis}/{n}/get", json.dumps({"state": ""}))
+                        elif "/" not in thema and isinstance(daten, dict):
+                            self.zustaende[thema] = {**self.zustaende.get(thema, {}), **daten}
+            except Exception as e:
+                self.fehler = f"{type(e).__name__}: {e}"[:200]
+            self.client = None
+            self.verbunden = False
+            await asyncio.sleep(10)
+
+    def zustand(self):
+        lichter, stecker = [], []
+        for n, d in sorted(self.geraete.items(), key=lambda x: (not x[1].get("gruppe"), x[0].lower())):
+            z = self.zustaende.get(n, {})
+            if d.get("gruppe") and "state" not in z:
+                mz = [self.zustaende.get(m, {}) for m in d.get("mitglieder", [])]
+                z = {"state": "ON" if any(x.get("state") == "ON" for x in mz) else "OFF",
+                     "brightness": max([x.get("brightness") or 0 for x in mz] or [0])}
+            e = {"name": n, "an": z.get("state") == "ON", "gruppe": d.get("gruppe", False), "erreichbar": bool(z)}
+            if d["art"] == "licht":
+                e.update(hell=z.get("brightness"), farbe=d.get("farbe"), dimmbar=d.get("hell"))
+                lichter.append(e)
+            else:
+                e.update(watt=z.get("power"), kwh=z.get("energy"))
+                stecker.append(e)
+        return {"verbunden": self.verbunden, "fehler": self.fehler, "lichter": lichter, "stecker": stecker}
+
+    async def aktion(self, a, w=None, name=None):
+        if not self.client:
+            raise RuntimeError("MQTT nicht verbunden")
+        if name not in self.geraete:
+            raise RuntimeError("Gerät nicht gefunden")
+        if a in ("an", "aus", "umschalten"):
+            daten = {"state": {"an": "ON", "aus": "OFF", "umschalten": "TOGGLE"}[a]}
+        elif a == "hell":
+            daten = {"state": "ON", "brightness": max(1, min(254, int(w)))}
+        elif a == "farbe":
+            daten = {"state": "ON", "color": {"hex": "#%02x%02x%02x" % tuple(int(x) for x in w[:3])}}
+        elif a == "weiss":
+            daten = {"state": "ON", "color_temp": max(153, min(500, int(w)))}
+        else:
+            raise ValueError("unbekannte Aktion")
+        await self.client.publish(f"{self.basis}/{name}/set", json.dumps(daten))
+        z = self.zustaende.setdefault(name, {})
+        if "state" in daten and daten["state"] != "TOGGLE":
+            z["state"] = daten["state"]
+        if "brightness" in daten:
+            z["brightness"] = daten["brightness"]
+        return "ok"
+
+
+# ------------------------------------------------------------------ Plex „Läuft gerade“
+class PLEX:
+    def __init__(self):
+        self.url = os.environ.get("PLEX_URL", "http://192.168.1.21:32400").rstrip("/")
+        self.token = os.environ.get("PLEX_TOKEN", "")
+        self.sitzungen = []
+        self.fehler = ""
+        self.sitzung = None
+
+    def _kopf(self, client=None):
+        k = {"Accept": "application/json", "X-Plex-Client-Identifier": "fernwerk", "X-Plex-Product": "Fernwerk"}
+        if self.token:
+            k["X-Plex-Token"] = self.token
+        if client:
+            k["X-Plex-Target-Client-Identifier"] = client
+        return k
+
+    async def schleife(self):
+        self.sitzung = ClientSession(timeout=ClientTimeout(total=6))
+        while True:
+            try:
+                async with self.sitzung.get(self.url + "/status/sessions", headers=self._kopf()) as r:
+                    if r.status == 401:
+                        self.fehler = "Plex verlangt Anmeldung – Heimnetz in Plex freigeben"
+                        self.sitzungen = []
+                    else:
+                        d = await r.json(content_type=None)
+                        mc = d.get("MediaContainer", {})
+                        liste = []
+                        for v in mc.get("Metadata", []):
+                            p = v.get("Player", {})
+                            titel = v.get("title", "")
+                            ober = v.get("grandparentTitle") or ""
+                            if v.get("type") == "episode":
+                                unter = f"S{v.get('parentIndex', 0)} · F{v.get('index', 0)}"
+                            else:
+                                unter = str(v.get("year") or "")
+                            liste.append({"titel": ober or titel, "untertitel": (titel + " · " + unter) if ober else unter,
+                                          "bild": v.get("grandparentThumb") or v.get("thumb") or v.get("parentThumb") or "",
+                                          "position": v.get("viewOffset", 0), "dauer": v.get("duration", 0),
+                                          "zustand": p.get("state", ""), "geraet": p.get("title") or p.get("product", ""),
+                                          "client": p.get("machineIdentifier", ""), "zeit": time_now()})
+                        self.sitzungen = liste
+                        self.fehler = ""
+            except Exception as e:
+                self.fehler = f"{type(e).__name__}: {e}"[:200]
+                self.sitzungen = []
+            await asyncio.sleep(3 if self.sitzungen else 8)
+
+    def zustand(self):
+        return {"sitzungen": self.sitzungen, "fehler": self.fehler}
+
+    async def aktion(self, a, w=None, client=None):
+        befehle = {"playpause": "playPause", "pause": "pause", "abspielen": "play", "zurueck": "stepBack",
+                   "vor": "stepForward", "stopp": "stop"}
+        if a == "springen":
+            pfad, params = "/player/playback/seekTo", {"offset": str(int(w)), "type": "video"}
+        elif a in befehle:
+            pfad, params = "/player/playback/" + befehle[a], {"type": "video"}
+        else:
+            raise ValueError("unbekannte Aktion")
+        params["commandID"] = str(int(time_now()))
+        async with self.sitzung.get(self.url + pfad, params=params, headers=self._kopf(client)) as r:
+            if r.status >= 400:
+                raise RuntimeError(f"Plex-Gerät antwortet nicht ({r.status})")
+        return "ok"
+
+    async def bild(self, pfad):
+        q = {"width": "240", "height": "360", "minSize": "1", "upscale": "1", "url": pfad}
+        if self.token:
+            q["X-Plex-Token"] = self.token
+        async with self.sitzung.get(self.url + "/photo/:/transcode", params=q, headers=self._kopf()) as r:
+            if r.status != 200:
+                return None
+            return await r.read(), r.headers.get("Content-Type", "image/jpeg")
+
+
 def time_now():
     import time
     return time.time()
@@ -635,6 +849,8 @@ def time_now():
 LGTV = LG()
 APPLE = ATV()
 LICHT = WLED()
+ZIG = ZIGBEE()
+PLX = PLEX()
 GERAETE = {"lg": LGTV, "atv": APPLE}
 
 
@@ -647,10 +863,21 @@ def datei(name, typ):
 
 
 async def zustand(_):
-    return web.json_response({"lg": LGTV.zustand(), "atv": APPLE.zustand(), "wled": LICHT.zustand()})
+    return web.json_response({"lg": LGTV.zustand(), "atv": APPLE.zustand(), "wled": LICHT.zustand(),
+                              "zigbee": ZIG.zustand(), "plex": PLX.zustand()})
 
 
 async def aktion(req):
+    if req.match_info["g"] in ("zigbee", "plex"):
+        d = await req.json()
+        try:
+            if req.match_info["g"] == "zigbee":
+                text = await asyncio.wait_for(ZIG.aktion(d.get("aktion"), d.get("wert"), d.get("id")), 10)
+            else:
+                text = await asyncio.wait_for(PLX.aktion(d.get("aktion"), d.get("wert"), d.get("id")), 10)
+            return web.json_response({"ok": True, "text": text})
+        except Exception as e:
+            return web.json_response({"ok": False, "text": str(e) or type(e).__name__}, status=400)
     if req.match_info["g"] == "wled":
         d = await req.json()
         try:
@@ -912,6 +1139,25 @@ async def leiste(req):
     return web.json_response({"ok": True})
 
 
+async def plex_bild(req):
+    try:
+        r = await PLX.bild(req.query.get("p", ""))
+    except Exception:
+        r = None
+    if not r:
+        raise web.HTTPNotFound()
+    return web.Response(body=r[0], content_type=r[1].split(";")[0], headers={"Cache-Control": "max-age=3600"})
+
+
+async def kurz_zigbee(req):
+    a = req.match_info["a"]
+    try:
+        text = await asyncio.wait_for(ZIG.aktion(a, None, req.match_info["name"]), 10)
+        return web.Response(text=text if text != "ok" else "Erledigt")
+    except Exception as e:
+        return web.Response(text=f"Fehler: {e}", status=400)
+
+
 async def gesund(_):
     return web.json_response({"ok": True, "lg": LGTV.status, "atv": APPLE.status})
 
@@ -921,6 +1167,8 @@ async def start(app):
     asyncio.create_task(LGTV.schleife())
     asyncio.create_task(APPLE.schleife())
     asyncio.create_task(LICHT.schleife())
+    asyncio.create_task(ZIG.schleife())
+    asyncio.create_task(PLX.schleife())
 
 
 def main():
@@ -939,6 +1187,8 @@ def main():
     app.router.add_get("/api/{g}/icon/{id}", icon)
     app.router.add_get("/api/marke/{t}", marke)
     app.router.add_get("/k/wled/{name}/{a}", kurz_wled)
+    app.router.add_get("/k/zigbee/{name}/{a}", kurz_zigbee)
+    app.router.add_get("/api/plex/bild", plex_bild)
     app.router.add_get("/k/{g}/{a}", kurzbefehl)
     LOG.info("Fernwerk läuft auf Port %s", PORT)
     web.run_app(app, port=PORT, print=None, access_log=None)
