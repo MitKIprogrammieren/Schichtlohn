@@ -31,7 +31,7 @@ h1{font:600 38px/1 "Barlow Condensed",sans-serif;margin:6px 0 0;letter-spacing:-
 .feld{background:var(--blech);border:1px solid var(--falz);border-radius:6px;padding:2px 14px}
 .zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--falz)}
 .zeile:first-child{border-top:0}
-.zeile>.links{min-width:0}.zeile>.rechts{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--schrift2)}
+.zeile>.links{min-width:0;flex:1}.zeile>.rechts{flex:none;max-width:45%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--schrift2)}
 .zeile .wert{color:var(--schrift);font-variant-numeric:tabular-nums}
 .klein{font-size:13px;color:var(--schrift3)}
 .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -66,7 +66,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--blau)}
 textarea{font-size:14px;min-height:84px;resize:vertical}
 .such{display:flex;gap:8px;margin-bottom:10px}.such select{width:44%}
 .punkt{width:10px;height:10px;border-radius:50%;background:var(--c);border:1.5px solid rgba(0,0,0,.2);flex:none;display:inline-block}
-.zeile.gesperrt .name{color:var(--rot)}
+.zeile.gesperrt .name{color:var(--rot)}.zeile.gesperrt .klein.name{color:var(--schrift3)}
 .marke{font:600 13px "Barlow Condensed",sans-serif;color:#fff;background:var(--rot);padding:2px 6px 1px;border-radius:2px}
 .balken{height:4px;background:var(--falz);margin-top:5px}.balken div{height:100%;background:var(--rot)}
 .leiste{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--blech);border-top:1px solid var(--falz);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
@@ -365,6 +365,7 @@ async function regelnLaden(){try{const r=await holen('api/app/regeln');
 async function regel(dom,aktion){blattZu();try{await senden('api/app/regel',{domain:dom,aktion});toast(aktion==='blockieren'?dom+' gesperrt':aktion==='freigeben'?dom+' erlaubt':'Regel entfernt');regelnLaden()}catch(e){toast(e.message)}}
 function neueRegel(a){const d=$('neuDom').value.trim();if(!d)return;$('neuDom').value='';regel(d,a)}
 
+const geraetName=n=>String(n||'').replace(/\.fritz\.box$/i,'').replace(/\.local$/i,'');
 let eintraege=[],raten=[],nurBlock=false,pausiert=false;
 wahl('liveSeg',v=>{nurBlock=v==='b';liveZeichnen()});
 function pause(){pausiert=!pausiert;$('pauseBtn').textContent=pausiert?'Fortsetzen':'Anhalten';$('liveLampe').textContent=pausiert?'angehalten':'läuft, alle 2 Sekunden';$('liveLampe').style.setProperty('--c',pausiert?'var(--gelb)':'var(--gruen)')}
@@ -381,10 +382,12 @@ async function liveHolen(){
 function liveZeichnen(){
  const q=$('lSuche').value.toLowerCase(),g=$('lGer').value;
  const namen=[...new Set(eintraege.map(e=>e.geraet))].sort();const sel=$('lGer');
- if(sel.options.length-1!==namen.length){sel.innerHTML='<option value="">Alle Geräte</option>'+namen.map(n=>`<option>${esc(n)}</option>`).join('');sel.value=g}
+ if(sel.options.length-1!==namen.length){sel.innerHTML='<option value="">Alle Geräte</option>'+namen.map(n=>`<option value="${esc(n)}">${esc(geraetName(n))}</option>`).join('');sel.value=g}
  $('liveSeg').children[0].textContent=`Alle (${eintraege.length})`;$('liveSeg').children[1].textContent=`Blockiert (${eintraege.filter(e=>e.blockiert).length})`;
  const l=eintraege.filter(e=>(!nurBlock||e.blockiert)&&(!g||e.geraet===g)&&(!q||e.domain.toLowerCase().includes(q)||e.geraet.toLowerCase().includes(q))).slice(0,250);
- $('liveListe').innerHTML=l.length?l.map(e=>`<div class="zeile${e.blockiert?' gesperrt':''}" role="button" onclick="anfrage(${eintraege.indexOf(e)})"><div class="links" style="min-width:0"><div class="name">${esc(e.domain)}</div><div class="klein name">${esc(e.geraet)}</div></div><div class="rechts" style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">${e.blockiert?'<span class="marke">gesperrt</span>':''}<span class="klein">${uhr(e.ts)}</span></div></div>`).join(''):`<div class="zeile klein">${eintraege.length?'Keine passenden Anfragen':'Warte auf Anfragen …'}</div>`}
+ const gruppen=[];for(const e of l){const v=gruppen[gruppen.length-1];
+  if(v&&v.e.domain===e.domain&&v.e.geraet===e.geraet&&v.e.blockiert===e.blockiert&&uhr(v.e.ts).slice(0,5)===uhr(e.ts).slice(0,5))v.n++;else gruppen.push({e,n:1})}
+ $('liveListe').innerHTML=gruppen.length?gruppen.map(({e,n})=>`<div class="zeile${e.blockiert?' gesperrt':''}" role="button" onclick="anfrage(${eintraege.indexOf(e)})"><div class="links"><div class="name">${esc(e.domain)}</div><div class="klein name">${esc(geraetName(e.geraet))}${n>1?` <span class="klein">(${n}×)</span>`:''}</div></div><div class="rechts" style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">${e.blockiert?'<span class="marke">gesperrt</span>':''}<span class="klein">${uhr(e.ts)}</span></div></div>`).join(''):`<div class="zeile klein">${eintraege.length?'Keine passenden Anfragen':'Warte auf Anfragen …'}</div>`}
 function anfrage(i){const e=eintraege[i];if(!e)return;
  const z=[['Gerät',e.geraet],['IP-Adresse',e.ip],['Uhrzeit',uhr(e.ts)],['Art',e.typ],['Ergebnis',e.blockiert?'gesperrt':e.cache?'aus dem Zwischenspeicher':'erlaubt']];
  if(e.regel)z.push(['Regel',e.regel]);if(e.ms!=null)z.push(['Antwortzeit',zahl(e.ms,1)+' ms']);
