@@ -1056,7 +1056,7 @@ def app_uebersicht():
             "netz": {"online": n.get("online", 0), "heute": n.get("heute", 0), "monat": n.get("monat_gesamt", 0),
                      "live": n.get("live", {}), "warnungen": (n.get("warnungen") or [])[:5]},
             "fritz": {"aktiv": sum(1 for g in fr.get("geraete", []) if g.get("aktiv")), "wlan": fr.get("wlan", [])},
-            "dienste": geraete, "speedtest": speed_letzte()}
+            "dienste": geraete, "reihenfolge": reihenfolge(), "speedtest": speed_letzte()}
 
 
 def app_geraete():
@@ -1392,6 +1392,25 @@ def speed_iphone_speichern(d):
     return {"ok": True}
 
 
+REIHENFOLGE = os.path.join(DATEN, "reihenfolge.json")
+
+
+def reihenfolge():
+    try:
+        with open(REIHENFOLGE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def reihenfolge_speichern(d):
+    liste = [str(x)[:120] for x in (d.get("liste") or [])][:300]
+    with open(REIHENFOLGE + ".tmp", "w") as f:
+        json.dump(liste, f)
+    os.replace(REIHENFOLGE + ".tmp", REIHENFOLGE)
+    return {"ok": True, "reihenfolge": liste}
+
+
 def app_get(pfad, query):
     if pfad == "/api/app/uebersicht":
         return app_uebersicht()
@@ -1422,6 +1441,8 @@ def app_post(pfad, d):
         return {"ok": True, "gestartet": speed_starten(), **speed_zustand()}
     if pfad == "/api/app/speedtest/iphone":
         return speed_iphone_speichern(d)
+    if pfad == "/api/app/reihenfolge":
+        return reihenfolge_speichern(d)
     return None
 
 

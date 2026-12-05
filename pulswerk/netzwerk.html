@@ -98,6 +98,10 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 .geraetbild{position:relative;flex:none;width:36px;height:36px;border-radius:8px;background:#f4f4f6;display:grid;place-items:center;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
 .geraetbild svg{width:32px;height:32px}
 .geraetbild .punkt{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border:2px solid var(--blech)}
+/* Sortieren */
+.kopfzeile{display:flex;justify-content:space-between;align-items:flex-end}.kopfzeile .etikett{margin-right:0}.kopfzeile button{font-size:15px;margin:0 8px 3px 0;padding:2px 4px}
+.griff{flex:none;width:34px;height:34px;display:grid;place-items:center;color:var(--schrift3);touch-action:none;cursor:grab}
+.zeile.zieht{background:var(--blech);box-shadow:0 8px 24px rgba(0,0,0,.25);position:relative;z-index:2;border-radius:10px;margin-left:-16px;padding-left:16px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -126,7 +130,8 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
  <div id="wZeilen"></div>
 </div>
 
-<div class="etikett">Geräte und Dienste</div>
+<div class="kopfzeile"><div class="etikett">Geräte und Dienste</div><button id="dBearb" onclick="bearbeiten()">Bearbeiten</button></div>
+<div class="tasten" id="dSort" style="display:none;margin:0 0 10px"><button onclick="sortieren('name')">Nach Name</button><button onclick="sortieren('ip')">Nach IP</button><button onclick="sortieren('status')">Nach Status</button></div>
 <div class="feld"><div id="dienste"></div></div>
 
 <div id="warnBlock" style="display:none"><div class="etikett">Warnungen</div><div class="feld"><div id="warn"></div></div></div>
@@ -301,7 +306,8 @@ function uZeichnen(u){
  const wl=(u.fritz?.wlan||[]).filter(x=>x.an);
  if(wl.length)z.push(['WLAN',[...new Set(wl.map(x=>x.ssid))].map(esc).join(', ')+' auf '+wl.map(x=>x.band==='2400'?'2,4':x.band==='5000'?'5':x.band==='6000'?'6':x.band).join(' und ')+' GHz']);
  $('wZeilen').innerHTML=z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span class="rechts wert">${r}</span></div>`).join('');
- $('dienste').innerHTML=ds.map(d=>`<div class="zeile"><div class="links" style="display:flex;gap:12px;align-items:center"><span class="geraetbild">${symbolSvg(symbolFuer(d))}<span class="punkt" style="--c:${d.aus?'var(--schalterAus)':d.online?'var(--gruen)':'var(--rot)'}"></span></span><div style="min-width:0"><div class="name">${esc(d.name)}</div><div class="klein name">${esc(d.rolle||'')}</div></div></div><span class="rechts klein">${esc(d.ip)}</span></div>`).join('');
+ letzteDienste=ds;letzteReihe=u.reihenfolge||letzteReihe;if(!imBearbeiten)dZeichnen();
+
  const wa=n.warnungen||[];$('warnBlock').style.display=wa.length?'':'none';
  $('warn').innerHTML=wa.map(x=>`<div class="zeile"><div class="links"><div>${x.art==='neu'?'Neues Gerät':'Viel Datenverkehr'}</div><div class="klein">${esc(x.text)}</div></div><span class="rechts klein">${wann(x.ts)}</span></div>`).join('')}
 const GERAETE={
@@ -327,6 +333,34 @@ function symbolFuer(d){const n=(d.name+' '+(d.rolle||'')).toLowerCase();
 const symbolSvg=k=>{const [g,z]=k.split(':');return `<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">${GERAETE[g]||GERAETE.modul}${z?MODUL_ZEICHEN[z]:''}</svg>`};
 function pauseBlatt(){blatt('<div class="etikett erst">AdGuard pausieren</div>'+[1,5,15,30,60].map(m=>`<button onclick="schutz(false,${m})">${m} Minuten</button>`).join('')+'<button class="rot" onclick="schutz(false,0)">Ganz ausschalten</button><button onclick="blattZu()">Abbrechen</button>')}
 async function schutz(an,min){blattZu();try{await senden('api/app/schutz',{an,minuten:min||0});toast(an?'Schutz eingeschaltet':min?`Schutz für ${min} Min. pausiert`:'Schutz ausgeschaltet');uebersichtLaden();if(reiter==='adguard')agLaden()}catch(e){toast(e.message)}}
+
+
+/* Reihenfolge der Geräte */
+let letzteDienste=[],letzteReihe=[],imBearbeiten=false;
+const dKey=d=>d.ip+'|'+d.name;
+function geordnet(){const pos=new Map(letzteReihe.map((k,i)=>[k,i]));
+ return letzteDienste.map((d,i)=>({d,i})).sort((a,b)=>(pos.has(dKey(a.d))?pos.get(dKey(a.d)):1e4+a.i)-(pos.has(dKey(b.d))?pos.get(dKey(b.d)):1e4+b.i)).map(x=>x.d)}
+const GRIFF='<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function dZeichnen(){$('dienste').innerHTML=geordnet().map(d=>{let z=(`<div class="zeile"><div class="links" style="display:flex;gap:12px;align-items:center"><span class="geraetbild">${symbolSvg(symbolFuer(d))}<span class="punkt" style="--c:${d.aus?'var(--schalterAus)':d.online?'var(--gruen)':'var(--rot)'}"></span></span><div style="min-width:0"><div class="name">${esc(d.name)}</div><div class="klein name">${esc(d.rolle||'')}</div></div></div><span class="rechts klein">${esc(d.ip)}</span></div>`);
+  if(imBearbeiten)z=z.replace(/<span class="rechts klein">[^<]*<\/span><\/div>$/,`<span class="griff" data-k="${esc(dKey(d))}">${GRIFF}</span></div>`);
+  return z.replace('class="zeile"',`class="zeile" data-k="${esc(dKey(d))}"`)}).join('')}
+
+function bearbeiten(){imBearbeiten=!imBearbeiten;$('dBearb').textContent=imBearbeiten?'Fertig':'Bearbeiten';$('dBearb').style.fontWeight=imBearbeiten?'600':'400';$('dSort').style.display=imBearbeiten?'flex':'none';dZeichnen();if(!imBearbeiten)reiheSpeichern()}
+function sortieren(art){const st=d=>d.aus?2:d.online?0:1,ipn=d=>String(d.ip).split('.').map(x=>x.padStart(3,'0')).join('.');
+ const l=[...letzteDienste].sort(art==='name'?(a,b)=>a.name.localeCompare(b.name,'de'):art==='ip'?(a,b)=>ipn(a).localeCompare(ipn(b)):(a,b)=>st(a)-st(b)||a.name.localeCompare(b.name,'de'));
+ letzteReihe=l.map(dKey);dZeichnen();reiheSpeichern()}
+async function reiheSpeichern(){letzteReihe=[...$('dienste').querySelectorAll('.zeile[data-k]')].map(z=>z.dataset.k);
+ try{await senden('api/app/reihenfolge',{liste:letzteReihe})}catch(e){toast(e.message)}}
+/* Ziehen am Griff */
+let zug=null;
+$('dienste').addEventListener('pointerdown',e=>{const g=e.target.closest('.griff');if(!g)return;e.preventDefault();
+ const z=g.closest('.zeile');zug={z,y0:e.clientY};z.classList.add('zieht');g.setPointerCapture(e.pointerId)});
+$('dienste').addEventListener('pointermove',e=>{if(!zug)return;const liste=$('dienste'),z=zug.z;
+ const andere=[...liste.querySelectorAll('.zeile')].filter(x=>x!==z);
+ let davor=null;for(const x of andere){const r=x.getBoundingClientRect();if(e.clientY<r.top+r.height/2){davor=x;break}}
+ if(davor!==z.nextSibling)liste.insertBefore(z,davor)});
+const zugEnde=()=>{if(!zug)return;zug.z.classList.remove('zieht');zug=null;letzteReihe=[...$('dienste').querySelectorAll('.zeile[data-k]')].map(z=>z.dataset.k)};
+$('dienste').addEventListener('pointerup',zugEnde);$('dienste').addEventListener('pointercancel',zugEnde);
 
 let ag=null,nurGesperrt=false;
 const GRUPPEN={social_network:'Soziale Netzwerke',messenger:'Messenger',streaming:'Video und Streaming',gaming:'Spiele',shopping:'Einkaufen',ai:'KI',software:'Software',privacy:'Privatsphäre',dating:'Dating',gambling:'Glücksspiel',hosting:'Hosting',music:'Musik'};
