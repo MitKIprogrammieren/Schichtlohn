@@ -12,10 +12,20 @@ services:
       - -c
       - |
         python - <<'PY'
-        import urllib.request, os
+        import urllib.request, os, re
+        # Neuester Stand über die Commit-Nummer holen (der main-Link ist bei GitHub bis zu 5 Minuten zwischengespeichert)
+        sha = "main"
+        try:
+            r = urllib.request.Request("https://api.github.com/repos/MitKIprogrammieren/Schichtlohn/commits/main", headers={"Accept": "application/vnd.github.sha", "User-Agent": "fernwerk"})
+            t = urllib.request.urlopen(r, timeout=15).read().decode().strip()
+            if re.fullmatch(r"[0-9a-f]{40}", t):
+                sha = t
+        except Exception as e:
+            print("Fernwerk: Commit-Nummer nicht lesbar:", e)
+        print("Fernwerk: lade Stand", sha[:7])
         for f in ("server.py", "index.html", "icon.png", "manifest.webmanifest", "requirements.txt"):
             try:
-                d = urllib.request.urlopen("https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/fernwerk/" + f, timeout=20).read()
+                d = urllib.request.urlopen("https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/" + sha + "/fernwerk/" + f, timeout=20).read()
                 if d:
                     open("/app/" + f, "wb").write(d)
             except Exception as e:
