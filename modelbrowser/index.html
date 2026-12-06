@@ -875,11 +875,12 @@ function tgZeichnen(){
  if(s.verbunden&&!(s.kanaele||[]).length&&!l.length){$('haupt').innerHTML=kopf+`<div class="leerseite">Wähle zuerst die Kanäle und Gruppen, die gelesen werden sollen.<br><br><button class="haupt" onclick="kontenAuf().then(()=>tgKanaele())">Kanäle wählen</button>${s.bot_name?`<br><br><span class="hinweis">Oder schick Dateien an deinen Bot @${esc(s.bot_name)}.</span>`:''}</div>`;return}
  const kan=[...new Set(l.map(e=>e.kanal))].sort((a,b)=>a.localeCompare(b,'de'));
  if(TGK&&!kan.includes(TGK))TGK='';
- const imK=l.filter(e=>!TGK||e.kanal===TGK),n=f=>imK.filter(e=>tgPasst(e,f)).length;
+ const such=($('suche').value||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const imK=l.filter(e=>(!TGK||e.kanal===TGK)&&such.every(w=>(e.name+' '+(e.text||'')+' '+e.kanal+' '+(e.treffer?e.treffer.m:'')).toLowerCase().includes(w))),n=f=>imK.filter(e=>tgPasst(e,f)).length;
  const sicht=imK.filter(e=>tgPasst(e,TGF));
  const chips=[['neu','Neu'],['version','Andere Version'],['da','Schon da'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,t])=>`<button class="chip ${TGF===k?'an':''}" onclick="tgFilter('${k}')">${t} <b>${n(k)}</b></button>`).join('');
  $('haupt').innerHTML=kopf+`<div class="filter tgfilter">${chips}${kan.length>1?`<select onchange="TGK=this.value;tgZeichnen()" aria-label="Kanal"><option value="">Alle Kanäle</option>${kan.map(k=>`<option ${k===TGK?'selected':''}>${esc(k)}</option>`).join('')}</select>`:''}</div>
-  <div class="tgliste">${sicht.length?sicht.slice(0,300).map(tgZeile).join(''):`<div class="leerseite">${TGF==='neu'?'Keine neuen Dateien – alles schon im Archiv.':'Nichts hier.'}</div>`}${sicht.length>300?`<div class="hinweis" style="padding:10px">… und ${sicht.length-300} weitere</div>`:''}</div>`;
+  <div class="tgliste">${sicht.length?sicht.slice(0,300).map(tgZeile).join(''):`<div class="leerseite">${such.length?'Nichts gefunden für „'+esc(such.join(' '))+'“.':TGF==='neu'?'Keine neuen Dateien – alles schon im Archiv.':'Nichts hier.'}</div>`}${sicht.length>300?`<div class="hinweis" style="padding:10px">… und ${sicht.length-300} weitere</div>`:''}</div>`;
 }
 function tgZeile(e){
  const t=e.treffer,da=e.status==='da'||e.status==='geholt';
