@@ -3219,7 +3219,12 @@ def tg_verknuepfen(aid, url, p, m):
         q = os.path.join(alt, "Daten", d["name"])
         if datei_hash(q) not in vorhanden:
             shutil.move(q, os.path.join(neu, "Daten", tg_freier_name(os.path.join(neu, "Daten"), d["name"])))
-    if not any(not b["name"].startswith("vorschau_3d") for b in dateien(os.path.join(neu, "Bilder"))):
+    zip_fotos = any(b["name"].startswith("bild_zip_") for b in dateien(os.path.join(alt, "Bilder")))
+    if zip_fotos:  # echte Fotos des Designers statt allgemeiner Webseiten-Bilder
+        for b in dateien(os.path.join(neu, "Bilder")):
+            if not b["name"].startswith("eigen_"):
+                os.remove(os.path.join(neu, "Bilder", b["name"]))
+    if zip_fotos or not any(not b["name"].startswith("vorschau_3d") for b in dateien(os.path.join(neu, "Bilder"))):
         for b in dateien(os.path.join(alt, "Bilder")):
             shutil.move(os.path.join(alt, "Bilder", b["name"]), os.path.join(neu, "Bilder", tg_freier_name(os.path.join(neu, "Bilder"), b["name"])))
     i_alt = info_lesen(alt)
@@ -3228,6 +3233,8 @@ def tg_verknuepfen(aid, url, p, m):
         if i_alt.get(k) and not i_neu.get(k):
             info_setzen(neu, **{k: i_alt[k]})
     info_setzen(neu, telegram=i_alt.get("autor") or "Telegram")
+    if i_alt.get("beschreibung") and i_alt["beschreibung"] not in (i_neu.get("beschreibung") or ""):
+        info_setzen(neu, beschreibung=(i_neu.get("beschreibung") or "") + i_alt["beschreibung"])
     shutil.rmtree(alt, ignore_errors=True)
     try:
         os.rmdir(os.path.dirname(alt))
@@ -3237,17 +3244,20 @@ def tg_verknuepfen(aid, url, p, m):
     a["schritt"] += " – Dateien aus Telegram übernommen"
 
 
-# Designer mit eigener Webseite, deren Modellseiten sich aus dem Namen ergeben
-TG_DESIGNER = {"zou3d": "https://zou3d.com/{slug}/"}
+# Designer mit eigener Webseite: Name (= Ordner im ModelBrowser) und Muster der Modellseite
+TG_DESIGNER = {"zou3d": ("ZOU3D", "https://zou3d.com/{slug}/")}
 
 
-def tg_designer_seite(o):
+def tg_designer(o, seite_suchen=True):
+    """Erkennt einen bekannten Designer am Text (aus Beitrag oder ZIP). Gibt (Name, Modellseite oder "") zurück."""
     i = info_lesen(o)
     alles = " ".join([i.get("titel") or "", i.get("autor") or "", re.sub(r"<[^>]+>", " ", i.get("beschreibung") or "")]).lower()
     namen = [i.get("titel") or ""] + [re.sub(r"^\d+[_ -]+", "", os.path.splitext(d["name"])[0]) for d in dateien(os.path.join(o, "Daten"))]
-    for kenn, muster in TG_DESIGNER.items():
+    for kenn, (name, muster) in TG_DESIGNER.items():
         if kenn not in alles:
             continue
+        if not seite_suchen:
+            return name, ""
         for slug in dict.fromkeys(re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in namen if n):
             if len(slug) < 3:
                 continue
@@ -3256,22 +3266,87 @@ def tg_designer_seite(o):
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (ModelBrowser)"})
                 with urllib.request.urlopen(req, timeout=15) as rr:
                     if rr.status == 200 and kenn in rr.read(400000).decode("utf-8", "replace").lower():
-                        return url
+                        return name, url
             except Exception:
                 pass
-    return ""
+        return name, ""
+    return "", ""
+
+
+def tg_designer_seite(o):
+    return tg_designer(o)[1]
+
+
+def tg_umziehen(o, plattform):
+    """Telegram-Modell in den Ordner des Designers verschieben. Gibt den neuen Modellnamen zurück."""
+    m0 = os.path.basename(o)
+    m, n = m0, 2
+    while os.path.exists(pfad(plattform, m)):
+        m, n = f"{m0} ({n})", n + 1
+    ziel = pfad(plattform, m)
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    shutil.move(o, ziel)
+    try:
+        os.rmdir(os.path.dirname(o))
+    except OSError:
+        pass
+    BAUM_ZWISCHEN["veraltet"] = True
+    TG_ARCHIV["daten"] = None
+    return m
 
 
 def tg_nachbereiten(o, m, text):
-    """Nach dem Ablegen: Bilder/Text aus der ZIP, Link im Text oder bekannte Designer-Seite → Webseite holen. Gibt Hinweis für die Antwort zurück."""
+    """Nach dem Ablegen: Bilder/Text aus der ZIP, Link im Text oder bekannter Designer → Webseite holen
+    bzw. in den Designer-Ordner legen. Gibt einen Hinweis für die Antwort zurück."""
     tg_vorschau_bild(o)
-    url = tg_link_aus_text(text) or tg_designer_seite(o)
+    url = tg_link_aus_text(text)
+    designer = ""
     if not url:
+        designer, url = tg_designer(o)
+    if not url:
+        if designer:
+            return f"\n→ liegt unter {designer} › {tg_umziehen(o, designer)}"
         return ""
     aid = uuid.uuid4().hex[:10]
     AUFTRAEGE[aid] = {"id": aid, "url": url, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
     threading.Thread(target=tg_verknuepfen, args=(aid, url, TG_PLATTFORM, m), daemon=True).start()
-    return f"\n🔗 Hole Bilder und Beschreibung von {plattform_aus_url(url)} …"
+    return f"\n🔗 Hole Beschreibung von {plattform_aus_url(url)} …"
+
+
+def tg_aufraeumen():
+    """Einmalig: Telegram-Modelle bekannter Designer in deren Ordner, und bei verknüpften Modellen die echten
+    Fotos aus der ZIP statt der allgemeinen Webseiten-Bilder verwenden."""
+    e = tg_einst()
+    if e.get("aufgeraeumt", 0) >= 1:
+        return
+    tp = os.path.join(DATEN, TG_PLATTFORM)
+    for m in (sorted(os.listdir(tp)) if os.path.isdir(tp) else []):
+        o = os.path.join(tp, m)
+        if os.path.isdir(o):
+            name = tg_designer(o, seite_suchen=False)[0]
+            if name:
+                print("Telegram → " + name + ":", m, flush=True)
+                tg_umziehen(o, name)
+    for name, _ in TG_DESIGNER.values():
+        dp = os.path.join(DATEN, name)
+        for m in (sorted(os.listdir(dp)) if os.path.isdir(dp) else []):
+            o = os.path.join(dp, m)
+            if os.path.isdir(o) and info_lesen(o).get("telegram"):
+                tg_zip_bilder_bevorzugen(o)
+    e = tg_einst()
+    e["aufgeraeumt"] = 1
+    tg_einst_schreiben(e)
+
+
+def tg_zip_bilder_bevorzugen(o):
+    bo = os.path.join(o, "Bilder")
+    if any(b["name"].startswith("bild_zip_") for b in dateien(bo)):
+        return
+    alt = [b["name"] for b in dateien(bo) if not b["name"].startswith("eigen_")]
+    if tg_zip_inhalt(o):
+        for n in alt:
+            if os.path.exists(os.path.join(bo, n)):
+                os.remove(os.path.join(bo, n))
 
 
 def tg_ablegen_mehr(dateien_, fotos, text, quelle):
@@ -3583,6 +3658,10 @@ def tg_bot_starten():
 
 def tg_hintergrund():
     time.sleep(15)
+    try:
+        tg_aufraeumen()
+    except Exception as ex:
+        print("Telegram-Aufräumen:", ex, flush=True)
     if tg_einst().get("bot_token"):
         tg_bot_starten()
     while True:
