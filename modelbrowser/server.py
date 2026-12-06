@@ -1026,6 +1026,12 @@ SAMMLUNG_ORDNER = "/3DModelle"
 SAMMLUNG_LOKAL = os.environ.get("SAMMLUNG_LOKAL", "/sammlungen")
 
 
+def sammlungen_frei():
+    """Nur ausdrücklich freigegebene Unterordner von 3DModelle werden eingelesen (/daten/.sammlungen.json)."""
+    l = json_lesen(os.path.join(DATEN, ".sammlungen.json"))
+    return set(l) if isinstance(l, list) else {"Matmire Makes"}
+
+
 class LokalNas:
     """RC-Modelle als schreibgeschützt eingebundener Ordner – gleiche Schnittstelle wie Nas."""
 
@@ -1208,8 +1214,13 @@ def nas_titel(name):
     t = re.sub(r"[_\s-]*v(?:ersion)?\s*\d+(?:\.\d+)*[a-z]?(_alt)?$", "", t, flags=re.I)
     t = re.sub(r"^MMMini[_ ]", "Mini ", t)  # Matmire Makes
     t = re.sub(r"^MMM[_ ]", "", t)
-    t = t.replace("_", " ")
-    return re.sub(r"\s+", " ", t).strip(" -") or name
+    t = re.sub(r"[-_](model|print)_files$|_stls$", "", t, flags=re.I)
+    t = re.sub(r"-(?=[a-z]*\d)[a-z0-9]{6}$", "", t)  # Kennung wie -l834zy  # Printables/MakerWorld-Anhängsel
+    t = t.replace("_", " ").replace("+", " ")
+    t = re.sub(r"\s+", " ", t).strip(" -")
+    if t and t == t.lower() and "-" in t and " " not in t:  # „eiffel-tower-lamp“ → „Eiffel Tower Lamp“
+        t = t.replace("-", " ").title()
+    return t or name
 
 
 def woerter(t):
@@ -1621,10 +1632,23 @@ def nas_scan(aid=None, mit_vorschau=True):
         if isinstance(nas, LokalNas) and os.path.isdir(SAMMLUNG_LOKAL):
             a["schritt"] = "3DModelle wird gelesen …"
             for g in nas.liste(SAMMLUNG_ORDNER):
-                if g["ordner"] and g["name"] not in gruppen:
+                if g["ordner"] and g["name"] not in gruppen and g["name"] in sammlungen_frei():
                     gruppen[g["name"]] = [dict(x, pfad=f'{SAMMLUNG_ORDNER}/{g["name"]}/{x["name"]}')
                                           for x in nas.liste(f'{SAMMLUNG_ORDNER}/{g["name"]}')
                                           if x["ordner"] or x["name"].lower().endswith(MODELL_ENDUNGEN + (".pdf",))]
+            # alle übrigen Ordner gesammelt in EINER Gruppe „3DModelle“, je Ordner ein Modell (lose Dateien bleiben draußen)
+            frei = sammlungen_frei()
+            rest = []
+            for g in nas.liste(SAMMLUNG_ORDNER):
+                n = g["name"]
+                if not g["ordner"] or n in frei or n in gruppen or n[:1] in ".#@" or n.lower().endswith((".app", ".pvm", ".prefpane")):
+                    continue
+                e = dict(g, pfad=f"{SAMMLUNG_ORDNER}/{n}")
+                e["inhalt"] = nas_inhalt(nas, e["pfad"])
+                if any(f["name"].lower().endswith(MODELL_ENDUNGEN) for f in e["inhalt"]):
+                    rest.append(e)
+            if rest:
+                gruppen["3DModelle"] = rest
         fest = json_lesen(os.path.join(DATEN, ".zuordnung.json")) or {}  # NAS-Pfad -> [Plattform, Modell]
         fest_paare = {}
         for g in list(gruppen):
