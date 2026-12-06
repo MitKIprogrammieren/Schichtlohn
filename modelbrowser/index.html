@@ -407,9 +407,9 @@ function zeichneDetail(){
  const d=DETAIL,i=d.info||{},url=i.url;
  let h=`<div class="kopf"><button class="zurueck klein" onclick="zurueck()">‹ ${ANSICHT?esc(ANSICHT):'Übersicht'}</button><div style="flex:1"></div>
  <div class="menue" id="menue"><button class="klein" onclick="menue(event)" aria-label="Mehr">•••</button><div class="liste2">
- ${url?'<button onclick="neuEinlesen()">Neu einlesen</button>':''}<button onclick="seiteFuer()">SingleFile-Seite hochladen</button><button onclick="umbenennen()">Umbenennen / verschieben</button><button class="gefahr" onclick="modellLoeschen()">Löschen</button></div></div>
+ ${url&&!/^https:\/\/t\.me\//.test(url)?'<button onclick="neuEinlesen()">Neu einlesen</button>':''}${d.plattform==='Telegram'?'<button onclick="tgVerknuepfen()">Webseite verknüpfen</button>':''}<button onclick="seiteFuer()">SingleFile-Seite hochladen</button><button onclick="umbenennen()">Umbenennen / verschieben</button><button class="gefahr" onclick="modellLoeschen()">Löschen</button></div></div>
  <div style="flex-basis:100%"><h1>${esc(i.titel||d.name)}</h1><div class="unter">${esc(d.plattform)}${i.autor?' · von '+esc(i.autor):''}${url?` · <a href="${esc(url)}" target="_blank" rel="noopener">Original öffnen ↗</a>`:''}</div>${(()=>{anl=(d.dateien||[]).find(f=>/^Bauanleitung.*\.pdf$/i.test(f.name))||(d.dateien||[]).find(f=>/\.pdf$/i.test(f.name)&&/anleitung|manual|guide|instruction/i.test(f.name));return ''})()}${(anl||i.version||i.anleitung||i.eigene_version)?`<div class="chips2">${i.version?`<span class="chip2 akt">Aktuell: ${esc(i.version)}${i.version_datum?' · '+esc(i.version_datum):''}</span>`:''}${i.eigene_version?`<span class="chip2 ${i.eigene_veraltet?'alt':'akt'}">Deine Dateien: ${esc(i.eigene_version)}${i.eigene_veraltet?'':' ✓'}</span>`:''}${anl||i.anleitung?`<a class="chip2" href="${anl?durl(d.plattform,d.name,'Daten',anl.name):esc(i.anleitung)}" target="_blank" rel="noopener">📘 Bauanleitung</a>`:''}</div>`:''}</div></div>
- ${i.eigene_veraltet&&!i.update?`<div class="hinweisbox">Neuere Version ${esc(i.version||'')} bei ${esc(d.plattform)} verfügbar – deine Dateien sind ${esc(i.eigene_version)}. Im Changelog steht, was sich geändert hat.</div>`:''}${i.update?`<div class="hinweisbox">Neue Version auf ${esc(d.plattform)}<button class="klein haupt" onclick="updateLaden()">Update laden</button><span class="klein2">Deine jetzigen Dateien bleiben erhalten und werden als Version gesichert.</span></div>`:''}`;
+ ${d.plattform==='Telegram'?`<div class="hinweisbox">Aus Telegram${i.autor?' ('+esc(i.autor)+')':''} – noch ohne Webseite. Mit dem Link von MakerWorld, Printables & Co. kommen Bilder und Beschreibung dazu.<button class="klein haupt" onclick="tgVerknuepfen()">Webseite verknüpfen</button></div>`:''}${i.eigene_veraltet&&!i.update?`<div class="hinweisbox">Neuere Version ${esc(i.version||'')} bei ${esc(d.plattform)} verfügbar – deine Dateien sind ${esc(i.eigene_version)}. Im Changelog steht, was sich geändert hat.</div>`:''}${i.update?`<div class="hinweisbox">Neue Version auf ${esc(d.plattform)}<button class="klein haupt" onclick="updateLaden()">Update laden</button><span class="klein2">Deine jetzigen Dateien bleiben erhalten und werden als Version gesichert.</span></div>`:''}`;
  if(d.bilder.length&&REITER==='uebersicht'){
   h+=`<div class="held"><div><div class="gross" onclick="lupeAuf(BILD)"><img id="grossBild" src="${durl(d.plattform,d.name,'Bilder',d.bilder[Math.min(BILD,d.bilder.length-1)].name)}" alt=""></div>
   ${d.bilder.length>1?`<div class="daumen">${d.bilder.map((b,j)=>`<img loading="lazy" class="${j===BILD?'an':''}" src="${durl(d.plattform,d.name,'Bilder',b.name)}" onclick="zeigeBild(${j})" alt="">`).join('')}</div>`:''}</div><div class="nurgross">${profilKarte(i)}${tagKarte(i)}</div></div>`;
@@ -896,6 +896,14 @@ function tgZeile(e){
     ${e.status==='aus'?`<button class="klein" onclick="tgAus(this,false)">Einblenden</button>`:!da?`<button class="klein" onclick="tgAus(this,true)">Ausblenden</button>`:''}</div>
   </div></div>`;
 }
+async function tgVerknuepfen(){
+ const url=(prompt('Link zur Modellseite (MakerWorld, Printables, Cults …):')||'').trim();if(!url)return;
+ const d=DETAIL;toast('Webseite wird geladen …');
+ try{const j=await post('/api/telegram',{aktion:'verknuepfen',url,p:d.plattform,m:d.name});
+  while(true){await new Promise(r=>setTimeout(r,2000));const a=(await api('/api/auftraege')).find(x=>x.id===j.id);if(!a)throw new Error('Auftrag verschwunden');
+   if(a.status==='fertig'){toast(a.schritt);await ladeBaum();return oeffne(a.plattform,a.modell,'uebersicht')}
+   if(a.status==='fehler')throw new Error(a.schritt);toast(a.schritt)}
+ }catch(e){toast(e.message)}}
 async function tgScan(b){if(b){b.disabled=true;b.textContent='Liest …'}try{await post('/api/telegram',{aktion:'scan'});setTimeout(tgLaden,1200)}catch(e){toast(e.message)}}
 async function tgAus(b,aus){const k=b.closest('.tgz').dataset.k;try{await post('/api/telegram',{aktion:'ausblenden',key:k,aus});const e=TGD.dateien.find(x=>x.key===k);if(e)e.status=aus?'aus':'neu';tgZeichnen();if(!aus)tgLaden()}catch(e){toast(e.message)}}
 async function tgHolen(b,zu){

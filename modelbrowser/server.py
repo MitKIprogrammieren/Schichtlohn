@@ -2973,6 +2973,7 @@ def tg_titel(text, dateiname):
     for z in (text or "").splitlines():
         z = re.sub(r"[*_`#>\[\]]+", "", z).strip(" -–:|")
         z = re.sub(r"https?://\S+", "", z).strip()
+        z = re.sub(r"^[^\wÄÖÜäöü(]+|[^\wÄÖÜäöü)!?]+$", "", z).strip()
         if len(z) >= 3 and re.search(r"[A-Za-zÄÖÜäöü]", z):
             return z[:80]
     return os.path.splitext(dateiname)[0].replace("_", " ")
@@ -3047,6 +3048,7 @@ async def tg_import_a(aid, key, p=None, m=None):
             shutil.copy(os.path.join(TG_ORDNER, "bilder", e["bild"]), os.path.join(o, "Bilder", "bild_01.jpg"))
         info_schreiben(o, url=e.get("link"), titel=tg_titel(e.get("text"), e["name"]), autor=e.get("kanal"),
                        beschreibung=tg_text_html(e.get("text")), gespeichert=time.strftime("%Y-%m-%d %H:%M"), quelle="Telegram")
+        tg_nachbereiten(o, m, e.get("text"))
     tg_liste_aendern(lambda l: l.get(key, {}).update(status="geholt", treffer={"p": sauber(p), "m": sauber(m), "name": os.path.basename(ziel)}))
     TG_ARCHIV["daten"] = None
     return sauber(p), sauber(m), os.path.basename(ziel)
@@ -3092,7 +3094,8 @@ def tg_ablegen(dateien_, fotos, text, quelle):
             info_schreiben(o, titel=titel, autor=quelle or "Telegram-Bot", beschreibung=tg_text_html(text),
                            gespeichert=time.strftime("%Y-%m-%d %H:%M"), quelle="Telegram")
             TG_ARCHIV["daten"] = None
-            antwort.append(f"✓ Im ModelBrowser: {TG_PLATTFORM} › {m} ({len(neu)} Datei{'en' if len(neu) != 1 else ''})")
+            antwort.append(f"✓ Im ModelBrowser: {TG_PLATTFORM} › {m} ({len(neu)} Datei{'en' if len(neu) != 1 else ''})"
+                           + tg_nachbereiten(o, m, text))
             for name, z, st, a in neu:
                 if st == "version" and a:
                     antwort.append(f"≈ {name}: ähnliche Datei schon in {a['p']} › {a['m']} – evtl. andere Version")
@@ -3103,6 +3106,91 @@ def tg_ablegen(dateien_, fotos, text, quelle):
         for f in [z for _, z in dateien_] + list(fotos):
             if os.path.exists(f):
                 os.remove(f)
+
+
+# ---- Telegram-Modelle mit der Webseite (MakerWorld, Printables …) verknüpfen
+TG_LINK_RE = re.compile(r"https?://(?:www\.)?(?:makerworld\.com|printables\.com|cults3d\.com|thingiverse\.com|thangs\.com|"
+                        r"myminifactory\.com|youmagine\.com|3dsets\.com|platform\.stlflix\.com)/[^\s<>\"')\]]+", re.I)
+
+
+def tg_link_aus_text(text):
+    m = TG_LINK_RE.search(text or "")
+    return m.group(0).rstrip(".,;:!?") if m else ""
+
+
+def tg_vorschau_bild(o):
+    """Ohne Foto: Vorschaubild aus der ersten STL/3MF erzeugen (auch aus einer ZIP)."""
+    bilder = os.path.join(o, "Bilder")
+    if dateien(bilder):
+        return
+    for d in dateien(os.path.join(o, "Daten")):
+        f = os.path.join(o, "Daten", d["name"])
+        try:
+            png = None
+            if d["name"].lower().endswith((".stl", ".3mf")) and d["groesse"] < 150 * 1024 * 1024:
+                with open(f, "rb") as h:
+                    png = vorschau3d(d["name"], h.read())
+            elif d["name"].lower().endswith(".zip"):
+                with zipfile.ZipFile(f) as z:
+                    for zi in z.infolist():
+                        if zi.filename.lower().endswith((".stl", ".3mf")) and zi.file_size < 150 * 1024 * 1024:
+                            png = vorschau3d(zi.filename, z.read(zi))
+                            if png:
+                                break
+            if png:
+                os.makedirs(bilder, exist_ok=True)
+                with open(os.path.join(bilder, "vorschau_3d.png"), "wb") as h:
+                    h.write(png)
+                return
+        except Exception as ex:
+            print("Vorschau:", d["name"], ex, flush=True)
+
+
+def tg_verknuepfen(aid, url, p, m):
+    """Seite importieren und die Dateien des Telegram-Modells dorthin umziehen."""
+    a = AUFTRAEGE[aid]
+    alt = pfad(p, m)
+    importieren(aid, url)
+    if a.get("status") != "fertig":
+        a["schritt"] = "Webseite nicht geladen: " + a.get("schritt", "")
+        return
+    neu = pfad(a["plattform"], a["modell"])
+    if neu == alt:
+        return
+    vorhanden = {datei_hash(os.path.join(neu, "Daten", d["name"])) for d in dateien(os.path.join(neu, "Daten"))
+                 if d["groesse"] < 2 * 1024 ** 3}
+    for d in dateien(os.path.join(alt, "Daten")):
+        q = os.path.join(alt, "Daten", d["name"])
+        if datei_hash(q) not in vorhanden:
+            shutil.move(q, os.path.join(neu, "Daten", tg_freier_name(os.path.join(neu, "Daten"), d["name"])))
+    if not any(not b["name"].startswith("vorschau_3d") for b in dateien(os.path.join(neu, "Bilder"))):
+        for b in dateien(os.path.join(alt, "Bilder")):
+            shutil.move(os.path.join(alt, "Bilder", b["name"]), os.path.join(neu, "Bilder", tg_freier_name(os.path.join(neu, "Bilder"), b["name"])))
+    i_alt = info_lesen(alt)
+    i_neu = info_lesen(neu)
+    for k in ("status", "bewertung", "notiz", "sammlungen", "tagebuch"):
+        if i_alt.get(k) and not i_neu.get(k):
+            info_setzen(neu, **{k: i_alt[k]})
+    info_setzen(neu, telegram=i_alt.get("autor") or "Telegram")
+    shutil.rmtree(alt, ignore_errors=True)
+    try:
+        os.rmdir(os.path.dirname(alt))
+    except OSError:
+        pass
+    TG_ARCHIV["daten"] = None
+    a["schritt"] += " – Dateien aus Telegram übernommen"
+
+
+def tg_nachbereiten(o, m, text):
+    """Nach dem Ablegen: Link im Text → Seite holen, sonst Vorschaubild rendern. Gibt Hinweis für die Antwort zurück."""
+    url = tg_link_aus_text(text)
+    tg_vorschau_bild(o)
+    if not url:
+        return ""
+    aid = uuid.uuid4().hex[:10]
+    AUFTRAEGE[aid] = {"id": aid, "url": url, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
+    threading.Thread(target=tg_verknuepfen, args=(aid, url, TG_PLATTFORM, m), daemon=True).start()
+    return f"\n🔗 Hole Bilder und Beschreibung von {plattform_aus_url(url)} …"
 
 
 def tg_eingang():
@@ -3595,6 +3683,9 @@ class H(BaseHTTPRequestHandler):
                 arch = tg_archiv()
                 l = sorted(tg_liste_lesen().values(), key=lambda e: -e.get("zeit", 0))
                 for e in l:
+                    t = e.get("treffer") or {}
+                    if e.get("status") == "geholt" and not os.path.isdir(os.path.join(DATEN, t.get("p", "-"), t.get("m", "-"))):
+                        e["status"] = "neu"  # Modell wurde verschoben (z. B. mit Webseite verknüpft) oder gelöscht
                     if e.get("status") not in ("aus", "geholt"):
                         st, a = tg_abgleich(e["name"], e["groesse"], arch)
                         e["status"], e["treffer"] = st, tg_treffer(a)
@@ -3749,6 +3840,16 @@ class H(BaseHTTPRequestHandler):
                 key = str(b.get("key") or "")
                 tg_liste_aendern(lambda l: l.get(key, {}).update(status="aus" if b.get("aus", True) else "neu"))
                 return self.senden(200, {"ok": True})
+            if akt == "verknuepfen":
+                url = str(b.get("url") or "").strip()
+                if not re.match(r"^https?://", url):
+                    return self.senden(400, {"ok": False, "text": "Bitte einen Link mit https:// einfügen"})
+                if not os.path.isdir(pfad(b.get("p"), b.get("m"))):
+                    return self.senden(404, {"ok": False, "text": "Modell nicht gefunden"})
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "url": url, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
+                threading.Thread(target=tg_verknuepfen, args=(aid, url, b.get("p"), b.get("m")), daemon=True).start()
+                return self.senden(200, AUFTRAEGE[aid])
             if akt == "import":
                 key = str(b.get("key") or "")
                 if key not in tg_liste_lesen():
