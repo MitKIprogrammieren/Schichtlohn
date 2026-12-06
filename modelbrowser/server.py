@@ -2282,6 +2282,34 @@ def filamente_aus_3mf(datei):
     return erg
 
 
+MW_DESIGN_ZWISCHEN = {}
+
+
+def mw_profil_filamente(url, pid):
+    """Filament je Druckprofil von MakerWorld (Typ, Farbe, Gramm) – 1 Stunde zwischengespeichert."""
+    t = re.search(r"makerworld\.com/(?:[a-z-]+/)?models/(\d+)", url or "")
+    if not t:
+        return None
+    z = MW_DESIGN_ZWISCHEN.get(t.group(1))
+    if not z or time.time() - z[0] > 3600:
+        req = urllib.request.Request(f"https://makerworld.com/api/v1/design-service/design/{t.group(1)}",
+                                     headers={"User-Agent": UA, "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            z = (time.time(), json.loads(r.read()))
+        MW_DESIGN_ZWISCHEN[t.group(1)] = z
+    for x in z[1].get("instances") or []:
+        if str(x.get("id")) == str(pid) and x.get("instanceFilaments"):
+            erg = []
+            for f in x["instanceFilaments"]:
+                try:
+                    g = round(float(f.get("usedG") or 0))
+                except ValueError:
+                    g = None
+                erg.append({"hex": str(f.get("color") or "")[:7].lower(), "typ": f.get("type") or "", "id": "", "gramm": g})
+            return erg
+    return None
+
+
 def sl_lager():
     """Filamentlager aus SchichtLohn (1 Minute zwischengespeichert)."""
     z = LAGER_ZWISCHEN
@@ -2926,6 +2954,19 @@ class H(BaseHTTPRequestHandler):
                 if not os.path.isfile(f) or not f.lower().endswith(".3mf"):
                     return self.senden(404, {"ok": False, "text": "3MF nicht gefunden"})
                 fil = filamente_aus_3mf(f)
+                info = info_lesen(o)
+                pid = next((k for k, v in (info.get("geladen") or {}).items() if v == os.path.basename(f)), None)
+                if pid:
+                    try:
+                        mwf = mw_profil_filamente(info.get("url"), pid)
+                    except Exception as e:
+                        mwf = None
+                        print("MakerWorld-Filamente:", e, flush=True)
+                    if mwf:
+                        # Bambu-Filament-ID aus der 3MF übernehmen (gleiche Farbe und Sorte)
+                        for m_ in mwf:
+                            m_["id"] = next((x["id"] for x in fil if x["hex"] == m_["hex"] and x["typ"] == m_["typ"]), "")
+                        fil = mwf
                 try:
                     lager = sl_lager()
                 except Exception as e:
