@@ -8,6 +8,7 @@ Kurzbefehle (für das iPhone-Kontrollzentrum): GET /k/<lg|atv>/<aktion>
 """
 import asyncio
 import json
+import re
 import logging
 import os
 import socket
@@ -736,7 +737,7 @@ class ZIGBEE:
                 e.update(hell=z.get("brightness"), farbe=d.get("farbe"), dimmbar=d.get("hell"))
                 lichter.append(e)
             else:
-                e.update(watt=z.get("power"), kwh=z.get("energy"))
+                e.update(watt=z.get("power"), kwh=z.get("energy"), druck=SL.druck_an(n))
                 stecker.append(e)
         return {"verbunden": self.verbunden, "fehler": self.fehler, "lichter": lichter, "stecker": stecker}
 
@@ -745,6 +746,10 @@ class ZIGBEE:
             raise RuntimeError("MQTT nicht verbunden")
         if name not in self.geraete:
             raise RuntimeError("Gerät nicht gefunden")
+        if a in ("aus", "umschalten") and self.geraete[name]["art"] == "stecker":
+            dr = SL.druck_an(name)
+            if dr and (a == "aus" or self.zustaende.get(name, {}).get("state") == "ON"):
+                raise RuntimeError(f"{dr['drucker'] or name} druckt gerade ({dr['fortschritt']} %) – Ausschalten gesperrt")
         if a in ("an", "aus", "umschalten"):
             daten = {"state": {"an": "ON", "aus": "OFF", "umschalten": "TOGGLE"}[a]}
         elif a == "hell":
@@ -809,13 +814,64 @@ class PLEX:
                                           "produkt": p.get("product", ""), "zeit": time_now()})
                         self.sitzungen = liste
                         self.fehler = ""
+                        for x in liste:  # Plex-Gerät des Apple TV merken (für „Weiterschauen“)
+                            if "apple" in (x.get("produkt", "") + x.get("geraet", "")).lower() or "tvos" in x.get("produkt", "").lower():
+                                if CFG.get("plex_client", {}).get("id") != x["client"]:
+                                    CFG["plex_client"] = {"id": x["client"], "adresse": x.get("adresse", "")}
+                                    speichern()
+                if time_now() - getattr(self, "weiter_stand", 0) > 120:
+                    self.weiter_stand = time_now()
+                    try:
+                        await self.weiter_laden()
+                    except Exception as e:
+                        LOG.info("Plex Weiterschauen: %s", e)
             except Exception as e:
                 self.fehler = f"{type(e).__name__}: {e}"[:200]
                 self.sitzungen = []
             await asyncio.sleep(3 if self.sitzungen else 8)
 
     def zustand(self):
-        return {"sitzungen": self.sitzungen, "fehler": self.fehler}
+        return {"sitzungen": self.sitzungen, "fehler": self.fehler, "weiter": getattr(self, "weiter", [])}
+
+    async def weiter_laden(self):
+        """„Weiterschauen“ (On Deck) aus Plex."""
+        async with self.sitzung.get(self.url + "/library/onDeck", headers=self._kopf()) as r:
+            if r.status != 200:
+                return
+            d = await r.json(content_type=None)
+        liste = []
+        for v in d.get("MediaContainer", {}).get("Metadata", [])[:20]:
+            ober = v.get("grandparentTitle") or ""
+            liste.append({"key": v.get("ratingKey"), "titel": ober or v.get("title", ""),
+                          "untertitel": (f"S{v.get('parentIndex', 0)} · F{v.get('index', 0)} · " + v.get("title", "")) if ober else str(v.get("year") or ""),
+                          "bild": v.get("grandparentThumb") or v.get("thumb") or "", "position": v.get("viewOffset", 0),
+                          "dauer": v.get("duration", 0)})
+        self.weiter = liste
+
+    async def starten(self, key):
+        """Titel auf dem Apple TV abspielen: Plex-Befehl playMedia, sonst nur die Plex-App öffnen."""
+        if not getattr(self, "server_id", None):
+            async with self.sitzung.get(self.url + "/identity", headers=self._kopf()) as r:
+                self.server_id = (await r.json(content_type=None)).get("MediaContainer", {}).get("machineIdentifier", "")
+        w = next((x for x in getattr(self, "weiter", []) if str(x["key"]) == str(key)), {})
+        client = CFG.get("plex_client", {})
+        from urllib.parse import urlparse
+        u = urlparse(self.url)
+        params = {"key": f"/library/metadata/{key}", "offset": str(w.get("position", 0)), "machineIdentifier": self.server_id,
+                  "address": u.hostname, "port": str(u.port or 32400), "protocol": u.scheme, "type": "video",
+                  "commandID": str(int(time_now()))}
+        if client.get("id"):
+            for basis in [self.url] + ([f"http://{client['adresse']}:32500"] if client.get("adresse") else []):
+                try:
+                    async with self.sitzung.get(basis + "/player/playback/playMedia", params=params, headers=self._kopf(client["id"])) as r:
+                        if r.status < 400:
+                            return "Wird auf dem Apple TV gestartet"
+                except Exception:
+                    pass
+        if APPLE.atv is not None:
+            await APPLE.atv.apps.launch_app("com.plexapp.plex")
+            return "Plex auf dem Apple TV geöffnet – dort weiterschauen"
+        raise RuntimeError("Apple TV nicht verbunden")
 
     async def aktion(self, a, w=None, client=None):
         befehle = {"playpause": "playPause", "pause": "pause", "abspielen": "play", "zurueck": "stepBack",
@@ -864,6 +920,222 @@ class PLEX:
             return await r.read(), r.headers.get("Content-Type", "image/jpeg")
 
 
+# ------------------------------------------------------------------ SchichtLohn: Druckerstatus für den Steckdosen-Schutz
+LAUFEND = ("RUNNING", "PAUSE", "PREPARE", "SLICING")
+
+
+def schluessel(name):
+    return re.sub(r"[^a-z0-9]+", "_", str(name or "").lower()).strip("_")
+
+
+class SCHICHTLOHN:
+    def __init__(self):
+        self.url = os.environ.get("SL_URL", "http://192.168.1.28:8093").rstrip("/")
+        self.token = os.environ.get("SL_TOKEN", "")
+        self.drucker = []      # Liste aus /api/drucker
+        self.zuordnung = {}    # Steckdosen-Schlüssel -> Seriennummer
+        self.fehler = ""
+        self.stand = 0
+
+    async def _holen(self, sitzung, pfad, timeout=10):
+        k = {"X-Token": self.token} if self.token else {}
+        async with sitzung.get(self.url + pfad, headers=k, timeout=ClientTimeout(total=timeout)) as r:
+            if r.status == 401:
+                raise RuntimeError("SchichtLohn verlangt einen Schlüssel (SL_TOKEN)")
+            return await r.json(content_type=None)
+
+    async def schleife(self):
+        sitzung = ClientSession()
+        runde = 0
+        while True:
+            try:
+                d = await self._holen(sitzung, "/api/drucker")
+                self.drucker = d.get("drucker", [])
+                if runde % 30 == 0:  # Zuordnung nur alle ~5 Minuten (fragt Home Assistant)
+                    try:
+                        z = await self._holen(sitzung, "/api/drucker/steckdosen", 25)
+                        neu = {}
+                        for dr in z.get("drucker", []):
+                            e = str(dr.get("steckdose") or "")
+                            if e.startswith("switch."):
+                                neu[e[7:]] = dr.get("serial")
+                        if neu:
+                            self.zuordnung = neu
+                    except Exception as e:
+                        LOG.info("SL-Steckdosen: %s", e)
+                self.fehler = ""
+                self.stand = time_now()
+            except Exception as e:
+                if self.fehler != str(e):
+                    LOG.info("SchichtLohn nicht erreichbar: %s", e)
+                self.fehler = f"{type(e).__name__}: {e}"[:200]
+            runde += 1
+            await asyncio.sleep(10)
+
+    def druck_an(self, steckdose):
+        """Laufender Druck des Druckers an dieser Steckdose (oder None)."""
+        k = schluessel(steckdose)
+        serial = self.zuordnung.get(k)
+        for dr in self.drucker:
+            if (serial and dr.get("serial") == serial) or (not serial and schluessel(dr.get("name")) == k):
+                if str(dr.get("status") or "").upper() in LAUFEND:
+                    return {"drucker": dr.get("name"), "status": dr.get("status"), "fortschritt": dr.get("fortschritt", 0),
+                            "restzeit": dr.get("restzeit", 0), "aufgabe": dr.get("aufgabe", "")}
+        return None
+
+
+# ------------------------------------------------------------------ Stromverlauf der Steckdosen
+class STROM:
+    """Leistung je Minute (letzte 24 h) und kWh je Tag (letzte 30 Tage) pro Steckdose, in /daten/strom.json."""
+
+    def __init__(self):
+        self.pfad = os.path.join(DATEN, "strom.json")
+        try:
+            with open(self.pfad, encoding="utf-8") as f:
+                self.d = json.load(f)
+        except (OSError, ValueError):
+            self.d = {}
+        self.sammel = {}  # name -> [summe, anzahl] der laufenden Minute
+
+    def speichern(self):
+        tmp = self.pfad + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.d, f)
+        os.replace(tmp, self.pfad)
+
+    async def schleife(self):
+        import datetime
+        minute_alt = None
+        while True:
+            await asyncio.sleep(5)
+            for st in ZIG.zustand()["stecker"]:
+                w = st.get("watt")
+                if w is not None:
+                    a = self.sammel.setdefault(st["name"], [0.0, 0])
+                    a[0] += float(w)
+                    a[1] += 1
+            jetzt = datetime.datetime.now()
+            minute = jetzt.strftime("%Y-%m-%d %H:%M")
+            if minute_alt is None:
+                minute_alt = minute
+            if minute != minute_alt:
+                tag = minute_alt[:10]
+                for name, (summe, n) in self.sammel.items():
+                    e = self.d.setdefault(name, {"minuten": [], "tage": {}})
+                    e["minuten"].append([minute_alt, round(summe / n, 1)])
+                    e["minuten"] = e["minuten"][-1440:]
+                    kwh = ZIG.zustaende.get(name, {}).get("energy")
+                    t = e["tage"].setdefault(tag, {"start": kwh, "ende": kwh, "wh": 0.0})
+                    t["wh"] = round(t.get("wh", 0.0) + summe / n / 60.0, 2)  # aus der Leistung mitgerechnet
+                    if kwh is not None:
+                        t["ende"] = kwh
+                        if t.get("start") is None:
+                            t["start"] = kwh
+                    for alt in sorted(e["tage"])[:-30]:
+                        e["tage"].pop(alt, None)
+                self.sammel = {}
+                minute_alt = minute
+                if jetzt.minute % 5 == 0:
+                    try:
+                        self.speichern()
+                    except OSError:
+                        pass
+
+    def verlauf(self, name):
+        e = self.d.get(name, {"minuten": [], "tage": {}})
+        tage = []
+        for tag in sorted(e["tage"])[-7:]:
+            t = e["tage"][tag]
+            if t.get("start") is not None and t.get("ende") is not None and t["ende"] >= t["start"]:
+                kwh = t["ende"] - t["start"]
+            else:
+                kwh = t.get("wh", 0) / 1000
+            tage.append({"tag": tag, "kwh": round(kwh, 3)})
+        return {"minuten": e["minuten"], "tage": tage, "preis": CFG.get("strompreis", 0.35)}
+
+
+# ------------------------------------------------------------------ Schlaf-Timer
+class TIMER:
+    def __init__(self):
+        self.ende = 0
+        self.ziele = []
+        self.aufgabe = None
+
+    def zustand(self):
+        return {"ende": self.ende, "ziele": self.ziele} if self.ende else None
+
+    def stellen(self, minuten, ziele):
+        if self.aufgabe:
+            self.aufgabe.cancel()
+            self.aufgabe = None
+        if not minuten:
+            self.ende, self.ziele = 0, []
+            return "Schlaf-Timer aus"
+        self.ende = time_now() + int(minuten) * 60
+        self.ziele = list(ziele or ["lg"])
+        self.aufgabe = asyncio.create_task(self._warten())
+        return f"Schlaf-Timer: {int(minuten)} min"
+
+    async def _warten(self):
+        await asyncio.sleep(max(0, self.ende - time_now()))
+        LOG.info("Schlaf-Timer abgelaufen: %s", self.ziele)
+        for z in self.ziele:
+            try:
+                if z == "lg" and LGTV.verbunden():
+                    await LGTV.aktion("aus")
+                elif z == "atv" and APPLE.atv is not None:
+                    await APPLE.aktion("aus")
+                elif z == "wled":
+                    for d in list(LICHT.geraete.values()):
+                        await LICHT.aktion("aus", None, d["id"])
+                elif z == "licht":
+                    for l in ZIG.zustand()["lichter"]:
+                        if l["an"]:
+                            await ZIG.aktion("aus", None, l["name"])
+            except Exception as e:
+                LOG.info("Schlaf-Timer %s: %s", z, e)
+        self.ende, self.ziele, self.aufgabe = 0, [], None
+
+
+# ------------------------------------------------------------------ Kino-Licht: WLED passend zu Plex
+class KINO:
+    def __init__(self):
+        self.alt = {}       # WLED-ID -> Helligkeit vorher
+        self.modus = None   # None | "film" | "pause"
+
+    def einstellungen(self):
+        k = CFG.get("kino", {})
+        return {"an": k.get("an", False), "dunkel": k.get("dunkel", 15), "pause": k.get("pause", 45)}
+
+    async def schleife(self):
+        while True:
+            await asyncio.sleep(2)
+            k = self.einstellungen()
+            ss = PLX.sitzungen
+            s = next((x for x in ss if x["zustand"] == "playing"), None) or next((x for x in ss if x["zustand"] == "paused"), None)
+            neu = None if not s or not k["an"] else ("film" if s["zustand"] == "playing" else "pause")
+            if neu == self.modus:
+                continue
+            try:
+                if neu is None:
+                    for gid, bri in self.alt.items():
+                        d = LICHT.geraete.get(gid)
+                        if d:
+                            await LICHT.senden(d, {"bri": bri})
+                    self.alt = {}
+                else:
+                    ziel = round(255 * (k["dunkel"] if neu == "film" else k["pause"]) / 100)
+                    for d in list(LICHT.geraete.values()):
+                        if not d.get("an"):
+                            continue  # ausgeschaltete Lichter nicht anmachen
+                        if d["id"] not in self.alt:
+                            self.alt[d["id"]] = d.get("hell") or 128
+                        await LICHT.senden(d, {"bri": max(1, ziel), "transition": 20})
+                self.modus = neu
+            except Exception as e:
+                LOG.info("Kino-Licht: %s", e)
+
+
 def time_now():
     import time
     return time.time()
@@ -874,6 +1146,10 @@ APPLE = ATV()
 LICHT = WLED()
 ZIG = ZIGBEE()
 PLX = PLEX()
+SL = SCHICHTLOHN()
+STR = STROM()
+SCHLAF = TIMER()
+KIN = KINO()
 GERAETE = {"lg": LGTV, "atv": APPLE}
 
 
@@ -887,7 +1163,9 @@ def datei(name, typ):
 
 async def zustand(_):
     return web.json_response({"lg": LGTV.zustand(), "atv": APPLE.zustand(), "wled": LICHT.zustand(),
-                              "zigbee": ZIG.zustand(), "plex": PLX.zustand()})
+                              "zigbee": ZIG.zustand(), "plex": PLX.zustand(), "timer": SCHLAF.zustand(),
+                              "kino": KIN.einstellungen(), "strompreis": CFG.get("strompreis", 0.35),
+                              "sl": {"ok": not SL.fehler, "fehler": SL.fehler}})
 
 
 async def aktion(req):
@@ -896,6 +1174,8 @@ async def aktion(req):
         try:
             if req.match_info["g"] == "zigbee":
                 text = await asyncio.wait_for(ZIG.aktion(d.get("aktion"), d.get("wert"), d.get("id")), 10)
+            elif d.get("aktion") == "starten":
+                text = await asyncio.wait_for(PLX.starten(d.get("wert")), 15)
             else:
                 text = await asyncio.wait_for(PLX.aktion(d.get("aktion"), d.get("wert"), d.get("id")), 10)
             return web.json_response({"ok": True, "text": text})
@@ -1181,6 +1461,32 @@ async def kurz_zigbee(req):
         return web.Response(text=f"Fehler: {e}", status=400)
 
 
+async def strom_verlauf(req):
+    return web.json_response(STR.verlauf(req.match_info["name"]))
+
+
+async def einstellung(req):
+    """Timer, Kino-Licht, Strompreis."""
+    d = await req.json()
+    try:
+        if "timer" in d:
+            return web.json_response({"ok": True, "text": SCHLAF.stellen(d["timer"].get("minuten"), d["timer"].get("ziele"))})
+        if "kino" in d:
+            k = CFG.setdefault("kino", {})
+            for f in ("an", "dunkel", "pause"):
+                if f in d["kino"]:
+                    k[f] = d["kino"][f] if f == "an" else max(1, min(100, int(d["kino"][f])))
+            speichern()
+            return web.json_response({"ok": True, "text": "Kino-Licht " + ("an" if k.get("an") else "aus")})
+        if "strompreis" in d:
+            CFG["strompreis"] = max(0.0, min(2.0, float(d["strompreis"])))
+            speichern()
+            return web.json_response({"ok": True, "text": "Strompreis gespeichert"})
+    except Exception as e:
+        return web.json_response({"ok": False, "text": str(e)}, status=400)
+    return web.json_response({"ok": False, "text": "nichts zu tun"}, status=400)
+
+
 async def gesund(_):
     return web.json_response({"ok": True, "lg": LGTV.status, "atv": APPLE.status})
 
@@ -1192,6 +1498,9 @@ async def start(app):
     asyncio.create_task(LICHT.schleife())
     asyncio.create_task(ZIG.schleife())
     asyncio.create_task(PLX.schleife())
+    asyncio.create_task(SL.schleife())
+    asyncio.create_task(STR.schleife())
+    asyncio.create_task(KIN.schleife())
 
 
 def main():
@@ -1202,6 +1511,7 @@ def main():
     app.router.add_get("/manifest.webmanifest", datei("manifest.webmanifest", "application/manifest+json"))
     app.router.add_get("/gesund", gesund)
     app.router.add_get("/api/zustand", zustand)
+    app.router.add_post("/api/einstellung", einstellung)  # vor /api/{g}, sonst fängt das die Anfrage ab
     app.router.add_post("/api/{g}/koppeln", koppeln)
     app.router.add_post("/api/{g}/leiste", leiste)
     app.router.add_post("/api/{g}/bild", bild)
@@ -1212,6 +1522,7 @@ def main():
     app.router.add_get("/k/wled/{name}/{a}", kurz_wled)
     app.router.add_get("/k/zigbee/{name}/{a}", kurz_zigbee)
     app.router.add_get("/api/plex/bild", plex_bild)
+    app.router.add_get("/api/strom/{name}", strom_verlauf)
     app.router.add_get("/k/{g}/{a}", kurzbefehl)
     LOG.info("Fernwerk läuft auf Port %s", PORT)
     web.run_app(app, port=PORT, print=None, access_log=None)

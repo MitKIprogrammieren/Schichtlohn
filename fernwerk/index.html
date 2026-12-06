@@ -223,6 +223,25 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
 .sfrage b{flex:1;font-size:15px;display:flex;flex-direction:column}.sfrage b small{font-weight:400;font-size:12px;color:var(--orange)}
 .sfrage button{height:36px;padding:0 14px;border-radius:18px;background:#3a3a3c;font-weight:600;font-size:14px}
 .sfrage button[data-ja]{background:var(--rot);color:#fff}
+.weiter{display:flex;gap:10px;overflow-x:auto;margin:12px -18px 0;padding:0 18px 2px;scrollbar-width:none;flex:none}
+.weiter::-webkit-scrollbar{display:none}
+.weiter button{flex:none;width:64px;display:flex;flex-direction:column;gap:4px;text-align:left}
+.weiter img{width:64px;height:96px;border-radius:9px;object-fit:cover;background:var(--knopf2)}
+.weiter .wb{height:3px;border-radius:2px;background:var(--knopf2);overflow:hidden}.weiter .wb div{height:100%;background:#e5a00d}
+.weiter span{font-size:11px;color:var(--schrift2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kacheln{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kacheln div{background:var(--knopf2);border-radius:14px;padding:10px 12px}
+.kacheln small{display:block;font-size:12px;color:var(--schrift2)}.kacheln b{font-size:17px;font-variant-numeric:tabular-nums}
+.kacheln b em{font-style:normal;font-weight:400;font-size:12px;color:var(--schrift2);display:block}
+.diagramm{background:var(--knopf2);border-radius:14px;padding:10px;height:130px}
+.diagramm{position:relative}.diagramm svg{width:100%;height:100%;overflow:visible}
+.diagramm .dl{position:absolute;font-size:11px;color:rgba(235,235,245,.5)}.dl.o{top:6px;left:10px}.dl.u{bottom:4px;left:10px}.dl.r{bottom:4px;right:10px}
+.diagramm rect,.diagramm text{stroke:none}
+.diagramm text{font-weight:500;fill:rgba(235,235,245,.5);font-size:8.5px;font-family:-apple-system,sans-serif}
+.z .gesperrt{opacity:.45}
+.druckinfo{color:var(--orange)!important}
+#stecker .z{cursor:pointer}
+#timerZeile,#kinoZeile{cursor:pointer}
 [hidden]{display:none!important}
 </style></head>
 <body>
@@ -276,6 +295,7 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
   <div class="karte" id="atvKarte" hidden></div>
   <div class="leiste" id="atvApps"></div>
   <div class="plex" id="plexATV" hidden></div>
+  <div class="weiter" id="weiter" hidden></div>
   <div class="feld" id="feld">
     <div class="hinweis">Wischen zum Bewegen · Tippen für OK</div>
     <div class="spur"></div>
@@ -342,12 +362,26 @@ h4.ueber{margin:18px 4px 8px;font-size:13px;font-weight:400;color:var(--schrift2
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11h5M11 8.5v5"/></svg></div>
   <div class="hinweis2">Mit einem Finger verschieben · mit zwei Fingern zoomen · ganz klein = ganzes Bild</div>
   <div class="eingabe" style="margin-top:14px"><button id="zAbbruch" style="flex:1;background:var(--knopf2);color:#fff">Abbrechen</button><button id="zOk" style="flex:1">Übernehmen</button></div></div>
+<div class="blatt" id="b-timer"><div class="griff"></div><h3>Schlaf-Timer</h3>
+  <div class="hinweis2" id="timerStand" style="margin:-4px 0 10px"></div>
+  <h4>Ausschalten nach</h4><div class="wahl" id="timerMin"></div>
+  <h4>Was soll aus?</h4><div class="wahl" id="timerZiele"></div>
+  <div class="eingabe" style="margin-top:16px"><button id="timerAus" style="flex:1;background:var(--knopf2);color:#fff">Timer aus</button><button id="timerLos" style="flex:1">Starten</button></div></div>
+<div class="blatt" id="b-strom"><div class="griff"></div><h3 id="stromTitel">Verbrauch</h3>
+  <div class="kacheln"><div><small>Jetzt</small><b id="sJetzt">–</b></div><div><small>Heute</small><b id="sHeute">–</b></div><div><small>7 Tage</small><b id="sWoche">–</b></div></div>
+  <h4>Letzte 24 Stunden</h4><div class="diagramm" id="sLinie"></div>
+  <h4>Letzte 7 Tage</h4><div class="diagramm" id="sBalken"></div>
+  <div class="eingabe" style="margin-top:12px;align-items:center"><span style="color:var(--schrift2);font-size:15px">Strompreis €/kWh</span><input id="sPreis" inputmode="decimal" style="max-width:110px;text-align:right"></div></div>
 <div class="blatt" id="b-geraet"><div class="griff"></div><h3>Geräte</h3>
   <div id="geraetInhalt">
     <div class="liste gruppe" id="geraete"></div>
     <div class="liste gruppe"><div class="z klapp" id="wledKlapp"><span class="sym plus">+</span><span class="nm">WLED per IP hinzufügen</span></div>
       <div class="z" id="wledFeld" hidden><div class="eingabe" style="flex:1"><input id="wledIp" placeholder="192.168.1.50" inputmode="decimal"><button id="wledDazu">OK</button></div></div></div>
     <div class="liste gruppe"><div class="z klapp" id="ordnenZeile"><span class="sym" style="background:#636366;color:#fff;font-size:16px">≡</span><span class="nm">Leiste anordnen<small id="ordnenFuer"></small></span></div></div>
+    <div class="liste gruppe">
+      <div class="z klapp" id="timerZeile"><span class="sym" style="background:#5e5ce6;color:#fff"><svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg></span><span class="nm">Schlaf-Timer<small id="timerKurz">aus</small></span></div>
+      <div class="z" id="kinoZeile"><span class="sym" style="background:#ff9f0a;color:#fff"><svg viewBox="0 0 24 24" style="width:20px;height:20px"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9.5 4.5 2.5L10 14.5z"/></svg></span><span class="nm">Kino-Licht<small id="kinoKurz">WLED dimmt beim Film</small></span><button class="sw" id="kinoSw" aria-label="Kino-Licht"></button></div>
+    </div>
     <h4>LG-Steuerung</h4>
     <div class="segment" id="lgArt"><button data-art="feld">Touchfeld</button><button data-art="kreuz">Steuerkreuz</button></div>
     <h4>Kurzbefehle fürs Kontrollzentrum</h4>
@@ -493,11 +527,16 @@ function zigbeeZeigen(licht){
         hb.addEventListener("pointerup",ende); hb.addEventListener("pointercancel",ende); } });
   } else { $("#power").style.visibility="hidden";
     if(ZFRAGE) return; const sig=JSON.stringify(z.stecker); if(sig===ZSIG) return; ZSIG=sig;
-    $("#stecker").innerHTML=(z.stecker||[]).map(st=>`<div class="z ${st.an?"ein":""}" data-n="${esc(st.name)}" data-w="${st.watt||0}"><span class="steck">${STECK}</span>
-      <span class="nm">${esc(st.name)}<small>${st.erreichbar?(st.an?(st.watt!=null?Math.round(st.watt)+" W":"An"):"Aus"):"nicht erreichbar"}${st.kwh!=null?" · "+(+st.kwh).toFixed(1)+" kWh":""}</small></span>
-      <button class="sw ${st.an?"an":""}" data-sw aria-label="Ein/Aus"></button></div>`).join("")||'<div class="leer">Keine Steckdosen gefunden</div>';
+    $("#stecker").innerHTML=(z.stecker||[]).map(st=>{ const d=st.druck;
+      const unter=d?`<small class="druckinfo">druckt · ${d.fortschritt} %${d.restzeit?" · noch "+(d.restzeit>=60?Math.floor(d.restzeit/60)+":"+String(d.restzeit%60).padStart(2,"0")+" h":d.restzeit+" min"):""}${st.watt!=null?" · "+Math.round(st.watt)+" W":""}</small>`
+        :`<small>${st.erreichbar?(st.an?(st.watt!=null?Math.round(st.watt)+" W":"An"):"Aus"):"nicht erreichbar"}${st.kwh!=null?" · "+(+st.kwh).toFixed(1)+" kWh":""}</small>`;
+      return `<div class="z ${st.an?"ein":""}" data-n="${esc(st.name)}" data-w="${st.watt||0}" data-druck="${d?esc(d.fortschritt):""}"><span class="steck">${STECK}</span>
+      <span class="nm">${esc(st.name)}${unter}</span>
+      <button class="sw ${st.an?"an":""} ${d?"gesperrt":""}" data-sw aria-label="Ein/Aus"></button></div>`; }).join("")||'<div class="leer">Keine Steckdosen gefunden</div>';
+    $$("#stecker .z[data-n]").forEach(r=>r.addEventListener("click",e=>{ if(e.target.closest("[data-sw],.sfrage")) return; stromZeigen(r.dataset.n); }));
     $$("#stecker [data-sw]").forEach(b=>b.onclick=()=>{ const r=b.closest(".z"), n=r.dataset.n, w=+r.dataset.w;
       if(!r.classList.contains("ein")){ zschick("an",n); return; }
+      if(r.dataset.druck){ toast(`${n} druckt gerade (${r.dataset.druck} %) – Ausschalten gesperrt`); return; }
       // Ausschalten immer erst bestätigen
       ZFRAGE=true; const f=document.createElement("div"); f.className="sfrage";
       f.innerHTML=`<b>${esc(n)} ausschalten?${w>1?`<small>zieht gerade ${Math.round(w)} W</small>`:""}</b><button data-nein>Abbrechen</button><button data-ja>Aus</button>`;
@@ -541,6 +580,62 @@ function plexZeigen(){
 }
 setInterval(()=>{ if(((Z.plex||{}).sitzungen||[]).length) plexZeigen(); },1000);
 function lichtPower(){ const l=(Z.zigbee||{}).lichter||[], an=l.some(x=>x.an); const ziel=l.filter(x=>x.gruppe); (ziel.length?ziel:l).forEach(x=>zschick(an?"aus":"an",x.name)); }
+
+// Stromverlauf
+let SNAME=null;
+async function stromZeigen(n){ SNAME=n; $("#stromTitel").textContent=n; blatt("strom"); await stromLaden(); }
+async function stromLaden(){ if(!SNAME) return;
+  const v=await (await fetch("api/strom/"+encodeURIComponent(SNAME))).json(), preis=+v.preis||0;
+  const st=((Z.zigbee||{}).stecker||[]).find(x=>x.name===SNAME)||{};
+  const euro=k=>(k*preis).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+  const heute=(v.tage.slice(-1)[0]||{}).kwh||0, woche=v.tage.reduce((a,t)=>a+t.kwh,0);
+  $("#sJetzt").innerHTML=(st.watt!=null?Math.round(st.watt):"–")+" W";
+  $("#sHeute").innerHTML=heute.toFixed(2)+" kWh<em>"+euro(heute)+"</em>";
+  $("#sWoche").innerHTML=woche.toFixed(1)+" kWh<em>"+euro(woche)+"</em>";
+  if(document.activeElement!==$("#sPreis")) $("#sPreis").value=String(preis).replace(".",",");
+  // Linie 24 h
+  const m=v.minuten, W=300, H=110; const mx=Math.max(10,...m.map(x=>x[1]));
+  const pts=m.map((x,i)=>`${(i/Math.max(1,m.length-1)*W).toFixed(1)},${(H-x[1]/mx*H).toFixed(1)}`).join(" ");
+  $("#sLinie").innerHTML=m.length?`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="0,${H} ${pts} ${W},${H}" fill="rgba(48,209,88,.18)" stroke="none"/><polyline points="${pts}" fill="none" stroke="#30d158" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><span class="dl o">${Math.round(mx)} W</span><span class="dl u">${esc(m[0][0].slice(11))}</span><span class="dl r">${esc(m[m.length-1][0].slice(11))}</span>`:'<div class="hinweis2" style="margin-top:40px">Noch keine Daten – die werden ab jetzt jede Minute gesammelt.</div>';
+  // Balken 7 Tage
+  const t=v.tage, tmx=Math.max(0.01,...t.map(x=>x.kwh)), bw=W/7, WT=["So","Mo","Di","Mi","Do","Fr","Sa"];
+  $("#sBalken").innerHTML=t.length?`<svg viewBox="0 0 ${W} ${H}">${t.map((x,i)=>{const h=x.kwh/tmx*(H-26);return `<rect x="${i*bw+bw*.2}" y="${H-14-h}" width="${bw*.6}" height="${Math.max(1,h)}" rx="3" fill="#30d158"/><text x="${i*bw+bw/2}" y="${H-2}" text-anchor="middle">${WT[new Date(x.tag).getDay()]}</text><text x="${i*bw+bw/2}" y="${H-18-h}" text-anchor="middle">${x.kwh<1?x.kwh.toFixed(2):x.kwh.toFixed(1)}</text>`;}).join("")}</svg>`:'<div class="hinweis2" style="margin-top:40px">Noch keine Tageswerte</div>';
+}
+$("#sPreis").addEventListener("change",()=>{ const v=parseFloat($("#sPreis").value.replace(",",".")); if(isNaN(v)) return;
+  fetch("api/einstellung",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({strompreis:v})}).then(()=>{toast("Strompreis gespeichert");stromLaden();}); });
+setInterval(()=>{ if($("#b-strom").classList.contains("zeigen")) stromLaden(); },15000);
+
+// Schlaf-Timer
+let TMIN=30, TZIELE=null;
+function timerBlatt(){ const t=Z.timer;
+  if(!TZIELE) TZIELE=t?t.ziele.slice():["lg","atv","wled","licht"].filter(z=>z!=="atv"||Z.atv.gekoppelt);
+  $("#timerMin").innerHTML=[15,30,45,60,90,120].map(m=>`<button class="chip ${m===TMIN?"aktiv":""}" data-m="${m}">${m<60?m+" min":(m/60).toString().replace(".",",")+" h"}</button>`).join("");
+  $$("#timerMin [data-m]").forEach(b=>b.onclick=()=>{TMIN=+b.dataset.m;timerBlatt();});
+  const Z2=[["lg","LG-TV"],["atv",Z.atv.name||"Apple TV"],["wled","WLED"],["licht","Drucker-Licht"]];
+  $("#timerZiele").innerHTML=Z2.map(([k,n])=>`<button class="chip ${TZIELE.includes(k)?"aktiv":""}" data-z="${k}">${esc(n)}</button>`).join("");
+  $$("#timerZiele [data-z]").forEach(b=>b.onclick=()=>{const k=b.dataset.z;TZIELE=TZIELE.includes(k)?TZIELE.filter(x=>x!==k):TZIELE.concat(k);timerBlatt();});
+  $("#timerStand").textContent=t?"Läuft – noch "+restText(t.ende):"Ist aus";
+  $("#timerAus").hidden=!t; }
+function restText(ende){ const s=Math.max(0,Math.round(ende-Date.now()/1000)), h=Math.floor(s/3600), m=Math.ceil(s%3600/60); return (h?h+" h ":"")+m+" min"; }
+function einst(o){ return fetch("api/einstellung",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}).then(r=>r.json()).then(d=>{toast(d.text);holen();}); }
+$("#timerZeile").onclick=()=>{ TZIELE=null; timerBlatt(); blatt("timer"); };
+$("#timerLos").onclick=()=>{ if(!TZIELE.length){toast("Erst wählen, was aus soll");return;} einst({timer:{minuten:TMIN,ziele:TZIELE}}).then(zu); };
+$("#timerAus").onclick=()=>einst({timer:{minuten:0}}).then(zu);
+$("#kinoSw").onclick=e=>{ e.stopPropagation(); einst({kino:{an:!(Z.kino||{}).an}}); };
+function extrasZeigen(){ const t=Z.timer, k=Z.kino||{};
+  $("#timerKurz").textContent=t?"noch "+restText(t.ende):"aus";
+  $("#kinoSw").classList.toggle("an",!!k.an);
+  $("#kinoKurz").textContent=k.an?`Film ${k.dunkel} % · Pause ${k.pause} %`:"WLED dimmt beim Film";
+  if(t && !$("#zeile").textContent){ $("#zeile").textContent="Schlaf-Timer · noch "+restText(t.ende); $("#zeile").onclick=()=>{TZIELE=null;timerBlatt();blatt("timer");}; }
+  else if(!t) $("#zeile").onclick=null; }
+
+// Plex: Weiterschauen
+let WSIG="";
+function weiterZeigen(){ const p=Z.plex||{}, l=p.weiter||[], el=$("#weiter");
+  const laeuft=(p.sitzungen||[]).length>0; el.hidden=!l.length||laeuft; if(el.hidden) return;
+  const sig=JSON.stringify(l); if(sig===WSIG) return; WSIG=sig;
+  el.innerHTML=l.map(w=>`<button data-k="${esc(w.key)}"><img src="api/plex/bild?p=${encodeURIComponent(w.bild)}" alt="" loading="lazy"><div class="wb"><div style="width:${w.dauer?Math.round(w.position/w.dauer*100):0}%"></div></div><span>${esc(w.titel)}</span></button>`).join("");
+  el.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ toast("Starte …"); los("starten",b.dataset.k,"plex|-"); }); }
 
 // WLED
 $("#wledDazu").onclick=()=>{const ip=$("#wledIp").value.trim(); if(!ip) return; toast("Suche …");
@@ -772,7 +867,7 @@ function zeigen(){
   $("#power").classList.toggle("an",!!z.an);
   $("#stumm").classList.toggle("rot",lg&&!!z.stumm);
   $("#stumm").style.visibility=lg?"":"hidden";
-  plexZeigen();
+  plexZeigen(); weiterZeigen();
   if(wl){ document.body.classList.remove("aus"); $("#stumm").style.visibility="hidden"; wledZeigen(wledAkt()); }
   else if(lg) lgZeigen(z); else atvZeigen(z);
 }
@@ -810,9 +905,10 @@ function atvZeigen(z){
   const sig=JSON.stringify(z.quellen);
   if(sig!==ASIG){ ASIG=sig; leisteZeigen($("#atvApps"),"atv",z); }
 }
+async function holenNach(){ extrasZeigen(); }
 async function holen(){
   if(document.hidden || $("#b-anordnen").classList.contains("zeigen")) return;
-  try{ Z=await (await fetch("api/zustand",{cache:"no-store"})).json(); zeigen(); }catch(e){ $("#zeile").textContent="Werk nicht erreichbar"; }
+  try{ Z=await (await fetch("api/zustand",{cache:"no-store"})).json(); zeigen(); holenNach(); }catch(e){ $("#zeile").textContent="Werk nicht erreichbar"; }
 }
 zeigen(); holen(); setInterval(holen,1500);
 document.addEventListener("visibilitychange",holen);
