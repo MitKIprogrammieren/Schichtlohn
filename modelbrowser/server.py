@@ -162,6 +162,12 @@ def modell(p, m):
     o = pfad(p, m)
     if not os.path.isdir(o):
         return None
+    if sauber(p) == "Telegram" and not info_lesen(o).get("zip_geprueft") and \
+            any(d["name"].lower().endswith(".zip") for d in dateien(os.path.join(o, "Daten"))):
+        try:
+            tg_vorschau_bild(o)
+        except Exception as ex:
+            print("Telegram-Bilder:", ex, flush=True)
     return {"plattform": sauber(p), "name": sauber(m), "info": info_lesen(o),
             "seite": os.path.exists(os.path.join(o, "seite.html")),
             "bilder": dateien(os.path.join(o, "Bilder")), "dateien": dateien(os.path.join(o, "Daten")),
@@ -2980,6 +2986,7 @@ def tg_titel(text, dateiname):
 
 
 def tg_text_html(t):
+    t = (t or "").replace("\r\n", "\n").replace("\r", "\n")
     t = re.sub(r"(https?://\S+)", lambda m: "\x00" + m.group(1) + "\x01", t or "")
     h = html_escape(t).replace("\n", "<br>")
     return "<p>" + re.sub(r"\x00(.*?)\x01", lambda m: f'<a href="{m.group(1)}">{m.group(1)}</a>', h) + "</p>" if t.strip() else ""
@@ -3118,10 +3125,51 @@ def tg_link_aus_text(text):
     return m.group(0).rstrip(".,;:!?") if m else ""
 
 
+def tg_zip_inhalt(o):
+    """Bilder und Text-Beschreibung aus mitgelieferten ZIPs übernehmen (viele Designer legen IMG/ und eine .txt bei)."""
+    bilder, n, text = os.path.join(o, "Bilder"), 0, ""
+    os.makedirs(bilder, exist_ok=True)
+    for d in dateien(os.path.join(o, "Daten")):
+        if not d["name"].lower().endswith(".zip"):
+            continue
+        try:
+            with zipfile.ZipFile(os.path.join(o, "Daten", d["name"])) as z:
+                for zi in sorted(z.infolist(), key=lambda x: x.filename.lower()):
+                    fn = zi.filename.lower()
+                    basis = os.path.basename(fn)
+                    if zi.is_dir() or basis.startswith(".") or "__macosx" in fn:
+                        continue
+                    if fn.endswith((".jpg", ".jpeg", ".png", ".webp")) and 15000 < zi.file_size < 30 * 1024 * 1024 and n < 20:
+                        n += 1
+                        ext = os.path.splitext(fn)[1].replace(".jpeg", ".jpg")
+                        with open(os.path.join(bilder, f"bild_zip_{n:02d}{ext}"), "wb") as h:
+                            h.write(z.read(zi))
+                    elif fn.endswith((".txt", ".md")) and zi.file_size < 20000 and not text:
+                        text = z.read(zi).decode("utf-8", "replace").strip()
+        except Exception as ex:
+            print("ZIP-Inhalt:", d["name"], ex, flush=True)
+    if n:
+        for b in dateien(bilder):
+            if b["name"].startswith("vorschau_3d"):
+                os.remove(os.path.join(bilder, b["name"]))
+    if text:
+        i = info_lesen(o)
+        alt = re.sub(r"<[^>]+>", " ", i.get("beschreibung") or "").strip()
+        if len(alt) < 40:
+            info_setzen(o, beschreibung=tg_text_html(text) if not alt else i["beschreibung"] + tg_text_html(text))
+        m = re.match(r"\s*([^\n]{2,40}?)\s*[-–:]\s*https?://", text)
+        if m and i.get("autor") in (None, "", "Telegram-Bot"):
+            info_setzen(o, autor=m.group(1).strip())
+    info_setzen(o, zip_geprueft=True)
+    return n
+
+
 def tg_vorschau_bild(o):
-    """Ohne Foto: Vorschaubild aus der ersten STL/3MF erzeugen (auch aus einer ZIP)."""
+    """Ohne Foto: erst Bilder aus der ZIP, sonst ein Vorschaubild aus der ersten STL/3MF erzeugen (auch aus einer ZIP)."""
     bilder = os.path.join(o, "Bilder")
-    if dateien(bilder):
+    if any(not b["name"].startswith("vorschau_3d") for b in dateien(bilder)):
+        return
+    if tg_zip_inhalt(o) or dateien(bilder):
         return
     for d in dateien(os.path.join(o, "Daten")):
         f = os.path.join(o, "Daten", d["name"])
