@@ -2385,16 +2385,32 @@ def step_auftrag(aid, p, m, datei):
         with open(q, "rb") as f:
             roh = f.read()
         stamm = os.path.splitext(os.path.basename(q))[0]
-        req = urllib.request.Request(SCHNITTWERK + "/api/umwandeln?name=" + urllib.parse.quote(stamm), data=roh, method="POST",
-                                     headers={"Content-Type": "application/octet-stream"})
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                jid = json.loads(r.read())["id"]
-        except urllib.error.HTTPError as e:
+
+        def schicken(pfad_, daten, timeout=600):
+            req = urllib.request.Request(SCHNITTWERK + pfad_ + "?name=" + urllib.parse.quote(stamm), data=daten, method="POST",
+                                         headers={"Content-Type": "application/octet-stream"})
             try:
-                raise RuntimeError(json.loads(e.read()).get("fehler") or str(e))
-            except ValueError:
-                raise RuntimeError(str(e))
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                try:
+                    t = json.loads(e.read()).get("fehler") or str(e)
+                except ValueError:
+                    t = str(e)
+                raise RuntimeError(t)
+
+        vereinfacht = False
+        try:
+            jid = json.loads(schicken("/api/umwandeln", roh, 120))["id"]
+        except RuntimeError as e:
+            if "Dreiecke" not in str(e) or "vereinfachen" not in str(e):
+                raise
+            # Zu fein: erst mit dem Schnittwerk vereinfachen (bis knapp unter die Grenze), dann umwandeln
+            a["schritt"] = "Netz ist sehr fein – wird erst vereinfacht …"
+            roh = schicken("/api/vereinfachen", roh, 1200)
+            vereinfacht = True
+            a["schritt"] = "Vereinfacht – wird umgewandelt …"
+            jid = json.loads(schicken("/api/umwandeln", roh, 120))["id"]
         start = time.time()
         while True:
             time.sleep(2)
@@ -2414,7 +2430,8 @@ def step_auftrag(aid, p, m, datei):
             f.write(text)
         os.replace(ziel + ".tmp", ziel)
         b = j.get("bericht") or {}
-        a.update(status="fertig", schritt=f'STEP fertig: {os.path.basename(ziel)}' + (f' ({b.get("flaechen")} Flächen)' if b.get("flaechen") else ""),
+        a.update(status="fertig", schritt=f'STEP fertig: {os.path.basename(ziel)}' + (f' ({b.get("flaechen")} Flächen)' if b.get("flaechen") else "")
+                 + (" – Netz vorher vereinfacht" if vereinfacht else ""),
                  plattform=sauber(p), modell=sauber(m))
     except Exception as e:
         a.update(status="fehler", schritt="STEP: " + str(e), plattform=sauber(p), modell=sauber(m))
