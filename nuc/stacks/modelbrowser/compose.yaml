@@ -8,8 +8,8 @@ services:
         RUN apk add --no-cache chromium nodejs npm font-noto font-noto-emoji ttf-dejavu \
          && npm install -g single-file-cli \
          && ln -sf "$$(command -v chromium || command -v chromium-browser)" /usr/local/bin/chrome \
-         && pip install --no-cache-dir pillow
-    image: modelbrowser:lokal2
+         && pip install --no-cache-dir pillow telethon
+    image: modelbrowser:lokal3
     command: ["python", "-u", "/srv/start.py"]
     ports:
       - "8091:8091"

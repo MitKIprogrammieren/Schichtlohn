@@ -2600,6 +2600,594 @@ def update_schleife():
         time.sleep(24 * 3600)
 
 
+# ---------------------------------------------------------------- Telegram
+# Konto (eigene Kanäle/Gruppen lesen) und eigener Bot (Dateien hinschicken) über Telethon (MTProto, bis 2 GB).
+import asyncio
+
+TG_ORDNER = os.path.join(DATEN, ".telegram")
+TG_EINST = os.path.join(TG_ORDNER, "einstellungen.json")
+TG_LISTE = os.path.join(TG_ORDNER, "dateien.json")
+TG = {"loop": None, "konto": None, "bot": None, "bot_name": "", "bot_fehler": "", "telefon": "", "code_hash": "",
+      "scan": {"laeuft": False, "text": "", "zeit": 0, "neu": 0}}
+TG_SPERRE = threading.Lock()
+TG_LSPERRE = threading.Lock()
+TG_ARCHIV = {"zeit": 0, "daten": None}
+TG_PLATTFORM = "Telegram"
+
+
+def tg_mod():
+    try:
+        import telethon
+        return telethon
+    except ImportError:
+        raise ValueError("Der Telegram-Baustein (telethon) fehlt im Container – der Container muss neu gebaut werden.")
+
+
+def tg_einst():
+    return json_lesen(TG_EINST)
+
+
+def tg_einst_schreiben(e):
+    os.makedirs(TG_ORDNER, exist_ok=True)
+    json_schreiben(TG_EINST, e)
+
+
+def tg_loop():
+    if TG["loop"] is None:
+        with TG_SPERRE:
+            if TG["loop"] is None:
+                loop = asyncio.new_event_loop()
+                threading.Thread(target=loop.run_forever, daemon=True, name="telegram").start()
+                TG["loop"] = loop
+    return TG["loop"]
+
+
+def tg(coro, timeout=120):
+    return asyncio.run_coroutine_threadsafe(coro, tg_loop()).result(timeout)
+
+
+def tg_liste_lesen():
+    return json_lesen(TG_LISTE) or {}
+
+
+def tg_liste_aendern(fn):
+    with TG_LSPERRE:
+        l = tg_liste_lesen()
+        erg = fn(l)
+        os.makedirs(TG_ORDNER, exist_ok=True)
+        json_schreiben(TG_LISTE, l)
+        return erg
+
+
+async def tg_konto():
+    tl = tg_mod()
+    e = tg_einst()
+    if not e.get("api_id") or not e.get("api_hash"):
+        raise ValueError("Erst api_id und api_hash eintragen.")
+    c = TG["konto"]
+    if c is None:
+        os.makedirs(TG_ORDNER, exist_ok=True)
+        # Sitzung als Text in der (nur für root lesbaren) Einstellungsdatei – SQLite mag die NAS-Freigabe nicht
+        from telethon.sessions import StringSession
+        c = tl.TelegramClient(StringSession(e.get("sitzung") or ""), int(e["api_id"]), e["api_hash"],
+                              device_model="ModelBrowser", system_version="NUC", app_version="1.0")
+        TG["konto"] = c
+    if not c.is_connected():
+        await c.connect()
+    return c
+
+
+async def tg_trennen_alle():
+    for k in ("konto", "bot"):
+        c = TG[k]
+        TG[k] = None
+        if c is not None:
+            try:
+                await c.disconnect()
+            except Exception:
+                pass
+
+
+async def tg_status_a():
+    e = tg_einst()
+    s = {"eingerichtet": bool(e.get("api_id") and e.get("api_hash")), "bot": bool(e.get("bot_token")),
+         "verbunden": False, "name": "", "kanaele": e.get("kanaele") or [], "bot_name": TG["bot_name"],
+         "bot_fehler": TG["bot_fehler"], "scan": TG["scan"], "code_offen": bool(TG["code_hash"])}
+    if s["eingerichtet"]:
+        c = await tg_konto()
+        if await c.is_user_authorized():
+            s["verbunden"] = True
+            s["name"] = (e.get("ich") or {}).get("name", "")
+    return s
+
+
+def tg_status():
+    try:
+        return tg(tg_status_a(), 25)
+    except Exception as ex:
+        e = tg_einst()
+        return {"eingerichtet": bool(e.get("api_id")), "bot": bool(e.get("bot_token")), "verbunden": False,
+                "kanaele": e.get("kanaele") or [], "fehler": tg_fehlertext(ex), "scan": TG["scan"],
+                "bot_name": TG["bot_name"], "bot_fehler": TG["bot_fehler"]}
+
+
+def tg_fehlertext(ex):
+    n = ex.__class__.__name__
+    texte = {"PhoneNumberInvalidError": "Die Handynummer ist ungültig (Format +49…).",
+             "PhoneCodeInvalidError": "Der Code stimmt nicht.", "PhoneCodeExpiredError": "Der Code ist abgelaufen – bitte neu anfordern.",
+             "PasswordHashInvalidError": "Das Passwort (zweistufige Bestätigung) stimmt nicht.",
+             "ApiIdInvalidError": "api_id oder api_hash stimmen nicht.", "AccessTokenInvalidError": "Der Bot-Token stimmt nicht.",
+             "TimeoutError": "Telegram ist gerade nicht erreichbar.", "ConnectionError": "Telegram ist gerade nicht erreichbar.",
+             "FloodWaitError": "Telegram bremst gerade – bitte %s Sekunden warten." % getattr(ex, "seconds", "einige")}
+    return texte.get(n) or str(ex) or n
+
+
+async def tg_code_a(telefon):
+    c = await tg_konto()
+    r = await c.send_code_request(telefon)
+    TG["telefon"], TG["code_hash"] = telefon, r.phone_code_hash
+
+
+async def tg_anmelden_a(code, passwort):
+    tg_mod()
+    from telethon.errors import SessionPasswordNeededError
+    c = await tg_konto()
+    if passwort:
+        await c.sign_in(password=passwort)
+    else:
+        try:
+            await c.sign_in(TG["telefon"], code, phone_code_hash=TG["code_hash"])
+        except SessionPasswordNeededError:
+            return "passwort"
+    ich = await c.get_me()
+    e = tg_einst()
+    e["sitzung"] = c.session.save()
+    e["ich"] = {"id": ich.id, "name": " ".join(x for x in (ich.first_name, ich.last_name) if x) or (ich.username or "")}
+    tg_einst_schreiben(e)
+    TG["telefon"] = TG["code_hash"] = ""
+    await c.get_dialogs(limit=None)  # füllt den Zwischenspeicher der Kanäle
+    return "fertig"
+
+
+async def tg_abmelden_a():
+    c = await tg_konto()
+    try:
+        await c.log_out()
+    except Exception:
+        pass
+    TG["konto"] = None
+    e = tg_einst()
+    for k in ("ich", "stand", "sitzung"):
+        e.pop(k, None)
+    tg_einst_schreiben(e)
+
+
+async def tg_dialoge_a():
+    c = await tg_konto()
+    l = []
+    async for d in c.iter_dialogs(limit=500):
+        if d.is_channel or d.is_group:
+            l.append({"id": d.id, "name": d.name or "", "art": "Kanal" if getattr(d.entity, "broadcast", False) else "Gruppe"})
+    return l
+
+
+async def tg_nachricht(c, chat, mid):
+    try:
+        return await c.get_messages(chat, ids=mid)
+    except ValueError:  # Kanal noch nicht im Zwischenspeicher (nach Neustart)
+        await c.get_dialogs(limit=None)
+        return await c.get_messages(chat, ids=mid)
+
+
+def tg_link(ent, mid):
+    u = getattr(ent, "username", None)
+    return f"https://t.me/{u}/{mid}" if u else f"https://t.me/c/{ent.id}/{mid}"
+
+
+def tg_norm(n):
+    s = os.path.splitext(str(n))[0].lower().strip()
+    s = re.sub(r"\(\d+\)$", "", s)
+    s = re.sub(r"(?<![a-z])v(?:er(?:sion)?)?[\s_.-]*\d+(?:[._]\d+)*", "", s)
+    return re.sub(r"[^a-z0-9äöüß]+", "", s)
+
+
+def tg_archiv(frisch=False):
+    z = TG_ARCHIV
+    if not frisch and z["daten"] is not None and time.time() - z["zeit"] < 300:
+        return z["daten"]
+    groesse, norm = {}, {}
+    for p in os.listdir(DATEN):
+        pp = os.path.join(DATEN, p)
+        if p.startswith((".", "@", "#")) or not os.path.isdir(pp):
+            continue
+        for m in os.listdir(pp):
+            o = os.path.join(pp, m)
+            if m.startswith((".", "@", "#")) or not os.path.isdir(o):
+                continue
+            eintr = [dict(d, pfad=os.path.join(o, "Daten", d["name"])) for d in dateien(os.path.join(o, "Daten"))]
+            eintr += [{"name": n["name"], "groesse": n.get("groesse") or 0, "nas": True}
+                      for n in (info_lesen(o).get("nas") or []) if not n.get("ordner")]
+            for d in eintr:
+                if not d["name"].lower().endswith(MODELL_ENDUNGEN):
+                    continue
+                t = {"p": p, "m": m, "name": d["name"], "pfad": d.get("pfad"), "groesse": d["groesse"]}
+                if d["groesse"]:
+                    groesse.setdefault(d["groesse"], []).append(t)
+                n = tg_norm(d["name"])
+                if len(n) >= 3:
+                    norm.setdefault(n, []).append(t)
+    z["daten"], z["zeit"] = {"groesse": groesse, "norm": norm}, time.time()
+    return z["daten"]
+
+
+def tg_abgleich(name, groesse_, arch, sha=None):
+    ext = os.path.splitext(name)[1].lower()
+    gleich = [a for a in arch["groesse"].get(groesse_, []) if os.path.splitext(a["name"])[1].lower() == ext]
+    if sha and gleich:
+        for a in gleich:
+            if a.get("pfad") and datei_hash(a["pfad"]) == sha:
+                return "da", a
+    if gleich and (not sha or all(not a.get("pfad") for a in gleich)):
+        return "da", gleich[0]
+    n = tg_norm(name)
+    if len(n) >= 3 and n in arch["norm"]:
+        return "version", arch["norm"][n][0]
+    return "neu", None
+
+
+def tg_treffer(a):
+    return {"p": a["p"], "m": a["m"], "name": a["name"]} if a else None
+
+
+def tg_alle_abgleichen():
+    arch = tg_archiv(frisch=True)
+
+    def fn(l):
+        for e in l.values():
+            if e.get("status") in ("aus", "geholt"):
+                continue
+            st, a = tg_abgleich(e["name"], e["groesse"], arch)
+            e["status"], e["treffer"] = st, tg_treffer(a)
+    tg_liste_aendern(fn)
+
+
+async def tg_scan_a(nur=None):
+    c = await tg_konto()
+    if not await c.is_user_authorized():
+        return 0
+    e = tg_einst()
+    stand = e.get("stand") or {}
+    arch = tg_archiv(frisch=True)
+    bilder = os.path.join(TG_ORDNER, "bilder")
+    os.makedirs(bilder, exist_ok=True)
+    vorhanden = tg_liste_lesen()
+    neu_ges = 0
+    for k in e.get("kanaele") or []:
+        cid = k["id"]
+        if nur and cid not in nur:
+            continue
+        TG["scan"]["text"] = f"Liest {k['name']} …"
+        try:
+            ent = await c.get_entity(cid)
+        except Exception:
+            try:
+                await c.get_dialogs(limit=None)
+                ent = await c.get_entity(cid)
+            except Exception as ex:
+                print("Telegram: Kanal nicht lesbar", k.get("name"), ex, flush=True)
+                continue
+        letzte = int(stand.get(str(cid), 0))
+        msgs = []
+        async for m in c.iter_messages(ent, limit=None if letzte else 600, min_id=letzte):
+            msgs.append(m)
+            if len(msgs) >= 3000:
+                break
+        if not msgs:
+            continue
+        msgs.sort(key=lambda m: m.id)
+        nach_id = {m.id: m for m in msgs}
+        gruppen = {}
+        for m in msgs:
+            if m.grouped_id:
+                gruppen.setdefault(m.grouped_id, []).append(m)
+        neue = {}
+        for m in msgs:
+            f = m.file
+            if not (m.document and f and f.name and f.name.lower().endswith(MODELL_ENDUNGEN)):
+                continue
+            key = f"{cid}:{m.id}"
+            if key in vorhanden:
+                continue
+            umfeld = gruppen.get(m.grouped_id, []) if m.grouped_id else []
+            if not umfeld:  # Bild oder Text kommt oft als eigener Beitrag direkt davor
+                umfeld = [nach_id[i] for i in range(m.id - 3, m.id) if i in nach_id]
+                umfeld = [x for x in umfeld if not x.document] + [m]
+            text = m.message or next((x.message for x in reversed(umfeld) if x.message), "")
+            fotos = [x.id for x in umfeld if x.photo]
+            bild = ""
+            ziel = os.path.join(bilder, key.replace(":", "_").replace("-", "m") + ".jpg")
+            try:
+                if fotos:
+                    await c.download_media(nach_id[fotos[-1]], file=ziel, thumb=-1)
+                    bild = os.path.basename(ziel)
+                elif m.document.thumbs:
+                    await c.download_media(m, file=ziel, thumb=-1)
+                    bild = os.path.basename(ziel)
+            except Exception:
+                bild = ""
+            st, a = tg_abgleich(f.name, f.size or 0, arch)
+            neue[key] = {"key": key, "chat": cid, "kanal": k["name"], "msg": m.id, "datum": m.date.strftime("%Y-%m-%d %H:%M"),
+                         "zeit": int(m.date.timestamp()), "name": f.name, "groesse": f.size or 0, "text": (text or "")[:2000],
+                         "bild": bild, "fotos": fotos, "link": tg_link(ent, m.id), "status": st, "treffer": tg_treffer(a)}
+        if neue:
+            tg_liste_aendern(lambda l: l.update(neue))
+            vorhanden.update(neue)
+            neu_ges += sum(1 for x in neue.values() if x["status"] == "neu")
+        stand[str(cid)] = max(letzte, msgs[-1].id)
+        e2 = tg_einst()
+        e2["stand"] = stand
+        tg_einst_schreiben(e2)
+    return neu_ges
+
+
+def tg_scan(nur=None, melden_=False):
+    s = TG["scan"]
+    if s["laeuft"]:
+        return
+    s.update(laeuft=True, text="Startet …")
+    try:
+        n = tg(tg_scan_a(nur), 3600)
+        s.update(text=f"{n} neue Dateien gefunden" if n else "Nichts Neues", neu=n)
+        if n and melden_:
+            melden("Telegram", f"{n} neue 3D-Datei{'en' if n != 1 else ''} in deinen Telegram-Kanälen.")
+    except Exception as ex:
+        s["text"] = "Fehler: " + tg_fehlertext(ex)
+        print("Telegram-Scan:", ex, flush=True)
+    finally:
+        s.update(laeuft=False, zeit=int(time.time()))
+
+
+def tg_modell_neu(titel):
+    titel = sauber(titel)[:80]
+    m, n = titel, 2
+    while os.path.exists(pfad(TG_PLATTFORM, m)):
+        m, n = f"{titel} ({n})", n + 1
+    o = pfad(TG_PLATTFORM, m)
+    os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
+    os.makedirs(os.path.join(o, "Bilder"), exist_ok=True)
+    return o, m
+
+
+def tg_titel(text, dateiname):
+    for z in (text or "").splitlines():
+        z = re.sub(r"[*_`#>\[\]]+", "", z).strip(" -–:|")
+        z = re.sub(r"https?://\S+", "", z).strip()
+        if len(z) >= 3 and re.search(r"[A-Za-zÄÖÜäöü]", z):
+            return z[:80]
+    return os.path.splitext(dateiname)[0].replace("_", " ")
+
+
+def tg_text_html(t):
+    t = re.sub(r"(https?://\S+)", lambda m: "\x00" + m.group(1) + "\x01", t or "")
+    h = html_escape(t).replace("\n", "<br>")
+    return "<p>" + re.sub(r"\x00(.*?)\x01", lambda m: f'<a href="{m.group(1)}">{m.group(1)}</a>', h) + "</p>" if t.strip() else ""
+
+
+def html_escape(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def tg_freier_name(ordner, name):
+    name = sauber(name)
+    s, e = os.path.splitext(name)
+    n = 2
+    while os.path.exists(os.path.join(ordner, name)):
+        name, n = f"{s} ({n}){e}", n + 1
+    return name
+
+
+async def tg_laden(client, msg, ziel, a=None):
+    tmp = ziel + ".teil"
+    nm = os.path.basename(ziel)
+
+    def fortschritt(x, g):
+        if a is not None:
+            a["schritt"] = f"Lädt {nm} … {int(x * 100 / max(g, 1))} %"
+    try:
+        await client.download_media(msg, file=tmp, progress_callback=fortschritt)
+        os.replace(tmp, ziel)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+async def tg_import_a(aid, key, p=None, m=None):
+    a = AUFTRAEGE[aid]
+    e = tg_liste_lesen().get(key)
+    if not e:
+        raise RuntimeError("Eintrag nicht gefunden")
+    c = await tg_konto()
+    msg = await tg_nachricht(c, e["chat"], e["msg"])
+    if not msg or not msg.document:
+        raise RuntimeError("Die Nachricht gibt es in Telegram nicht mehr")
+    if p and m:
+        o = pfad(p, m)
+        if not os.path.isdir(o):
+            raise RuntimeError("Modell nicht gefunden")
+        neu = False
+    else:
+        o, m = tg_modell_neu(tg_titel(e.get("text"), e["name"]))
+        p, neu = TG_PLATTFORM, True
+    os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
+    ziel = os.path.join(o, "Daten", tg_freier_name(os.path.join(o, "Daten"), e["name"]))
+    await tg_laden(c, msg, ziel, a)
+    if neu:
+        a["schritt"] = "Bilder …"
+        n = 0
+        for fid in (e.get("fotos") or [])[:12]:
+            try:
+                fm = await tg_nachricht(c, e["chat"], fid)
+                if fm and fm.photo:
+                    n += 1
+                    await c.download_media(fm, file=os.path.join(o, "Bilder", f"bild_{n:02d}.jpg"))
+            except Exception:
+                pass
+        if not n and e.get("bild"):
+            shutil.copy(os.path.join(TG_ORDNER, "bilder", e["bild"]), os.path.join(o, "Bilder", "bild_01.jpg"))
+        info_schreiben(o, url=e.get("link"), titel=tg_titel(e.get("text"), e["name"]), autor=e.get("kanal"),
+                       beschreibung=tg_text_html(e.get("text")), gespeichert=time.strftime("%Y-%m-%d %H:%M"), quelle="Telegram")
+    tg_liste_aendern(lambda l: l.get(key, {}).update(status="geholt", treffer={"p": sauber(p), "m": sauber(m), "name": os.path.basename(ziel)}))
+    TG_ARCHIV["daten"] = None
+    return sauber(p), sauber(m), os.path.basename(ziel)
+
+
+def tg_import_auftrag(aid, key, p=None, m=None):
+    a = AUFTRAEGE[aid]
+    try:
+        pp, mm, name = tg(tg_import_a(aid, key, p, m), 6 * 3600)
+        a.update(status="fertig", schritt=f"„{name}“ ist im Archiv", plattform=pp, modell=mm)
+    except Exception as ex:
+        a.update(status="fehler", schritt="Telegram: " + tg_fehlertext(ex))
+
+
+# ---- Bot: Dateien an den eigenen Bot schicken oder weiterleiten → landen im Archiv
+TG_BOT_PUFFER = {}
+
+
+async def tg_bot_verarbeiten(msgs):
+    b = TG["bot"]
+    erste = msgs[0]
+    docs = [m for m in msgs if m.document and m.file and m.file.name and m.file.name.lower().endswith(MODELL_ENDUNGEN)]
+    fotos = [m for m in msgs if m.photo]
+    text = next((m.message for m in msgs if m.message), "")
+    if not docs:
+        if text.strip().startswith("/start") or not fotos:
+            await erste.reply("Schick mir STL-, 3MF-, STEP- oder ZIP-Dateien – oder leite Beiträge aus Kanälen weiter. "
+                              "Ich lege sie im ModelBrowser unter „Telegram“ ab und sage dir, wenn es sie schon gibt.")
+        else:
+            await erste.reply("Darin war keine 3D-Datei (STL, 3MF, STEP, OBJ, ZIP …).")
+        return
+    quelle = ""
+    try:
+        fw = erste.forward
+        if fw:
+            ch = await fw.get_chat() if hasattr(fw, "get_chat") else None
+            quelle = getattr(ch, "title", "") or fw.from_name or ""
+    except Exception:
+        pass
+    tmpd = os.path.join(TG_ORDNER, ".eingang")
+    os.makedirs(tmpd, exist_ok=True)
+    arch = tg_archiv(frisch=True)
+    schon, neu = [], []
+    for d in docs:
+        z = os.path.join(tmpd, uuid.uuid4().hex + "_" + sauber(d.file.name))
+        await tg_laden(b, d, z)
+        sha = datei_hash(z)
+        st, a = tg_abgleich(d.file.name, os.path.getsize(z), arch, sha)
+        if st == "da":
+            schon.append((d.file.name, a))
+            os.remove(z)
+        else:
+            neu.append((d.file.name, z, st, a))
+    antwort = []
+    if neu:
+        titel = tg_titel(text, neu[0][0])
+        o, m = tg_modell_neu(titel)
+        for name, z, st, a in neu:
+            shutil.move(z, os.path.join(o, "Daten", tg_freier_name(os.path.join(o, "Daten"), name)))
+        n = 0
+        for f in fotos[:12]:
+            n += 1
+            try:
+                await b.download_media(f, file=os.path.join(o, "Bilder", f"bild_{n:02d}.jpg"))
+            except Exception:
+                pass
+        info_schreiben(o, titel=titel, autor=quelle or "Telegram-Bot", beschreibung=tg_text_html(text),
+                       gespeichert=time.strftime("%Y-%m-%d %H:%M"), quelle="Telegram")
+        TG_ARCHIV["daten"] = None
+        antwort.append(f"✓ Im ModelBrowser: {TG_PLATTFORM} › {m} ({len(neu)} Datei{'en' if len(neu) != 1 else ''})")
+        for name, z, st, a in neu:
+            if st == "version" and a:
+                antwort.append(f"≈ {name}: ähnliche Datei schon in {a['p']} › {a['m']} – evtl. andere Version")
+    for name, a in schon:
+        antwort.append(f"• {name} ist schon da: {a['p']} › {a['m']}")
+    await erste.reply("\n".join(antwort))
+
+
+async def tg_bot_starten_a():
+    tl = tg_mod()
+    from telethon import events
+    e = tg_einst()
+    if TG["bot"] is not None:
+        try:
+            await TG["bot"].disconnect()
+        except Exception:
+            pass
+        TG["bot"] = None
+    TG["bot_name"] = ""
+    if not e.get("bot_token") or not e.get("api_id"):
+        return
+    from telethon.sessions import StringSession
+    b = tl.TelegramClient(StringSession(e.get("bot_sitzung") or ""), int(e["api_id"]), e["api_hash"])
+    await b.start(bot_token=e["bot_token"])
+    e = tg_einst()
+    e["bot_sitzung"] = b.session.save()
+    tg_einst_schreiben(e)
+    TG["bot_name"] = (await b.get_me()).username or ""
+
+    @b.on(events.NewMessage(incoming=True, func=lambda ev: ev.is_private))
+    async def eingang(ev):
+        ich = (tg_einst().get("ich") or {}).get("id")
+        if not ich or ev.sender_id != ich:
+            await ev.reply("Das ist der private Bot eines ModelBrowsers." if ich else
+                           "Bitte zuerst im ModelBrowser unter Konten → Telegram mit deinem Konto anmelden.")
+            return
+        m = ev.message
+        try:
+            if m.grouped_id:  # Alben kommen als einzelne Nachrichten – kurz sammeln
+                l = TG_BOT_PUFFER.setdefault(m.grouped_id, [])
+                l.append(m)
+                if len(l) > 1:
+                    return
+                await asyncio.sleep(3)
+                await tg_bot_verarbeiten(sorted(TG_BOT_PUFFER.pop(m.grouped_id), key=lambda x: x.id))
+            else:
+                await tg_bot_verarbeiten([m])
+        except Exception as ex:
+            print("Telegram-Bot:", ex, flush=True)
+            try:
+                await m.reply("Fehler: " + tg_fehlertext(ex))
+            except Exception:
+                pass
+    TG["bot"] = b
+    TG["bot_fehler"] = ""
+
+
+def tg_bot_starten():
+    try:
+        tg(tg_bot_starten_a(), 60)
+    except Exception as ex:
+        TG["bot_fehler"] = tg_fehlertext(ex)
+        print("Telegram-Bot:", ex, flush=True)
+
+
+def tg_hintergrund():
+    time.sleep(15)
+    e = tg_einst()
+    if not e.get("api_id"):
+        pass
+    elif e.get("bot_token"):
+        tg_bot_starten()
+    while True:
+        try:
+            e = tg_einst()
+            if e.get("api_id") and e.get("ich") and e.get("kanaele"):
+                tg_scan(melden_=True)
+        except Exception as ex:
+            print("Telegram:", ex, flush=True)
+        time.sleep(1800)
+
+
 class StillerServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -2810,6 +3398,30 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200 if d else 404, d or {"ok": False})
             if u.path == "/api/konten":
                 return self.senden(200, konten_status())
+            if u.path == "/api/telegram":
+                if q.get("nur") == "status":
+                    return self.senden(200, {"status": tg_status()})
+                arch = tg_archiv()
+                l = sorted(tg_liste_lesen().values(), key=lambda e: -e.get("zeit", 0))
+                for e in l:
+                    if e.get("status") not in ("aus", "geholt"):
+                        st, a = tg_abgleich(e["name"], e["groesse"], arch)
+                        e["status"], e["treffer"] = st, tg_treffer(a)
+                return self.senden(200, {"status": tg_status(), "dateien": l[:1000]})
+            if u.path == "/api/telegram/dialoge":
+                try:
+                    return self.senden(200, tg(tg_dialoge_a(), 90))
+                except ValueError:
+                    raise
+                except Exception as ex:
+                    return self.senden(400, {"ok": False, "text": tg_fehlertext(ex)})
+            if u.path.startswith("/api/tgbild/"):
+                n = u.path[len("/api/tgbild/"):]
+                f = os.path.join(TG_ORDNER, "bilder", n)
+                if not re.fullmatch(r"[\w.-]+\.jpg", n) or not os.path.isfile(f):
+                    return self.senden(404, {"ok": False})
+                with open(f, "rb") as h:
+                    return self.senden(200, h.read(), "image/jpeg", {"Cache-Control": "max-age=86400"})
             if u.path == "/api/auftraege":
                 return self.senden(200, list(AUFTRAEGE.values())[-20:])
             if u.path.startswith("/f/"):
@@ -2873,6 +3485,91 @@ class H(BaseHTTPRequestHandler):
             return self.senden(200, {"ok": True})
         except ValueError as e:
             return self.senden(400, {"ok": False, "text": str(e)})
+
+    def telegram_post(self, b):
+        akt = b.get("aktion")
+        try:
+            if akt == "einrichten":
+                e = tg_einst()
+                if "api_id" in b:
+                    v = str(b.get("api_id") or "").strip()
+                    if not re.fullmatch(r"\d{3,12}", v):
+                        return self.senden(400, {"ok": False, "text": "Die api_id besteht nur aus Ziffern."})
+                    e["api_id"] = v
+                if b.get("api_hash"):
+                    v = str(b["api_hash"]).strip().lower()
+                    if not re.fullmatch(r"[0-9a-f]{32}", v):
+                        return self.senden(400, {"ok": False, "text": "Der api_hash hat 32 Zeichen (0–9, a–f)."})
+                    e["api_hash"] = v
+                if b.get("bot_token"):
+                    v = str(b["bot_token"]).strip()
+                    if not re.fullmatch(r"\d{5,15}:[\w-]{30,50}", v):
+                        return self.senden(400, {"ok": False, "text": "Der Bot-Token sieht so aus: 123456789:ABC… (von @BotFather)."})
+                    if v != e.get("bot_token"):
+                        e.pop("bot_sitzung", None)
+                    e["bot_token"] = v
+                if b.get("bot_entfernen"):
+                    e.pop("bot_token", None)
+                    e.pop("bot_sitzung", None)
+                if not e.get("api_id") or not e.get("api_hash"):
+                    return self.senden(400, {"ok": False, "text": "api_id und api_hash werden gebraucht."})
+                tg_einst_schreiben(e)
+                tg(tg_trennen_alle(), 30)
+                TG["bot_name"] = TG["bot_fehler"] = ""
+                if e.get("bot_token"):
+                    tg_bot_starten()
+                return self.senden(200, dict(tg_status(), ok=True))
+            if akt == "code":
+                t = re.sub(r"[\s/()-]", "", str(b.get("telefon") or ""))
+                if t.startswith("00"):
+                    t = "+" + t[2:]
+                elif t.startswith("0"):
+                    t = "+49" + t[1:]
+                if not re.fullmatch(r"\+\d{7,15}", t):
+                    return self.senden(400, {"ok": False, "text": "Bitte die Handynummer mit Vorwahl eingeben, z. B. +49 170 …"})
+                tg(tg_code_a(t), 60)
+                return self.senden(200, {"ok": True, "text": "Telegram hat dir einen Code geschickt – meist in der Telegram-App selbst."})
+            if akt == "anmelden":
+                r = tg(tg_anmelden_a(str(b.get("code") or "").strip(), str(b.get("passwort") or "")), 60)
+                if r == "passwort":
+                    return self.senden(200, {"ok": True, "weiter": "passwort"})
+                return self.senden(200, dict(tg_status(), ok=True))
+            if akt == "abmelden":
+                tg(tg_abmelden_a(), 60)
+                return self.senden(200, dict(tg_status(), ok=True))
+            if akt == "kanaele":
+                l = [{"id": int(k["id"]), "name": str(k.get("name") or "")[:120]} for k in (b.get("kanaele") or [])]
+                e = tg_einst()
+                alt = {k["id"] for k in e.get("kanaele") or []}
+                e["kanaele"] = l
+                tg_einst_schreiben(e)
+                neu = [k["id"] for k in l if k["id"] not in alt]
+                if neu:
+                    threading.Thread(target=tg_scan, args=(neu,), daemon=True).start()
+                return self.senden(200, dict(tg_status(), ok=True))
+            if akt == "scan":
+                threading.Thread(target=tg_scan, daemon=True).start()
+                return self.senden(200, {"ok": True})
+            if akt == "bot":
+                tg_bot_starten()
+                return self.senden(200, dict(tg_status(), ok=True))
+            if akt == "ausblenden":
+                key = str(b.get("key") or "")
+                tg_liste_aendern(lambda l: l.get(key, {}).update(status="aus" if b.get("aus", True) else "neu"))
+                return self.senden(200, {"ok": True})
+            if akt == "import":
+                key = str(b.get("key") or "")
+                if key not in tg_liste_lesen():
+                    return self.senden(404, {"ok": False, "text": "Eintrag nicht gefunden"})
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Holt aus Telegram …", "zeit": int(time.time())}
+                threading.Thread(target=tg_import_auftrag, args=(aid, key, b.get("p"), b.get("m")), daemon=True).start()
+                return self.senden(200, AUFTRAEGE[aid])
+        except ValueError:
+            raise
+        except Exception as ex:
+            return self.senden(400, {"ok": False, "text": tg_fehlertext(ex)})
+        return self.senden(400, {"ok": False, "text": "Unbekannte Aktion"})
 
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
@@ -2967,6 +3664,8 @@ class H(BaseHTTPRequestHandler):
                 ziel = (b.get("p"), b.get("m")) if b.get("p") and b.get("m") else (None, None)
                 threading.Thread(target=importieren, args=(aid, url) + ziel, daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/telegram":
+                return self.telegram_post(b)
             if u.path == "/api/konten":
                 if b.get("trennen"):
                     k = konten_lesen()
@@ -3118,5 +3817,6 @@ if __name__ == "__main__":
     os.makedirs(os.path.join(DATEN, ".tmp"), exist_ok=True)
     threading.Thread(target=update_schleife, daemon=True).start()
     threading.Thread(target=baum_frisch_halten, daemon=True).start()
+    threading.Thread(target=tg_hintergrund, daemon=True).start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()

@@ -237,6 +237,27 @@ iframe{flex:1;border:0;background:#fff;width:100%;min-height:70vh}
 a.pa{text-decoration:none}
 .pzt{font-size:13px;color:var(--txt2);margin:4px 2px 8px;font-weight:600}
 .phead{display:flex;align-items:center;gap:8px;margin-bottom:10px}.phead b{font-size:16px;flex:1}
+.tgaktion{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.tgfilter{padding:10px 18px 4px}.tgfilter .chip b{font-weight:600;margin-left:2px;color:var(--txt)}
+.tgliste{padding:6px 18px 30px;display:flex;flex-direction:column;gap:8px}
+.tgz{display:flex;gap:12px;background:var(--fl2);border:1px solid var(--rand);border-radius:12px;padding:10px}
+.tgz.istda{opacity:.72}
+.tgb{flex:0 0 84px;height:84px;border-radius:9px;overflow:hidden;background:var(--fl);display:flex;align-items:center;justify-content:center;color:var(--txt2);font-size:12px;font-weight:600}
+.tgb img{width:100%;height:100%;object-fit:cover}
+.tgt{flex:1;min-width:0}
+.tgt .n{font-weight:600;font-size:14px;word-break:break-word}
+.tgt .u{color:var(--txt2);font-size:12px;margin-top:2px}
+.tgt .tx{font-size:13px;color:var(--txt2);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tgwo{font-size:12px;margin-top:4px;color:var(--txt2)}.tgwo a{color:#86efac}
+.tgk2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tgk2 a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:var(--fl2);border:1px solid var(--rand);border-radius:8px;padding:4px 9px;font-size:13px;color:var(--txt)}
+.tgm{font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.tgm.neu{background:#22c55e;color:#052e16}.tgm.ver{background:#f59e0b;color:#451a03}.tgm.da{background:#2b3038;color:#86efac}.tgm.aus{background:#2b3038;color:var(--txt2)}
+.tgkan{max-height:300px;overflow:auto;margin-top:8px;border:1px solid var(--rand);border-radius:10px}
+.dialog label.tgk{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-bottom:1px solid var(--rand);color:var(--txt);font-size:14px;cursor:pointer}
+.tgk input{width:auto;margin:0}.tgk span{flex:1}.tgk small{color:var(--txt2);font-size:11px}
+.tgol{padding-left:18px;margin:8px 0 0}.tgol li{margin-bottom:4px}
+@media (max-width:700px){.tgliste{padding:6px 10px 30px}.tgfilter{padding:8px 10px 4px}.tgb{flex-basis:64px;height:64px}}
 </style>
 </head>
 <body>
@@ -245,6 +266,7 @@ a.pa{text-decoration:none}
  <input type="search" class="suche" id="suche" placeholder="Suchen …" oninput="zeichneBaum()">
  <button class="haupt" onclick="dlgAuf('dImport')">+ <span class="nurgross">Link importieren</span></button>
  <button class="nurgross" onclick="dlgAuf('dNeu')">Neu</button>
+ <button onclick="telegramAuf()" aria-label="Telegram" title="Telegram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-3px"><path d="M21.5 3.5 2.8 10.7c-.9.4-.9 1.6 0 1.9l4.7 1.6 1.8 5.6c.3.8 1.3 1 1.9.4l2.7-2.6 4.9 3.6c.7.5 1.7.1 1.9-.7l3-15.3c.2-1-.8-1.8-1.7-1.4Z"/><path d="m7.5 14.2 10-7.2-7.6 8.6"/></svg></button>
  <button onclick="kontenAuf()" aria-label="Konten" title="Konten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
 </header>
 <div class="app" id="app">
@@ -346,13 +368,14 @@ function zeichneBaum(){
  if(!AKT)zeichneStart(passt,sortiere);
 }
 let ANSICHT=null;
-function plattformZeigen(n){ANSICHT=n;AKT=null;DETAIL=null;$('app').classList.add('detail');ZU[n]=false;localStorageSet('mbZu',JSON.stringify(ZU));history.replaceState(null,'','#p/'+encodeURIComponent(n));zeichneBaum();scrollTo(0,0);const hp=$('haupt');if(hp)hp.scrollTop=0}
+function plattformZeigen(n){TGSEITE=false;ANSICHT=n;AKT=null;DETAIL=null;$('app').classList.add('detail');ZU[n]=false;localStorageSet('mbZu',JSON.stringify(ZU));history.replaceState(null,'','#p/'+encodeURIComponent(n));zeichneBaum();scrollTo(0,0);const hp=$('haupt');if(hp)hp.scrollTop=0}
 function karteHtml(m,mitPlattform){return `<div class="karte" data-p="${esc(m.p)}" data-m="${esc(m.name)}" onclick="oeffne(this.dataset.p,this.dataset.m)"><div class="b">${m.titelbild?`<img loading="lazy" src="${durl(m.p,m.name,'Bilder',m.titelbild)}" alt="">`:'Kein Bild'}</div><div class="t"><div>${esc(m.name)}</div><div>${mitPlattform?esc(m.p)+' · ':''}${m.dateien} Dateien${marken(m)}</div></div></div>`}
 function klapp(n){ZU[n]=!ZU[n];localStorageSet('mbZu',JSON.stringify(ZU));zeichneBaum()}
 
 function zurueck(){ANSICHT?plattformZeigen(ANSICHT):start()}
-function start(){ANSICHT=null;AKT=null;DETAIL=null;$('app').classList.remove('detail');history.replaceState(null,'','#');zeichneBaum()}
+function start(){TGSEITE=false;ANSICHT=null;AKT=null;DETAIL=null;$('app').classList.remove('detail');history.replaceState(null,'','#');zeichneBaum()}
 function zeichneStart(passt=()=>true,sortiere=l=>l){
+ if(TGSEITE){if(TGD)tgZeichnen();return}
  const pl=ANSICHT&&BAUM.find(p=>p.name===ANSICHT);
  if(pl){const mods=sortiere(pl.modelle.filter(passt)).map(m=>({...m,p:pl.name}));
   $('haupt').innerHTML=`<div class="kopf"><button class="zurueck klein" onclick="start()">‹ Übersicht</button><div><h1>${esc(pl.name)}</h1><div class="unter">${mods.length}${mods.length!==pl.modelle.length?' von '+pl.modelle.length:''} Modelle · <a href="#" onclick="event.preventDefault();ANSICHT=null;start()">alle Plattformen</a></div></div></div>`+
@@ -364,7 +387,7 @@ function zeichneStart(passt=()=>true,sortiere=l=>l){
 }
 
 async function oeffne(p,m,reiter){
- if(!AKT||AKT.p!==p||AKT.m!==m)BILD=0;
+ TGSEITE=false;if(!AKT||AKT.p!==p||AKT.m!==m)BILD=0;
  AKT={p,m};$('app').classList.add('detail');
  history.replaceState(null,'','#'+enc(p)+'/'+enc(m));
  if(!DETAIL||DETAIL.plattform!==p||DETAIL.name!==m){PWAHL=null;PFILTER='alle'}
@@ -489,6 +512,7 @@ function zeichneKonten(){
  ${(()=>{const c=KONTEN.cults||{};return `<div class="konto"><div class="k1">Cults 3D <span class="pille ${c.verbunden?'ja':'nein'}">${c.verbunden?'Verbunden':'Nicht verbunden'}</span></div>
  ${c.verbunden?`<div class="hinweis">als „${esc(c.name)}“ · geprüft ${esc(c.geprueft)}<br>Liest deine Käufe und Downloads mit Bildern, Beschreibung und Bauanleitung. Modelldateien lädst du bei Cults selbst.</div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="klein haupt" onclick="cultsEinlesen(this)">Käufe einlesen</button><button class="klein" onclick="kontoTrennen('cults')">Trennen</button></div>`
  :`<label>Cults-Benutzername</label><input type="text" id="cUser" autocapitalize="off" autocomplete="off"><label>API-Schlüssel (cults3d.com → Einstellungen → API)</label><input type="password" id="cKey" autocomplete="off"><div style="margin-top:10px"><button class="haupt" onclick="cultsVerbinden()">Verbinden</button></div><div class="status" id="cStatus"></div>`}</div>`})()}
+ <div class="konto" id="tgKonto"></div>
  <div class="hinweis">Tokens werden nur auf deinem NUC gespeichert und nie an die Oberfläche zurückgegeben. Sie laufen nach einiger Zeit ab – dann hier neu verbinden.</div>
  <div class="konto" style="margin-top:12px"><div class="k1">ModelBrowser</div><div class="hinweis">MakerWorld-Modelle werden täglich auf Updates geprüft.</div>
  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="klein" onclick="updatesJetzt(this)">Jetzt auf Updates prüfen</button><button class="klein" onclick="nasJetzt(this)">DsCLoud einlesen</button><button class="klein" onclick="pinAendern()">PIN ändern</button><button class="klein gefahr" onclick="abmelden()">Abmelden</button></div></div>`;
@@ -828,7 +852,118 @@ function lupeSchritt(n){LUPE=(LUPE+n+DETAIL.bilder.length)%DETAIL.bilder.length;
 function lupeZeig(){const b=DETAIL.bilder[LUPE];$('lupeBild').src=durl(DETAIL.plattform,DETAIL.name,'Bilder',b.name)}
 document.addEventListener('keydown',e=>{if($('lupe').classList.contains('auf')){if(e.key==='Escape')lupeZu();if(e.key==='ArrowRight')lupeSchritt(1);if(e.key==='ArrowLeft')lupeSchritt(-1)}else if(e.key==='Escape'){dlgZu();betrachterZu()}if(e.key==='Enter'&&$('login').classList.contains('auf'))anmelden();if(e.key==='Enter'&&$('dImport').classList.contains('auf'))importStart()});
 
-async function start2(){try{KONTEN=await api('/api/konten')}catch(e){}await ladeBaum();const h=location.hash.slice(1);if(h.startsWith('p/'))plattformZeigen(decodeURIComponent(h.slice(2)));else if(h.includes('/')){const [p,m]=h.split('/').map(decodeURIComponent);oeffne(p,m)}}
+// ---------------------------------------------------------------- Telegram
+let TGD=null,TGS=null,TGF=localStorageGet('mbTgF')||'neu',TGK='',TGSEITE=false;
+const TG_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-3px"><path d="M21.5 3.5 2.8 10.7c-.9.4-.9 1.6 0 1.9l4.7 1.6 1.8 5.6c.3.8 1.3 1 1.9.4l2.7-2.6 4.9 3.6c.7.5 1.7.1 1.9-.7l3-15.3c.2-1-.8-1.8-1.7-1.4Z"/><path d="m7.5 14.2 10-7.2-7.6 8.6"/></svg>';
+async function telegramAuf(){TGSEITE=true;AKT=null;DETAIL=null;ANSICHT=null;$('app').classList.add('detail');history.replaceState(null,'','#telegram');
+ if(!TGD)$('haupt').innerHTML='<div class="leerseite">Telegram wird geladen …</div>';zeichneBaum();await tgLaden()}
+async function tgLaden(){
+ try{TGD=await api('/api/telegram')}catch(e){if(TGSEITE)$('haupt').innerHTML=`<div class="leerseite">${esc(e.message)}</div>`;return}
+ TGS=TGD.status;if(TGSEITE&&!AKT)tgZeichnen();
+ clearTimeout(tgLaden._t);if(TGS.scan&&TGS.scan.laeuft)tgLaden._t=setTimeout(()=>TGSEITE&&tgLaden(),3000);
+}
+const tgPasst=(e,f)=>f==='alle'?e.status!=='aus':f==='da'?(e.status==='da'||e.status==='geholt'):e.status===f;
+function tgFilter(f){TGF=f;localStorageSet('mbTgF',f);tgZeichnen()}
+function tgZeichnen(){
+ const s=TGD.status,l=TGD.dateien,sc=s.scan||{};
+ const kopf=`<div class="kopf"><button class="zurueck klein" onclick="start()">‹ Übersicht</button><div><h1>${TG_SVG} Telegram</h1><div class="unter">${s.verbunden?`${(s.kanaele||[]).length} Kanäle/Gruppen · ${l.length} Dateien`+(sc.text?' · '+esc(sc.text):''):esc(s.fehler||'Nicht verbunden')}${s.bot_name?` · Bot @${esc(s.bot_name)}`:''}</div></div>
+  <div class="tgaktion">${s.verbunden?`<button class="klein" onclick="tgScan(this)" ${sc.laeuft?'disabled':''}>${sc.laeuft?'Liest …':'Neu einlesen'}</button>`:''}<button class="klein" onclick="kontenAuf()">Einstellungen</button></div></div>`;
+ if(!s.verbunden&&!l.length){$('haupt').innerHTML=kopf+`<div class="leerseite">Telegram ist noch nicht verbunden.<br><br><button class="haupt" onclick="kontenAuf()">Unter „Konten“ verbinden</button></div>`;return}
+ if(s.verbunden&&!(s.kanaele||[]).length&&!l.length){$('haupt').innerHTML=kopf+`<div class="leerseite">Wähle zuerst die Kanäle und Gruppen, die gelesen werden sollen.<br><br><button class="haupt" onclick="kontenAuf().then(()=>tgKanaele())">Kanäle wählen</button>${s.bot_name?`<br><br><span class="hinweis">Oder schick Dateien an deinen Bot @${esc(s.bot_name)}.</span>`:''}</div>`;return}
+ const kan=[...new Set(l.map(e=>e.kanal))].sort((a,b)=>a.localeCompare(b,'de'));
+ if(TGK&&!kan.includes(TGK))TGK='';
+ const imK=l.filter(e=>!TGK||e.kanal===TGK),n=f=>imK.filter(e=>tgPasst(e,f)).length;
+ const sicht=imK.filter(e=>tgPasst(e,TGF));
+ const chips=[['neu','Neu'],['version','Andere Version'],['da','Schon da'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,t])=>`<button class="chip ${TGF===k?'an':''}" onclick="tgFilter('${k}')">${t} <b>${n(k)}</b></button>`).join('');
+ $('haupt').innerHTML=kopf+`<div class="filter tgfilter">${chips}${kan.length>1?`<select onchange="TGK=this.value;tgZeichnen()" aria-label="Kanal"><option value="">Alle Kanäle</option>${kan.map(k=>`<option ${k===TGK?'selected':''}>${esc(k)}</option>`).join('')}</select>`:''}</div>
+  <div class="tgliste">${sicht.length?sicht.slice(0,300).map(tgZeile).join(''):`<div class="leerseite">${TGF==='neu'?'Keine neuen Dateien – alles schon im Archiv.':'Nichts hier.'}</div>`}${sicht.length>300?`<div class="hinweis" style="padding:10px">… und ${sicht.length-300} weitere</div>`:''}</div>`;
+}
+function tgZeile(e){
+ const t=e.treffer,da=e.status==='da'||e.status==='geholt';
+ const marke=e.status==='neu'?'<span class="tgm neu">Neu</span>':e.status==='version'?'<span class="tgm ver">Andere Version?</span>':e.status==='aus'?'<span class="tgm aus">Ausgeblendet</span>':`<span class="tgm da">${e.status==='geholt'?'✓ Geholt':'✓ Schon da'}</span>`;
+ const wo=t?`<div class="tgwo">${e.status==='version'?'Ähnlich':'Im Archiv'}: <a href="#" data-p="${esc(t.p)}" data-m="${esc(t.m)}" onclick="event.preventDefault();oeffne(this.dataset.p,this.dataset.m,'dateien')">${esc(t.p)} › ${esc(t.m)}</a>${t.name&&t.name!==e.name?` <small>(${esc(t.name)})</small>`:''}</div>`:'';
+ const text=(e.text||'').replace(/\s+/g,' ').trim();
+ return `<div class="tgz ${da?'istda':''}" data-k="${esc(e.key)}">
+  <div class="tgb">${e.bild?`<img loading="lazy" src="/api/tgbild/${enc(e.bild)}" alt="">`:`<span>${esc((e.name.split('.').pop()||'').toUpperCase())}</span>`}</div>
+  <div class="tgt"><div class="n">${esc(e.name)} ${marke}</div>
+   <div class="u">${esc(e.kanal)} · ${esc(e.datum)} · ${groesse(e.groesse)}</div>
+   ${text?`<div class="tx">${esc(text.slice(0,240))}</div>`:''}${wo}
+   <div class="tgk2">${e.status!=='aus'&&!da?`<button class="klein haupt" onclick="tgHolen(this)">Ins Archiv</button>`:''}${e.status==='version'&&t?`<button class="klein" data-p="${esc(t.p)}" data-m="${esc(t.m)}" onclick="tgHolen(this,true)">Zu „${esc(t.m.length>28?t.m.slice(0,27)+'…':t.m)}“ legen</button>`:''}
+    <a class="klein knopf" href="${esc(e.link)}" target="_blank" rel="noopener">In Telegram</a>
+    ${e.status==='aus'?`<button class="klein" onclick="tgAus(this,false)">Einblenden</button>`:!da?`<button class="klein" onclick="tgAus(this,true)">Ausblenden</button>`:''}</div>
+  </div></div>`;
+}
+async function tgScan(b){if(b){b.disabled=true;b.textContent='Liest …'}try{await post('/api/telegram',{aktion:'scan'});setTimeout(tgLaden,1200)}catch(e){toast(e.message)}}
+async function tgAus(b,aus){const k=b.closest('.tgz').dataset.k;try{await post('/api/telegram',{aktion:'ausblenden',key:k,aus});const e=TGD.dateien.find(x=>x.key===k);if(e)e.status=aus?'aus':'neu';tgZeichnen();if(!aus)tgLaden()}catch(e){toast(e.message)}}
+async function tgHolen(b,zu){
+ const k=b.closest('.tgz').dataset.k,txt=b.textContent;b.disabled=true;
+ try{
+  const j=await post('/api/telegram',Object.assign({aktion:'import',key:k},zu?{p:b.dataset.p,m:b.dataset.m}:{}));
+  while(true){await new Promise(r=>setTimeout(r,1500));const a=(await api('/api/auftraege')).find(x=>x.id===j.id);if(!a)throw new Error('Auftrag verschwunden');
+   if(a.status==='fertig'){toast(a.schritt);await ladeBaum();await tgLaden();return}
+   if(a.status==='fehler')throw new Error(a.schritt);b.textContent=a.schritt.replace(/^Lädt .*? … /,'Lädt … ')}
+ }catch(e){toast(e.message);b.disabled=false;b.textContent=txt}
+}
+// Konten-Karte
+async function tgKontoLaden(){try{TGS=(await api('/api/telegram?nur=status')).status}catch(e){TGS={fehler:e.message}}tgKontoZeichnen()}
+function tgSt(t,art){const s=$('tgStatus');if(!s)return;s.style.display=t?'block':'none';s.className='status '+(art||'');s.textContent=t||''}
+function tgZugangFelder(neu){return `<label>api_id</label><input type="text" id="tgId" inputmode="numeric" autocomplete="off" placeholder="${neu?'z. B. 1234567':'unverändert lassen'}">
+ <label>api_hash</label><input type="password" id="tgHash" autocomplete="off" placeholder="${neu?'32 Zeichen':'unverändert lassen'}">
+ <label>Bot-Token (optional, von @BotFather)</label><input type="password" id="tgBot" autocomplete="off" placeholder="${neu?'123456789:ABC…':'unverändert lassen'}">
+ <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="haupt" onclick="tgEinrichten(${neu})">Speichern</button>${!neu&&TGS&&TGS.bot?'<button class="klein" onclick="tgBotWeg()">Bot entfernen</button>':''}</div>`}
+function tgKontoZeichnen(){
+ const z=$('tgKonto');if(!z)return;const s=TGS||{};
+ let h=`<div class="k1">${TG_SVG} Telegram <span class="pille ${s.verbunden?'ja':'nein'}">${s.verbunden?'Verbunden':'Nicht verbunden'}</span></div>`;
+ if(!TGS)h+='<div class="hinweis">Lädt …</div>';
+ else if(!s.eingerichtet){
+  h+=`<div class="hinweis">Liest Dateien aus deinen Kanälen und Gruppen und gleicht sie mit dem Archiv ab. Mit einem eigenen Bot kannst du Dateien auch einfach hinschicken.</div>
+  <ol class="hinweis tgol"><li><b>my.telegram.org</b> → mit Handynummer anmelden → <b>API development tools</b> → App anlegen (Name egal) → <b>api_id</b> und <b>api_hash</b>.</li><li>Optional: in Telegram <b>@BotFather</b> → <code>/newbot</code> → Token.</li></ol>`+tgZugangFelder(true);
+ }else if(!s.verbunden){
+  h+=`${s.fehler?`<div class="hinweis" style="color:#fca5a5">${esc(s.fehler)}</div>`:''}
+  <div id="tgS1"><label>Deine Handynummer bei Telegram</label><input type="tel" id="tgTel" autocomplete="tel" placeholder="+49 170 1234567">
+  <div style="margin-top:10px"><button class="haupt" onclick="tgCode()">Code anfordern</button></div></div>
+  <div id="tgS2" style="display:none"><label>Code aus Telegram</label><input type="text" id="tgCodeF" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" style="letter-spacing:4px;text-align:center">
+  <div id="tgPwZ" style="display:none"><label>Passwort der zweistufigen Bestätigung</label><input type="password" id="tgPw" autocomplete="current-password"></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button onclick="$('tgS2').style.display='none';$('tgS1').style.display=''">Zurück</button><button class="haupt" onclick="tgAnmelden()">Bestätigen</button></div></div>
+  <details style="margin-top:12px"><summary class="hinweis" style="cursor:pointer">Zugangsdaten ändern</summary>${tgZugangFelder(false)}</details>`;
+ }else{
+  const k=s.kanaele||[];
+  h+=`<div class="hinweis">als „${esc(s.name)}“ · ${k.length?`${k.length} Kanäle/Gruppen gewählt`:'noch keine Kanäle gewählt'}<br>
+  ${s.bot?(s.bot_name?`Bot <b>@${esc(s.bot_name)}</b> läuft – schick ihm Dateien oder leite Beiträge weiter, sie landen unter „Telegram“.`:s.bot_fehler?`<span style="color:#fca5a5">Bot: ${esc(s.bot_fehler)}</span>`:'Bot startet …'):'Kein Bot eingerichtet.'}</div>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="klein haupt" onclick="tgKanaele()">Kanäle wählen</button><button class="klein" onclick="dlgZu();telegramAuf()">Zur Telegram-Liste</button>${s.bot&&!s.bot_name?'<button class="klein" onclick="tgBotNeu()">Bot neu starten</button>':''}<button class="klein" onclick="tgAbmelden()">Abmelden</button></div>
+  <div id="tgKan"></div>
+  <details style="margin-top:12px"><summary class="hinweis" style="cursor:pointer">Zugangsdaten / Bot-Token ändern</summary>${tgZugangFelder(false)}</details>`;
+ }
+ z.innerHTML=h+'<div class="status" id="tgStatus"></div>';
+}
+async function tgEinrichten(neu){
+ const b={aktion:'einrichten'},id=$('tgId').value.trim(),ha=$('tgHash').value.trim(),bo=$('tgBot').value.trim();
+ if(id)b.api_id=id;if(ha)b.api_hash=ha;if(bo)b.bot_token=bo;
+ if(neu&&(!id||!ha))return tgSt('api_id und api_hash eintragen','fehler');if(!id&&!ha&&!bo)return tgSt('Nichts geändert','fehler');
+ tgSt('Wird gespeichert …');try{TGS=await post('/api/telegram',b);tgKontoZeichnen();tgSt(TGS.bot_fehler?'Gespeichert – Bot: '+TGS.bot_fehler:'Gespeichert.',TGS.bot_fehler?'fehler':'ok')}catch(e){tgSt(e.message,'fehler')}
+}
+async function tgBotWeg(){try{TGS=await post('/api/telegram',{aktion:'einrichten',bot_entfernen:true});tgKontoZeichnen()}catch(e){tgSt(e.message,'fehler')}}
+async function tgBotNeu(){tgSt('Bot startet …');try{TGS=await post('/api/telegram',{aktion:'bot'});tgKontoZeichnen()}catch(e){tgSt(e.message,'fehler')}}
+async function tgCode(){const t=$('tgTel').value.trim();if(!t)return tgSt('Handynummer eingeben','fehler');tgSt('Code wird angefordert …');
+ try{const r=await post('/api/telegram',{aktion:'code',telefon:t});$('tgS1').style.display='none';$('tgS2').style.display='';tgSt(r.text,'ok');$('tgCodeF').focus()}catch(e){tgSt(e.message,'fehler')}}
+async function tgAnmelden(){const c=$('tgCodeF').value.trim(),pw=$('tgPw').value,mitPw=$('tgPwZ').style.display!=='none';
+ if(!mitPw&&!c)return tgSt('Code eingeben','fehler');tgSt('Anmelden …');
+ try{const r=await post('/api/telegram',mitPw?{aktion:'anmelden',passwort:pw}:{aktion:'anmelden',code:c});
+  if(r.weiter==='passwort'){$('tgPwZ').style.display='';tgSt('Dein Konto hat ein zusätzliches Passwort – bitte eingeben.');$('tgPw').focus();return}
+  TGS=r;tgKontoZeichnen();tgKanaele()}catch(e){tgSt(e.message,'fehler')}}
+async function tgAbmelden(){if(!confirm('Telegram-Konto im ModelBrowser abmelden?'))return;try{TGS=await post('/api/telegram',{aktion:'abmelden'});tgKontoZeichnen()}catch(e){tgSt(e.message,'fehler')}}
+async function tgKanaele(){
+ if(TGKP)await TGKP;const z=$('tgKan');if(!z)return;z.innerHTML='<div class="hinweis">Lädt deine Kanäle und Gruppen …</div>';
+ try{const l=await api('/api/telegram/dialoge'),gew=new Set(((TGS&&TGS.kanaele)||[]).map(k=>k.id));
+  l.sort((a,b)=>(gew.has(b.id)-gew.has(a.id))||a.name.localeCompare(b.name,'de'));
+  z.innerHTML=`<input type="search" placeholder="Kanäle filtern …" oninput="document.querySelectorAll('#tgKan .tgk').forEach(x=>x.style.display=x.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')" style="margin-top:10px">
+  <div class="tgkan">${l.map(k=>`<label class="tgk"><input type="checkbox" data-id="${k.id}" data-n="${esc(k.name)}" ${gew.has(k.id)?'checked':''}><span>${esc(k.name)}</span><small>${k.art}</small></label>`).join('')||'<div class="hinweis">Keine Kanäle oder Gruppen gefunden.</div>'}</div>
+  <div style="margin-top:8px"><button class="haupt" onclick="tgKanSpeichern()">Auswahl speichern</button></div>`}catch(e){z.innerHTML=`<div class="hinweis" style="color:#fca5a5">${esc(e.message)}</div>`}}
+async function tgKanSpeichern(){
+ const l=[...document.querySelectorAll('#tgKan input[type=checkbox]:checked')].map(x=>({id:+x.dataset.id,name:x.dataset.n}));
+ try{TGS=await post('/api/telegram',{aktion:'kanaele',kanaele:l});tgKontoZeichnen();tgSt(l.length?`${l.length} gespeichert – wird jetzt eingelesen. Das dauert beim ersten Mal ein paar Minuten.`:'Keine Kanäle gewählt.','ok');TGD=null}catch(e){tgSt(e.message,'fehler')}}
+let TGKP=null;{const _zk=zeichneKonten;zeichneKonten=function(){_zk();TGKP=TGS?Promise.resolve(tgKontoZeichnen()):tgKontoLaden()}}
+async function start2(){try{KONTEN=await api('/api/konten')}catch(e){}await ladeBaum();const h=location.hash.slice(1);if(h==='telegram')telegramAuf();else if(h.startsWith('p/'))plattformZeigen(decodeURIComponent(h.slice(2)));else if(h.includes('/')){const [p,m]=h.split('/').map(decodeURIComponent);oeffne(p,m)}}
 (async()=>{let s={};try{s=await (await fetch('/api/status')).json()}catch(e){}if(!s.angemeldet)return zeigeLogin();start2()})();
 </script>
 </body>
