@@ -925,7 +925,7 @@ function tgBotHtml(s){
 }
 function tgKontoZeichnen(){
  const z=$('tgKonto');if(!z)return;const s=TGS||{};
- let h=`<div class="k1">${TG_SVG} Telegram <span class="pille ${s.verbunden?'ja':'nein'}">${s.verbunden?'Verbunden':'Nicht verbunden'}</span></div>`;
+ let h=`<div class="k1">${TG_SVG} Telegram <span class="pille ${s.verbunden||(s.bot_name&&s.gekoppelt)?'ja':'nein'}">${s.verbunden?'Verbunden':s.bot_name&&s.gekoppelt?'Bot aktiv':'Nicht verbunden'}</span></div>`;
  if(!TGS)h+='<div class="hinweis">Lädt …</div>';
  else if(!s.eingerichtet){
   h+=`<div class="hinweis">Liest Dateien aus deinen Kanälen und Gruppen und gleicht sie mit dem Archiv ab. Mit einem eigenen Bot kannst du Dateien auch einfach hinschicken.</div>
