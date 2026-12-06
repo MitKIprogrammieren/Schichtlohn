@@ -674,19 +674,28 @@ async function vergleichAuf(stepN,netzN){
  const vg=$('bVgl');vg.classList.remove('auf');
  const st=t=>{lade.textContent=t};
  try{
-  st('STEP-Leser wird geladen …');
-  const [T,{STLLoader},{OrbitControls},BVH,BGU,occt]=await Promise.all([import('three'),import('three/addons/loaders/STLLoader.js'),import('three/addons/controls/OrbitControls.js'),
-   import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js'),import('three/addons/utils/BufferGeometryUtils.js'),occtLaden()]);
+  st('Wird vorbereitet …');
+  const [T,{STLLoader},{OrbitControls},BVH,BGU]=await Promise.all([import('three'),import('three/addons/loaders/STLLoader.js'),import('three/addons/controls/OrbitControls.js'),
+   import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js'),import('three/addons/utils/BufferGeometryUtils.js')]);
   if(BETR)BETR.weg();
-  st('Dateien werden geladen …');
-  const [rStep,rNetz]=await Promise.all([fetch(durl(AKT.p,AKT.m,'Daten',stepN)),fetch(/\.3mf$/i.test(netzN)?'/vorschau/'+[AKT.p,AKT.m,netzN].map(enc).join('/'):durl(AKT.p,AKT.m,'Daten',netzN))]);
-  if(!rStep.ok||!rNetz.ok)throw new Error('Datei nicht ladbar');
-  st('STEP wird gelesen …');await new Promise(r=>setTimeout(r,30));
-  const res=occt.ReadStepFile(new Uint8Array(await rStep.arrayBuffer()),{linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:0.01,angularDeflection:0.2});
-  if(!res||!res.success||!res.meshes.length)throw new Error('STEP-Datei ließ sich nicht lesen');
-  const teile=[];let flaechen=0;
-  for(const m of res.meshes){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(m.attributes.position.array,3));g.setIndex(m.index.array);teile.push(g);flaechen+=(m.brep_faces||[]).length}
-  const gStep=teile.length>1?BGU.mergeGeometries(teile.map(g=>g.toNonIndexed()),false):teile[0].toNonIndexed();
+  st('STEP wird mit Mesh2STEP gelesen …');
+  const [rStep,rNetz]=await Promise.all([fetch('/api/steplesen?'+new URLSearchParams({p:AKT.p,m:AKT.m,d:stepN})),fetch(/\.3mf$/i.test(netzN)?'/vorschau/'+[AKT.p,AKT.m,netzN].map(enc).join('/'):durl(AKT.p,AKT.m,'Daten',netzN))]);
+  if(!rNetz.ok)throw new Error('Datei nicht ladbar');
+  let gStep,flaechen=0,leser='Mesh2STEP',stepWarn=[];
+  if(rStep.ok){
+   gStep=new STLLoader().parse(await rStep.arrayBuffer());gStep.deleteAttribute('normal');
+   flaechen=+rStep.headers.get('X-Flaechen')||0;try{stepWarn=JSON.parse(rStep.headers.get('X-Warnungen')||'[]')}catch(e){}
+  }else{
+   // Ersatz: OpenCascade im Browser, falls Mesh2STEP die Datei nicht lesen kann
+   let grund='';try{grund=(await rStep.json()).fehler||''}catch(e){}
+   st('Mesh2STEP konnte sie nicht lesen – Ersatzleser wird geladen …');const occt=await occtLaden();leser='OpenCascade (Ersatz)';if(grund)stepWarn.push('Mesh2STEP: '+grund);
+   const rRoh=await fetch(durl(AKT.p,AKT.m,'Daten',stepN));if(!rRoh.ok)throw new Error('Datei nicht ladbar');
+   const res=occt.ReadStepFile(new Uint8Array(await rRoh.arrayBuffer()),{linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:0.01,angularDeflection:0.2});
+   if(!res||!res.success||!res.meshes.length)throw new Error('STEP-Datei ließ sich nicht lesen');
+   const teile=[];
+   for(const m of res.meshes){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(m.attributes.position.array,3));g.setIndex(m.index.array);teile.push(g);flaechen+=(m.brep_faces||[]).length}
+   gStep=teile.length>1?BGU.mergeGeometries(teile.map(g=>g.toNonIndexed()),false):teile[0].toNonIndexed();
+  }
   st('Netz wird gelesen …');
   let gNetz=new STLLoader().parse(await rNetz.arrayBuffer());gNetz.deleteAttribute('normal');gNetz=BGU.mergeVertices(gNetz,1e-4);
   // Lage: Mesh2STEP behält die Koordinaten. Fremde STEP-Dateien liegen manchmal woanders – dann an der Mitte ausrichten.
@@ -733,7 +742,7 @@ async function vergleichAuf(stepN,netzN){
   vg.innerHTML=`<div class="urteil ${u}">${u==='ok'?'✓ STEP passt zur STL':u==='wa'?'≈ STEP weicht leicht ab':'✗ STEP weicht deutlich ab'}</div>
    <div class="vz"><div><small>größte Abw.</small><b>${mmz(max)}</b></div><div><small>95 % der Punkte</small><b>${mmz(p95)}</b></div><div><small>Volumen</small><b>${(vd>=0?'+':'')+vd.toFixed(2).replace('.',',')} %</b></div>
    <div><small>Mittel</small><b>${mmz(mittel)}</b></div><div><small>STEP-Flächen</small><b>${flaechen}</b></div><div><small>fehlt in STL</small><b>${mmz(rueck)}</b></div></div>
-   ${bohr?`<div class="nebeninfo">Bohrungen: ${esc(bohr)}</div>`:''}${(br.warnungen||[]).length?`<div class="nebeninfo">⚠ ${esc(br.warnungen.slice(0,3).join(' · '))}</div>`:''}${verschoben?'<div class="nebeninfo">Lage war verschoben – an der Mitte ausgerichtet.</div>':''}${si.vereinfacht?'<div class="nebeninfo">Netz wurde vor der Umwandlung vereinfacht.</div>':''}
+   ${bohr?`<div class="nebeninfo">Bohrungen: ${esc(bohr)}</div>`:''}${(br.warnungen||[]).length?`<div class="nebeninfo">⚠ ${esc(br.warnungen.slice(0,3).join(' · '))}</div>`:''}<div class="nebeninfo">STEP gelesen mit ${esc(leser)}${stepWarn.length?' · ⚠ '+esc(stepWarn.slice(0,2).join(' · ')):''}</div>${verschoben?'<div class="nebeninfo">Lage war verschoben – an der Mitte ausgerichtet.</div>':''}${si.vereinfacht?'<div class="nebeninfo">Netz wurde vor der Umwandlung vereinfacht.</div>':''}
    <div class="legende"><span><i style="background:#22c55e"></i>≤ 0,05 mm</span><span><i style="background:#facc15"></i>≤ 0,3 mm</span><span><i style="background:#ef4444"></i>> 0,3 mm</span></div>
    <div class="modi"><button class="klein" data-m="beide">Übereinander</button><button class="klein" data-m="abw">Abweichung</button><button class="klein" data-m="step">Nur STEP</button>
    ${p.liste.length>1?`<select onchange="vergleichAuf('${esc(stepN).replace(/'/g,"\\'")}',this.value)">${p.liste.map(x=>`<option ${x===netzN?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>`;

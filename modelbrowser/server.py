@@ -2740,6 +2740,29 @@ class H(BaseHTTPRequestHandler):
         if not self.erlaubt("GET", u.path):
             return
         try:
+            if u.path == "/api/steplesen":
+                # STEP mit dem eigenen Mesh2STEP-Leser (Schnittwerk) in ein Netz umwandeln
+                o = pfad(q.get("p", ""), q.get("m", ""))
+                f = os.path.join(o, "Daten", sauber(q.get("d", "")))
+                if not os.path.isfile(f) or not re.search(r"\.(step|stp)$", f, re.I):
+                    return self.senden(404, {"fehler": "STEP-Datei nicht gefunden"})
+                with open(f, "rb") as h:
+                    roh = h.read()
+                req = urllib.request.Request(SCHNITTWERK + "/api/steplesen?defl=" + urllib.parse.quote(q.get("defl", "0.01")),
+                                             data=roh, method="POST", headers={"Content-Type": "application/octet-stream"})
+                try:
+                    with urllib.request.urlopen(req, timeout=300) as r:
+                        daten = r.read()
+                        kopf = {k: r.headers.get(k, "") for k in ("X-Flaechen", "X-Einheit", "X-Warnungen")}
+                except urllib.error.HTTPError as e:
+                    try:
+                        msg = json.loads(e.read()).get("fehler", "")
+                    except Exception:
+                        msg = ""
+                    return self.senden(502, {"fehler": msg or "Mesh2STEP konnte die STEP nicht lesen (%d)" % e.code})
+                except Exception as e:
+                    return self.senden(502, {"fehler": "Schnittwerk nicht erreichbar: %s" % e})
+                return self.senden(200, daten, "application/octet-stream", kopf)
             if u.path == "/api/status":
                 e = json_lesen(EINST)
                 return self.senden(200, {"angemeldet": sitzung_ok(self.sitzung()), "pin": bool(e.get("pin"))})

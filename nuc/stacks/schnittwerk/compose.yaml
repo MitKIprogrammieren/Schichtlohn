@@ -4,7 +4,7 @@ services:
     build:
       context: https://${GITHUB_TOKEN}@github.com/MitKIprogrammieren/mesh2step.git#main
       dockerfile: schnittwerk/Dockerfile
-    image: schnittwerk:069b6cc
+    image: schnittwerk:0c54d66
     network_mode: host
     environment:
       - TZ=Europe/Berlin
