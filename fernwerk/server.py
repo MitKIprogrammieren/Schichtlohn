@@ -17,7 +17,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 from aiowebostv import WebOsClient
 from aiowebostv.buttons import BUTTONS
 import pyatv
-from pyatv.const import InputAction, PowerState, Protocol
+from pyatv.const import InputAction, OperatingSystem, PowerState, Protocol
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
 LOG = logging.getLogger("fernwerk")
@@ -318,6 +318,10 @@ class ATV:
         self.paarung = None
         self.apps = []
         self.name = CFG.get("atv", {}).get("name") or "Apple TV"
+        if "mac" in self.name.lower():  # früher versehentlich einen Mac gemerkt
+            for k in ("host", "id"):
+                CFG.setdefault("atv", {}).pop(k, None)
+            CFG["atv"]["name"] = self.name = "Apple TV"
         self.an = None
 
     def merken(self, **werte):
@@ -335,21 +339,30 @@ class ATV:
     def powerstate_update(self, alt, neu):
         self.an = neu == PowerState.On
 
+    @staticmethod
+    def ist_apple_tv(k):
+        """Nur echte Apple TVs – Macs, HomePods und AirPlay-Lautsprecher melden sich ähnlich."""
+        di = k.device_info
+        roh = str(getattr(di, "raw_model", "") or "")
+        return di.operating_system == OperatingSystem.TvOS or roh.startswith("AppleTV")
+
     async def suchen(self):
         loop = asyncio.get_running_loop()
         a = CFG.get("atv", {})
-        host = a.get("host") or os.environ.get("ATV_HOST") or ip_aus_arp(ATV_MACS)
+        hosts = []
+        for h in (ip_aus_arp(ATV_MACS), os.environ.get("ATV_HOST"), a.get("host")):
+            if h and h not in hosts:
+                hosts.append(h)
         ergebnisse = []
-        if host:
-            ergebnisse = await pyatv.scan(loop, hosts=[host], timeout=5)
-        if not ergebnisse:
+        if hosts:
+            ergebnisse = await pyatv.scan(loop, hosts=hosts, timeout=5)
+        if not any(self.ist_apple_tv(k) for k in ergebnisse):
             ergebnisse = await pyatv.scan(loop, timeout=6)
-        passend = [k for k in ergebnisse if k.get_service(Protocol.Companion)]
+        passend = [k for k in ergebnisse if k.get_service(Protocol.Companion) and self.ist_apple_tv(k)]
         if a.get("id"):
             genau = [k for k in passend if k.identifier == a["id"] or a["id"] in (k.all_identifiers or [])]
             passend = genau or passend
-        apple = [k for k in passend if "TV" in str(k.device_info.model) or "tvOS" in str(k.device_info.operating_system)]
-        konf = (apple or passend or [None])[0]
+        konf = (passend or [None])[0]
         if konf:
             self.name = konf.name
             self.merken(host=str(konf.address), id=konf.identifier, name=konf.name)
