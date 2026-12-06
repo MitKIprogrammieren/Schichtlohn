@@ -3204,7 +3204,7 @@ async def tg_laden(client, msg, ziel, a=None):
     nm = re.sub(r"^[0-9a-f]{32}_", "", os.path.basename(ziel))
     lid = tg_laden_eintrag(nm, getattr(getattr(msg, "file", None), "size", 0))
     if TG_DL["sperre"] is None:
-        TG_DL["sperre"] = asyncio.Semaphore(3)
+        TG_DL["sperre"] = asyncio.Semaphore(4)
 
     def fortschritt(x, g):
         TG_LADEN.get(lid, {}).update(geladen=x, groesse=g, wartet=False)
@@ -3213,12 +3213,51 @@ async def tg_laden(client, msg, ziel, a=None):
     try:
         async with TG_DL["sperre"]:
             TG_LADEN[lid].update(wartet=False, start=time.time())
-            await client.download_media(msg, file=tmp, progress_callback=fortschritt)
+            groesse = getattr(getattr(msg, "file", None), "size", 0) or 0
+            if groesse > 32 * 1024 ** 2 and getattr(msg, "document", None):
+                try:
+                    await tg_laden_parallel(client, msg.document, tmp, groesse, fortschritt)
+                except Exception as ex:
+                    print("Paralleles Laden fehlgeschlagen, lade normal:", nm, ex, flush=True)
+                    await client.download_media(msg, file=tmp, progress_callback=fortschritt)
+            else:
+                await client.download_media(msg, file=tmp, progress_callback=fortschritt)
         os.replace(tmp, ziel)
     finally:
         TG_LADEN.pop(lid, None)
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+TG_TEIL = 512 * 1024  # größte Blockgröße, die Telegram erlaubt
+
+
+async def tg_laden_parallel(client, doc, tmp, groesse, fortschritt, stuecke=6):
+    """Große Datei in mehreren Abschnitten gleichzeitig holen – eine einzelne Verbindung schafft bei Telegram
+    nur wenige MB/s, mehrere parallel ein Vielfaches."""
+    bloecke = -(-groesse // TG_TEIL)
+    je = -(-bloecke // stuecke)
+    with open(tmp, "wb") as f:
+        f.truncate(groesse)
+    geladen = [0]
+    lock = threading.Lock()
+
+    async def abschnitt(start):
+        anzahl = min(je, bloecke - start)
+        if anzahl <= 0:
+            return
+        with open(tmp, "r+b") as f:
+            f.seek(start * TG_TEIL)
+            async for teil in client.iter_download(doc, offset=start * TG_TEIL, limit=anzahl, request_size=TG_TEIL,
+                                                   file_size=groesse):
+                f.write(teil)
+                with lock:
+                    geladen[0] += len(teil)
+                fortschritt(min(geladen[0], groesse), groesse)
+
+    await asyncio.gather(*(abschnitt(i * je) for i in range(stuecke)))
+    if geladen[0] < groesse:
+        raise RuntimeError(f"nur {geladen[0]} von {groesse} Bytes")
 
 
 def tg_laden_text():
