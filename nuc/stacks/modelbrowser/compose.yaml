@@ -16,6 +16,7 @@ services:
     volumes:
       - /mnt/rc/ModelBrowser:/daten
       - /mnt/rc/RC-Modelle:/nas:ro
+      - /mnt/3dmodelle:/sammlungen:ro
     environment:
       - TZ=Europe/Berlin
       - PORT=8091

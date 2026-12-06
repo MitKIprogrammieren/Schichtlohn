@@ -1021,12 +1021,17 @@ def libnfs():
 
 
 NAS_LOKAL = os.environ.get("NAS_LOKAL", "/nas")  # RC-Modelle schreibgeschützt eingebunden (bevorzugt)
+# Weitere Sammlungen (Freigabe 3DModelle): jeder Unterordner wird ein eigener Ordner im ModelBrowser
+SAMMLUNG_ORDNER = "/3DModelle"
+SAMMLUNG_LOKAL = os.environ.get("SAMMLUNG_LOKAL", "/sammlungen")
 
 
 class LokalNas:
     """RC-Modelle als schreibgeschützt eingebundener Ordner – gleiche Schnittstelle wie Nas."""
 
     def _p(self, pfad):
+        if pfad == SAMMLUNG_ORDNER or pfad.startswith(SAMMLUNG_ORDNER + "/"):
+            return SAMMLUNG_LOKAL + pfad[len(SAMMLUNG_ORDNER):]
         rest = pfad[len(NAS_ORDNER):] if pfad.startswith(NAS_ORDNER) else pfad
         return NAS_LOKAL + rest
 
@@ -1200,7 +1205,9 @@ def nas_titel(name):
     t = re.sub(r"\.(zip|rar|7z|stl|3mf|step|stp|obj|pdf)$", "", name, flags=re.I)
     t = re.sub(r"-\d{8}T\d{6}Z-\d+-\d+$", "", t)
     t = re.sub(r"\.[a-z0-9]{6,10}$", "", t)  # Kürzel wie .sdfds5d5
-    t = re.sub(r"[_\s-]*v(?:ersion)?\s*\d+(?:\.\d+)*(_alt)?$", "", t, flags=re.I)
+    t = re.sub(r"[_\s-]*v(?:ersion)?\s*\d+(?:\.\d+)*[a-z]?(_alt)?$", "", t, flags=re.I)
+    t = re.sub(r"^MMMini[_ ]", "Mini ", t)  # Matmire Makes
+    t = re.sub(r"^MMM[_ ]", "", t)
     t = t.replace("_", " ")
     return re.sub(r"\s+", " ", t).strip(" -") or name
 
@@ -1484,7 +1491,8 @@ def nas_inhalt(nas, pfad, tiefe=3, rel=""):
 
 
 def nas_pfad_ok(p):
-    return isinstance(p, str) and p.startswith(NAS_ORDNER + "/") and "/../" not in p + "/" and "\x00" not in p
+    return isinstance(p, str) and (p.startswith(NAS_ORDNER + "/") or p.startswith(SAMMLUNG_ORDNER + "/")) \
+        and "/../" not in p + "/" and "\x00" not in p
 
 
 def aufraeumen_nas(p, geschrieben):
@@ -1610,6 +1618,13 @@ def nas_scan(aid=None, mit_vorschau=True):
             if g["ordner"]:
                 gruppen[g["name"]] = [dict(x, pfad=f'{NAS_ORDNER}/{g["name"]}/{x["name"]}') for x in nas.liste(f'{NAS_ORDNER}/{g["name"]}')
                                       if x["ordner"] or x["name"].lower().endswith(MODELL_ENDUNGEN + (".pdf",))]
+        if isinstance(nas, LokalNas) and os.path.isdir(SAMMLUNG_LOKAL):
+            a["schritt"] = "3DModelle wird gelesen …"
+            for g in nas.liste(SAMMLUNG_ORDNER):
+                if g["ordner"] and g["name"] not in gruppen:
+                    gruppen[g["name"]] = [dict(x, pfad=f'{SAMMLUNG_ORDNER}/{g["name"]}/{x["name"]}')
+                                          for x in nas.liste(f'{SAMMLUNG_ORDNER}/{g["name"]}')
+                                          if x["ordner"] or x["name"].lower().endswith(MODELL_ENDUNGEN + (".pdf",))]
         fest = json_lesen(os.path.join(DATEN, ".zuordnung.json")) or {}  # NAS-Pfad -> [Plattform, Modell]
         fest_paare = {}
         for g in list(gruppen):
