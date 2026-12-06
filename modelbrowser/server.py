@@ -1714,7 +1714,21 @@ def nas_scan(aid=None, mit_vorschau=True):
                 buendel = {}
                 for e in zuordnung.get(None, []):
                     buendel.setdefault(sauber(nas_titel(e["name"])).lower(), []).append(e)
-                paare += [(sauber(nas_titel(l[0]["name"])), l) for l in buendel.values()]
+                platz = {}
+                if os.path.isdir(pp) and all(e["pfad"].startswith(SAMMLUNG_ORDNER + "/") for e in eintraege):
+                    for m0 in os.listdir(pp):
+                        i0 = info_lesen(os.path.join(pp, m0))
+                        if i0.get("platzhalter"):
+                            platz[m0] = i0.get("titel") or m0
+                for l in buendel.values():
+                    name = sauber(nas_titel(l[0]["name"]))
+                    if platz and not os.path.isdir(os.path.join(pp, name)):
+                        for m0, t0 in platz.items():
+                            if cults_treffer(huebscher_titel(name), [{"name": t0}]):
+                                info_setzen(os.path.join(pp, m0), platzhalter=None)
+                                name = m0
+                                break
+                    paare.append((name, l))
             geschrieben = set()
             for m, l in paare:
                 geschrieben.add(sauber(m))
@@ -4805,7 +4819,7 @@ def cults_designer_liste(nick):
     erg, off = [], 0
     while off < 1000:
         try:
-            d = cults_abfrage('{user(nick:"%s"){creationsBatch(limit:50,offset:%d){total results{%s}}}}' % (nick, off, CULTS_FELDER))
+            d = cults_abfrage('{user(nick:"%s"){creationsBatch(limit:50,offset:%d){total results{nameEn:name(locale:EN) %s}}}}' % (nick, off, CULTS_FELDER))
             b = (d.get("user") or {}).get("creationsBatch") or {}
             l = b.get("results") or []
         except RuntimeError as ex:
@@ -4813,7 +4827,7 @@ def cults_designer_liste(nick):
                 raise
             erg2, o2 = [], 0
             while o2 < 1000:
-                d = cults_abfrage('{user(nick:"%s"){creations(limit:100,offset:%d){%s}}}' % (nick, o2, CULTS_FELDER))
+                d = cults_abfrage('{user(nick:"%s"){creations(limit:100,offset:%d){nameEn:name(locale:EN) %s}}}' % (nick, o2, CULTS_FELDER))
                 l2 = (d.get("user") or {}).get("creations") or []
                 erg2 += l2
                 if len(l2) < 100:
@@ -4838,12 +4852,20 @@ def cults_treffer(titel, liste):
         return None
     beste = None
     for c in liste:
-        cw = wort_set(c.get("name"))
+        cw = wort_set(c.get("nameEn") or c.get("name"))
         if not w <= cw or any((m.rstrip("s") in w) != (m.rstrip("s") in cw) for m in MERKMALE) or ("keychain" in w) > ("keychain" in cw):
             continue
-        if beste is None or len(cw) < len(wort_set(beste.get("name"))):
+        if beste is None or len(cw) < len(wort_set(beste.get("nameEn") or beste.get("name"))):
             beste = c
     return beste
+
+
+def kurz_titel(name):
+    """„Caterpillar Articulated fidget figure, 3mf included“ → „Caterpillar“."""
+    t = re.split(r"\s*[,(|–]\s*|\s+-\s+", name or "")[0]
+    t = re.sub(r"\b(articulated|fidget|figure|toy|print[- ]in[- ]place|cute|flexi|snap[- ]fit|3mf|included|multicolor|"
+               r"posable|desk|pet|body|head|assembly)\b", " ", t, flags=re.I)
+    return re.sub(r"\s+", " ", t).strip(" -,") or (name or "").strip()
 
 
 def cults_anreichern(o, c):
@@ -4871,7 +4893,7 @@ def cults_anreichern(o, c):
             if d["name"].startswith("vorschau_3d"):
                 os.remove(os.path.join(bo, d["name"]))
     werte = {"url": c.get("url"), "web_geholt": True}
-    kurz = re.split(r"\s*[,(|–-]\s", c.get("name") or "")[0].strip()
+    kurz = kurz_titel(c.get("nameEn") or c.get("name"))
     if kurz:
         werte["titel"] = kurz
     if c.get("description"):
@@ -4887,8 +4909,6 @@ def designer_cults():
             continue
         offen = [m for m in sorted(os.listdir(pg)) if info_lesen(os.path.join(pg, m)) and
                  not info_lesen(os.path.join(pg, m)).get("url")]
-        if not offen:
-            continue
         try:
             liste = cults_designer_liste(nick)
         except Exception as ex:
@@ -4903,6 +4923,40 @@ def designer_cults():
                     print(f"{g}: {m} – {cults_anreichern(o, c)} Bilder von Cults ({c.get('name')})", flush=True)
                 except Exception as ex:
                     print(f"{g}: {m} – Cults nicht lesbar: {ex}", flush=True)
+        try:
+            platzhalter_anlegen(g, pg, liste)
+        except Exception as ex:
+            print("Platzhalter:", ex, flush=True)
+
+
+def platzhalter_anlegen(g, pg, liste):
+    """Jedes Cults-Modell des Designers, das hier noch fehlt, als Eintrag „Datei fehlt“ anlegen (Fotos + Text).
+    Legst du die Datei später in die Sammlung, hängt das Einlesen sie an diesen Eintrag."""
+    da_urls, da_titel = set(), []
+    for m in os.listdir(pg):
+        i = info_lesen(os.path.join(pg, m))
+        if i:
+            da_urls.add(i.get("url"))
+            da_titel += [i.get("titel") or m, m]
+    n = 0
+    for c in liste:
+        if c.get("url") in da_urls:
+            continue
+        if any(cults_treffer(t, [c]) for t in da_titel):
+            continue  # gibt es schon (z. B. mit Seite von MyMiniFactory)
+        t = kurz_titel(c.get("nameEn") or c.get("name"))
+        m = sauber(t)
+        if not m or os.path.exists(os.path.join(pg, m)):
+            continue
+        o = os.path.join(pg, m)
+        os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
+        info_setzen(o, titel=t, autor=g, quelle="Cults", platzhalter=True, gespeichert=time.strftime("%Y-%m-%d %H:%M"))
+        cults_anreichern(o, c)
+        info_setzen(o, titel=t)
+        da_titel.append(t)
+        n += 1
+        print(f"{g}: Platzhalter {t} angelegt (Datei fehlt)", flush=True)
+    return n
 
 
 if __name__ == "__main__":
