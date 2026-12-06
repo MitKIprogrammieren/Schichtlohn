@@ -21,7 +21,7 @@ TYPEN = {".html": "text/html; charset=utf-8", ".webp": "image/webp", ".jpg": "im
          ".png": "image/png", ".gif": "image/gif", ".svg": "image/svg+xml", ".pdf": "application/pdf",
          ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".stl": "model/stl",
          ".3mf": "model/3mf", ".step": "model/step", ".stp": "model/step"}
-PLATTFORMEN = {"makerworld": "MakerWorld", "printables": "Printables", "cults3d": "Cults 3D", "youmagine": "YouMagine",
+PLATTFORMEN = {"zou3d": "ZOU3D", "makerworld": "MakerWorld", "printables": "Printables", "cults3d": "Cults 3D", "youmagine": "YouMagine",
                "3dsets": "3D Sets", "stlflix": "STLFLIX", "thingiverse": "Thingiverse", "thangs": "Thangs", "myminifactory": "MyMiniFactory"}
 UA = "ModelBrowser/1.1 (privates Modellarchiv)"
 ERLAUBT = {"p", "br", "h1", "h2", "h3", "h4", "h5", "ul", "ol", "li", "b", "strong", "i", "em", "u", "a", "img",
@@ -2982,7 +2982,7 @@ def tg_titel(text, dateiname):
         z = re.sub(r"^[^\wÄÖÜäöü(]+|[^\wÄÖÜäöü)!?]+$", "", z).strip()
         if len(z) >= 3 and re.search(r"[A-Za-zÄÖÜäöü]", z):
             return z[:80]
-    return os.path.splitext(dateiname)[0].replace("_", " ")
+    return re.sub(r"^\d+[_ -]+", "", os.path.splitext(dateiname)[0]).replace("_", " ").strip()
 
 
 def tg_text_html(t):
@@ -3229,10 +3229,35 @@ def tg_verknuepfen(aid, url, p, m):
     a["schritt"] += " – Dateien aus Telegram übernommen"
 
 
+# Designer mit eigener Webseite, deren Modellseiten sich aus dem Namen ergeben
+TG_DESIGNER = {"zou3d": "https://zou3d.com/{slug}/"}
+
+
+def tg_designer_seite(o):
+    i = info_lesen(o)
+    alles = " ".join([i.get("titel") or "", i.get("autor") or "", re.sub(r"<[^>]+>", " ", i.get("beschreibung") or "")]).lower()
+    namen = [i.get("titel") or ""] + [re.sub(r"^\d+[_ -]+", "", os.path.splitext(d["name"])[0]) for d in dateien(os.path.join(o, "Daten"))]
+    for kenn, muster in TG_DESIGNER.items():
+        if kenn not in alles:
+            continue
+        for slug in dict.fromkeys(re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in namen if n):
+            if len(slug) < 3:
+                continue
+            url = muster.format(slug=slug)
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (ModelBrowser)"})
+                with urllib.request.urlopen(req, timeout=15) as rr:
+                    if rr.status == 200 and kenn in rr.read(400000).decode("utf-8", "replace").lower():
+                        return url
+            except Exception:
+                pass
+    return ""
+
+
 def tg_nachbereiten(o, m, text):
-    """Nach dem Ablegen: Link im Text → Seite holen, sonst Vorschaubild rendern. Gibt Hinweis für die Antwort zurück."""
-    url = tg_link_aus_text(text)
+    """Nach dem Ablegen: Bilder/Text aus der ZIP, Link im Text oder bekannte Designer-Seite → Webseite holen. Gibt Hinweis für die Antwort zurück."""
     tg_vorschau_bild(o)
+    url = tg_link_aus_text(text) or tg_designer_seite(o)
     if not url:
         return ""
     aid = uuid.uuid4().hex[:10]
