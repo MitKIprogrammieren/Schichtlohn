@@ -4843,7 +4843,8 @@ def cults_designer_liste(nick):
 
 def wort_set(t):
     t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t or "").lower().replace("mmmini", "mini ")
-    return {w.rstrip("s") for w in re.findall(r"[a-z0-9]+", t)} - {"the", "and", "a", "of", "with", "for", "3mf", "r", "v01", "v02"}
+    return {w.rstrip("s") for w in re.findall(r"[a-z0-9]+", t) if not re.fullmatch(r"v\d+[a-z]*", w)} - \
+        {"the", "and", "a", "of", "with", "for", "3mf", "r"}
 
 
 def cults_treffer(titel, liste):
