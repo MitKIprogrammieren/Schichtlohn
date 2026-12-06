@@ -3603,13 +3603,15 @@ async def tg_bot_verarbeiten(msgs):
         if aufgabe is not None:
             aufgabe.cancel()
     antwort = await asyncio.to_thread(tg_ablegen_mehr, dat, fot, text, quelle)
+    teile = [antwort[i:i + 3900] for i in range(0, len(antwort), 3900)] or [""]
     if zeiger is not None:
         try:
-            await zeiger.edit(antwort)
-            return
+            await zeiger.edit(teile[0])
+            teile = teile[1:]
         except Exception:
             pass
-    await erste.reply(antwort)
+    for t in teile:
+        await erste.reply(t)
 
 
 # ---- Bot nur mit Token (Bot-API, ohne api_id): Dateien bis 20 MB, Kopplung per Code
@@ -3787,23 +3789,56 @@ async def tg_botchat_nachholen_a(bis):
             continue
         gruppen.setdefault(m.grouped_id or m.id, []).append(m)
     if gruppen:
-        print(f"Telegram: hole {sum(len(g) for g in gruppen.values())} Dateien aus dem Bot-Chat nach", flush=True)
+        anzahl = sum(len(g) for g in gruppen.values())
+        print(f"Telegram: hole {anzahl} Dateien aus dem Bot-Chat nach", flush=True)
         d = tg_eingang()
-        antworten = []
-        for g in gruppen.values():
+        antworten, fertig = [], {"n": 0}
+        zeiger = None
+        if TG["bot"] is not None:
+            try:
+                zeiger = await TG["bot"].send_message(tg_besitzer(), f"⏳ Nach einem Neustart: hole {anzahl} Dateien aus unserem Chat nach …")
+            except Exception:
+                zeiger = None
+
+        async def anzeigen():
+            alt = ""
+            while True:
+                await asyncio.sleep(8)
+                t = f"⏳ Nachholen: {fertig['n']}/{anzahl} fertig\n" + tg_laden_text()
+                if zeiger is not None and t != alt:
+                    try:
+                        await zeiger.edit(t)
+                        alt = t
+                    except Exception:
+                        pass
+        aufgabe = asyncio.create_task(anzeigen())
+
+        async def gruppe(g):
             dat = []
-            for m in g:
+
+            async def eins(m):
                 z = os.path.join(d, uuid.uuid4().hex + "_" + sauber(m.file.name))
                 try:
                     await tg_laden(c, m, z)
                     dat.append((m.file.name, z))
                 except Exception as ex:
                     print("Nachholen:", m.file.name, ex, flush=True)
+                fertig["n"] += 1
+            await asyncio.gather(*(eins(m) for m in g))
             if dat:
                 antworten.append(await asyncio.to_thread(tg_ablegen_mehr, dat, [], "", "Telegram-Bot"))
-        if antworten and TG["bot"] is not None:
+        try:
+            await asyncio.gather(*(gruppe(g) for g in gruppen.values()))
+        finally:
+            aufgabe.cancel()
+        text = "Nach einem Neustart aus dem Chat nachgeholt:\n\n" + "\n\n".join(antworten)
+        if TG["bot"] is not None:
             try:
-                await TG["bot"].send_message(tg_besitzer(), "Nach einem Neustart aus dem Chat nachgeholt:\n\n" + "\n\n".join(antworten))
+                for i in range(0, len(text), 3900):  # Telegram erlaubt 4096 Zeichen pro Nachricht
+                    if i == 0 and zeiger is not None:
+                        await zeiger.edit(text[:3900])
+                    else:
+                        await TG["bot"].send_message(tg_besitzer(), text[i:i + 3900])
             except Exception as ex:
                 print("Telegram-Bot (Nachholen):", ex, flush=True)
     e = tg_einst()
