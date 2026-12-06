@@ -980,7 +980,8 @@ async function tgKanaele(){
   l.sort((a,b)=>(gew.has(b.id)-gew.has(a.id))||a.name.localeCompare(b.name,'de'));
   z.innerHTML=`<input type="search" placeholder="Kanäle filtern …" oninput="document.querySelectorAll('#tgKan .tgk').forEach(x=>x.style.display=x.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')" style="margin-top:10px">
   <div class="tgkan">${l.map(k=>`<label class="tgk"><input type="checkbox" data-id="${k.id}" data-n="${esc(k.name)}" ${gew.has(k.id)?'checked':''}><span>${esc(k.name)}</span><small>${k.art}</small></label>`).join('')||'<div class="hinweis">Keine Kanäle oder Gruppen gefunden.</div>'}</div>
-  <div style="margin-top:8px"><button class="haupt" onclick="tgKanSpeichern()">Auswahl speichern</button></div>`}catch(e){z.innerHTML=`<div class="hinweis" style="color:#fca5a5">${esc(e.message)}</div>`}}
+  <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="klein" onclick="tgKanAlle(true)">Alle anhaken</button><button class="klein" onclick="tgKanAlle(false)">Keine</button><button class="haupt" onclick="tgKanSpeichern()">Auswahl speichern</button></div>`}catch(e){z.innerHTML=`<div class="hinweis" style="color:#fca5a5">${esc(e.message)}</div>`}}
+function tgKanAlle(an){document.querySelectorAll('#tgKan .tgk').forEach(x=>{if(x.style.display!=='none')x.querySelector('input').checked=an})}
 async function tgKanSpeichern(){
  const l=[...document.querySelectorAll('#tgKan input[type=checkbox]:checked')].map(x=>({id:+x.dataset.id,name:x.dataset.n}));
  try{TGS=await post('/api/telegram',{aktion:'kanaele',kanaele:l});tgKontoZeichnen();tgSt(l.length?`${l.length} gespeichert – wird jetzt eingelesen. Das dauert beim ersten Mal ein paar Minuten.`:'Keine Kanäle gewählt.','ok');TGD=null}catch(e){tgSt(e.message,'fehler')}}
