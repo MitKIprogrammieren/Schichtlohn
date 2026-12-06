@@ -390,7 +390,7 @@ function zeichneBaum(){
   }
   h+='</div></div>';
  }
- if(!BAUM.length)h='<div class="leerseite">Noch keine Modelle.<br><br><button class="haupt" onclick="dlgAuf(\'dImport\')">Ersten Link importieren</button></div>';
+ if(!BAUM_JSON)h='<div class="leerseite">Übersicht wird geladen …</div>';else if(!BAUM.length)h='<div class="leerseite">Noch keine Modelle.<br><br><button class="haupt" onclick="dlgAuf(\'dImport\')">Ersten Link importieren</button></div>';
  else if(!treffer)h+='<div class="leerseite">Nichts gefunden.</div>';
  $('baum').innerHTML=h;
  if(!AKT)zeichneStart(passt,sortiere);

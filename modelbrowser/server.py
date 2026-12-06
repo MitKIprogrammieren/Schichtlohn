@@ -112,6 +112,11 @@ def baum():
     z = BAUM_ZWISCHEN
     if z["daten"] is not None and not z["veraltet"] and time.time() - z["zeit"] < 600:
         return z["daten"]
+    # Läuft gerade schon ein Neuaufbau, sofort den letzten Stand liefern statt zu warten (NAS kann langsam sein)
+    if z["daten"] is not None and not BAUM_SPERRE.acquire(blocking=False):
+        return z["daten"]
+    if z["daten"] is not None:
+        BAUM_SPERRE.release()
     with BAUM_SPERRE:
         if z["daten"] is not None and not z["veraltet"] and time.time() - z["zeit"] < 600:
             return z["daten"]
@@ -3204,7 +3209,7 @@ async def tg_laden(client, msg, ziel, a=None):
     nm = re.sub(r"^[0-9a-f]{32}_", "", os.path.basename(ziel))
     lid = tg_laden_eintrag(nm, getattr(getattr(msg, "file", None), "size", 0))
     if TG_DL["sperre"] is None:
-        TG_DL["sperre"] = asyncio.Semaphore(4)
+        TG_DL["sperre"] = asyncio.Semaphore(3)
 
     def fortschritt(x, g):
         TG_LADEN.get(lid, {}).update(geladen=x, groesse=g, wartet=False)
@@ -3232,7 +3237,7 @@ async def tg_laden(client, msg, ziel, a=None):
 TG_TEIL = 512 * 1024  # größte Blockgröße, die Telegram erlaubt
 
 
-async def tg_laden_parallel(client, doc, tmp, groesse, fortschritt, stuecke=6):
+async def tg_laden_parallel(client, doc, tmp, groesse, fortschritt, stuecke=4):
     """Große Datei in mehreren Abschnitten gleichzeitig holen – eine einzelne Verbindung schafft bei Telegram
     nur wenige MB/s, mehrere parallel ein Vielfaches."""
     bloecke = -(-groesse // TG_TEIL)
