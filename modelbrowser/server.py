@@ -188,7 +188,7 @@ def titel_sauber(t):
     t = h.unescape(str(t or "")).strip()
     for m in (r"\s*[|\-–]\s*(Free\s+)?3D\s+(Print(ing)?|Printable)\s+(Model|File|STL).*$", r"\s*[|\-–]\s*MakerWorld.*$",
               r"\s+by\s+[^|]+\|\s*Download.*$", r"\s*[|\-–]\s*Download\s+(free\s+)?(STL|3D).*$",
-              r"\s*[|\-–]\s*(Printables|Cults3?D?|Thingiverse|YouMagine|Thangs|3D\s*Sets)(\.com)?\s*$",
+              r"\s*[|\-–]\s*(Printables|Cults3?D?|Thingiverse|YouMagine|Thangs|3D\s*Sets|ZOU3D)(\.com)?\s*$",
               r"\s*[|\-–]\s*STL\s+file.*$"):
         t = re.sub(m, "", t, flags=re.I).strip()
     return t
