@@ -3194,11 +3194,19 @@ def tg_vorschau_bild(o):
             print("Vorschau:", d["name"], ex, flush=True)
 
 
+TG_IMPORT_SPERRE = threading.Semaphore(1)
+
+
 def tg_verknuepfen(aid, url, p, m):
-    """Seite importieren und die Dateien des Telegram-Modells dorthin umziehen."""
+    """Seite importieren und die Dateien des Telegram-Modells dorthin umziehen (immer nur ein Chrome gleichzeitig)."""
     a = AUFTRAEGE[aid]
     alt = pfad(p, m)
-    importieren(aid, url)
+    a["schritt"] = "Wartet auf freien Browser …"
+    with TG_IMPORT_SPERRE:
+        if not os.path.isdir(alt):
+            a.update(status="fehler", schritt="Modell nicht mehr da")
+            return
+        importieren(aid, url)
     if a.get("status") != "fertig":
         a["schritt"] = "Webseite nicht geladen: " + a.get("schritt", "")
         return
@@ -3275,6 +3283,30 @@ def tg_ablegen_mehr(dateien_, fotos, text, quelle):
                 os.remove(f)
         return "\n\n".join(tg_ablegen([d], [], "", quelle) for d in zips)
     return tg_ablegen(dateien_, fotos, text, quelle)
+
+
+def tg_eingang_nachholen():
+    """Dateien, die vor einem Neustart schon geladen, aber noch nicht abgelegt waren, nachträglich ablegen."""
+    d = tg_eingang()
+    reste = [f for f in sorted(os.listdir(d)) if os.path.isfile(os.path.join(d, f)) and not f.endswith(".teil")]
+    for f in os.listdir(d):
+        if f.endswith(".teil"):
+            os.remove(os.path.join(d, f))
+    if not reste:
+        return ""
+    name = lambda f: re.sub(r"^[0-9a-f]{32}_", "", f)
+    dat = [(name(f), os.path.join(d, f)) for f in reste if name(f).lower().endswith(MODELL_ENDUNGEN)]
+    for f in reste:
+        if not name(f).lower().endswith(MODELL_ENDUNGEN):
+            os.remove(os.path.join(d, f))
+    if not dat:
+        return ""
+    zips = [x for x in dat if x[0].lower().endswith(".zip")]
+    rest = [x for x in dat if not x[0].lower().endswith(".zip")]
+    teile = [tg_ablegen([z], [], "", "Telegram-Bot") for z in zips]
+    if rest:
+        teile.append(tg_ablegen(rest, [], "", "Telegram-Bot"))
+    return "Nach einem Neustart nachgeholt:\n\n" + "\n\n".join(t for t in teile if t)
 
 
 def tg_eingang():
@@ -3413,6 +3445,12 @@ def tgb_schleife(token, stop):
     except Exception as ex:
         TG["bot_fehler"] = "Der Bot-Token stimmt nicht." if getattr(ex, "code", 0) in (401, 404) else tg_fehlertext(ex)
         return
+    try:
+        nach = tg_eingang_nachholen()
+        if nach and tg_besitzer():
+            tgb_api(token, "sendMessage", {"chat_id": tg_besitzer(), "text": nach})
+    except Exception as ex:
+        print("Telegram-Bot (Nachholen):", ex, flush=True)
     off, gruppen = 0, {}
     while not stop.is_set():
         try:
@@ -3469,6 +3507,12 @@ async def tg_bot_starten_a():
     e["bot_sitzung"] = b.session.save()
     tg_einst_schreiben(e)
     TG["bot_name"] = (await b.get_me()).username or ""
+    try:
+        nach = await asyncio.to_thread(tg_eingang_nachholen)
+        if nach and tg_besitzer():
+            await b.send_message(tg_besitzer(), nach)
+    except Exception as ex:
+        print("Telegram-Bot (Nachholen):", ex, flush=True)
 
     @b.on(events.NewMessage(incoming=True, func=lambda ev: ev.is_private))
     async def eingang(ev):
