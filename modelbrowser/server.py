@@ -1769,6 +1769,10 @@ def nas_scan(aid=None, mit_vorschau=True):
                                                 "ordner": e["ordner"], "inhalt": e.get("inhalt") or [],
                                                 "version": "v" + ".".join(map(str, nas_version(e["name"]))) if nas_version(e["name"]) else ""} for e in l])
             zugeordnet += 1
+    try:
+        designer_sammlungen()
+    except Exception as ex:
+        print("Designer-Seiten:", ex, flush=True)
     text = f"DsCLoud eingelesen: {neu} Modelle neu, {zugeordnet} vorhandenen zugeordnet"
     if a:
         a.update(status="fertig", schritt=text, plattform="3D Sets", modell="")
@@ -4644,6 +4648,128 @@ class H(BaseHTTPRequestHandler):
         self.senden(404, {"ok": False})
 
 
+# ------------------------------------------------------------------ Designer-Sammlungen hübsch machen
+# Bekannte Modellseiten für NAS-Modelle (Gruppe/Modell → Seite). Bilder, Titel und Beschreibung kommen von dort,
+# die Dateien bleiben auf der NAS. Eigene Ergänzungen: /daten/.designer_links.json mit gleichem Aufbau.
+MMF = "https://www.myminifactory.com/object/3d-print-"
+DESIGNER_LINKS = {
+    "Matmire Makes": {
+        "Ball Python Snake": MMF + "ball-python-snake-articulated-toy-print-in-place-body-snap-fit-head-cute-flexi-252304",
+        "Capybara": MMF + "capybara-articulated-figure-print-in-place-body-snap-fit-head-cute-flexi-333746",
+        "CrestedGecko": MMF + "crested-gecko-articulated-toy-snap-fit-head-cute-flexi-285281",
+        "Ferret": MMF + "ferret-articulated-fidget-print-in-place-body-snap-fit-head-cute-flexi-327340",
+        "GhostCrab": MMF + "ghost-crab-articulated-cute-figure-print-in-place-339977",
+        "HammerShark": MMF + "hammerhead-shark-articulated-toy-print-in-place-body-snap-fit-head-cute-flexi-258863",
+        "Leopard Gecko": MMF + "leopard-gecko-articulated-toy-print-in-place-body-snap-fit-head-cute-flexi-241472",
+        "Platypus": MMF + "platypus-articulated-fidget-print-in-place-cute-animal-361678",
+        "Rat": MMF + "rat-articulated-fidget-print-in-place-body-snap-fit-head-cute-flexi-375496",
+        "RoboLotl": MMF + "robolotl-robot-axolotl-print-in-place-body-snap-fit-head-cute-flexi-306479",
+        "Tardigrade": MMF + "tardigrade-water-bear-print-in-place-body-snap-fit-head-cute-flexi-292305",
+        "Triceratops": MMF + "triceratops-articulated-fidget-dinosaur-print-in-place-cute-animal-368153",
+        "Tarantula r": MMF + "tarantula-articulated-figure-snap-fit-assembly-cute-posable-flexi-spider-405145",
+        "WhitesTreeFrog": MMF + "tree-frog-articulated-fidget-print-in-place-body-snap-fit-head-cute-flexi-321299",
+        "great white shark": MMF + "great-white-shark-print-in-place-body-snap-fit-head-cute-flexi-271122",
+        "rattlesnake": MMF + "rattlesnake-print-in-place-body-snap-fit-head-cute-flexi-265275",
+        "SantaBeardie": MMF + "santa-beardie-variants-subscriber-exclusive-265524",
+        "Tortoise": MMF + "tortoise-articulated-fidget-print-in-place-cute-turtle-flexi-355609",
+    },
+}
+
+
+def huebscher_titel(t):
+    """„WhitesTreeFrog“ → „Whites Tree Frog“, „Tarantula r“ → „Tarantula“, „great white shark“ → „Great White Shark“."""
+    t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t or "")
+    t = re.sub(r"\s+[rR]$", "", t).strip()
+    if t and t == t.lower():
+        t = t.title()
+    return t
+
+
+def mmf_seite(url):
+    """MyMiniFactory-Modellseite lesen: Titel, Beschreibung (Text) und große Bilder."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                                                             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        h = r.read().decode("utf-8", "replace")
+    titel, text = "", ""
+    for roh in re.findall(r'<script type="application/ld\+json">(.*?)</script>', h, re.S):
+        try:
+            j = json.loads(roh)
+        except ValueError:
+            continue
+        if isinstance(j, dict) and j.get("@type") == "Product":
+            titel, text = j.get("name") or "", j.get("description") or ""
+            break
+    bilder = []
+    for b in re.findall(r'https://assets\.myminifactory\.com/object-images/[^"\'\s)<>]+\.(?:jpg|jpeg|png|webp)', h, re.I):
+        b = re.sub(r"/images/\d+X\d+-", "/images/", b)
+        if b not in bilder:
+            bilder.append(b)
+    return {"titel": titel, "text": text, "bilder": bilder[:12]}
+
+
+def designer_anreichern(o, url):
+    """Bilder, Titel und Beschreibung einer Designer-Seite in ein vorhandenes Modell übernehmen."""
+    s = mmf_seite(url)
+    bo = os.path.join(o, "Bilder")
+    os.makedirs(bo, exist_ok=True)
+    n = 0
+    for b in s["bilder"]:
+        try:
+            req = urllib.request.Request(b, headers={"User-Agent": "Mozilla/5.0 (ModelBrowser)"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                daten = r.read(15 * 1024 ** 2)
+            if len(daten) < 5000:
+                continue
+            n += 1
+            with open(os.path.join(bo, f"0web_{n:02d}{os.path.splitext(b)[1].lower()}"), "wb") as f:
+                f.write(daten)
+        except Exception as ex:
+            print("Bild nicht geladen:", b, ex, flush=True)
+    if n:  # echte Fotos vorhanden → selbst erzeugte 3D-Vorschau weg
+        for d in dateien(bo):
+            if d["name"].startswith("vorschau_3d"):
+                os.remove(os.path.join(bo, d["name"]))
+    werte = {"url": url, "web_geholt": True}
+    kurz = re.split(r"\s*[,(]", s["titel"])[0].strip()
+    if kurz:
+        werte["titel"] = kurz
+    if s["text"]:
+        absaetze = [__import__("html").escape(a.strip()) for a in s["text"].split("\n") if a.strip()]
+        werte["beschreibung"] = "".join(f"<p>{a}</p>" for a in absaetze[:12])
+    info_setzen(o, **werte)
+    return n
+
+
+def designer_sammlungen():
+    """Einmalig je Modell: Designer-Seite holen bzw. Titel aufhübschen."""
+    links = {g: dict(l) for g, l in DESIGNER_LINKS.items()}
+    for g, l in (json_lesen(os.path.join(DATEN, ".designer_links.json")) or {}).items():
+        if isinstance(l, dict):
+            links.setdefault(g, {}).update(l)
+    for g, l in links.items():
+        pg = os.path.join(DATEN, g)
+        if not os.path.isdir(pg):
+            continue
+        for m in sorted(os.listdir(pg)):
+            o = os.path.join(pg, m)
+            i = info_lesen(o)
+            if not i or i.get("web_geholt"):
+                continue
+            url = l.get(m) or l.get(i.get("titel") or "")
+            try:
+                if url and not i.get("url"):
+                    n = designer_anreichern(o, url)
+                    print(f"{g}: {m} – {n} Bilder von der Designer-Seite", flush=True)
+                    continue
+            except Exception as ex:
+                print(f"{g}: {m} – Seite nicht lesbar: {ex}", flush=True)
+            if not i.get("url"):
+                t = huebscher_titel(i.get("titel") or m)
+                if t != i.get("titel"):
+                    info_setzen(o, titel=t, autor=g)
+
+
 if __name__ == "__main__":
     os.makedirs(DATEN, exist_ok=True)
     shutil.rmtree(os.path.join(DATEN, ".tmp"), ignore_errors=True)
@@ -4651,5 +4777,6 @@ if __name__ == "__main__":
     threading.Thread(target=update_schleife, daemon=True).start()
     threading.Thread(target=baum_frisch_halten, daemon=True).start()
     threading.Thread(target=tg_hintergrund, daemon=True).start()
+    threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()
