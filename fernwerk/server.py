@@ -930,7 +930,7 @@ def schluessel(name):
 
 class SCHICHTLOHN:
     def __init__(self):
-        self.url = os.environ.get("SL_URL", "http://192.168.1.28:8093").rstrip("/")
+        self.url = os.environ.get("SL_URL", "http://192.168.1.30:8093").rstrip("/")
         self.token = os.environ.get("SL_TOKEN", "")
         self.drucker = []      # Liste aus /api/drucker
         self.zuordnung = {}    # Steckdosen-Schlüssel -> Seriennummer
