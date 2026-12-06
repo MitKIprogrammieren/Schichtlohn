@@ -912,10 +912,12 @@ async function tgWeit(){
 }
 function tgWeitZeichnen(){
  const w=TGWEIT;
- $('tgChips').innerHTML=`<span class="hinweis" style="margin:0">Ganz Telegram: „${esc(w.q)}“${w.laedt?'':` · ${w.dateien.length} Treffer`}</span><button class="klein" style="margin-left:auto" onclick="TGWEIT=null;tgZeichnen()">‹ Zurück zur Liste</button>`;
- $('tgListe').innerHTML=w.laedt?'<div class="leerseite">Telegram wird durchsucht …</div>':w.fehler?`<div class="leerseite">${esc(w.fehler)}</div>`:w.dateien.length?w.dateien.map(tgZeile).join(''):'<div class="leerseite">In deinen Chats keine 3D-Dateien dazu gefunden.</div>';
+ $('tgChips')._h=null;$('tgChips').innerHTML=`<span class="hinweis" style="margin:0">Ganz Telegram: „${esc(w.q)}“${w.laedt?'':` · ${w.dateien.length} Treffer`}</span><button class="klein" style="margin-left:auto" onclick="TGWEIT=null;tgZeichnen()">‹ Zurück zur Liste</button>`;
+ $('tgListe')._h=null;$('tgListe').innerHTML=w.laedt?'<div class="leerseite">Telegram wird durchsucht …</div>':w.fehler?`<div class="leerseite">${esc(w.fehler)}</div>`:w.dateien.length?w.dateien.map(tgZeile).join(''):'<div class="leerseite">In deinen Chats keine 3D-Dateien dazu gefunden.</div>';
 }
 function tgMehr(){TGN+=200;tgLaden(true)}
+// Nur neu zeichnen, wenn sich wirklich etwas geändert hat – sonst laden die Bilder bei jeder Aktualisierung neu (Flackern)
+function htmlSetzen(el,h){if(el&&el._h!==h){el._h=h;el.innerHTML=h}}
 function tgZeichnen(){
  const s=TGD.status,l=TGD.dateien,sc=s.scan||{},z=TGD.anzahl||{};
  const info=`${s.verbunden?`${(s.kanaele||[]).length} Kanäle · ${(TGD.gesamt||0).toLocaleString('de')} Dateien${s.bot_name?` · @${esc(s.bot_name)}`:''}`+(sc.laeuft&&sc.text?`<div class="tgscan">${esc(sc.text)}</div>`:''):esc(s.fehler||'Nicht verbunden')}`;
@@ -929,14 +931,14 @@ function tgZeichnen(){
   $('haupt').innerHTML=kopf+`<div class="tgsuche"><input type="search" id="tgSuche" placeholder="In Telegram-Dateien suchen …" value="${esc(TGQ)}" oninput="tgSuchen(this.value)" onkeydown="if(event.key==='Enter'&&TGWEIT!==null)tgWeit()" autocomplete="off">${s.verbunden?`<button class="klein" id="tgWeitKnopf" onclick="tgWeit()" title="Telegrams eigene Suche über alle deine Chats, Kanäle und Gruppen">In ganz Telegram suchen</button>`:''}</div>
    <div id="tgLadeBox"></div><div class="filter tgfilter" id="tgChips"></div><div class="tgraster" id="tgListe"></div>`;
  }else{$('tgInfo').innerHTML=info;$('tgKnopf').innerHTML=knopf}
- $('tgLadeBox').innerHTML=tgLadeHtml(s.laden||[]);
+ htmlSetzen($('tgLadeBox'),tgLadeHtml(s.laden||[]));
  if(TGWEIT!==null)return tgWeitZeichnen();
  const kan=TGD.kanaele||[];
- $('tgChips').innerHTML=[['neu','Neu'],['version','Version?'],['da','Schon da'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,t])=>`<button class="chip ${TGF===k?'an':''}" onclick="tgFilter('${k}')">${t} <b>${(z[k]||0).toLocaleString('de')}</b></button>`).join('')
-  +(kan.length>1?`<select onchange="TGK=this.value;tgLaden()" aria-label="Kanal"><option value="">Alle Kanäle (${kan.length})</option>${kan.map(k=>`<option ${k===TGK?'selected':''}>${esc(k)}</option>`).join('')}</select>`:'');
+ htmlSetzen($('tgChips'),[['neu','Neu'],['version','Version?'],['da','Schon da'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,t])=>`<button class="chip ${TGF===k?'an':''}" onclick="tgFilter('${k}')">${t} <b>${(z[k]||0).toLocaleString('de')}</b></button>`).join('')
+  +(kan.length>1?`<select onchange="TGK=this.value;tgLaden()" aria-label="Kanal"><option value="">Alle Kanäle (${kan.length})</option>${kan.map(k=>`<option ${k===TGK?'selected':''}>${esc(k)}</option>`).join('')}</select>`:''));
  const rest=(TGD.gefunden||0)-l.length;
- $('tgListe').innerHTML=(l.length?l.map(tgZeile).join(''):`<div class="leerseite">${TGQ.trim()?'Nichts gefunden für „'+esc(TGQ.trim())+'“.':TGF==='neu'?'Keine neuen Dateien – alles schon im Archiv.':'Nichts hier.'}</div>`)
-  +(rest>0?`<div style="text-align:center;padding:10px"><button onclick="tgMehr()">${rest} weitere zeigen</button></div>`:'');
+ htmlSetzen($('tgListe'),(l.length?l.map(tgZeile).join(''):`<div class="leerseite">${TGQ.trim()?'Nichts gefunden für „'+esc(TGQ.trim())+'“.':TGF==='neu'?'Keine neuen Dateien – alles schon im Archiv.':'Nichts hier.'}</div>`)
+  +(rest>0?`<div style="text-align:center;padding:10px"><button onclick="tgMehr()">${rest} weitere zeigen</button></div>`:''));
 }
 const TGMAP={};
 const tgMarke=e=>e.status==='neu'?'<span class="tgm neu">Neu</span>':e.status==='version'?'<span class="tgm ver">Version?</span>':e.status==='aus'?'<span class="tgm aus">Aus</span>':`<span class="tgm da">✓ ${e.status==='geholt'?'Geholt':'Da'}</span>`;
