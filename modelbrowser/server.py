@@ -2688,9 +2688,20 @@ async def tg_trennen_alle():
                 pass
 
 
+def tg_bot_info(e):
+    i = {"bot_modus": ("api" if e.get("api_id") and e.get("api_hash") else "botapi") if e.get("bot_token") else "",
+         "gekoppelt": bool(tg_besitzer(e))}
+    if e.get("bot_token") and not i["gekoppelt"]:
+        if not e.get("kopplung"):
+            e["kopplung"] = "%06d" % secrets.randbelow(10 ** 6)
+            tg_einst_schreiben(e)
+        i["kopplung"] = e["kopplung"]
+    return i
+
+
 async def tg_status_a():
     e = tg_einst()
-    s = {"eingerichtet": bool(e.get("api_id") and e.get("api_hash")), "bot": bool(e.get("bot_token")),
+    s = {**tg_bot_info(e), "eingerichtet": bool(e.get("api_id") and e.get("api_hash")), "bot": bool(e.get("bot_token")),
          "verbunden": False, "name": "", "kanaele": e.get("kanaele") or [], "bot_name": TG["bot_name"],
          "bot_fehler": TG["bot_fehler"], "scan": TG["scan"], "code_offen": bool(TG["code_hash"])}
     if s["eingerichtet"]:
@@ -2706,7 +2717,7 @@ def tg_status():
         return tg(tg_status_a(), 25)
     except Exception as ex:
         e = tg_einst()
-        return {"eingerichtet": bool(e.get("api_id")), "bot": bool(e.get("bot_token")), "verbunden": False,
+        return {**tg_bot_info(e), "eingerichtet": bool(e.get("api_id")), "bot": bool(e.get("bot_token")), "verbunden": False,
                 "kanaele": e.get("kanaele") or [], "fehler": tg_fehlertext(ex), "scan": TG["scan"],
                 "bot_name": TG["bot_name"], "bot_fehler": TG["bot_fehler"]}
 
@@ -3052,21 +3063,64 @@ def tg_import_auftrag(aid, key, p=None, m=None):
 
 # ---- Bot: Dateien an den eigenen Bot schicken oder weiterleiten → landen im Archiv
 TG_BOT_PUFFER = {}
+TG_BOT_HILFE = ("Schick mir STL-, 3MF-, STEP- oder ZIP-Dateien – oder leite Beiträge aus Kanälen weiter. "
+                "Ich lege sie im ModelBrowser unter „Telegram“ ab und sage dir, wenn es sie schon gibt.")
+
+
+def tg_ablegen(dateien_, fotos, text, quelle):
+    """Gemeinsamer Teil für beide Bot-Arten: dateien_ = [(name, tmp_pfad)], fotos = [tmp_pfad]. Gibt die Antwort zurück."""
+    try:
+        if not dateien_:
+            return TG_BOT_HILFE if (text or "").strip().startswith("/start") or not fotos else \
+                "Darin war keine 3D-Datei (STL, 3MF, STEP, OBJ, ZIP …)."
+        arch = tg_archiv(frisch=True)
+        schon, neu = [], []
+        for name, z in dateien_:
+            st, a = tg_abgleich(name, os.path.getsize(z), arch, datei_hash(z))
+            if st == "da":
+                schon.append((name, a))
+            else:
+                neu.append((name, z, st, a))
+        antwort = []
+        if neu:
+            titel = tg_titel(text, neu[0][0])
+            o, m = tg_modell_neu(titel)
+            for name, z, st, a in neu:
+                shutil.move(z, os.path.join(o, "Daten", tg_freier_name(os.path.join(o, "Daten"), name)))
+            for n, f in enumerate(fotos[:12], 1):
+                shutil.move(f, os.path.join(o, "Bilder", f"bild_{n:02d}.jpg"))
+            info_schreiben(o, titel=titel, autor=quelle or "Telegram-Bot", beschreibung=tg_text_html(text),
+                           gespeichert=time.strftime("%Y-%m-%d %H:%M"), quelle="Telegram")
+            TG_ARCHIV["daten"] = None
+            antwort.append(f"✓ Im ModelBrowser: {TG_PLATTFORM} › {m} ({len(neu)} Datei{'en' if len(neu) != 1 else ''})")
+            for name, z, st, a in neu:
+                if st == "version" and a:
+                    antwort.append(f"≈ {name}: ähnliche Datei schon in {a['p']} › {a['m']} – evtl. andere Version")
+        for name, a in schon:
+            antwort.append(f"• {name} ist schon da: {a['p']} › {a['m']}")
+        return "\n".join(antwort)
+    finally:
+        for f in [z for _, z in dateien_] + list(fotos):
+            if os.path.exists(f):
+                os.remove(f)
+
+
+def tg_eingang():
+    d = os.path.join(TG_ORDNER, ".eingang")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def tg_besitzer(e=None):
+    e = e or tg_einst()
+    return e.get("bot_besitzer") or (e.get("ich") or {}).get("id")
 
 
 async def tg_bot_verarbeiten(msgs):
     b = TG["bot"]
     erste = msgs[0]
     docs = [m for m in msgs if m.document and m.file and m.file.name and m.file.name.lower().endswith(MODELL_ENDUNGEN)]
-    fotos = [m for m in msgs if m.photo]
     text = next((m.message for m in msgs if m.message), "")
-    if not docs:
-        if text.strip().startswith("/start") or not fotos:
-            await erste.reply("Schick mir STL-, 3MF-, STEP- oder ZIP-Dateien – oder leite Beiträge aus Kanälen weiter. "
-                              "Ich lege sie im ModelBrowser unter „Telegram“ ab und sage dir, wenn es sie schon gibt.")
-        else:
-            await erste.reply("Darin war keine 3D-Datei (STL, 3MF, STEP, OBJ, ZIP …).")
-        return
     quelle = ""
     try:
         fw = erste.forward
@@ -3075,43 +3129,152 @@ async def tg_bot_verarbeiten(msgs):
             quelle = getattr(ch, "title", "") or fw.from_name or ""
     except Exception:
         pass
-    tmpd = os.path.join(TG_ORDNER, ".eingang")
-    os.makedirs(tmpd, exist_ok=True)
-    arch = tg_archiv(frisch=True)
-    schon, neu = [], []
-    for d in docs:
-        z = os.path.join(tmpd, uuid.uuid4().hex + "_" + sauber(d.file.name))
-        await tg_laden(b, d, z)
-        sha = datei_hash(z)
-        st, a = tg_abgleich(d.file.name, os.path.getsize(z), arch, sha)
-        if st == "da":
-            schon.append((d.file.name, a))
-            os.remove(z)
+    d = tg_eingang()
+    dat, fot = [], []
+    for m in docs:
+        z = os.path.join(d, uuid.uuid4().hex + "_" + sauber(m.file.name))
+        await tg_laden(b, m, z)
+        dat.append((m.file.name, z))
+    for m in [m for m in msgs if m.photo][:12]:
+        z = os.path.join(d, uuid.uuid4().hex + ".jpg")
+        await b.download_media(m, file=z)
+        fot.append(z)
+    await erste.reply(await asyncio.to_thread(tg_ablegen, dat, fot, text, quelle))
+
+
+# ---- Bot nur mit Token (Bot-API, ohne api_id): Dateien bis 20 MB, Kopplung per Code
+TGB = {"stop": None}
+TGB_GRENZE = 20 * 1024 * 1024
+TGB_BASIS = os.environ.get("TG_BOT_API", "https://api.telegram.org").rstrip("/")
+
+
+def tgb_api(token, methode, daten=None, timeout=40):
+    req = urllib.request.Request(f"{TGB_BASIS}/bot{token}/{methode}",
+                                 data=json.dumps(daten).encode() if daten is not None else None,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as ex:
+        try:
+            d = json.loads(ex.read())
+        except Exception:
+            d = {"description": "HTTP %d" % ex.code}
+        d["error_code"] = ex.code
+    if not d.get("ok"):
+        f = RuntimeError(d.get("description") or "Telegram-Fehler")
+        f.code = d.get("error_code")
+        raise f
+    return d["result"]
+
+
+def tgb_antwort(token, m, text):
+    try:
+        tgb_api(token, "sendMessage", {"chat_id": m["chat"]["id"], "text": text,
+                                       "reply_parameters": {"message_id": m["message_id"], "allow_sending_without_reply": True}})
+    except Exception as ex:
+        print("Telegram-Bot (Antwort):", ex, flush=True)
+
+
+def tgb_laden(token, file_id, ziel):
+    f = tgb_api(token, "getFile", {"file_id": file_id})
+    with urllib.request.urlopen(f"{TGB_BASIS}/file/bot{token}/{f['file_path']}", timeout=900) as r, open(ziel, "wb") as o:
+        shutil.copyfileobj(r, o, 1024 * 1024)
+
+
+def tgb_nachricht(token, msgs):
+    erste = msgs[0]
+    try:
+        e = tg_einst()
+        von = (erste.get("from") or {}).get("id")
+        text = next((m.get("text") or m.get("caption") for m in msgs if m.get("text") or m.get("caption")), "")
+        besitzer = tg_besitzer(e)
+        if not besitzer:
+            code = e.get("kopplung")
+            if code and code in text:
+                e["bot_besitzer"] = von
+                tg_einst_schreiben(e)
+                return tgb_antwort(token, erste, "✓ Gekoppelt. Ab jetzt nehme ich nur noch Dateien von dir an.\n\n" + TG_BOT_HILFE)
+            return tgb_antwort(token, erste, "Bitte zuerst koppeln: Im ModelBrowser unter Konten → Telegram steht ein Code – schick ihn mir.")
+        if von != besitzer:
+            return tgb_antwort(token, erste, "Das ist der private Bot eines ModelBrowsers.")
+        docs = [m["document"] for m in msgs if (m.get("document") or {}).get("file_name", "").lower().endswith(MODELL_ENDUNGEN)]
+        zu_gross = [x["file_name"] for x in docs if (x.get("file_size") or 0) > TGB_GRENZE]
+        docs = [x for x in docs if (x.get("file_size") or 0) <= TGB_GRENZE]
+        quelle = ""
+        for m in msgs:
+            fo = m.get("forward_origin") or {}
+            quelle = (fo.get("chat") or {}).get("title") or (fo.get("sender_user") or {}).get("first_name") or fo.get("sender_user_name") or quelle
+            if quelle:
+                break
+        d = tg_eingang()
+        dat, fot = [], []
+        for x in docs:
+            z = os.path.join(d, uuid.uuid4().hex + "_" + sauber(x["file_name"]))
+            tgb_laden(token, x["file_id"], z)
+            dat.append((x["file_name"], z))
+        for m in msgs:
+            if m.get("photo") and len(fot) < 12:
+                z = os.path.join(d, uuid.uuid4().hex + ".jpg")
+                tgb_laden(token, m["photo"][-1]["file_id"], z)
+                fot.append(z)
+        if zu_gross and not dat:
+            for z in fot:
+                os.remove(z)
+            antwort = ""
         else:
-            neu.append((d.file.name, z, st, a))
-    antwort = []
-    if neu:
-        titel = tg_titel(text, neu[0][0])
-        o, m = tg_modell_neu(titel)
-        for name, z, st, a in neu:
-            shutil.move(z, os.path.join(o, "Daten", tg_freier_name(os.path.join(o, "Daten"), name)))
-        n = 0
-        for f in fotos[:12]:
-            n += 1
-            try:
-                await b.download_media(f, file=os.path.join(o, "Bilder", f"bild_{n:02d}.jpg"))
-            except Exception:
-                pass
-        info_schreiben(o, titel=titel, autor=quelle or "Telegram-Bot", beschreibung=tg_text_html(text),
-                       gespeichert=time.strftime("%Y-%m-%d %H:%M"), quelle="Telegram")
-        TG_ARCHIV["daten"] = None
-        antwort.append(f"✓ Im ModelBrowser: {TG_PLATTFORM} › {m} ({len(neu)} Datei{'en' if len(neu) != 1 else ''})")
-        for name, z, st, a in neu:
-            if st == "version" and a:
-                antwort.append(f"≈ {name}: ähnliche Datei schon in {a['p']} › {a['m']} – evtl. andere Version")
-    for name, a in schon:
-        antwort.append(f"• {name} ist schon da: {a['p']} › {a['m']}")
-    await erste.reply("\n".join(antwort))
+            antwort = tg_ablegen(dat, fot, text, quelle)
+        if zu_gross:
+            antwort += ("\n" if antwort else "") + "✗ Zu groß für den Bot (über 20 MB): " + ", ".join(zu_gross) + \
+                       "\nSobald api_id und api_hash eingetragen sind, gehen bis 2 GB."
+        tgb_antwort(token, erste, antwort)
+    except Exception as ex:
+        print("Telegram-Bot:", ex, flush=True)
+        tgb_antwort(token, erste, "Fehler: " + tg_fehlertext(ex))
+
+
+def tgb_schleife(token, stop):
+    try:
+        TG["bot_name"] = tgb_api(token, "getMe").get("username", "")
+        tgb_api(token, "deleteWebhook")
+        TG["bot_fehler"] = ""
+    except Exception as ex:
+        TG["bot_fehler"] = "Der Bot-Token stimmt nicht." if getattr(ex, "code", 0) in (401, 404) else tg_fehlertext(ex)
+        return
+    off, gruppen = 0, {}
+    while not stop.is_set():
+        try:
+            ups = tgb_api(token, "getUpdates", {"offset": off, "timeout": 2 if gruppen else 25, "allowed_updates": ["message"]}, timeout=45)
+            TG["bot_fehler"] = ""
+        except Exception as ex:
+            if stop.is_set():
+                break
+            if getattr(ex, "code", 0) == 401:
+                TG["bot_fehler"] = "Der Bot-Token stimmt nicht mehr."
+                break
+            if getattr(ex, "code", 0) != 409:  # 409: alte Abfrage läuft noch kurz
+                TG["bot_fehler"] = tg_fehlertext(ex)
+            time.sleep(5)
+            continue
+        if stop.is_set():
+            break
+        for u in ups:
+            off = u["update_id"] + 1
+            m = u.get("message")
+            if not m or m.get("chat", {}).get("type") != "private":
+                continue
+            if m.get("media_group_id"):
+                g = gruppen.setdefault(m["media_group_id"], {"msgs": [], "zeit": 0})
+                g["msgs"].append(m)
+                g["zeit"] = time.time()
+            else:
+                threading.Thread(target=tgb_nachricht, args=(token, [m]), daemon=True).start()
+        for k, g in list(gruppen.items()):
+            if time.time() - g["zeit"] > 2.5:
+                gruppen.pop(k)
+                threading.Thread(target=tgb_nachricht, args=(token, sorted(g["msgs"], key=lambda x: x["message_id"])), daemon=True).start()
+    if TGB["stop"] is stop:
+        TG["bot_name"] = ""
 
 
 async def tg_bot_starten_a():
@@ -3137,10 +3300,18 @@ async def tg_bot_starten_a():
 
     @b.on(events.NewMessage(incoming=True, func=lambda ev: ev.is_private))
     async def eingang(ev):
-        ich = (tg_einst().get("ich") or {}).get("id")
-        if not ich or ev.sender_id != ich:
-            await ev.reply("Das ist der private Bot eines ModelBrowsers." if ich else
-                           "Bitte zuerst im ModelBrowser unter Konten → Telegram mit deinem Konto anmelden.")
+        e = tg_einst()
+        ich = tg_besitzer(e)
+        if not ich:
+            if e.get("kopplung") and e["kopplung"] in (ev.raw_text or ""):
+                e["bot_besitzer"] = ev.sender_id
+                tg_einst_schreiben(e)
+                await ev.reply("✓ Gekoppelt. Ab jetzt nehme ich nur noch Dateien von dir an.\n\n" + TG_BOT_HILFE)
+            else:
+                await ev.reply("Bitte zuerst koppeln: Im ModelBrowser unter Konten → Telegram steht ein Code – schick ihn mir.")
+            return
+        if ev.sender_id != ich:
+            await ev.reply("Das ist der private Bot eines ModelBrowsers.")
             return
         m = ev.message
         try:
@@ -3164,6 +3335,29 @@ async def tg_bot_starten_a():
 
 
 def tg_bot_starten():
+    if TGB["stop"] is not None:
+        TGB["stop"].set()
+        TGB["stop"] = None
+    e = tg_einst()
+    TG["bot_name"] = TG["bot_fehler"] = ""
+    mit_api = bool(e.get("api_id") and e.get("api_hash"))
+    if TG["bot"] is not None and (not mit_api or not e.get("bot_token")):
+        try:
+            tg(TG["bot"].disconnect(), 20)
+        except Exception:
+            pass
+        TG["bot"] = None
+    if not e.get("bot_token"):
+        return
+    if not mit_api:
+        stop = threading.Event()
+        TGB["stop"] = stop
+        threading.Thread(target=tgb_schleife, args=(e["bot_token"], stop), daemon=True, name="telegram-bot").start()
+        for _ in range(16):
+            if TG["bot_name"] or TG["bot_fehler"]:
+                break
+            time.sleep(0.5)
+        return
     try:
         tg(tg_bot_starten_a(), 60)
     except Exception as ex:
@@ -3173,10 +3367,7 @@ def tg_bot_starten():
 
 def tg_hintergrund():
     time.sleep(15)
-    e = tg_einst()
-    if not e.get("api_id"):
-        pass
-    elif e.get("bot_token"):
+    if tg_einst().get("bot_token"):
         tg_bot_starten()
     while True:
         try:
@@ -3506,18 +3697,19 @@ class H(BaseHTTPRequestHandler):
                     if not re.fullmatch(r"\d{5,15}:[\w-]{30,50}", v):
                         return self.senden(400, {"ok": False, "text": "Der Bot-Token sieht so aus: 123456789:ABC… (von @BotFather)."})
                     if v != e.get("bot_token"):
-                        e.pop("bot_sitzung", None)
+                        for k in ("bot_sitzung", "bot_besitzer", "kopplung"):
+                            e.pop(k, None)
                     e["bot_token"] = v
                 if b.get("bot_entfernen"):
-                    e.pop("bot_token", None)
-                    e.pop("bot_sitzung", None)
-                if not e.get("api_id") or not e.get("api_hash"):
-                    return self.senden(400, {"ok": False, "text": "api_id und api_hash werden gebraucht."})
+                    for k in ("bot_token", "bot_sitzung", "bot_besitzer", "kopplung"):
+                        e.pop(k, None)
+                if bool(e.get("api_id")) != bool(e.get("api_hash")):
+                    return self.senden(400, {"ok": False, "text": "api_id und api_hash gehören zusammen."})
+                if not e.get("api_id") and not e.get("bot_token") and not b.get("bot_entfernen"):
+                    return self.senden(400, {"ok": False, "text": "Bitte den Bot-Token oder api_id und api_hash eintragen."})
                 tg_einst_schreiben(e)
                 tg(tg_trennen_alle(), 30)
-                TG["bot_name"] = TG["bot_fehler"] = ""
-                if e.get("bot_token"):
-                    tg_bot_starten()
+                tg_bot_starten()
                 return self.senden(200, dict(tg_status(), ok=True))
             if akt == "code":
                 t = re.sub(r"[\s/()-]", "", str(b.get("telefon") or ""))

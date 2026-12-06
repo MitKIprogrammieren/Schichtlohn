@@ -256,6 +256,9 @@ a.pa{text-decoration:none}
 .tgkan{max-height:300px;overflow:auto;margin-top:8px;border:1px solid var(--rand);border-radius:10px}
 .dialog label.tgk{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-bottom:1px solid var(--rand);color:var(--txt);font-size:14px;cursor:pointer}
 .tgk input{width:auto;margin:0}.tgk span{flex:1}.tgk small{color:var(--txt2);font-size:11px}
+.tgbot{margin-top:10px;padding:10px;border-radius:10px;background:var(--fl);font-size:13px;color:var(--txt2);line-height:1.45}.tgbot b{color:var(--txt)}.tgbot small{color:var(--txt2)}
+.tgcode{font-size:26px;font-weight:700;letter-spacing:6px;color:#86efac;margin:6px 0 8px}
+a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:var(--fl2);border:1px solid var(--rand);border-radius:8px;padding:4px 9px;font-size:13px;color:var(--txt)}a.knopf.haupt{background:var(--gruen2);border-color:var(--gruen2);color:#fff;font-weight:600}
 .tgol{padding-left:18px;margin:8px 0 0}.tgol li{margin-bottom:4px}
 @media (max-width:700px){.tgliste{padding:6px 10px 30px}.tgfilter{padding:8px 10px 4px}.tgb{flex-basis:64px;height:64px}}
 </style>
@@ -909,17 +912,28 @@ async function tgKontoLaden(){try{TGS=(await api('/api/telegram?nur=status')).st
 function tgSt(t,art){const s=$('tgStatus');if(!s)return;s.style.display=t?'block':'none';s.className='status '+(art||'');s.textContent=t||''}
 function tgZugangFelder(neu){return `<label>api_id</label><input type="text" id="tgId" inputmode="numeric" autocomplete="off" placeholder="${neu?'z. B. 1234567':'unverändert lassen'}">
  <label>api_hash</label><input type="password" id="tgHash" autocomplete="off" placeholder="${neu?'32 Zeichen':'unverändert lassen'}">
- <label>Bot-Token (optional, von @BotFather)</label><input type="password" id="tgBot" autocomplete="off" placeholder="${neu?'123456789:ABC…':'unverändert lassen'}">
+ <label>Bot-Token (von @BotFather)</label><input type="password" id="tgBot" autocomplete="off" placeholder="${neu?'123456789:ABC…':'unverändert lassen'}">
  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="haupt" onclick="tgEinrichten(${neu})">Speichern</button>${!neu&&TGS&&TGS.bot?'<button class="klein" onclick="tgBotWeg()">Bot entfernen</button>':''}</div>`}
+function tgBotHtml(s){
+ if(!s.bot)return '';
+ if(s.bot_fehler)return `<div class="tgbot"><span style="color:#fca5a5">Bot: ${esc(s.bot_fehler)}</span><div style="margin-top:8px"><button class="klein" onclick="tgBotNeu()">Bot neu starten</button></div></div>`;
+ if(!s.bot_name)return `<div class="tgbot">Bot startet … <button class="klein" onclick="tgKontoLaden()">Aktualisieren</button></div>`;
+ const n=esc(s.bot_name);
+ if(!s.gekoppelt)return `<div class="tgbot">Bot <b>@${n}</b> läuft. <b>Koppeln:</b> öffne den Bot und schick ihm diesen Code:
+  <div class="tgcode">${esc(s.kopplung||'')}</div><a class="klein knopf haupt" href="https://t.me/${n}?start=${enc(s.kopplung||'')}" target="_blank" rel="noopener">Bot öffnen & koppeln</a> <button class="klein" onclick="tgKontoLaden()">Erledigt</button></div>`;
+ return `<div class="tgbot">✓ Bot <b>@${n}</b> läuft – schick ihm Dateien oder leite Beiträge weiter, sie landen unter „Telegram“.${s.bot_modus==='botapi'?'<br><small>Ohne api_id: Dateien bis 20 MB. Mit api_id und api_hash bis 2 GB und dazu die Kanäle.</small>':''}</div>`;
+}
 function tgKontoZeichnen(){
  const z=$('tgKonto');if(!z)return;const s=TGS||{};
  let h=`<div class="k1">${TG_SVG} Telegram <span class="pille ${s.verbunden?'ja':'nein'}">${s.verbunden?'Verbunden':'Nicht verbunden'}</span></div>`;
  if(!TGS)h+='<div class="hinweis">Lädt …</div>';
  else if(!s.eingerichtet){
   h+=`<div class="hinweis">Liest Dateien aus deinen Kanälen und Gruppen und gleicht sie mit dem Archiv ab. Mit einem eigenen Bot kannst du Dateien auch einfach hinschicken.</div>
-  <ol class="hinweis tgol"><li><b>my.telegram.org</b> → mit Handynummer anmelden → <b>API development tools</b> → App anlegen (Name egal) → <b>api_id</b> und <b>api_hash</b>.</li><li>Optional: in Telegram <b>@BotFather</b> → <code>/newbot</code> → Token.</li></ol>`+tgZugangFelder(true);
+  ${tgBotHtml(s)}
+  <details ${s.bot?'':'open'} style="margin-top:10px"><summary class="hinweis" style="cursor:pointer">${s.bot?'api_id und api_hash eintragen (für Kanäle und große Dateien)':'Zugangsdaten eintragen'}</summary>
+  <ol class="hinweis tgol"><li><b>my.telegram.org</b> → mit Handynummer anmelden → <b>API development tools</b> → App anlegen (Name egal) → <b>api_id</b> und <b>api_hash</b>.</li><li>In Telegram <b>@BotFather</b> → <code>/newbot</code> → Token. Der Bot geht auch schon allein mit dem Token.</li></ol>`+tgZugangFelder(!s.bot)+'</details>';
  }else if(!s.verbunden){
-  h+=`${s.fehler?`<div class="hinweis" style="color:#fca5a5">${esc(s.fehler)}</div>`:''}
+  h+=`${s.fehler?`<div class="hinweis" style="color:#fca5a5">${esc(s.fehler)}</div>`:''}${tgBotHtml(s)}
   <div id="tgS1"><label>Deine Handynummer bei Telegram</label><input type="tel" id="tgTel" autocomplete="tel" placeholder="+49 170 1234567">
   <div style="margin-top:10px"><button class="haupt" onclick="tgCode()">Code anfordern</button></div></div>
   <div id="tgS2" style="display:none"><label>Code aus Telegram</label><input type="text" id="tgCodeF" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" style="letter-spacing:4px;text-align:center">
@@ -929,8 +943,8 @@ function tgKontoZeichnen(){
  }else{
   const k=s.kanaele||[];
   h+=`<div class="hinweis">als „${esc(s.name)}“ · ${k.length?`${k.length} Kanäle/Gruppen gewählt`:'noch keine Kanäle gewählt'}<br>
-  ${s.bot?(s.bot_name?`Bot <b>@${esc(s.bot_name)}</b> läuft – schick ihm Dateien oder leite Beiträge weiter, sie landen unter „Telegram“.`:s.bot_fehler?`<span style="color:#fca5a5">Bot: ${esc(s.bot_fehler)}</span>`:'Bot startet …'):'Kein Bot eingerichtet.'}</div>
-  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="klein haupt" onclick="tgKanaele()">Kanäle wählen</button><button class="klein" onclick="dlgZu();telegramAuf()">Zur Telegram-Liste</button>${s.bot&&!s.bot_name?'<button class="klein" onclick="tgBotNeu()">Bot neu starten</button>':''}<button class="klein" onclick="tgAbmelden()">Abmelden</button></div>
+  ${s.bot?'':'Kein Bot eingerichtet.'}</div>${tgBotHtml(s)}
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="klein haupt" onclick="tgKanaele()">Kanäle wählen</button><button class="klein" onclick="dlgZu();telegramAuf()">Zur Telegram-Liste</button><button class="klein" onclick="tgAbmelden()">Abmelden</button></div>
   <div id="tgKan"></div>
   <details style="margin-top:12px"><summary class="hinweis" style="cursor:pointer">Zugangsdaten / Bot-Token ändern</summary>${tgZugangFelder(false)}</details>`;
  }
@@ -939,7 +953,7 @@ function tgKontoZeichnen(){
 async function tgEinrichten(neu){
  const b={aktion:'einrichten'},id=$('tgId').value.trim(),ha=$('tgHash').value.trim(),bo=$('tgBot').value.trim();
  if(id)b.api_id=id;if(ha)b.api_hash=ha;if(bo)b.bot_token=bo;
- if(neu&&(!id||!ha))return tgSt('api_id und api_hash eintragen','fehler');if(!id&&!ha&&!bo)return tgSt('Nichts geändert','fehler');
+ if(!!id!==!!ha&&neu)return tgSt('api_id und api_hash gehören zusammen','fehler');if(neu&&!id&&!bo)return tgSt('Bot-Token oder api_id und api_hash eintragen','fehler');if(!id&&!ha&&!bo)return tgSt('Nichts geändert','fehler');
  tgSt('Wird gespeichert …');try{TGS=await post('/api/telegram',b);tgKontoZeichnen();tgSt(TGS.bot_fehler?'Gespeichert – Bot: '+TGS.bot_fehler:'Gespeichert.',TGS.bot_fehler?'fehler':'ok')}catch(e){tgSt(e.message,'fehler')}
 }
 async function tgBotWeg(){try{TGS=await post('/api/telegram',{aktion:'einrichten',bot_entfernen:true});tgKontoZeichnen()}catch(e){tgSt(e.message,'fehler')}}
