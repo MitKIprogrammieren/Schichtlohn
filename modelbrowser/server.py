@@ -1693,7 +1693,8 @@ def nas_scan(aid=None, mit_vorschau=True):
             else:
                 pp = os.path.join(DATEN, p)
                 modelle = {}
-                if os.path.isdir(pp):
+                # Sammlungen aus 3DModelle: Dateien nur nach eigenem Namen bündeln, nie per Ähnlichkeit an Web-Titel hängen
+                if os.path.isdir(pp) and not all(e["pfad"].startswith(SAMMLUNG_ORDNER + "/") for e in eintraege):
                     for m in os.listdir(pp):
                         i0 = info_lesen(os.path.join(pp, m))
                         if i0.get("url") and i0.get("titel"):
