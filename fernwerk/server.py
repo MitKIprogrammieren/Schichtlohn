@@ -455,10 +455,10 @@ class ATV:
             await rc.home(InputAction.Hold)
         elif a == "ok_lang":
             await rc.select(InputAction.Hold)
-        elif a == "vor10":
-            await rc.skip_forward(10)
-        elif a == "zurueck10":
-            await rc.skip_backward(10)
+        elif a in ("vor10", "zurueck10"):
+            # Wie die Siri-Remote: beim Abspielen rechts/links drücken = 10 s spulen.
+            # Klappt in allen Apps (YouTube ignoriert den eigentlichen Spul-Befehl).
+            await (rc.right() if a == "vor10" else rc.left())
         elif a in ("lauter", "leiser"):
             # Ton läuft meist über den LG: dort direkt regeln (zuverlässig, ohne auf Rückmeldung zu warten)
             if LGTV.verbunden() and LGTV.client.tv_state.is_on:
