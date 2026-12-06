@@ -4672,6 +4672,13 @@ DESIGNER_LINKS = {
         "rattlesnake": MMF + "rattlesnake-print-in-place-body-snap-fit-head-cute-flexi-265275",
         "SantaBeardie": MMF + "santa-beardie-variants-subscriber-exclusive-265524",
         "Tortoise": MMF + "tortoise-articulated-fidget-print-in-place-cute-turtle-flexi-355609",
+        "Mini Cat": "https://www.myminifactory.com/tribes/MatMireMakes/posts/Exclusive_MMMini_Cat-46561",
+        "Mini Axolotl": "https://www.myminifactory.com/tribes/MatMireMakes/posts/Exclusive_MMMini_Axolotl-34656",
+        "Mini BeardedDragon": "https://www.myminifactory.com/tribes/MatMireMakes/posts/Exclusive_MMMini_Bearded_Dragon-33056",
+        "Mini Ferret": "https://www.myminifactory.com/tribes/MatMireMakes/posts/Subscriber_Exclusive_MMMini_Ferret-38106",
+        "Mini Tiger": "https://www.myminifactory.com/tribes/MatMireMakes/posts/Exclusive_MMMini_Tiger-39723",
+        "Jackalope": "https://www.myminifactory.com/tribes/MatMireMakes/posts/BONUS_MMMini_Jackalopes-46897",
+        "WinterFerret": "https://www.myminifactory.com/tribes/MatMireMakes/posts/November_Exclusive_Winter_Ferret-29403",
     },
 }
 
@@ -4700,6 +4707,19 @@ def mmf_seite(url):
         if isinstance(j, dict) and j.get("@type") == "Product":
             titel, text = j.get("name") or "", j.get("description") or ""
             break
+    if "/tribes/" in url:  # Tribe-Beitrag: Text aus der Meta-Beschreibung, Bilder aus den Beitragsbildern
+        import html as hh
+        m = re.search(r"<title>([^<|]+)", h)
+        titel = re.sub(r"^\s*(?:Subscriber\s+)?(?:Exclusive|BONUS|Out of the Vault|November Exclusive)\s*:\s*", "",
+                       (m.group(1) if m else "").strip(), flags=re.I).rstrip("! ").replace("MMMini", "Mini")
+        m = re.search(r'<meta name="description" content="([^"]*)"', h)
+        roh = hh.unescape(m.group(1)) if m else ""
+        roh = roh.split("Pictured Prints")[0]
+        roh = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", roh)
+        text = "\n".join(z for z in (x.strip(" *") for x in roh.split("\n"))
+                         if z and "NO LONGER INCLUDED" not in z.upper() and "re-released" not in z)
+        bilder = list(dict.fromkeys(re.findall(r'https://cdn2\.myminifactory\.com/assets/images/static-page/[^"\'\s)<>]+', h)))
+        return {"titel": titel, "text": text, "bilder": bilder[:12]}
     bilder = []
     for b in re.findall(r'https://assets\.myminifactory\.com/object-images/[^"\'\s)<>]+\.(?:jpg|jpeg|png|webp)', h, re.I):
         b = re.sub(r"/images/\d+X\d+-", "/images/", b)
