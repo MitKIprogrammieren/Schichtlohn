@@ -2621,8 +2621,29 @@ TG_ARCHIV = {"zeit": 0, "daten": None}
 TG_PLATTFORM = "Telegram"
 
 
+def tg_ssl_finden():
+    """Alpine hat kein ldconfig – ctypes findet libssl sonst nicht, und Telethon entschlüsselt dann in reinem
+    Python (etwa 15× langsamer)."""
+    import ctypes.util
+    import glob
+    if getattr(ctypes.util, "_mb_ssl", False):
+        return
+    alt = ctypes.util.find_library
+
+    def finde(n):
+        r_ = alt(n)
+        if r_ or n not in ("ssl", "crypto"):
+            return r_
+        for k in sorted(glob.glob(f"/usr/lib/lib{n}.so.*") + glob.glob(f"/lib/lib{n}.so.*")):
+            return os.path.basename(k)
+        return None
+    ctypes.util.find_library = finde
+    ctypes.util._mb_ssl = True
+
+
 def tg_mod():
     try:
+        tg_ssl_finden()
         import telethon
         return telethon
     except ImportError:
@@ -2753,9 +2774,14 @@ def tg_bot_info(e):
     return i
 
 
+def tg_laden_liste():
+    return [{"name": x["name"], "groesse": x["groesse"], "geladen": x["geladen"], "wartet": x["wartet"]}
+            for x in sorted(TG_LADEN.values(), key=lambda x: (x["wartet"], x["start"]))]
+
+
 async def tg_status_a():
     e = tg_einst()
-    s = {**tg_bot_info(e), "eingerichtet": bool(e.get("api_id") and e.get("api_hash")), "bot": bool(e.get("bot_token")),
+    s = {**tg_bot_info(e), "laden": tg_laden_liste(), "eingerichtet": bool(e.get("api_id") and e.get("api_hash")), "bot": bool(e.get("bot_token")),
          "verbunden": False, "name": "", "kanaele": e.get("kanaele") or [], "bot_name": TG["bot_name"],
          "bot_fehler": TG["bot_fehler"], "scan": TG["scan"], "code_offen": bool(TG["code_hash"])}
     if s["eingerichtet"]:
@@ -2771,7 +2797,7 @@ def tg_status():
         return tg(tg_status_a(), 25)
     except Exception as ex:
         e = tg_einst()
-        return {**tg_bot_info(e), "eingerichtet": bool(e.get("api_id")), "bot": bool(e.get("bot_token")), "verbunden": False,
+        return {**tg_bot_info(e), "laden": tg_laden_liste(), "eingerichtet": bool(e.get("api_id")), "bot": bool(e.get("bot_token")), "verbunden": False,
                 "kanaele": e.get("kanaele") or [], "fehler": tg_fehlertext(ex), "scan": TG["scan"],
                 "bot_name": TG["bot_name"], "bot_fehler": TG["bot_fehler"]}
 
@@ -3104,19 +3130,51 @@ def tg_freier_name(ordner, name):
     return name
 
 
+TG_LADEN = {}  # laufende/wartende Downloads: id → {name, groesse, geladen, wartet, start}
+TG_DL = {"sperre": None}
+
+
+def tg_laden_eintrag(name, groesse):
+    lid = uuid.uuid4().hex[:8]
+    TG_LADEN[lid] = {"id": lid, "name": re.sub(r"^[0-9a-f]{32}_", "", os.path.basename(name)), "groesse": groesse or 0,
+                     "geladen": 0, "wartet": True, "start": time.time()}
+    return lid
+
+
 async def tg_laden(client, msg, ziel, a=None):
     tmp = ziel + ".teil"
-    nm = os.path.basename(ziel)
+    nm = re.sub(r"^[0-9a-f]{32}_", "", os.path.basename(ziel))
+    lid = tg_laden_eintrag(nm, getattr(getattr(msg, "file", None), "size", 0))
+    if TG_DL["sperre"] is None:
+        TG_DL["sperre"] = asyncio.Semaphore(3)
 
     def fortschritt(x, g):
+        TG_LADEN.get(lid, {}).update(geladen=x, groesse=g, wartet=False)
         if a is not None:
             a["schritt"] = f"Lädt {nm} … {int(x * 100 / max(g, 1))} %"
     try:
-        await client.download_media(msg, file=tmp, progress_callback=fortschritt)
+        async with TG_DL["sperre"]:
+            TG_LADEN[lid].update(wartet=False, start=time.time())
+            await client.download_media(msg, file=tmp, progress_callback=fortschritt)
         os.replace(tmp, ziel)
     finally:
+        TG_LADEN.pop(lid, None)
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def tg_laden_text():
+    """Kurzer Stand für die Fortschritts-Nachricht im Chat."""
+    l = list(TG_LADEN.values())
+    if not l:
+        return ""
+    aktiv = [x for x in l if not x["wartet"]]
+    teile = [f"⏳ Lade {len(l)} Datei{'en' if len(l) != 1 else ''} …"]
+    for x in aktiv[:3]:
+        teile.append(f"• {x['name']}: {int(x['geladen'] * 100 / max(x['groesse'], 1))} %")
+    if len(l) > len(aktiv):
+        teile.append(f"({len(l) - len(aktiv)} warten)")
+    return "\n".join(teile)
 
 
 async def tg_import_a(aid, key, p=None, m=None):
@@ -3509,15 +3567,49 @@ async def tg_bot_verarbeiten(msgs):
         pass
     d = tg_eingang()
     dat, fot = [], []
-    for m in docs:
-        z = os.path.join(d, uuid.uuid4().hex + "_" + sauber(m.file.name))
-        await tg_laden(b, m, z)
-        dat.append((m.file.name, z))
-    for m in [m for m in msgs if m.photo][:12]:
-        z = os.path.join(d, uuid.uuid4().hex + ".jpg")
-        await b.download_media(m, file=z)
-        fot.append(z)
-    await erste.reply(await asyncio.to_thread(tg_ablegen_mehr, dat, fot, text, quelle))
+    zeiger = None
+    if docs:
+        namen = ", ".join(m.file.name for m in docs[:3]) + (f" und {len(docs) - 3} weitere" if len(docs) > 3 else "")
+        try:
+            zeiger = await erste.reply(f"⏳ Lade {namen} …")
+        except Exception:
+            zeiger = None
+    fertig = {"n": 0}
+
+    async def anzeigen():
+        alt = ""
+        while True:
+            await asyncio.sleep(6)
+            t = f"⏳ {fertig['n']}/{len(docs)} fertig\n" + tg_laden_text()
+            if zeiger is not None and t != alt:
+                try:
+                    await zeiger.edit(t)
+                    alt = t
+                except Exception:
+                    pass
+    aufgabe = asyncio.create_task(anzeigen()) if zeiger is not None else None
+    try:
+        async def eins(m):
+            z = os.path.join(d, uuid.uuid4().hex + "_" + sauber(m.file.name))
+            await tg_laden(b, m, z)
+            dat.append((m.file.name, z))
+            fertig["n"] += 1
+        await asyncio.gather(*(eins(m) for m in docs))
+        for m in [m for m in msgs if m.photo][:12]:
+            z = os.path.join(d, uuid.uuid4().hex + ".jpg")
+            await b.download_media(m, file=z)
+            fot.append(z)
+    finally:
+        if aufgabe is not None:
+            aufgabe.cancel()
+    antwort = await asyncio.to_thread(tg_ablegen_mehr, dat, fot, text, quelle)
+    if zeiger is not None:
+        try:
+            await zeiger.edit(antwort)
+            return
+        except Exception:
+            pass
+    await erste.reply(antwort)
 
 
 # ---- Bot nur mit Token (Bot-API, ohne api_id): Dateien bis 20 MB, Kopplung per Code
@@ -3556,8 +3648,18 @@ def tgb_antwort(token, m, text):
 
 def tgb_laden(token, file_id, ziel):
     f = tgb_api(token, "getFile", {"file_id": file_id})
-    with urllib.request.urlopen(f"{TGB_BASIS}/file/bot{token}/{f['file_path']}", timeout=900) as r, open(ziel, "wb") as o:
-        shutil.copyfileobj(r, o, 1024 * 1024)
+    lid = tg_laden_eintrag(ziel, f.get("file_size"))
+    TG_LADEN[lid]["wartet"] = False
+    try:
+        with urllib.request.urlopen(f"{TGB_BASIS}/file/bot{token}/{f['file_path']}", timeout=900) as r, open(ziel, "wb") as o:
+            while True:
+                b = r.read(1024 * 1024)
+                if not b:
+                    break
+                o.write(b)
+                TG_LADEN[lid]["geladen"] += len(b)
+    finally:
+        TG_LADEN.pop(lid, None)
 
 
 def tgb_nachricht(token, msgs):
@@ -3661,6 +3763,54 @@ def tgb_schleife(token, stop):
         TG["bot_name"] = ""
 
 
+async def tg_botchat_nachholen_a(bis):
+    """Nach einem Neustart: Was du dem Bot geschickt hast, aber noch nicht im Archiv liegt, über dein eigenes
+    Konto aus dem Bot-Chat nachladen (der Bot selbst kann alte Nachrichten nicht abrufen)."""
+    await asyncio.sleep(20)
+    if not TG["bot_name"] or not tg_besitzer():
+        return
+    c = await tg_konto()
+    if not await c.is_user_authorized():
+        return
+    e = tg_einst()
+    seit = int(e.get("botchat_stand") or 0)
+    arch = tg_archiv(frisch=True)
+    gruppen, hoechste = {}, seit
+    async for m in c.iter_messages(TG["bot_name"], min_id=seit, limit=None if seit else 400):
+        if m.date.timestamp() > bis - 5:
+            continue  # das hat der laufende Bot selbst bekommen
+        hoechste = max(hoechste, m.id)
+        f = m.file
+        if not (m.out and m.document and f and f.name and f.name.lower().endswith(MODELL_ENDUNGEN)):
+            continue
+        if tg_abgleich(f.name, f.size or 0, arch)[0] == "da":
+            continue
+        gruppen.setdefault(m.grouped_id or m.id, []).append(m)
+    if gruppen:
+        print(f"Telegram: hole {sum(len(g) for g in gruppen.values())} Dateien aus dem Bot-Chat nach", flush=True)
+        d = tg_eingang()
+        antworten = []
+        for g in gruppen.values():
+            dat = []
+            for m in g:
+                z = os.path.join(d, uuid.uuid4().hex + "_" + sauber(m.file.name))
+                try:
+                    await tg_laden(c, m, z)
+                    dat.append((m.file.name, z))
+                except Exception as ex:
+                    print("Nachholen:", m.file.name, ex, flush=True)
+            if dat:
+                antworten.append(await asyncio.to_thread(tg_ablegen_mehr, dat, [], "", "Telegram-Bot"))
+        if antworten and TG["bot"] is not None:
+            try:
+                await TG["bot"].send_message(tg_besitzer(), "Nach einem Neustart aus dem Chat nachgeholt:\n\n" + "\n\n".join(antworten))
+            except Exception as ex:
+                print("Telegram-Bot (Nachholen):", ex, flush=True)
+    e = tg_einst()
+    e["botchat_stand"] = max(hoechste, int(e.get("botchat_stand") or 0))
+    tg_einst_schreiben(e)
+
+
 async def tg_bot_starten_a():
     tl = tg_mod()
     from telethon import events
@@ -3722,6 +3872,15 @@ async def tg_bot_starten_a():
                 pass
     TG["bot"] = b
     TG["bot_fehler"] = ""
+    if tg_besitzer():
+        start_zeit = time.time()
+
+        async def nachholen():
+            try:
+                await tg_botchat_nachholen_a(start_zeit)
+            except Exception as ex:
+                print("Telegram (Bot-Chat nachholen):", ex, flush=True)
+        TG["nachholen"] = asyncio.create_task(nachholen())
 
 
 def tg_bot_starten():

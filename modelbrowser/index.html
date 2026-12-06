@@ -238,6 +238,10 @@ a.pa{text-decoration:none}
 .pzt{font-size:13px;color:var(--txt2);margin:4px 2px 8px;font-weight:600}
 .phead{display:flex;align-items:center;gap:8px;margin-bottom:10px}.phead b{font-size:16px;flex:1}
 .tgaktion{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.tglade{margin:12px 18px 0;padding:12px;border-radius:12px;background:var(--fl2);border:1px solid var(--rand);font-size:13px}
+.tglade .k,.tglade .z{display:flex;justify-content:space-between;gap:10px}.tglade .z{margin-top:8px;color:var(--txt2)}.tglade .z span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tglade .balken{height:8px;border-radius:5px;background:var(--fl);margin-top:6px;overflow:hidden}.tglade .balken.klein{height:4px;margin-top:3px}.tglade .balken i{display:block;height:100%;background:var(--gruen2);transition:width .5s}
+@media (max-width:700px){.tglade{margin:10px 10px 0}}
 .tgsuche{padding:12px 18px 0;display:flex;gap:8px;flex-wrap:wrap}.tgsuche input{flex:1 1 200px;font-size:16px}.tgsuche button{flex:0 0 auto}
 .tgfilter{padding:10px 18px 4px}.tgfilter .chip b{font-weight:600;margin-left:2px;color:var(--txt)}
 .tgliste{padding:6px 18px 30px;display:flex;flex-direction:column;gap:8px}
@@ -867,10 +871,18 @@ async function tgLaden(mehr){
  const par=new URLSearchParams({f:TGF,k:TGK,q:TGQ,n:TGN});
  try{TGD=await api('/api/telegram?'+par)}catch(e){if(TGSEITE)$('haupt').innerHTML=`<div class="leerseite">${esc(e.message)}</div>`;return}
  TGS=TGD.status;if(TGSEITE&&!AKT)tgZeichnen();
- clearTimeout(tgLaden._t);if(TGS.scan&&TGS.scan.laeuft)tgLaden._t=setTimeout(()=>TGSEITE&&!document.hidden&&tgLaden(true),5000);
+ clearTimeout(tgLaden._t);const ld=(TGS.laden||[]).length;if(ld||(TGS.scan&&TGS.scan.laeuft))tgLaden._t=setTimeout(()=>TGSEITE&&!document.hidden&&tgLaden(true),ld?2500:5000);
 }
 function tgFilter(f){TGF=f;localStorageSet('mbTgF',f);tgLaden()}
 function tgSuchen(v){TGQ=v;if(TGWEIT!==null){TGWEIT=null;}clearTimeout(tgSuchen._t);tgSuchen._t=setTimeout(()=>tgLaden(),300)}
+function tgLadeHtml(l){
+ if(!l.length)return '';
+ const ges=l.reduce((a,x)=>a+(x.groesse||0),0),gel=l.reduce((a,x)=>a+(x.geladen||0),0),aktiv=l.filter(x=>!x.wartet);
+ return `<div class="tglade"><div class="k"><b>Bot lädt ${l.length} Datei${l.length!==1?'en':''}</b><span>${groesse(gel)} von ${groesse(ges)}</span></div>
+  <div class="balken"><i style="width:${ges?Math.round(gel/ges*100):0}%"></i></div>
+  ${aktiv.map(x=>`<div class="z"><span>${esc(x.name)}</span><span>${x.groesse?Math.round(x.geladen/x.groesse*100):0} %</span></div><div class="balken klein"><i style="width:${x.groesse?Math.round(x.geladen/x.groesse*100):0}%"></i></div>`).join('')}
+  ${l.length>aktiv.length?`<div class="z"><span>${l.length-aktiv.length} warten …</span></div>`:''}</div>`;
+}
 let TGWEIT=null;
 async function tgWeit(){
  const q=($('tgSuche').value||'').trim();if(q.length<2){toast('Bitte erst einen Suchbegriff eingeben');return $('tgSuche').focus()}
@@ -895,8 +907,9 @@ function tgZeichnen(){
  // Gerüst mit Suchfeld nur einmal bauen, damit das Feld beim Tippen den Fokus behält
  if(!$('tgSuche')){
   $('haupt').innerHTML=kopf+`<div class="tgsuche"><input type="search" id="tgSuche" placeholder="In Telegram-Dateien suchen …" value="${esc(TGQ)}" oninput="tgSuchen(this.value)" onkeydown="if(event.key==='Enter'&&TGWEIT!==null)tgWeit()" autocomplete="off">${s.verbunden?`<button class="klein" id="tgWeitKnopf" onclick="tgWeit()" title="Telegrams eigene Suche über alle deine Chats, Kanäle und Gruppen">In ganz Telegram suchen</button>`:''}</div>
-   <div class="filter tgfilter" id="tgChips"></div><div class="tgliste" id="tgListe"></div>`;
+   <div id="tgLadeBox"></div><div class="filter tgfilter" id="tgChips"></div><div class="tgliste" id="tgListe"></div>`;
  }else{$('tgInfo').innerHTML=info;$('tgKnopf').innerHTML=knopf}
+ $('tgLadeBox').innerHTML=tgLadeHtml(s.laden||[]);
  if(TGWEIT!==null)return tgWeitZeichnen();
  const kan=TGD.kanaele||[];
  $('tgChips').innerHTML=[['neu','Neu'],['version','Andere Version'],['da','Schon da'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,t])=>`<button class="chip ${TGF===k?'an':''}" onclick="tgFilter('${k}')">${t} <b>${z[k]||0}</b></button>`).join('')
