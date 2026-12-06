@@ -165,7 +165,7 @@ def modell(p, m):
     return {"plattform": sauber(p), "name": sauber(m), "info": info_lesen(o),
             "seite": os.path.exists(os.path.join(o, "seite.html")),
             "bilder": dateien(os.path.join(o, "Bilder")), "dateien": dateien(os.path.join(o, "Daten")),
-            "versionen": versionen(o)}
+            "versionen": versionen(o), "stepinfo": step_info(o)}
 
 
 def versionen(o):
@@ -2430,11 +2430,39 @@ def step_auftrag(aid, p, m, datei):
             f.write(text)
         os.replace(ziel + ".tmp", ziel)
         b = j.get("bericht") or {}
+        step_info_setzen(o, os.path.basename(ziel), quelle=os.path.basename(q), bericht=b, vereinfacht=vereinfacht,
+                         zeit=time.strftime("%Y-%m-%d %H:%M"), vergleich=None)
         a.update(status="fertig", schritt=f'STEP fertig: {os.path.basename(ziel)}' + (f' ({b.get("flaechen")} Flächen)' if b.get("flaechen") else "")
                  + (" – Netz vorher vereinfacht" if vereinfacht else ""),
                  plattform=sauber(p), modell=sauber(m))
     except Exception as e:
         a.update(status="fehler", schritt="STEP: " + str(e), plattform=sauber(p), modell=sauber(m))
+
+
+def step_info(o):
+    """Zu jeder STEP im Ordner „Daten“: Quelle, Bericht von Mesh2STEP und letzter Vergleich (liegt in .step/<Datei>.json)."""
+    d = os.path.join(o, ".step")
+    erg = {}
+    if os.path.isdir(d):
+        for n in os.listdir(d):
+            if n.endswith(".json") and os.path.isfile(os.path.join(o, "Daten", n[:-5])):
+                erg[n[:-5]] = json_lesen(os.path.join(d, n))
+    return erg
+
+
+def step_info_setzen(o, datei, **werte):
+    d = os.path.join(o, ".step")
+    os.makedirs(d, exist_ok=True)
+    f = os.path.join(d, sauber(datei) + ".json")
+    x = json_lesen(f)
+    for k, v in werte.items():
+        if v is None:
+            x.pop(k, None)
+        else:
+            x[k] = v
+    with open(f + ".tmp", "w", encoding="utf-8") as h:
+        json.dump(x, h, ensure_ascii=False)
+    os.replace(f + ".tmp", f)
 
 
 # ---------- Meldewerk (WhatsApp) ----------
@@ -2965,6 +2993,15 @@ class H(BaseHTTPRequestHandler):
                 AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 threading.Thread(target=step_auftrag, args=(aid, b.get("p"), b.get("m"), b.get("datei")), daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/stepvergleich":
+                o = pfad(b.get("p"), b.get("m"))
+                if not os.path.isfile(os.path.join(o, "Daten", sauber(b.get("datei") or ""))):
+                    return self.senden(404, {"ok": False})
+                w = b.get("werte") if isinstance(b.get("werte"), dict) else {}
+                w = {k: w[k] for k in ("max", "mittel", "p95", "rueck_max", "vol_stl", "vol_step", "vol_delta", "flaechen", "verschoben", "tol")
+                     if isinstance(w.get(k), (int, float, bool))}
+                step_info_setzen(o, b["datei"], vergleich=dict(w, gegen=sauber(b.get("quelle") or ""), zeit=time.strftime("%Y-%m-%d %H:%M")))
+                return self.senden(200, {"ok": True})
             if u.path == "/api/lagercheck":
                 o = pfad(b.get("p"), b.get("m"))
                 f = os.path.join(o, "Daten", sauber(b.get("datei") or ""))

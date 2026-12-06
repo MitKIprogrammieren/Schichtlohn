@@ -195,6 +195,15 @@ iframe{flex:1;border:0;background:#fff;width:100%;min-height:70vh}
 .betrachter canvas{display:block;width:100%;height:100%}
 .betrachter .leiste{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:linear-gradient(#0b0d10e0,#0b0d1000)}
 .betrachter .leiste span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt2);font-size:13px}
+.betrachter .vgl{display:none;position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));background:#0b0d10e8;border:1px solid var(--rand);border-radius:12px;padding:10px 12px;font-size:13px;max-width:520px;z-index:2}
+.betrachter .vgl.auf{display:block}
+.vgl .vz{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.vgl .vz div{background:var(--fl2);border-radius:8px;padding:5px 8px}.vgl .vz small{display:block;color:var(--txt2);font-size:11px}.vgl .vz b{font-size:15px}
+.vgl .modi{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.vgl .modi .an{background:var(--gruen-bg);border-color:var(--gruen2);color:#86efac}
+.vgl .legende{display:flex;gap:10px;align-items:center;color:var(--txt2);font-size:12px;margin-top:4px}.vgl .legende i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px;vertical-align:-1px}
+.vgl .urteil{font-weight:600}.vgl .urteil.ok{color:#86efac}.vgl .urteil.wa{color:#fcd34d}.vgl .urteil.nein{color:#fca5a5}
+.vgl select{background:var(--fl2);border:1px solid var(--rand);border-radius:8px;padding:4px 8px;max-width:100%}
+.zeile .vglm{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}.vglm.ok{background:#16351f;color:#86efac}.vglm.wa{background:#3a2f12;color:#fcd34d}.vglm.nein{background:#3b1717;color:#fca5a5}
 .betrachter .lade{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--txt2);pointer-events:none}
 .balken{height:4px;background:var(--fl2);border-radius:2px;margin-top:8px;overflow:hidden}
 .balken div{height:100%;background:var(--gruen);width:0}
@@ -287,6 +296,7 @@ a.pa{text-decoration:none}
 <div class="betrachter" id="betrachter">
  <canvas id="bLeinwand"></canvas>
  <div class="lade" id="bLade">3D-Modell wird geladen …</div>
+ <div class="vgl" id="bVgl"></div>
  <div class="leiste"><span id="bName"></span><button class="klein" id="bDreh" onclick="BETR&&BETR.drehen()">Drehen</button><button class="klein" onclick="betrachterZu()">✕ Schließen</button></div>
 </div>
 
@@ -421,7 +431,7 @@ async function teilenDatei(n,k){k.disabled=true;const t=k.textContent;k.textCont
  k.disabled=false;k.textContent=t}
 const KANN_TEILEN=!!(navigator.canShare&&/iPhone|iPad|Android/i.test(navigator.userAgent));
 function dateiZeile(d,f,anzeige,anz){const e=(f.name.split('.').pop()||'').slice(0,4).toUpperCase(),mf=/\.3mf$/i.test(f.name);
- return `<div class="zeile${mf||/\.stl$/i.test(f.name)?' viel':''}"><div class="ico">${esc(e)}</div><div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf?`<button class="klein" data-n="${esc(f.name)}" onclick="LWAHL=this.dataset.n;zeichneDetail();scrollTo({top:0,behavior:'smooth'})" title="Filament prüfen und in SchichtLohn berechnen">SL</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stepMachen(this.dataset.n,this)" title="Mit Mesh2STEP in STEP umwandeln">STEP</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
+ return `<div class="zeile${mf||/\.(stl|step|stp)$/i.test(f.name)?' viel':''}"><div class="ico">${esc(e)}</div><div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}${vglMarke(d,f.name)}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf?`<button class="klein" data-n="${esc(f.name)}" onclick="LWAHL=this.dataset.n;zeichneDetail();scrollTo({top:0,behavior:'smooth'})" title="Filament prüfen und in SchichtLohn berechnen">SL</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stepMachen(this.dataset.n,this)" title="Mit Mesh2STEP in STEP umwandeln">STEP</button>`:''}${/\.(step|stp)$/i.test(f.name)?`<button class="klein studio" data-n="${esc(f.name)}" onclick="vergleichAuf(this.dataset.n)" title="STEP mit STL vergleichen">Vergleich</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
 function profilGruppen(d,i){const g=i.geladen||{},belegt=new Set(),gr={};
  for(const x of i.profile||[]){const n=x.id&&g[String(x.id)];if(!n)continue;const st=n.replace(/\.3mf$/i,'')+' - ';
   gr[x.id]=d.dateien.filter(f=>f.name===n||f.name.startsWith(st)).map(f=>({f,anz:f.name===n?f.name:f.name.slice(st.length)}));gr[x.id].forEach(o=>belegt.add(o.f.name))}
@@ -644,7 +654,94 @@ async function betrachterAuf(datei){
   BETR={drehen(){dreh=!dreh},weg(){lauf=false;removeEventListener('resize',groesseAnpassen);geo.dispose();r.dispose()}};
  }catch(e){$('bLade').textContent='3D-Ansicht nicht möglich: '+e.message}
 }
-function betrachterZu(){$('betrachter').classList.remove('auf');if(BETR){BETR.weg();BETR=null}}
+/* ---------- STEP mit STL vergleichen (im Browser: OpenCascade für STEP, Abstände per BVH) ---------- */
+const VGL_TOL=0.05;
+const mmz=v=>v==null?'–':(v<0.01?'< 0,01':v.toFixed(v<1?2:1).replace('.',','))+' mm';
+function vglUrteil(w){if(!w||w.max==null)return null;const m=Math.max(w.p95||0,w.rueck_max||0);return m<=VGL_TOL*2&&Math.abs(w.vol_delta||0)<1?'ok':m<=0.3&&Math.abs(w.vol_delta||0)<3?'wa':'nein'}
+function vglMarke(d,n){const v=((d.stepinfo||{})[n]||{}).vergleich;const u=vglUrteil(v);if(!u)return '';
+ return ` <span class="vglm ${u}" title="Vergleich mit ${esc(v.gegen||'')}">${u==='ok'?'✓ passt':u==='wa'?'≈ '+mmz(v.p95):'✗ '+mmz(v.max)}</span>`}
+function vglPartner(d,stepN){const si=(d.stepinfo||{})[stepN]||{},netze=d.dateien.filter(f=>/\.(stl|3mf)$/i.test(f.name)).map(f=>f.name);
+ if(si.quelle&&netze.includes(si.quelle))return {liste:netze,wahl:si.quelle};
+ const st=grundname(stepN).replace(/\.(step|stp)$/i,'').toLowerCase();
+ return {liste:netze,wahl:netze.find(n=>grundname(n).replace(/\.(stl|3mf)$/i,'').toLowerCase()===st)||netze.find(n=>/\.stl$/i.test(n))||netze[0]}}
+let OCCT=null;
+function occtLaden(){if(OCCT)return OCCT;OCCT=new Promise((ok,fehler)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.js';
+ sc.onload=()=>occtimportjs({locateFile:n=>'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/'+n}).then(ok,fehler);sc.onerror=()=>{OCCT=null;fehler(new Error('STEP-Leser nicht ladbar (Internet?)'))};document.head.appendChild(sc)});return OCCT}
+async function vergleichAuf(stepN,netzN){
+ const d=DETAIL,p=vglPartner(d,stepN);netzN=netzN||p.wahl;
+ if(!netzN)return toast('Keine STL oder 3MF im Ordner zum Vergleichen');
+ const b=$('betrachter');b.classList.add('auf');$('bName').textContent=stepN+' ↔ '+netzN;const lade=$('bLade');lade.style.display='flex';
+ const vg=$('bVgl');vg.classList.remove('auf');
+ const st=t=>{lade.textContent=t};
+ try{
+  st('STEP-Leser wird geladen …');
+  const [T,{STLLoader},{OrbitControls},BVH,BGU,occt]=await Promise.all([import('three'),import('three/addons/loaders/STLLoader.js'),import('three/addons/controls/OrbitControls.js'),
+   import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js'),import('three/addons/utils/BufferGeometryUtils.js'),occtLaden()]);
+  if(BETR)BETR.weg();
+  st('Dateien werden geladen …');
+  const [rStep,rNetz]=await Promise.all([fetch(durl(AKT.p,AKT.m,'Daten',stepN)),fetch(/\.3mf$/i.test(netzN)?'/vorschau/'+[AKT.p,AKT.m,netzN].map(enc).join('/'):durl(AKT.p,AKT.m,'Daten',netzN))]);
+  if(!rStep.ok||!rNetz.ok)throw new Error('Datei nicht ladbar');
+  st('STEP wird gelesen …');await new Promise(r=>setTimeout(r,30));
+  const res=occt.ReadStepFile(new Uint8Array(await rStep.arrayBuffer()),{linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:0.01,angularDeflection:0.2});
+  if(!res||!res.success||!res.meshes.length)throw new Error('STEP-Datei ließ sich nicht lesen');
+  const teile=[];let flaechen=0;
+  for(const m of res.meshes){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(m.attributes.position.array,3));g.setIndex(m.index.array);teile.push(g);flaechen+=(m.brep_faces||[]).length}
+  const gStep=teile.length>1?BGU.mergeGeometries(teile.map(g=>g.toNonIndexed()),false):teile[0].toNonIndexed();
+  st('Netz wird gelesen …');
+  let gNetz=new STLLoader().parse(await rNetz.arrayBuffer());gNetz.deleteAttribute('normal');gNetz=BGU.mergeVertices(gNetz,1e-4);
+  // Lage: Mesh2STEP behält die Koordinaten. Fremde STEP-Dateien liegen manchmal woanders – dann an der Mitte ausrichten.
+  gStep.computeBoundingBox();gNetz.computeBoundingBox();const cs=new T.Vector3(),cn=new T.Vector3(),gs=new T.Vector3();gStep.boundingBox.getCenter(cs);gNetz.boundingBox.getCenter(cn);gNetz.boundingBox.getSize(gs);
+  const groesse=Math.max(gs.x,gs.y,gs.z)||10;let verschoben=false;if(cs.distanceTo(cn)>Math.max(0.5,groesse*0.01)){gStep.translate(cn.x-cs.x,cn.y-cs.y,cn.z-cs.z);verschoben=true}
+  st('Abstände werden gemessen …');await new Promise(r=>setTimeout(r,30));
+  const bStep=new BVH.MeshBVH(gStep),bNetz=new BVH.MeshBVH(gNetz),ziel={},v=new T.Vector3();
+  const pos=gNetz.attributes.position,n=pos.count,ab=new Float32Array(n);
+  for(let k=0;k<n;k++){v.fromBufferAttribute(pos,k);bStep.closestPointToPoint(v,ziel);ab[k]=ziel.distance}
+  const sortiert=Float32Array.from(ab).sort(),max=sortiert[n-1],p95=sortiert[Math.floor(n*0.95)],mittel=ab.reduce((a,b)=>a+b,0)/n;
+  // Rückrichtung (fehlen Teile in der STL?) – Stichprobe der STEP-Punkte
+  const ps=gStep.attributes.position,schritt=Math.max(1,Math.floor(ps.count/60000));let rueck=0;
+  for(let k=0;k<ps.count;k+=schritt){v.fromBufferAttribute(ps,k);bNetz.closestPointToPoint(v,ziel);if(ziel.distance>rueck)rueck=ziel.distance}
+  const vol=g=>{const a=g.index?g.index.array:null,pp=g.attributes.position,A=new T.Vector3(),B=new T.Vector3(),C=new T.Vector3();let s=0;const tri=a?a.length/3:pp.count/3;
+   for(let t=0;t<tri;t++){const i0=a?a[3*t]:3*t,i1=a?a[3*t+1]:3*t+1,i2=a?a[3*t+2]:3*t+2;A.fromBufferAttribute(pp,i0);B.fromBufferAttribute(pp,i1);C.fromBufferAttribute(pp,i2);s+=A.dot(B.cross(C))}return Math.abs(s/6)/1000};
+  const vS=vol(gNetz),vP=vol(gStep),vd=vS?(vP-vS)/vS*100:0;
+  const werte={max,mittel,p95,rueck_max:rueck,vol_stl:vS,vol_step:vP,vol_delta:vd,flaechen,verschoben,tol:VGL_TOL};
+  // Farben: grün ≤ Toleranz, gelb ≤ 0,3 mm, rot darüber
+  const farbe=new Float32Array(n*3),cF=new T.Color();
+  for(let k=0;k<n;k++){const a=ab[k];if(a<=VGL_TOL)cF.set(0x22c55e);else if(a<=0.3)cF.lerpColors(new T.Color(0x22c55e),new T.Color(0xfacc15),(a-VGL_TOL)/(0.3-VGL_TOL));else cF.lerpColors(new T.Color(0xfacc15),new T.Color(0xef4444),Math.min(1,(a-0.3)/0.7));farbe.set([cF.r,cF.g,cF.b],3*k)}
+  gNetz.setAttribute('color',new T.BufferAttribute(farbe,3));gNetz.computeVertexNormals();gStep.computeVertexNormals();
+  // Szene
+  const lw=$('bLeinwand'),r=new T.WebGLRenderer({canvas:lw,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));
+  const szene=new T.Scene();szene.background=new T.Color(0x0b0d10);const kam=new T.PerspectiveCamera(40,1,0.1,20000);
+  szene.add(new T.HemisphereLight(0xffffff,0x334155,1.4));const l=new T.DirectionalLight(0xffffff,1.6);l.position.set(1,2,1.5);szene.add(l);
+  const grp=new T.Group();grp.rotation.x=-Math.PI/2;szene.add(grp);
+  const mNetz=new T.Mesh(gNetz,new T.MeshStandardMaterial({vertexColors:true,roughness:.6})),mStep=new T.Mesh(gStep,new T.MeshStandardMaterial({color:0x60a5fa,roughness:.5,transparent:true,opacity:.45,depthWrite:false}));
+  const kanten=new T.LineSegments(new T.EdgesGeometry(gStep,25),new T.LineBasicMaterial({color:0x93c5fd}));grp.add(mNetz,mStep,kanten);
+  grp.updateMatrixWorld(true);const bb=new T.Box3().setFromObject(grp),mitte=new T.Vector3(),gr=new T.Vector3();bb.getCenter(mitte);bb.getSize(gr);grp.position.sub(new T.Vector3(mitte.x,bb.min.y,mitte.z));
+  const gg=Math.max(gr.x,gr.y,gr.z)||10;szene.add(new T.GridHelper(gg*2,20,0x2e333b,0x1b1e23));
+  const ctl=new OrbitControls(kam,lw);ctl.enableDamping=true;
+  // ganz ins Bild holen – unten liegt die Auswertung, darum das Modell etwas nach oben rücken
+  grp.updateMatrixWorld(true);const asp=(lw.clientWidth||400)/(lw.clientHeight||800),vf=kam.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*asp);
+  const rad=gr.length()/2||10,dist=rad/Math.sin(Math.min(vf,hf)/2)*1.05,richt=new T.Vector3(1,.75,1.15).normalize();
+  ctl.target.set(0,gr.y/2-rad*.45,0);kam.position.copy(ctl.target).addScaledVector(richt,dist);kam.far=dist*20;kam.updateProjectionMatrix();ctl.update();
+  let modus='beide';const setzeModus=m=>{modus=m;mNetz.visible=m!=='step';mStep.visible=m!=='abw';kanten.visible=m!=='abw';mStep.material.opacity=m==='step'?1:.45;mStep.material.transparent=m!=='step';mStep.material.depthWrite=m==='step';
+   vg.querySelectorAll('.modi button[data-m]').forEach(x=>x.classList.toggle('an',x.dataset.m===m))};
+  let lauf=true;const anp=()=>{const w=lw.clientWidth,h=lw.clientHeight;r.setSize(w,h,false);kam.aspect=w/h;kam.updateProjectionMatrix()};addEventListener('resize',anp);anp();
+  const loop=()=>{if(!lauf)return;ctl.update();r.render(szene,kam);requestAnimationFrame(loop)};loop();
+  BETR={drehen(){grp.rotation.z+=Math.PI/4},weg(){lauf=false;removeEventListener('resize',anp);vg.classList.remove('auf');[gNetz,gStep].forEach(g=>g.dispose());r.dispose()}};
+  // Auswertung
+  const u=vglUrteil(werte),si=(d.stepinfo||{})[stepN]||{},br=si.bericht||{};
+  const bohr=(br.bohrungen||[]).map(h=>`${h.anzahl>1?h.anzahl+'× ':''}Ø ${String(h.d).replace('.',',')}`).join(', ');
+  vg.innerHTML=`<div class="urteil ${u}">${u==='ok'?'✓ STEP passt zur STL':u==='wa'?'≈ STEP weicht leicht ab':'✗ STEP weicht deutlich ab'}</div>
+   <div class="vz"><div><small>größte Abw.</small><b>${mmz(max)}</b></div><div><small>95 % der Punkte</small><b>${mmz(p95)}</b></div><div><small>Volumen</small><b>${(vd>=0?'+':'')+vd.toFixed(2).replace('.',',')} %</b></div>
+   <div><small>Mittel</small><b>${mmz(mittel)}</b></div><div><small>STEP-Flächen</small><b>${flaechen}</b></div><div><small>fehlt in STL</small><b>${mmz(rueck)}</b></div></div>
+   ${bohr?`<div class="nebeninfo">Bohrungen: ${esc(bohr)}</div>`:''}${(br.warnungen||[]).length?`<div class="nebeninfo">⚠ ${esc(br.warnungen.slice(0,3).join(' · '))}</div>`:''}${verschoben?'<div class="nebeninfo">Lage war verschoben – an der Mitte ausgerichtet.</div>':''}${si.vereinfacht?'<div class="nebeninfo">Netz wurde vor der Umwandlung vereinfacht.</div>':''}
+   <div class="legende"><span><i style="background:#22c55e"></i>≤ 0,05 mm</span><span><i style="background:#facc15"></i>≤ 0,3 mm</span><span><i style="background:#ef4444"></i>> 0,3 mm</span></div>
+   <div class="modi"><button class="klein" data-m="beide">Übereinander</button><button class="klein" data-m="abw">Abweichung</button><button class="klein" data-m="step">Nur STEP</button>
+   ${p.liste.length>1?`<select onchange="vergleichAuf('${esc(stepN).replace(/'/g,"\\'")}',this.value)">${p.liste.map(x=>`<option ${x===netzN?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>`;
+  vg.querySelectorAll('.modi button[data-m]').forEach(x=>x.onclick=()=>setzeModus(x.dataset.m));setzeModus('abw');vg.classList.add('auf');lade.style.display='none';
+  $('bName').textContent=stepN+' ↔ '+netzN;
+  post('/api/stepvergleich',{p:AKT.p,m:AKT.m,datei:stepN,quelle:netzN,werte}).then(()=>{(DETAIL.stepinfo=DETAIL.stepinfo||{})[stepN]=Object.assign({},si,{vergleich:Object.assign({gegen:netzN},werte)})}).catch(()=>{});
+ }catch(e){st('Vergleich nicht möglich: '+e.message)}}
+function betrachterZu(){$('betrachter').classList.remove('auf');if(BETR){BETR.weg();BETR=null}if(DETAIL&&REITER==='dateien')zeichneDetail()}
 let LOGIN_NEU=false;
 async function zeigeLogin(){
  try{const s=await (await fetch('/api/status')).json();LOGIN_NEU=!s.pin}catch(e){}
