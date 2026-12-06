@@ -4789,6 +4789,113 @@ def designer_sammlungen():
                 t = huebscher_titel(i.get("titel") or m)
                 if t != i.get("titel"):
                     info_setzen(o, titel=t, autor=g)
+    try:
+        designer_cults()
+    except Exception as ex:
+        print("Cults-Designer:", ex, flush=True)
+
+
+
+# Designer, deren Modelle auf Cults liegen (Gruppe → Cults-Nick). Abfrage über das verbundene Cults-Konto (nur lesen).
+DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes"}
+MERKMALE = ("mini", "magnet", "bonus", "robo", "winter", "santa", "zombie", "little", "baby", "set")
+
+
+def cults_designer_liste(nick):
+    erg, off = [], 0
+    while off < 1000:
+        try:
+            d = cults_abfrage('{user(nick:"%s"){creationsBatch(limit:50,offset:%d){total results{%s}}}}' % (nick, off, CULTS_FELDER))
+            b = (d.get("user") or {}).get("creationsBatch") or {}
+            l = b.get("results") or []
+        except RuntimeError as ex:
+            if off or "creationsBatch" not in str(ex):
+                raise
+            d = cults_abfrage('{user(nick:"%s"){creations(limit:200){%s}}}' % (nick, CULTS_FELDER))
+            return (d.get("user") or {}).get("creations") or []
+        erg += l
+        if len(l) < 50:
+            break
+        off += 50
+    return erg
+
+
+def wort_set(t):
+    t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t or "").lower().replace("mmmini", "mini ")
+    return {w.rstrip("s") for w in re.findall(r"[a-z0-9]+", t)} - {"the", "and", "a", "of", "with", "for", "3mf", "r", "v01", "v02"}
+
+
+def cults_treffer(titel, liste):
+    w = wort_set(titel)
+    if not w:
+        return None
+    beste = None
+    for c in liste:
+        cw = wort_set(c.get("name"))
+        if not w <= cw or any((m.rstrip("s") in w) != (m.rstrip("s") in cw) for m in MERKMALE) or ("keychain" in w) > ("keychain" in cw):
+            continue
+        if beste is None or len(cw) < len(wort_set(beste.get("name"))):
+            beste = c
+    return beste
+
+
+def cults_anreichern(o, c):
+    bo = os.path.join(o, "Bilder")
+    os.makedirs(bo, exist_ok=True)
+    n = 0
+    for b in (c.get("illustrations") or [])[:12]:
+        u = b.get("imageUrl")
+        if not u:
+            continue
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                daten = r.read(15 * 1024 ** 2)
+            if len(daten) < 5000:
+                continue
+            n += 1
+            endung = os.path.splitext(urllib.parse.urlparse(u).path)[1].lower() or ".jpg"
+            with open(os.path.join(bo, f"0web_{n:02d}{endung if endung in BILD_ENDUNGEN else '.jpg'}"), "wb") as f:
+                f.write(daten)
+        except Exception as ex:
+            print("Cults-Bild nicht geladen:", u, ex, flush=True)
+    if n:
+        for d in dateien(bo):
+            if d["name"].startswith("vorschau_3d"):
+                os.remove(os.path.join(bo, d["name"]))
+    werte = {"url": c.get("url"), "web_geholt": True}
+    kurz = re.split(r"\s*[,(|–-]\s", c.get("name") or "")[0].strip()
+    if kurz:
+        werte["titel"] = kurz
+    if c.get("description"):
+        werte["beschreibung"] = cults_text_html(c["description"])
+    info_setzen(o, **werte)
+    return n
+
+
+def designer_cults():
+    for g, nick in DESIGNER_CULTS.items():
+        pg = os.path.join(DATEN, g)
+        if not os.path.isdir(pg):
+            continue
+        offen = [m for m in sorted(os.listdir(pg)) if info_lesen(os.path.join(pg, m)) and
+                 not info_lesen(os.path.join(pg, m)).get("url")]
+        if not offen:
+            continue
+        try:
+            liste = cults_designer_liste(nick)
+        except Exception as ex:
+            print(f"Cults ({nick}):", ex, flush=True)
+            continue
+        print(f"Cults: {len(liste)} Modelle von {nick}", flush=True)
+        for m in offen:
+            o = os.path.join(pg, m)
+            c = cults_treffer(info_lesen(o).get("titel") or m, liste) or cults_treffer(m, liste)
+            if c:
+                try:
+                    print(f"{g}: {m} – {cults_anreichern(o, c)} Bilder von Cults ({c.get('name')})", flush=True)
+                except Exception as ex:
+                    print(f"{g}: {m} – Cults nicht lesbar: {ex}", flush=True)
 
 
 if __name__ == "__main__":
