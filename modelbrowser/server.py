@@ -2652,8 +2652,56 @@ def tg(coro, timeout=120):
     return asyncio.run_coroutine_threadsafe(coro, tg_loop()).result(timeout)
 
 
+TG_LCACHE = {"mtime": None, "daten": {}}
+
+
 def tg_liste_lesen():
-    return json_lesen(TG_LISTE) or {}
+    try:
+        mt = os.path.getmtime(TG_LISTE)
+    except OSError:
+        return {}
+    if TG_LCACHE["mtime"] != mt:
+        TG_LCACHE["daten"], TG_LCACHE["mtime"] = json_lesen(TG_LISTE) or {}, mt
+    return TG_LCACHE["daten"]
+
+
+def tg_liste_abfrage(q):
+    """Gefilterte, durchsuchte Liste mit Zahlen über alle Einträge (nicht nur die angezeigten)."""
+    arch = tg_archiv()
+    alle = list(tg_liste_lesen().values())
+    such = [w for w in (q.get("q") or "").lower().split() if w]
+    kanal = q.get("k") or ""
+    filt = q.get("f") or "neu"
+    try:
+        n = max(1, min(int(q.get("n") or 200), 1000))
+    except ValueError:
+        n = 200
+    zahl = {"neu": 0, "version": 0, "da": 0, "alle": 0, "aus": 0}
+    treffer, kanaele = [], set()
+    for e0 in alle:
+        kanaele.add(e0.get("kanal") or "")
+        if kanal and e0.get("kanal") != kanal:
+            continue
+        if such:
+            t = (e0["name"] + " " + (e0.get("text") or "") + " " + (e0.get("kanal") or "")).lower()
+            if not all(w in t for w in such):
+                continue
+        e = dict(e0)
+        tr = e.get("treffer") or {}
+        if e.get("status") == "geholt" and not os.path.isdir(os.path.join(DATEN, tr.get("p", "-"), tr.get("m", "-"))):
+            e["status"] = "neu"  # Modell wurde verschoben oder gelöscht
+        if e.get("status") not in ("aus", "geholt"):
+            st, a = tg_abgleich(e["name"], e["groesse"], arch)
+            e["status"], e["treffer"] = st, tg_treffer(a)
+        st = "da" if e["status"] == "geholt" else e["status"]
+        zahl[st] = zahl.get(st, 0) + 1
+        if st != "aus":
+            zahl["alle"] += 1
+        if (filt == "alle" and st != "aus") or st == filt:
+            treffer.append(e)
+    treffer.sort(key=lambda e: -e.get("zeit", 0))
+    return {"dateien": treffer[:n], "gefunden": len(treffer), "anzahl": zahl, "gesamt": len(alle),
+            "kanaele": sorted((k for k in kanaele if k), key=str.lower)}
 
 
 def tg_liste_aendern(fn):
@@ -2934,7 +2982,7 @@ async def tg_scan_a(nur=None):
                 bild = ""
             st, a = tg_abgleich(f.name, f.size or 0, arch)
             neue[key] = {"key": key, "chat": cid, "kanal": k["name"], "msg": m.id, "datum": m.date.strftime("%Y-%m-%d %H:%M"),
-                         "zeit": int(m.date.timestamp()), "name": f.name, "groesse": f.size or 0, "text": (text or "")[:2000],
+                         "zeit": int(m.date.timestamp()), "name": f.name, "groesse": f.size or 0, "text": (text or "")[:600],
                          "bild": bild, "fotos": fotos, "link": tg_link(ent, m.id), "status": st, "treffer": tg_treffer(a)}
         if neue:
             tg_liste_aendern(lambda l: l.update(neue))
@@ -2945,6 +2993,57 @@ async def tg_scan_a(nur=None):
         e2["stand"] = stand
         tg_einst_schreiben(e2)
     return neu_ges
+
+
+TG_SUCHE = {}  # Treffer der Suche über ganz Telegram (key → Eintrag), nur im Speicher
+
+
+async def tg_global_a(text, limit=80):
+    """Telegrams eigene Suche über alle Chats, Kanäle und Gruppen des Kontos – nur Dateien."""
+    tg_mod()
+    from telethon.tl.types import InputMessagesFilterDocument
+    c = await tg_konto()
+    if not await c.is_user_authorized():
+        raise ValueError("Erst unter Konten → Telegram anmelden.")
+    arch = tg_archiv()
+    bilder = os.path.join(TG_ORDNER, "bilder")
+    os.makedirs(bilder, exist_ok=True)
+    liste = tg_liste_lesen()
+    erg = []
+    async for m in c.iter_messages(None, search=text, filter=InputMessagesFilterDocument(), limit=limit * 3):
+        f = m.file
+        if not (m.document and f and f.name and f.name.lower().endswith(MODELL_ENDUNGEN)):
+            continue
+        key = f"{m.chat_id}:{m.id}"
+        if key in liste:
+            e = dict(liste[key])
+        else:
+            try:
+                ent = await m.get_chat()
+            except Exception:
+                ent = None
+            bild = ""
+            ziel = os.path.join(bilder, key.replace(":", "_").replace("-", "m") + ".jpg")
+            try:
+                if os.path.exists(ziel):
+                    bild = os.path.basename(ziel)
+                elif m.document.thumbs:
+                    await c.download_media(m, file=ziel, thumb=-1)
+                    bild = os.path.basename(ziel)
+            except Exception:
+                bild = ""
+            e = {"key": key, "chat": m.chat_id, "kanal": getattr(ent, "title", None) or getattr(ent, "first_name", None) or "Chat",
+                 "msg": m.id, "datum": m.date.strftime("%Y-%m-%d %H:%M"), "zeit": int(m.date.timestamp()), "name": f.name,
+                 "groesse": f.size or 0, "text": (m.message or "")[:600], "bild": bild, "fotos": [],
+                 "link": tg_link(ent, m.id) if ent is not None else "", "status": "neu", "treffer": None}
+            TG_SUCHE[key] = e
+        if e.get("status") not in ("aus", "geholt"):
+            st, a = tg_abgleich(e["name"], e["groesse"], arch)
+            e["status"], e["treffer"] = st, tg_treffer(a)
+        erg.append(e)
+        if len(erg) >= limit:
+            break
+    return erg
 
 
 def tg_scan(nur=None, melden_=False):
@@ -3022,7 +3121,7 @@ async def tg_laden(client, msg, ziel, a=None):
 
 async def tg_import_a(aid, key, p=None, m=None):
     a = AUFTRAEGE[aid]
-    e = tg_liste_lesen().get(key)
+    e = tg_liste_lesen().get(key) or TG_SUCHE.get(key)
     if not e:
         raise RuntimeError("Eintrag nicht gefunden")
     c = await tg_konto()
@@ -3887,16 +3986,17 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/telegram":
                 if q.get("nur") == "status":
                     return self.senden(200, {"status": tg_status()})
-                arch = tg_archiv()
-                l = sorted(tg_liste_lesen().values(), key=lambda e: -e.get("zeit", 0))
-                for e in l:
-                    t = e.get("treffer") or {}
-                    if e.get("status") == "geholt" and not os.path.isdir(os.path.join(DATEN, t.get("p", "-"), t.get("m", "-"))):
-                        e["status"] = "neu"  # Modell wurde verschoben (z. B. mit Webseite verknüpft) oder gelöscht
-                    if e.get("status") not in ("aus", "geholt"):
-                        st, a = tg_abgleich(e["name"], e["groesse"], arch)
-                        e["status"], e["treffer"] = st, tg_treffer(a)
-                return self.senden(200, {"status": tg_status(), "dateien": l[:1000]})
+                return self.senden(200, dict(tg_liste_abfrage(q), status=tg_status()))
+            if u.path == "/api/telegram/suche":
+                text = (q.get("q") or "").strip()
+                if len(text) < 2:
+                    return self.senden(400, {"ok": False, "text": "Bitte mindestens 2 Zeichen eingeben"})
+                try:
+                    return self.senden(200, {"dateien": tg(tg_global_a(text), 120)})
+                except ValueError:
+                    raise
+                except Exception as ex:
+                    return self.senden(400, {"ok": False, "text": tg_fehlertext(ex)})
             if u.path == "/api/telegram/dialoge":
                 try:
                     return self.senden(200, tg(tg_dialoge_a(), 90))
@@ -4059,7 +4159,7 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, AUFTRAEGE[aid])
             if akt == "import":
                 key = str(b.get("key") or "")
-                if key not in tg_liste_lesen():
+                if key not in tg_liste_lesen() and key not in TG_SUCHE:
                     return self.senden(404, {"ok": False, "text": "Eintrag nicht gefunden"})
                 aid = uuid.uuid4().hex[:10]
                 AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Holt aus Telegram …", "zeit": int(time.time())}
