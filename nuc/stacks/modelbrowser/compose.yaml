@@ -31,7 +31,7 @@ services:
       start_period: 30s
     init: true
     stop_grace_period: 5s
-    mem_limit: 1536m
+    mem_limit: 3g
     restart: unless-stopped
 
 configs:
