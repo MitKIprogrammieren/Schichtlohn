@@ -14,7 +14,7 @@ services:
       - TZ=Europe/Berlin
       - PORT=8088
       - SENSOR=http://192.168.1.5:9105/werte
-      - PLAN_STAND=4
+      - PLAN_STAND=5
     configs:
       - source: start
         target: /srv/start.py
@@ -42,7 +42,7 @@ configs:
         "101":{"rolle":"AdGuard · Werbeblocker & DNS","ip":"192.168.1.34","url":"http://192.168.1.34","fern":"http://100.124.111.62"},
         "102":{"rolle":"JDownloader · Downloads auf die DsCLoud","ip":"192.168.1.37","url":"http://192.168.1.37:5800"},
         "103":{"rolle":"Plex · Filme & Serien","ip":"192.168.1.21","url":"http://192.168.1.21:32400/web","fern":"https://app.plex.tv/desktop"},
-        "104":{"rolle":"SchichtLohn","ip":"192.168.1.30","url":"http://sl.home:8093","fern":"https://sl-server.tail293912.ts.net"},
+        "104":{"rolle":"SchichtLohn","ip":"192.168.1.30","url":"http://sl.home:8093","fern":"https://schichtlohn.tail293912.ts.net"},
         "105":{"rolle":"BambuddySL · Drucker & Lager","ip":"192.168.1.40","url":"http://192.168.1.40:8000"},
         "110":{"werke":true,"rolle":"Werke · Startseite & Pulswerk","ip":"192.168.1.43","url":"http://192.168.1.43:8090","fern":"https://nuc-werke.tail293912.ts.net"}},
        "werke_host":{"lokal":"192.168.1.43","fern":"nuc-werke.tail293912.ts.net"},
@@ -50,7 +50,7 @@ configs:
         {"name":"DsCLoud","ip":"100.105.178.64","wozu":"DSM von unterwegs","url":"https://dscloud.tail293912.ts.net"},
         {"name":"nuc-werke","ip":"100.73.46.70","wozu":"Werke (neuer NUC)","url":"https://nuc-werke.tail293912.ts.net"},
         {"name":"nuc-schichtlohn","ip":"100.82.144.96","wozu":"Werke (alter NUC)","url":"http://100.82.144.96:8090"},
-        {"name":"sl-server","ip":"tailscale","wozu":"SchichtLohn","url":"https://sl-server.tail293912.ts.net"},
+        {"name":"schichtlohn","ip":"tailscale","wozu":"SchichtLohn","url":"https://schichtlohn.tail293912.ts.net"},
         {"name":"Home Assistant","ip":"100.124.54.78","wozu":"per Nabu Casa mit https","url":"https://c7osy10jh4ql0b3av6r04w42vurwv8nz.ui.nabu.casa"},
         {"name":"adguard","ip":"100.124.111.62","wozu":"Werbeblocker unterwegs","url":"http://100.124.111.62"}]}
   start:
