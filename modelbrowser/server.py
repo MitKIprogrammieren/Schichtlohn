@@ -4811,8 +4811,15 @@ def cults_designer_liste(nick):
         except RuntimeError as ex:
             if off or "creationsBatch" not in str(ex):
                 raise
-            d = cults_abfrage('{user(nick:"%s"){creations(limit:200){%s}}}' % (nick, CULTS_FELDER))
-            return (d.get("user") or {}).get("creations") or []
+            erg2, o2 = [], 0
+            while o2 < 1000:
+                d = cults_abfrage('{user(nick:"%s"){creations(limit:100,offset:%d){%s}}}' % (nick, o2, CULTS_FELDER))
+                l2 = (d.get("user") or {}).get("creations") or []
+                erg2 += l2
+                if len(l2) < 100:
+                    break
+                o2 += 100
+            return erg2
         erg += l
         if len(l) < 50:
             break
