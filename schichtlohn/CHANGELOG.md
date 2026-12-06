@@ -1,5 +1,8 @@
 # Änderungen
 
+## 3.50.0 – 06.12.2026
+- Rechner: Eine 3MF aus dem ModelBrowser lässt sich mit „In SL berechnen“ direkt übernehmen – Gewicht, Druckzeit und Farben stehen sofort im Rechner.
+
 ## 3.49.0 – 05.12.2026
 - Düsenwerk holt sich die Drucker jetzt direkt aus SchichtLohn: Name, Modell, IP, Seriennummer und Zugangscode muss man dort nicht noch einmal eintragen.
 - Die Zugangscodes gibt SchichtLohn dafür nur an die Werke im Heimnetz heraus (Adresse 192.168.1.43), sonst bleiben sie verborgen.

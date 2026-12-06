@@ -10,6 +10,10 @@ PORT = int(os.environ.get("PORT", "8091"))
 DATEN = os.environ.get("DATEN", "/daten")
 HTML = os.environ.get("HTML", "/srv/index.html")
 CHROME = os.environ.get("CHROME", "/usr/bin/chromium-browser")
+SL_URL = os.environ.get("SL_URL", "http://192.168.1.30:8093").rstrip("/")
+SCHNITTWERK = os.environ.get("SCHNITTWERK", "http://192.168.1.43:8062").rstrip("/")
+MELDEWERK_URL = os.environ.get("MELDEWERK_URL", "").rstrip("/")
+MELDEWERK_SCHLUESSEL = os.environ.get("MELDEWERK_SCHLUESSEL", "")
 MAX_UPLOAD = 2 * 1024 ** 3
 AUFTRAEGE = {}
 SPERRE = threading.Lock()
@@ -92,6 +96,8 @@ def info_setzen(ordner, **werte):
 def suchtext(i):
     import html as h
     teile = [i.get("titel", ""), i.get("autor", ""), " ".join(i.get("tags") or []), i.get("notiz", ""), i.get("filament", ""),
+             " ".join(i.get("sammlungen") or []), " ".join((e.get("notiz") or "") + " " + (e.get("filament") or "") for e in i.get("tagebuch") or []),
+             " ".join(e.get("name", "") for e in i.get("nas") or []),
              re.sub(r"<[^>]+>", " ", h.unescape(i.get("beschreibung", "")))[:1500]]
     return re.sub(r"\s+", " ", " ".join(teile)).lower()
 
@@ -138,13 +144,16 @@ def baum_lesen():
             if not os.path.isdir(mp) or m.startswith((".", "@", "#")):
                 continue
             bilder = dateien(os.path.join(mp, "Bilder"))
+            daten_liste = dateien(os.path.join(mp, "Daten"))
             i = info_lesen(mp)
             eigene = [b for b in bilder if b["name"].startswith("eigen_")]
             titelbild = (eigene[0] if i.get("status") == "gedruckt" and eigene else (bilder[0] if bilder else {})).get("name", "")
-            modelle.append({"name": m, "bilder": len(bilder), "dateien": len(dateien(os.path.join(mp, "Daten"))) + len(i.get("nas") or []),
+            modelle.append({"name": m, "bilder": len(bilder), "dateien": len(daten_liste) + len(i.get("nas") or []),
+                            "sammlungen": i.get("sammlungen") or [], "drucke": len(i.get("tagebuch") or []),
                             "titelbild": titelbild, "seite": os.path.exists(os.path.join(mp, "seite.html")),
                             "zeit": int(os.path.getmtime(mp)), "url": i.get("url", ""), "status": i.get("status", ""),
-                            "bewertung": i.get("bewertung", 0), "update": bool(i.get("update") or i.get("eigene_veraltet")), "such": suchtext(i)})
+                            "bewertung": i.get("bewertung", 0), "update": bool(i.get("update") or i.get("eigene_veraltet")),
+                            "such": suchtext(i) + " " + " ".join(d["name"] for d in daten_liste).lower()})
         erg.append({"name": p, "modelle": modelle})
     return erg
 
@@ -2235,6 +2244,169 @@ def sitzung_neu():
     return t
 
 
+# ---------- SchichtLohn: Filament aus der 3MF und Lager-Abgleich ----------
+FIL_ZWISCHEN, LAGER_ZWISCHEN = {}, {"zeit": 0, "liste": None}
+
+
+def filamente_aus_3mf(datei):
+    """Filamente einer 3MF: [{hex, typ, id (Bambu-Filament-ID), gramm}] – Gramm aus dem Slicer-Ergebnis (slice_info), sonst nur Farben."""
+    st = os.stat(datei)
+    k = (datei, st.st_size, st.st_mtime)
+    if k in FIL_ZWISCHEN:
+        return FIL_ZWISCHEN[k]
+    import xml.etree.ElementTree as ET
+    fil = {}
+    with zipfile.ZipFile(datei) as z:
+        namen = set(z.namelist())
+        if "Metadata/slice_info.config" in namen:
+            for el in ET.fromstring(z.read("Metadata/slice_info.config")).iter("filament"):
+                fid = el.get("id") or str(len(fil) + 1)
+                e = fil.setdefault(fid, {"hex": (el.get("color") or "")[:7].lower(), "typ": el.get("type") or "",
+                                         "id": el.get("tray_info_idx") or "", "gramm": 0.0})
+                try:
+                    e["gramm"] += float(el.get("used_g") or 0)
+                except ValueError:
+                    pass
+        if not fil and "Metadata/project_settings.config" in namen:
+            try:
+                ps = json.loads(z.read("Metadata/project_settings.config"))
+                farben, typen, ids = ps.get("filament_colour") or [], ps.get("filament_type") or [], ps.get("filament_ids") or []
+                for n, c in enumerate(farben):
+                    fil[str(n + 1)] = {"hex": str(c)[:7].lower(), "typ": typen[n] if n < len(typen) else "",
+                                       "id": ids[n] if n < len(ids) else "", "gramm": None}
+            except ValueError:
+                pass
+    erg = [dict(v, gramm=round(v["gramm"]) if v["gramm"] is not None else None) for v in fil.values()
+           if v["gramm"] is None or v["gramm"] > 0.05]
+    FIL_ZWISCHEN[k] = erg
+    return erg
+
+
+def sl_lager():
+    """Filamentlager aus SchichtLohn (1 Minute zwischengespeichert)."""
+    z = LAGER_ZWISCHEN
+    if z["liste"] is not None and time.time() - z["zeit"] < 60:
+        return z["liste"]
+    with urllib.request.urlopen(SL_URL + "/api/listen/todo.filament", timeout=10) as r:
+        d = json.loads(r.read())
+    erg = []
+    for it in (d.get("items") if isinstance(d, dict) else d) or []:
+        try:
+            x = json.loads(it.get("description") or "{}")
+        except ValueError:
+            continue
+        if not isinstance(x, dict) or x.get("typ"):
+            continue
+        try:
+            gw = float(x.get("gewicht") or 1000) or 1000
+            sp = int(float(x.get("spulen") or 0))
+            rs = [float(r) for r in (x.get("reste") or []) if float(r) > 0][:max(sp, 0)]
+        except (TypeError, ValueError):
+            continue
+        erg.append({"name": it.get("summary") or "", "material": str(x.get("material") or "").upper(), "hex": str(x.get("hex") or "").lower(),
+                    "id": x.get("bambu_id") or "", "bestand": int(round((sp - len(rs)) * gw + sum(rs))) if sp > 0 else 0})
+    z.update(zeit=time.time(), liste=erg)
+    return erg
+
+
+def farbabstand(a, b):
+    try:
+        x = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+        y = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    except (ValueError, IndexError, TypeError):
+        return 999
+    return sum((p - q) ** 2 for p, q in zip(x, y)) ** 0.5
+
+
+def lager_abgleich(filamente, lager):
+    erg = []
+    for f in filamente:
+        typ = (f.get("typ") or "").upper().split("-")[0].strip()
+        kand = []
+        for l in lager:
+            if typ and l["material"] and not (l["material"].startswith(typ) or typ.startswith(l["material"])):
+                continue
+            ab = farbabstand(f["hex"], l["hex"])
+            gleiche_id = bool(f.get("id") and l["id"] and f["id"] == l["id"])
+            kand.append((0 if gleiche_id and ab < 45 else 1, ab, -l["bestand"], l))
+        kand.sort(key=lambda t: t[:3])
+        t = kand[0] if kand and kand[0][1] < 90 else None
+        x = dict(f)
+        if t:
+            l = t[3]
+            # gleiche Sorte in mehreren Einträgen (z. B. Spule + Refill) zusammenzählen
+            summe = sum(k[3]["bestand"] for k in kand if k[3]["name"] == l["name"] or (l["id"] and k[3]["id"] == l["id"] and k[1] < 25))
+            x["lager"] = {"name": l["name"], "hex": l["hex"], "bestand": summe, "genau": t[0] == 0 and t[1] < 25}
+            x["ok"] = f.get("gramm") is None or summe >= (f.get("gramm") or 0)
+        else:
+            x["lager"] = None
+            x["ok"] = False
+        erg.append(x)
+    return erg
+
+
+# ---------- Mesh2STEP (über den Schnittwerk-Server auf dem NUC) ----------
+def step_auftrag(aid, p, m, datei):
+    a = AUFTRAEGE[aid]
+    try:
+        o = pfad(p, m)
+        q = os.path.join(o, "Daten", sauber(datei))
+        if not os.path.isfile(q) or not re.search(r"\.(stl|3mf)$", q, re.I):
+            raise RuntimeError("STL- oder 3MF-Datei nicht gefunden")
+        a["schritt"] = "Wird an Mesh2STEP geschickt …"
+        with open(q, "rb") as f:
+            roh = f.read()
+        stamm = os.path.splitext(os.path.basename(q))[0]
+        req = urllib.request.Request(SCHNITTWERK + "/api/umwandeln?name=" + urllib.parse.quote(stamm), data=roh, method="POST",
+                                     headers={"Content-Type": "application/octet-stream"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                jid = json.loads(r.read())["id"]
+        except urllib.error.HTTPError as e:
+            try:
+                raise RuntimeError(json.loads(e.read()).get("fehler") or str(e))
+            except ValueError:
+                raise RuntimeError(str(e))
+        start = time.time()
+        while True:
+            time.sleep(2)
+            with urllib.request.urlopen(SCHNITTWERK + "/api/auftrag/" + jid, timeout=30) as r:
+                j = json.loads(r.read())
+            if j.get("fehler"):
+                raise RuntimeError(j["fehler"])
+            a["schritt"] = f'{j.get("schritt") or "Wandelt um"} … {int((j.get("fortschritt") or 0) * 100)} %'
+            if j.get("fertig"):
+                break
+            if time.time() - start > 1800:
+                raise RuntimeError("Dauert zu lange – abgebrochen")
+        with urllib.request.urlopen(SCHNITTWERK + "/api/step/" + jid, timeout=120) as r:
+            text = r.read()
+        ziel = os.path.join(o, "Daten", sauber(stamm) + ".step")
+        with open(ziel + ".tmp", "wb") as f:
+            f.write(text)
+        os.replace(ziel + ".tmp", ziel)
+        b = j.get("bericht") or {}
+        a.update(status="fertig", schritt=f'STEP fertig: {os.path.basename(ziel)}' + (f' ({b.get("flaechen")} Flächen)' if b.get("flaechen") else ""),
+                 plattform=sauber(p), modell=sauber(m))
+    except Exception as e:
+        a.update(status="fehler", schritt="STEP: " + str(e), plattform=sauber(p), modell=sauber(m))
+
+
+# ---------- Meldewerk (WhatsApp) ----------
+def melden(titel, text):
+    if not (MELDEWERK_URL and MELDEWERK_SCHLUESSEL):
+        return False
+    req = urllib.request.Request(MELDEWERK_URL + "/api/senden", method="POST",
+                                 data=json.dumps({"quelle": "modelbrowser", "titel": titel, "text": text, "alexa": False}).encode(),
+                                 headers={"Content-Type": "application/json", "X-Schluessel": MELDEWERK_SCHLUESSEL})
+    try:
+        with urllib.request.urlopen(req, timeout=40):
+            return True
+    except Exception as e:
+        print("Meldewerk:", e, flush=True)
+        return False
+
+
 FREIGABE_DATEI = os.path.join(DATEN, ".freigabe_schluessel")
 
 
@@ -2281,6 +2453,7 @@ def mw_fingerabdruck(d):
 def updates_pruefen():
     """MakerWorld-Modelle mit dem öffentlichen Stand vergleichen."""
     neu = 0
+    namen = []
     for p in os.listdir(DATEN):
         pp = os.path.join(DATEN, p)
         if p.startswith(".") or not os.path.isdir(pp):
@@ -2306,6 +2479,7 @@ def updates_pruefen():
                     elif schluessel != i.get("version_schluessel") and not i.get("update"):
                         info_setzen(o, update=True)
                         neu += 1
+                        namen.append(f'{i.get("titel") or m} ({p}, {cl[0]["version"] or cl[0]["name"]})')
                 time.sleep(2)
                 continue
             t = re.search(r"makerworld\.com/(?:[a-z-]+/)?models/(\d+)", i.get("url", ""))
@@ -2330,7 +2504,11 @@ def updates_pruefen():
             elif fp != i.get("stand_fp") and not i.get("update"):
                 info_setzen(o, update=True, stand=str(d.get("updateTime") or ""))
                 neu += 1
+                namen.append(f'{i.get("titel") or m} ({p})')
             time.sleep(2)
+    if namen:
+        melden("ModelBrowser: " + (f"{len(namen)} neue Versionen" if len(namen) > 1 else "neue Version"),
+               "\n".join("• " + n for n in namen[:20]) + "\n\nIm ModelBrowser auf „Update laden“ tippen.")
     return neu
 
 
@@ -2736,6 +2914,48 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, {"ok": True, "plattform": sauber(b.get("p")), "modell": sauber(b.get("m"))})
             if u.path == "/api/freigabe":
                 return self.senden(200, {"ok": True, "pfad": freigabe_link(b.get("p"), b.get("m"), b.get("datei"))})
+            if u.path == "/api/step":
+                pfad(b.get("p"), b.get("m"))
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
+                threading.Thread(target=step_auftrag, args=(aid, b.get("p"), b.get("m"), b.get("datei")), daemon=True).start()
+                return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/lagercheck":
+                o = pfad(b.get("p"), b.get("m"))
+                f = os.path.join(o, "Daten", sauber(b.get("datei") or ""))
+                if not os.path.isfile(f) or not f.lower().endswith(".3mf"):
+                    return self.senden(404, {"ok": False, "text": "3MF nicht gefunden"})
+                fil = filamente_aus_3mf(f)
+                try:
+                    lager = sl_lager()
+                except Exception as e:
+                    return self.senden(200, {"ok": True, "filamente": fil, "sl": False, "text": "SchichtLohn nicht erreichbar: " + str(e)})
+                return self.senden(200, {"ok": True, "filamente": lager_abgleich(fil, lager), "sl": True})
+            if u.path == "/api/sammlung":
+                o = pfad(b.get("p"), b.get("m"))
+                name = re.sub(r"\s+", " ", str(b.get("name") or "")).strip()[:40]
+                if not name or not os.path.isdir(o):
+                    return self.senden(400, {"ok": False, "text": "Name fehlt"})
+                l = [x for x in info_lesen(o).get("sammlungen") or [] if x != name]
+                if b.get("an"):
+                    l.append(name)
+                info_setzen(o, sammlungen=l or None)
+                return self.senden(200, {"ok": True, "sammlungen": l})
+            if u.path == "/api/tagebuch":
+                o = pfad(b.get("p"), b.get("m"))
+                if not os.path.isdir(o):
+                    return self.senden(404, {"ok": False})
+                l = [x for x in info_lesen(o).get("tagebuch") or [] if x.get("id") != b.get("loeschen")]
+                e = b.get("eintrag")
+                if isinstance(e, dict):
+                    e = {"id": str(e.get("id") or uuid.uuid4().hex[:8]), "datum": str(e.get("datum") or time.strftime("%Y-%m-%d"))[:10],
+                         "filament": str(e.get("filament") or "")[:120], "notiz": str(e.get("notiz") or "")[:2000],
+                         "sterne": max(0, min(5, int(e.get("sterne") or 0))), "foto": sauber(e.get("foto") or "") if e.get("foto") else "",
+                         "drucker": str(e.get("drucker") or "")[:40]}
+                    l = [x for x in l if x.get("id") != e["id"]] + [e]
+                l.sort(key=lambda x: x.get("datum") or "", reverse=True)
+                info_setzen(o, tagebuch=l or None, **({"status": "gedruckt"} if isinstance(e, dict) else {}))
+                return self.senden(200, {"ok": True, "tagebuch": l})
             if u.path == "/api/doppelte":
                 o = pfad(b.get("p"), b.get("m"))
                 weg = doppelte_entfernen(os.path.join(o, "Daten"),

@@ -118,6 +118,18 @@ iframe{flex:1;border:0;background:#fff;width:100%;min-height:70vh}
 .daumen img{width:64px;height:48px;object-fit:cover;border-radius:6px;cursor:pointer;opacity:.6;flex:none;border:2px solid transparent}
 .daumen img.an{opacity:1;border-color:var(--gruen)}
 .karte2{background:var(--fl);border:1px solid var(--rand);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.lagerk .lk1,.karte2 .lk1{display:flex;align-items:center;gap:10px;justify-content:space-between}.karte2 .lk1 h3{margin:0}
+.fil{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--rand)}.fil:first-of-type{border-top:0}
+.fil .fp{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.fil .fn{flex:1;min-width:0}.fil .g{color:var(--txt2);font-size:12px}
+.lst{font-size:13px;font-weight:600;white-space:nowrap}.lst.ok{color:#86efac}.lst.nein{color:#fca5a5}.lst.wa{color:#fcd34d;font-weight:500}
+.filsum{margin-top:8px;padding-top:8px;border-top:1px solid var(--rand);font-size:13px;color:var(--txt2)}
+.sammlz{display:flex;flex-wrap:wrap;gap:6px}.sammlz .chip{font-size:13px;padding:4px 10px}.sammlz .x{background:none;border:0;color:inherit;padding:0 0 0 4px;cursor:pointer}
+.sammlneu{display:flex;gap:8px;margin-top:10px}.sammlneu input{flex:1}
+.tbe{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--rand)}
+.tbe img,.tbleer{width:64px;height:64px;border-radius:9px;object-fit:cover;flex:none;background:var(--fl2);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer}
+.tbt{flex:1;min-width:0}.tbt .g{color:var(--txt2);font-size:12px}.tbn{font-size:14px;margin-top:3px;white-space:pre-wrap}
+.tbform{margin:6px 0 4px}.tbz{display:flex;gap:12px;flex-wrap:wrap}.tbz>div{flex:1;min-width:140px}
 .karte2 h3{margin:0 0 8px;font-size:15px}
 .prof{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--rand);font-size:13px}
 .prof:first-of-type{border-top:0}
@@ -294,15 +306,17 @@ const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json
 async function ladeBaum(){BAUM=await api('/api/baum');zeichneBaum();$('plListe').innerHTML=BAUM.map(p=>`<option value="${esc(p.name)}">`).join('')}
 let FILTER=localStorageGet('mbFilter')||'',SORT=localStorageGet('mbSort')||'neu';
 function setzeFilter(f){FILTER=FILTER===f?'':f;localStorageSet('mbFilter',FILTER);zeichneBaum()}
+function alleSammlungen(){const z={};for(const p of BAUM)for(const m of p.modelle)for(const n of m.sammlungen||[])z[n]=(z[n]||0)+1;return Object.entries(z).sort((a,b)=>a[0].localeCompare(b[0],'de'))}
 function setzeSort(s){SORT=s;localStorageSet('mbSort',s);zeichneBaum()}
 function sterne(n){return n?'<span class="sterne">'+'★'.repeat(n)+'</span>':''}
 function marken(m){return (m.update?'<span class="marke up">Update</span>':'')+(m.status==='gedruckt'?'<span class="marke ok">✓</span>':m.status==='will'?'<span class="marke will">◷</span>':'')+sterne(m.bewertung)}
 function zeichneBaum(){
  const s=$('suche').value.trim().toLowerCase();
- const passt=m=>(!s||m.name.toLowerCase().includes(s)||(m.such||'').includes(s))&&(!FILTER||(FILTER==='update'?m.update:m.status===FILTER));
+ const passt=m=>(!s||m.name.toLowerCase().includes(s)||(m.such||'').includes(s))&&(!FILTER||(FILTER.startsWith('s:')?(m.sammlungen||[]).includes(FILTER.slice(2)):FILTER==='update'?m.update:m.status===FILTER));
  const sortiere=l=>[...l].sort(SORT==='name'?(a,b)=>a.name.localeCompare(b.name,'de'):SORT==='bewertung'?(a,b)=>(b.bewertung||0)-(a.bewertung||0)||b.zeit-a.zeit:(a,b)=>b.zeit-a.zeit);
  const anzahl=k=>BAUM.reduce((n,p)=>n+p.modelle.filter(m=>k==='update'?m.update:m.status===k).length,0);
- let h=`<div class="filter">${[['will','Will drucken'],['gedruckt','Gedruckt'],['update','Updates']].map(([k,t])=>{const n=anzahl(k);return `<button class="chip ${FILTER===k?'an':''}" onclick="setzeFilter('${k}')">${t}${n?' '+n:''}</button>`}).join('')}
+ const samml=alleSammlungen();
+ let h=`<div class="filter">${[['will','Will drucken'],['gedruckt','Gedruckt'],['update','Updates']].map(([k,t])=>{const n=anzahl(k);return `<button class="chip ${FILTER===k?'an':''}" onclick="setzeFilter('${k}')">${t}${n?' '+n:''}</button>`}).join('')}${samml.map(([n,z])=>`<button class="chip samml ${FILTER==='s:'+n?'an':''}" data-s="${esc(n)}" onclick="setzeFilter('s:'+this.dataset.s)">📁 ${esc(n)} ${z}</button>`).join('')}
  <select onchange="setzeSort(this.value)" aria-label="Sortierung">${[['neu','Neueste'],['name','Name'],['bewertung','Bewertung']].map(([k,t])=>`<option value="${k}" ${SORT===k?'selected':''}>${t}</option>`).join('')}</select></div>`;
  let treffer=0;
  for(const p of BAUM){
@@ -370,7 +384,7 @@ function zeichneDetail(){
   const modelle3d=d.dateien.filter(f=>/\.(stl|3mf)$/i.test(f.name));
   const erstes=modelle3d.find(f=>/\.3mf$/i.test(f.name))||modelle3d[0];
   h+=`<div class="inhalt"><div class="aktionen">${erstes?`<button class="haupt" data-n="${esc(erstes.name)}" onclick="betrachterAuf(this.dataset.n)">3D ansehen</button>`:''}${d.dateien.length?`<a href="/zip/${enc(d.plattform)}/${enc(d.name)}"><button>Alles als ZIP</button></a>`:''}</div>
-  ${aendKarte(i)}${notizKarte(i)}${klein?profilKarte(i)+tagKarte(i):''}${clKarte(i)}
+  ${aendKarte(i)}${notizKarte(i)}${sammlungKarte(i)}${tagebuchKarte(d,i)}${klein?profilKarte(i)+tagKarte(i):''}${clKarte(i)}
   <div class="karte2"><h3>Beschreibung</h3>${i.beschreibung?`<div class="beschr">${i.beschreibung}</div>`:'<div class="hinweis">Keine Beschreibung gespeichert.'+(url?' Über ••• → „Neu einlesen“ holen.':'')+'</div>'}
   ${i.gespeichert?`<div class="nebeninfo">Gespeichert am ${esc(i.gespeichert)}</div>`:''}</div></div>`;
  }else if(REITER==='seite'){
@@ -407,12 +421,13 @@ async function teilenDatei(n,k){k.disabled=true;const t=k.textContent;k.textCont
  k.disabled=false;k.textContent=t}
 const KANN_TEILEN=!!(navigator.canShare&&/iPhone|iPad|Android/i.test(navigator.userAgent));
 function dateiZeile(d,f,anzeige,anz){const e=(f.name.split('.').pop()||'').slice(0,4).toUpperCase(),mf=/\.3mf$/i.test(f.name);
- return `<div class="zeile${mf?' viel':''}"><div class="ico">${esc(e)}</div><div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
+ return `<div class="zeile${mf||/\.stl$/i.test(f.name)?' viel':''}"><div class="ico">${esc(e)}</div><div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf?`<button class="klein" data-n="${esc(f.name)}" onclick="LWAHL=this.dataset.n;zeichneDetail();scrollTo({top:0,behavior:'smooth'})" title="Filament prüfen und in SchichtLohn berechnen">SL</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stepMachen(this.dataset.n,this)" title="Mit Mesh2STEP in STEP umwandeln">STEP</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
 function profilGruppen(d,i){const g=i.geladen||{},belegt=new Set(),gr={};
  for(const x of i.profile||[]){const n=x.id&&g[String(x.id)];if(!n)continue;const st=n.replace(/\.3mf$/i,'')+' - ';
   gr[x.id]=d.dateien.filter(f=>f.name===n||f.name.startsWith(st)).map(f=>({f,anz:f.name===n?f.name:f.name.slice(st.length)}));gr[x.id].forEach(o=>belegt.add(o.f.name))}
  return {gr,rest:d.dateien.filter(f=>!belegt.has(f.name))}}
-function dateienTeil(d,i){
+function dateienTeil(d,i){return lagerPlatz(d,i)+dateienTeil2(d,i)}
+function dateienTeil2(d,i){
  const prof=(i.profile||[]).filter(x=>x.id),mw=d.plattform==='MakerWorld';
  const alleZip=d.dateien.length>1?`<a href="/zip/${enc(d.plattform)}/${enc(d.name)}"><button>Alles als ZIP (${d.dateien.length})</button></a>`:'';
  if(!mw||!prof.length)return `${alleZip?`<div class="aktionen">${alleZip}</div>`:''}${d.dateien.length?dateiListe(d,d.dateien.map(f=>({f}))):'<div class="hinweis">Noch keine Dateien im Ordner „Daten“.</div>'}`;
@@ -547,6 +562,61 @@ async function fotosHochladen(liste){
   try{await sendeDatei(`/api/hochladen?art=bilder&p=${enc(AKT.p)}&m=${enc(AKT.m)}&name=${enc('eigen_'+Date.now()+'.'+end)}`,f)}catch(e){toast(e.message)}}
  toast('Foto gespeichert');await ladeBaum();oeffne(AKT.p,AKT.m,'uebersicht');
 }
+/* ---------- SchichtLohn: Filament & Lager, In SL berechnen ---------- */
+let LWAHL=null;const LAGER={};
+function lagerDatei(d,i){const mf=d.dateien.filter(f=>/\.3mf$/i.test(f.name));if(!mf.length)return null;
+ if(LWAHL&&mf.some(f=>f.name===LWAHL))return LWAHL;
+ if(d.plattform==='MakerWorld'&&PWAHL){const n=(i.geladen||{})[String(PWAHL)];if(n&&mf.some(f=>f.name===n))return n}
+ return mf[0].name}
+function lagerPlatz(d,i){const n=lagerDatei(d,i);if(!n)return '';const k=d.plattform+'|'+d.name+'|'+n;
+ if(!LAGER[k]){LAGER[k]={laedt:true};post('/api/lagercheck',{p:d.plattform,m:d.name,datei:n}).then(r=>{LAGER[k]=r}).catch(e=>{LAGER[k]={fehler:e.message}}).then(()=>{const el=$('lagerKarte');if(el&&el.dataset.k===k)el.outerHTML=lagerKarte(k,n)})}
+ return lagerKarte(k,n)}
+const kg=g=>g>=1000?(g/1000).toFixed(1).replace('.',',')+' kg':Math.round(g)+' g';
+function lagerKarte(k,n){const r=LAGER[k]||{};
+ let inner='';
+ if(r.laedt)inner='<div class="hinweis">Filamente werden gelesen …</div>';
+ else if(r.fehler)inner=`<div class="hinweis">${esc(r.fehler)}</div>`;
+ else{const l=r.filamente||[];
+  if(!l.length)inner='<div class="hinweis">In dieser 3MF stehen keine Filamente – sie ist wohl noch nicht geslict.</div>';
+  else inner=l.map(f=>{const st=!r.sl?'':!f.lager?`<span class="lst wa">keine passende Farbe</span>`:f.ok?`<span class="lst ok">im Lager ${kg(f.lager.bestand)} ✓</span>`:`<span class="lst nein">nur ${kg(f.lager.bestand)} ✗</span>`;
+   return `<div class="fil"><span class="fp" style="background:${esc(f.hex||'#888')}"></span><div class="fn"><b>${esc(f.typ||'Filament')}</b>${f.gramm!=null?' · '+kg(f.gramm):''}${f.lager?`<div class="g">${f.lager.genau?'':'≈ '}${esc(f.lager.name)}</div>`:''}</div>${st}</div>`}).join('')
+   +(r.sl?'':`<div class="hinweis">${esc(r.text||'SchichtLohn nicht erreichbar')}</div>`);
+  const ges=l.reduce((s,f)=>s+(f.gramm||0),0);if(ges)inner+=`<div class="filsum">Zusammen ${kg(ges)}${l.every(f=>f.ok)&&r.sl?' · alles im Lager':''}</div>`}
+ return `<div class="karte2 lagerk" id="lagerKarte" data-k="${esc(k)}"><div class="lk1"><h3>Filament &amp; Lager</h3><button class="klein haupt" data-n="${esc(n)}" onclick="inSL(this.dataset.n)">In SL berechnen</button></div><div class="nebeninfo" style="margin:-4px 0 6px">${esc(n.replace(/\+/g,' '))}</div>${inner}</div>`}
+function slBasis(){return /^(192\.168\.|10\.|localhost)/.test(location.hostname)?'http://192.168.1.30:8093':'https://schichtlohn.tail293912.ts.net'}
+async function inSL(n){const w=window.open('about:blank','_blank');
+ try{const r=await post('/api/freigabe',{p:AKT.p,m:AKT.m,datei:n});const u=slBasis()+'/app/?mb='+encodeURIComponent(r.pfad)+'&name='+encodeURIComponent(n);if(w)w.location=u;else location.href=u}
+ catch(e){if(w)w.close();toast(e.message)}}
+/* ---------- Mesh2STEP ---------- */
+async function stepMachen(n,knopf){knopf.disabled=true;knopf.textContent='…';
+ try{const a=await post('/api/step',{p:AKT.p,m:AKT.m,datei:n});
+  while(true){await new Promise(r=>setTimeout(r,2000));const j=(await api('/api/auftraege')).find(x=>x.id===a.id);
+   if(j&&j.status==='läuft'){knopf.textContent=(j.schritt.match(/\d+ %/)||['…'])[0];continue}
+   toast(j?j.schritt:'Auftrag verschwunden');await ladeBaum();oeffne(AKT.p,AKT.m,'dateien');break}
+ }catch(e){toast(e.message);knopf.disabled=false;knopf.textContent='STEP'}}
+/* ---------- Sammlungen ---------- */
+function sammlungKarte(i){const l=i.sammlungen||[],alle=alleSammlungen().map(x=>x[0]).filter(n=>!l.includes(n));
+ return `<div class="karte2"><h3>Sammlungen</h3><div class="sammlz">${l.map(n=>`<span class="chip an">📁 ${esc(n)} <button class="x" data-s="${esc(n)}" onclick="sammlung(this.dataset.s,false)" aria-label="entfernen">✕</button></span>`).join('')||'<span class="hinweis">Noch in keiner Sammlung.</span>'}</div>
+ ${alle.length?`<div class="sammlz" style="margin-top:8px">${alle.map(n=>`<button class="chip" data-s="${esc(n)}" onclick="sammlung(this.dataset.s,true)">+ ${esc(n)}</button>`).join('')}</div>`:''}
+ <div class="sammlneu"><input type="text" id="sNeu" placeholder="Neue Sammlung, z. B. Weihnachten" onkeydown="if(event.key==='Enter')sammlung(this.value,true)"><button class="klein" onclick="sammlung($('sNeu').value,true)">Hinzufügen</button></div></div>`}
+async function sammlung(n,an){n=String(n||'').trim();if(!n)return;try{const r=await post('/api/sammlung',{p:AKT.p,m:AKT.m,name:n,an});DETAIL.info.sammlungen=r.sammlungen;await ladeBaum();zeichneDetail()}catch(e){toast(e.message)}}
+/* ---------- Druck-Tagebuch ---------- */
+let TB_OFFEN=false,TB_STERNE=0;
+function tagebuchKarte(d,i){const l=i.tagebuch||[];
+ const eintr=l.map(e=>`<div class="tbe">${e.foto?`<img src="${durl(d.plattform,d.name,'Bilder',e.foto)}" loading="lazy" alt="" onclick="window.open(this.src)">`:'<div class="tbleer">🖨</div>'}<div class="tbt"><div><b>${esc(dDatum(e.datum))}</b>${e.sterne?' '+sterne(e.sterne):''}</div>${e.filament?`<div class="g">${esc(e.filament)}</div>`:''}${e.notiz?`<div class="tbn">${esc(e.notiz)}</div>`:''}</div><button class="klein gefahr" data-id="${esc(e.id)}" onclick="tbLoeschen(this.dataset.id)" aria-label="Eintrag löschen">✕</button></div>`).join('');
+ const form=TB_OFFEN?`<div class="tbform notiz"><div class="tbz"><div><label>Datum</label><input type="date" id="tbDatum" value="${new Date().toISOString().slice(0,10)}"></div><div><label>Bewertung</label><div id="tbSterne">${[1,2,3,4,5].map(k=>`<button class="stern ${k<=TB_STERNE?'an':''}" onclick="tbSterne(${k})">★</button>`).join('')}</div></div></div>
+  <label>Filament</label><input type="text" id="tbFil" value="${esc(i.filament||'')}" placeholder="Bambu PLA Basic Weiß"><label>Wie ist es geworden?</label><textarea id="tbNotiz" placeholder="Passt perfekt, Deckel klemmt etwas"></textarea>
+  <label>Foto</label><input type="file" id="tbFoto" accept="image/*"><div style="display:flex;gap:8px;margin-top:10px"><button onclick="TB_OFFEN=false;zeichneDetail()">Abbrechen</button><button class="haupt" onclick="tbSpeichern(this)">Speichern</button></div></div>`:'';
+ return `<div class="karte2"><div class="lk1"><h3>Druck-Tagebuch${l.length?' ('+l.length+')':''}</h3>${TB_OFFEN?'':`<button class="klein haupt" onclick="TB_OFFEN=true;TB_STERNE=0;zeichneDetail()">+ Druck eintragen</button>`}</div>${form}${eintr||(TB_OFFEN?'':'<div class="hinweis">Noch nichts gedruckt – oder nicht eingetragen.</div>')}</div>`}
+const dDatum=s=>{const m=String(s||'').match(/(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}.${m[2]}.${m[1]}`:s};
+function tbSterne(k){TB_STERNE=TB_STERNE===k?0:k;document.querySelectorAll('#tbSterne .stern').forEach((b,j)=>b.classList.toggle('an',j<TB_STERNE))}
+async function tbSpeichern(k){k.disabled=true;
+ try{let foto='';const f=$('tbFoto').files[0];
+  if(f){foto='eigen_'+Date.now()+'.'+((f.name.split('.').pop()||'jpg').toLowerCase());await sendeDatei(`/api/hochladen?art=bilder&p=${enc(AKT.p)}&m=${enc(AKT.m)}&name=${enc(foto)}`,f)}
+  await post('/api/tagebuch',{p:AKT.p,m:AKT.m,eintrag:{datum:$('tbDatum').value,sterne:TB_STERNE,filament:$('tbFil').value,notiz:$('tbNotiz').value,foto}});
+  TB_OFFEN=false;toast('Druck eingetragen');await ladeBaum();oeffne(AKT.p,AKT.m,'uebersicht')}
+ catch(e){toast(e.message);k.disabled=false}}
+async function tbLoeschen(id){if(!confirm('Eintrag löschen? Das Foto bleibt unter „Bilder“.'))return;try{await post('/api/tagebuch',{p:AKT.p,m:AKT.m,loeschen:id});await ladeBaum();oeffne(AKT.p,AKT.m,'uebersicht')}catch(e){toast(e.message)}}
 let BETR=null;
 async function betrachterAuf(datei){
  const b=$('betrachter');b.classList.add('auf');$('bName').textContent=datei;$('bLade').style.display='flex';$('bLade').textContent='3D-Modell wird geladen …';

@@ -20,6 +20,10 @@ services:
       - TZ=Europe/Berlin
       - PORT=8091
       - CHROME=/usr/local/bin/chrome
+      - SL_URL=http://192.168.1.30:8093
+      - SCHNITTWERK=http://192.168.1.43:8062
+      - MELDEWERK_URL=http://192.168.1.43:8077
+      - MELDEWERK_SCHLUESSEL=${MELDEWERK_SCHLUESSEL:-}
     configs:
       - source: start
         target: /srv/start.py

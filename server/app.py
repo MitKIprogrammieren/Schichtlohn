@@ -33,6 +33,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   POST /api/rolle/vergessen {uid,id}  gemerkte (herausgenommene) Rolle vergessen
   GET  /api/druck/vorschau?pre=…     Vorschaubild des laufenden Drucks (Bambu-Cloud) → Adresse fürs Bild
   GET  /api/druck/vorschaubild?pre=… das Bild selbst (vom Server vorgehalten)
+  GET  /api/modelbrowser/datei?pfad=/f/… 3MF aus dem ModelBrowser (Freigabelink) für den Rechner
   POST /api/alexa/probe               Probe-Ansage {art} mit dem laufenden Druck (sonst Beispielwerten)
   GET  /api/abgleich                  Rechnungen ↔ Lager: fehlende Sorten, Posten ohne Farbe, weniger Rollen als gekauft
   POST /api/abgleich                  {"key", "aktion": "ist_da"|"verbraucht"|"ignorieren"}
@@ -89,7 +90,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.49.0"
+VERSION = "3.50.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -985,6 +986,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if teile == ["druck", "vorschau"] and methode == "GET":
             return self._json(200, druck_vorschau((q.get("pre") or [""])[0]))
+        if teile == ["modelbrowser", "datei"] and methode == "GET":
+            # 3MF aus dem ModelBrowser für den Rechner holen – nur dessen Kurzzeit-Freigabelinks (/f/…)
+            pf = (q.get("pfad") or [""])[0]
+            if not re.match(r"^/f/\d+/[0-9a-f]{32}/[^?#]+$", pf):
+                raise Fehler(400, "Ungültiger ModelBrowser-Link")
+            mb = os.environ.get("MODELBROWSER_URL", "http://192.168.1.43:8091").rstrip("/")
+            import urllib.request
+            import urllib.error
+            try:
+                with urllib.request.urlopen(mb + pf, timeout=120) as r:
+                    roh = r.read(400 * 1024 * 1024)
+            except urllib.error.HTTPError as ex:
+                raise Fehler(502, "ModelBrowser: " + ("Link abgelaufen" if ex.code == 403 else str(ex)))
+            except Exception as ex:
+                raise Fehler(502, "ModelBrowser nicht erreichbar: " + str(ex))
+            return self._senden(200, roh, "application/octet-stream", "no-store")
         if teile == ["druck", "vorschaubild"] and methode == "GET":
             r = druck_vorschau((q.get("pre") or [""])[0], nur_bild=True)
             if not r:

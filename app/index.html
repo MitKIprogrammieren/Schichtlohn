@@ -6425,7 +6425,7 @@ async function start(){
   if(G.sub&&G.modus&&G.modus!==mod){try{G.unsub&&G.unsub()}catch(e){}try{G.unsubM&&G.unsubM()}catch(e){}G.unsub=G.unsubM=null;G.sub=false;G.items=[];G.meta=[];G.loaded=false;G.metaOk=false}
   if(G.sub)return;G.sub=true;G.modus=mod;G.err="";
   try{if(L()&&haDa()){L().shims();await L().initStates()}
-    G.unsub=await subscribe(ENT,items=>{G.items=items;G.loaded=true;draw();setTimeout(rolleAusAdresse,200);setTimeout(epAusAdresse,250);setTimeout(fachAusAdresse,300);setTimeout(fdbAuto,4000);setTimeout(namenAngleichen,1500);if(window.CRE&&CRE.connected())setTimeout(()=>CRE.buchen(),500)});
+    G.unsub=await subscribe(ENT,items=>{G.items=items;G.loaded=true;draw();setTimeout(rolleAusAdresse,200);setTimeout(epAusAdresse,250);setTimeout(mbAusAdresse,320);setTimeout(fachAusAdresse,300);setTimeout(fdbAuto,4000);setTimeout(namenAngleichen,1500);if(window.CRE&&CRE.connected())setTimeout(()=>CRE.buchen(),500)});
     try{if(metaDa())G.unsubM=await subscribe(META,items=>{G.meta=items;G.metaOk=true;draw();if(S.tab==="einstellungen"&&!G.einGezeigt){G.einGezeigt=true;window.render&&window.render()}})}catch(e){}
     if(haDa()&&window.HAP&&HAP.ensure)HAP.ensure().then(()=>draw()).catch(()=>{});
     if(L()&&haDa())L().link().then(()=>{if(S.tab==="lager")L().status()});
@@ -8052,6 +8052,19 @@ function epZeilen(p,refillWahl){const sh=epShop(p.h,p.u,p.t,p.b),t=epTitel(p.t),
   return {sh,t,mat,z,gemeinsam,offen}}
 /* passende Sorte im Lager zu einer Zeile (gleiche Regeln wie in der Preisliste) */
 function epSorte(z){const r=plRow(z,{shops:{}});return entries().find(e=>{const refill=e.ausfuehrung==="refill"||(e.refills>0&&e.refills>=e.spulen);return r.refill===refill&&plPasst(e,r)>0})||null}
+/* 3MF aus dem ModelBrowser übernehmen: …/app/?mb=/f/…&name=Datei.3mf → Rechner */
+let MB_FERTIG=false;
+async function mbAusAdresse(){if(MB_FERTIG)return;let q;try{q=new URLSearchParams(location.search)}catch(x){return}
+  const pf=q.get("mb");if(!pf)return;MB_FERTIG=true;const name=(q.get("name")||"Modell.3mf").replace(/[\\/]/g,"_");
+  try{q.delete("mb");q.delete("name");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}catch(x){}
+  if(!window.SRV||!SRV.url()){toast("Für Dateien aus dem ModelBrowser muss SchichtLohn vom Server laufen");return}
+  toast("Hole „"+name+"“ aus dem ModelBrowser …");
+  try{const t=(()=>{try{return localStorage.getItem("schichtlohn_server_token")||""}catch(e){return ""}})();
+    const r=await fetch(SRV.url()+"/api/modelbrowser/datei?pfad="+encodeURIComponent(pf),{headers:t?{"X-Token":t}:{}});
+    if(!r.ok){let d=null;try{d=await r.json()}catch(e){}throw new Error((d&&d.fehler)||("Fehler "+r.status))}
+    const f=new File([await r.blob()],name,{type:"application/octet-stream"});
+    await importFiles([f],"quote")}
+  catch(e){toast("ModelBrowser: "+e.message)}}
 function epAusAdresse(){if(EP.fertig)return;let s="";try{s=new URLSearchParams(location.search).get("shop")||""}catch(x){}
   if(!s)try{s=new URLSearchParams(top.location.search).get("shop")||""}catch(x){}
   if(!s){let leer=false;try{leer=new URLSearchParams(location.search).has("shop")}catch(x){}if(!leer)return;EP.fertig=true;toast("Die Shopdaten sind unterwegs verloren gegangen – bitte melden");return}EP.fertig=true;try{const u=new URL(location.href);if(u.searchParams.has("shop")){u.searchParams.delete("shop");history.replaceState(null,"",u.pathname+u.search+u.hash)}}catch(x){}
