@@ -2114,21 +2114,59 @@ def stl_schreiben(f, tri, auf_null=True):
 
 
 def stl_aus_3mf(quelle, ziel_ordner):
-    """Jedes Teil einer 3MF als binäre STL speichern. Gibt die Dateinamen zurück."""
+    """Jedes Teil einer 3MF als binäre STL speichern – gleiche Teile nur einmal, mit Anzahl im Namen
+    (z. B. „Eiswürfel (47×).stl“). Gibt die Dateinamen zurück."""
     basis = os.path.splitext(os.path.basename(quelle))[0]
-    namen, gemacht = set(), []
+    teile = {}  # Inhalt → [Name, Anzahl, Dreiecke]
     for name, tri in teile_aus_3mf(quelle):
-        datei = sauber(f"{basis} - {sauber(name)}")
-        n = 2
+        buf = io.BytesIO()
+        stl_schreiben(buf, tri)
+        roh = buf.getvalue()
+        k = hashlib.sha1(roh[84:]).hexdigest()
+        if k in teile:
+            teile[k][1] += 1
+        else:
+            teile[k] = [name, 1, roh]
+    namen, gemacht = set(), []
+    for name, anzahl, roh in teile.values():
+        stamm = sauber(f"{basis} - {sauber(name)}") + (f" ({anzahl}×)" if anzahl > 1 else "")
+        datei, n = stamm, 2
         while datei.lower() in namen:
-            datei = sauber(f"{basis} - {sauber(name)} ({n})"); n += 1
+            datei = f"{stamm} ({n})"; n += 1
         namen.add(datei.lower())
         ziel = os.path.join(ziel_ordner, datei + ".stl")
         with open(ziel + ".tmp", "wb") as f:
-            stl_schreiben(f, tri)
+            f.write(roh)
         os.replace(ziel + ".tmp", ziel)
         gemacht.append(datei + ".stl")
     return gemacht
+
+
+def doppelte_entfernen(ordner, papierkorb):
+    """Dateien mit gleichem Inhalt: nur die mit dem kürzesten Namen behalten, den Rest in den Papierkorb."""
+    gruppen = {}
+    for n in os.listdir(ordner):
+        f = os.path.join(ordner, n)
+        if os.path.isfile(f) and not n.startswith("."):
+            gruppen.setdefault(os.path.getsize(f), []).append(n)
+    weg = 0
+    for namen in gruppen.values():
+        if len(namen) < 2:
+            continue
+        nach_inhalt = {}
+        for n in namen:
+            h = hashlib.sha1()
+            with open(os.path.join(ordner, n), "rb") as d:
+                for stueck in iter(lambda: d.read(1 << 20), b""):
+                    h.update(stueck)
+            nach_inhalt.setdefault(h.hexdigest(), []).append(n)
+        for gleich in nach_inhalt.values():
+            gleich.sort(key=lambda x: (len(x), x))
+            for n in gleich[1:]:
+                os.makedirs(papierkorb, exist_ok=True)
+                shutil.move(os.path.join(ordner, n), os.path.join(papierkorb, n))
+                weg += 1
+    return weg
 
 
 def vorschau_stl(quelle):
@@ -2195,6 +2233,34 @@ def sitzung_neu():
     s[hashlib.sha256(t.encode()).hexdigest()] = time.time() + 180 * 86400
     json_schreiben(SITZ, s)
     return t
+
+
+FREIGABE_DATEI = os.path.join(DATEN, ".freigabe_schluessel")
+
+
+def freigabe_schluessel():
+    try:
+        with open(FREIGABE_DATEI, "rb") as f:
+            k = f.read()
+        if len(k) >= 32:
+            return k
+    except OSError:
+        pass
+    k = secrets.token_bytes(32)
+    with open(FREIGABE_DATEI, "wb") as f:
+        f.write(k)
+    return k
+
+
+def freigabe_zeichen(rest, bis):
+    return hmac.new(freigabe_schluessel(), f"{bis}|{rest}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def freigabe_link(p, m, datei, stunden=6):
+    """Kurzzeit-Link ohne Anmeldung (für Bambu Studio): /f/<bis>/<zeichen>/<Plattform>/<Modell>/Daten/<Datei>"""
+    rest = "/".join(urllib.parse.quote(x, safe="") for x in (sauber(p), sauber(m), "Daten", sauber(datei)))
+    bis = int(time.time()) + stunden * 3600
+    return f"/f/{bis}/{freigabe_zeichen(rest, bis)}/{rest}"
 
 
 def sitzung_ok(t):
@@ -2345,6 +2411,8 @@ class H(BaseHTTPRequestHandler):
     def erlaubt(self, methode, pfad):
         if (methode, pfad) in OFFEN:
             return True
+        if methode == "GET" and pfad.startswith("/f/"):
+            return True  # prüft der Freigabe-Link selbst
         if sitzung_ok(self.sitzung()):
             return True
         self.senden(401, {"ok": False, "anmelden": True, "text": "Bitte anmelden"})
@@ -2470,6 +2538,18 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, konten_status())
             if u.path == "/api/auftraege":
                 return self.senden(200, list(AUFTRAEGE.values())[-20:])
+            if u.path.startswith("/f/"):
+                stuecke = u.path[3:].split("/", 2)
+                if len(stuecke) < 3 or not stuecke[0].isdigit() or int(stuecke[0]) < time.time() or \
+                        not hmac.compare_digest(stuecke[1], freigabe_zeichen(stuecke[2], int(stuecke[0]))):
+                    return self.senden(403, {"ok": False, "text": "Link abgelaufen"})
+                teile = [urllib.parse.unquote(t) for t in stuecke[2].split("/")]
+                if len(teile) < 3 or any(t in ("", ".", "..") for t in teile):
+                    return self.senden(404, {"ok": False})
+                f = os.path.realpath(os.path.join(pfad(teile[0], teile[1]), *teile[2:]))
+                if not f.startswith(os.path.realpath(DATEN) + os.sep) or not os.path.isfile(f):
+                    return self.senden(404, {"ok": False})
+                return self.datei_senden(f, True)
             if u.path.startswith("/d/"):
                 teile = [urllib.parse.unquote(t) for t in u.path[3:].split("/")]
                 if len(teile) < 3 or any(t in ("", ".", "..") for t in teile):
@@ -2654,6 +2734,13 @@ class H(BaseHTTPRequestHandler):
                 if b.get("url"):
                     info_schreiben(o, url=b["url"])
                 return self.senden(200, {"ok": True, "plattform": sauber(b.get("p")), "modell": sauber(b.get("m"))})
+            if u.path == "/api/freigabe":
+                return self.senden(200, {"ok": True, "pfad": freigabe_link(b.get("p"), b.get("m"), b.get("datei"))})
+            if u.path == "/api/doppelte":
+                o = pfad(b.get("p"), b.get("m"))
+                weg = doppelte_entfernen(os.path.join(o, "Daten"),
+                                         os.path.join(DATEN, ".papierkorb", time.strftime("%Y%m%d-%H%M%S")))
+                return self.senden(200, {"ok": True, "weg": weg})
             if u.path == "/api/loeschen":
                 o = pfad(b.get("p"), b.get("m"))
                 papierkorb = os.path.join(DATEN, ".papierkorb", time.strftime("%Y%m%d-%H%M%S"))

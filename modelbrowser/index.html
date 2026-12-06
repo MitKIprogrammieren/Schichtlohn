@@ -63,6 +63,12 @@ iframe{flex:1;border:0;background:#fff;width:100%;min-height:70vh}
 .zeile .ico{width:34px;height:34px;border-radius:7px;background:var(--fl2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--gruen);flex:none}
 .zeile .n{flex:1;min-width:0;word-break:break-all}
 .zeile .g{color:var(--txt2);font-size:12px;white-space:nowrap}
+.zeile .anz{display:inline-block;font-size:12px;font-weight:700;color:var(--gruen);background:var(--fl2);border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.zeile .klein.studio{color:var(--gruen)}
+.zeile .kn{display:flex;gap:inherit;align-items:center;flex:none}
+.zeile .kn>a{display:contents}
+@media(max-width:600px){.zeile.viel{flex-wrap:wrap}.zeile.viel .n{flex:1 1 calc(100% - 50px)}.zeile.viel .kn{width:100%;justify-content:flex-end;flex-wrap:wrap}}
+.dophin{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--fl);border:1px solid var(--rand);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--txt2)}
 .ablage{margin-top:14px;border:2px dashed var(--rand);border-radius:var(--r);padding:22px;text-align:center;color:var(--txt2)}
 .ablage.drueber{border-color:var(--gruen);background:var(--gruen-bg)}
 .bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
@@ -386,8 +392,22 @@ let PWAHL=null,PFILTER='alle';
 const IC={uhr:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
  pl:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h8"/></svg>',
  dl:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></svg>'};
-function dateiZeile(d,f,anzeige){const e=(f.name.split('.').pop()||'').slice(0,4).toUpperCase();
- return `<div class="zeile"><div class="ico">${esc(e)}</div><div class="n">${esc(anzeige||f.name)}<div class="g">${groesse(f.groesse)}</div></div>${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div>`}
+/* Gleiche Dateien (gleicher Name bis auf „ (2)“ und gleiche Größe) zu einer Zeile zusammenfassen */
+const grundname=n=>n.replace(/(\.[a-z0-9]{2,4})\1$/i,'$1').replace(/ \(\d+\)(?=\.[^.]+$)/,'');
+function gruppiert(liste){const m=new Map();for(const o of liste){const k=grundname(o.anz||o.f.name)+'|'+o.f.groesse;if(m.has(k))m.get(k).n++;else m.set(k,{f:o.f,anz:grundname(o.anz||o.f.name),n:1})}
+ return [...m.values()].sort((a,b)=>{const t=x=>/\.3mf$/i.test(x.f.name)?0:/\.(stl|step|stp)$/i.test(x.f.name)?1:2;return t(a)-t(b)||a.anz.localeCompare(b.anz,'de',{numeric:true})})}
+function dateiListe(d,liste){const g=gruppiert(liste),dop=liste.length-g.length;
+ return `${dop>0?`<div class="dophin"><span>${dop} doppelte ${dop===1?'Datei':'Dateien'} – gleiche Teile sind zusammengefasst</span><button class="klein" onclick="doppelteWeg(this)">Doppelte aufräumen</button></div>`:''}<div class="liste pliste">${g.map(o=>dateiZeile(d,o.f,o.anz,o.n)).join('')}</div>`}
+async function doppelteWeg(k){if(!confirm('Doppelte Dateien mit gleichem Inhalt in den Papierkorb-Ordner legen? Von jedem Teil bleibt eine Datei.'))return;k.disabled=true;k.textContent='…';
+ try{const r=await post('/api/doppelte',{p:AKT.p,m:AKT.m});toast(r.weg+' doppelte Dateien aufgeräumt');await ladeBaum();oeffne(AKT.p,AKT.m,'dateien')}catch(e){toast(e.message);k.disabled=false;k.textContent='Doppelte aufräumen'}}
+async function inStudio(n){try{const r=await post('/api/freigabe',{p:AKT.p,m:AKT.m,datei:n});location.href='bambustudio://open?file='+encodeURIComponent(location.origin+r.pfad)}catch(e){toast(e.message)}}
+async function teilenDatei(n,k){k.disabled=true;const t=k.textContent;k.textContent='…';
+ try{const b=await (await fetch(durl(AKT.p,AKT.m,'Daten',n))).blob();const f=new File([b],n,{type:'application/octet-stream'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else toast('Teilen geht hier nicht – „Laden“ nehmen')}catch(e){if(e.name!=='AbortError')toast(e.message)}
+ k.disabled=false;k.textContent=t}
+const KANN_TEILEN=!!(navigator.canShare&&/iPhone|iPad|Android/i.test(navigator.userAgent));
+function dateiZeile(d,f,anzeige,anz){const e=(f.name.split('.').pop()||'').slice(0,4).toUpperCase(),mf=/\.3mf$/i.test(f.name);
+ return `<div class="zeile${mf?' viel':''}"><div class="ico">${esc(e)}</div><div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
 function profilGruppen(d,i){const g=i.geladen||{},belegt=new Set(),gr={};
  for(const x of i.profile||[]){const n=x.id&&g[String(x.id)];if(!n)continue;const st=n.replace(/\.3mf$/i,'')+' - ';
   gr[x.id]=d.dateien.filter(f=>f.name===n||f.name.startsWith(st)).map(f=>({f,anz:f.name===n?f.name:f.name.slice(st.length)}));gr[x.id].forEach(o=>belegt.add(o.f.name))}
@@ -395,7 +415,7 @@ function profilGruppen(d,i){const g=i.geladen||{},belegt=new Set(),gr={};
 function dateienTeil(d,i){
  const prof=(i.profile||[]).filter(x=>x.id),mw=d.plattform==='MakerWorld';
  const alleZip=d.dateien.length>1?`<a href="/zip/${enc(d.plattform)}/${enc(d.name)}"><button>Alles als ZIP (${d.dateien.length})</button></a>`:'';
- if(!mw||!prof.length)return `${alleZip?`<div class="aktionen">${alleZip}</div>`:''}${d.dateien.length?`<div class="liste">${d.dateien.map(f=>dateiZeile(d,f)).join('')}</div>`:'<div class="hinweis">Noch keine Dateien im Ordner „Daten“.</div>'}`;
+ if(!mw||!prof.length)return `${alleZip?`<div class="aktionen">${alleZip}</div>`:''}${d.dateien.length?dateiListe(d,d.dateien.map(f=>({f}))):'<div class="hinweis">Noch keine Dateien im Ordner „Daten“.</div>'}`;
  const {gr,rest}=profilGruppen(d,i),da=x=>!!gr[x.id],nGel=prof.filter(da).length,nFehlt=prof.length-nGel;
  if(PFILTER==='geladen'&&!nGel||PFILTER==='fehlt'&&!nFehlt)PFILTER='alle';
  const sicht=prof.filter(x=>PFILTER==='alle'||(PFILTER==='geladen')===da(x));
@@ -411,9 +431,9 @@ function dateienTeil(d,i){
  if(prof.length>1)h+=`<div class="pchips">${[['alle','Alle',prof.length],['geladen','Geladen',nGel],['fehlt','Fehlt',nFehlt]].map(([k,t,n])=>`<button class="klein${PFILTER===k?' an':''}" onclick="PFILTER='${k}';zeichneDetail()">${t} (${n})</button>`).join('')}${nFehlt>1?`<button class="klein" onclick="profilLaden('alle',this)">Alle fehlenden laden</button>`:''}</div>`;
  h+=sicht.map(karte).join('');
  h+=wl.length?`<a class="pa" href="/zip/${enc(d.plattform)}/${enc(d.name)}?profil=${Number(w.id)}"><button class="haupt pgross">Dateien dieses Profils als ZIP</button></a>
-  <div class="pzt">${esc(w.titel)} · ${wl.length} ${wl.length===1?'Datei':'Dateien'}</div><div class="liste pliste">${wl.map(o=>dateiZeile(d,o.f,o.anz)).join('')}</div>`
+  <div class="pzt">${esc(w.titel)} · ${gruppiert(wl).length} ${gruppiert(wl).length===1?'Teil':'Teile'}${gruppiert(wl).length<wl.length?' ('+wl.length+' Dateien)':''}</div>${dateiListe(d,wl)}`
   :`<button class="haupt pgross" onclick="profilLaden(${Number(w.id)},this)">3MF „${esc(w.titel)}“ laden</button>`;
- if(rest.length)h+=`<div class="pzt" style="margin-top:16px">Weitere Dateien</div><div class="liste pliste">${rest.map(f=>dateiZeile(d,f)).join('')}</div>`;
+ if(rest.length)h+=`<div class="pzt" style="margin-top:16px">Weitere Dateien</div>${dateiListe(d,rest.map(f=>({f})))}`;
  return h}
 function profilKarte(i){const p=i.profile||[];if(!p.length)return '';const mw=DETAIL&&DETAIL.plattform==='MakerWorld';const offen=mw?p.filter(x=>x.id&&!(i.geladen||{})[String(x.id)]).length:0;return `<div class="karte2"><h3>Druckprofile (${p.length})${offen>1?` <button class="klein" onclick="profilLaden('alle',this)">Alle 3MF laden (${offen})</button>`:''}</h3>${p.slice(0,30).map(x=>`<div class="prof"><span>${((i.aenderungen||{}).neue_profile||[]).includes(String(x.id||x.titel))?'<span class="mk neu">NEU</span>':''}${esc(x.titel)}</span><span>${[x.stunden?String(x.stunden).replace('.',',')+' h':'',x.platten?x.platten+(x.platten===1?' Platte':' Platten'):'',x.gewicht?x.gewicht+' g':''].filter(Boolean).join(' · ')}${mw&&x.id?`<button class="klein" onclick="profilLaden(${Number(x.id)},this)">3MF</button>`:''}</span></div>`).join('')}${p.length>30?`<div class="nebeninfo">+ ${p.length-30} weitere</div>`:''}${mw&&!p.some(x=>x.id)?'<div class="nebeninfo">Für 3MF-Knöpfe einmal über ••• → „Neu einlesen“.</div>':''}</div>`}
 async function profilLaden(id,knopf){
