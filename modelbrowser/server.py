@@ -818,7 +818,11 @@ def changelog_3dsets(html):
         liste.append({"datum": f"{int(d.group(1)):02d}.{int(d.group(2)):02d}.{d.group(3)}" if d else "",
                       "name": name, "version": "v" + ".".join(map(str, v)) if v else "",
                       "notizen": [txt(li) for li in re.findall(r"<li[^>]*>(.*?)</li>", ul.group(1), re.S)][:30] if ul else []})
-    return liste
+    # 3D Sets sortiert nicht immer neueste zuerst – nach Datum und Version ordnen
+    def schluessel(e):
+        d = re.match(r"(\d{2})\.(\d{2})\.(\d{4})$", e["datum"] or "")
+        return ((int(d.group(3)), int(d.group(2)), int(d.group(1))) if d else (0, 0, 0), version_tupel(e["name"]))
+    return sorted(liste, key=schluessel, reverse=True)
 
 
 def dreidsets_daten(html, d, url):
@@ -2226,9 +2230,13 @@ def updates_pruefen():
                     continue
                 if cl:
                     schluessel = cl[0]["name"] + "|" + cl[0]["datum"]
-                    if not i.get("version_schluessel"):
-                        info_setzen(o, version_schluessel=schluessel, changelog=cl, version=cl[0]["version"] or cl[0]["name"],
-                                    version_datum=cl[0]["datum"])
+                    vt, eig = version_tupel(cl[0]["name"]), version_tupel(i.get("eigene_version") or "")
+                    # Deine Dateien sind schon so neu wie der Changelog → kein Update, nur Stand nachtragen
+                    schon_da = bool(vt and eig and not version_kleiner(eig, vt))
+                    if not i.get("version_schluessel") or schon_da:
+                        if schluessel != i.get("version_schluessel") or (schon_da and i.get("update")):
+                            info_setzen(o, version_schluessel=schluessel, changelog=cl, version=cl[0]["version"] or cl[0]["name"],
+                                        version_datum=cl[0]["datum"], **({"update": None} if schon_da else {}))
                     elif schluessel != i.get("version_schluessel") and not i.get("update"):
                         info_setzen(o, update=True)
                         neu += 1
