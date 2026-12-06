@@ -3266,6 +3266,17 @@ def tg_nachbereiten(o, m, text):
     return f"\n🔗 Hole Bilder und Beschreibung von {plattform_aus_url(url)} …"
 
 
+def tg_ablegen_mehr(dateien_, fotos, text, quelle):
+    """Mehrere ZIPs auf einmal sind meist verschiedene Modelle – dann jede ZIP einzeln ablegen."""
+    zips = [d for d in dateien_ if d[0].lower().endswith(".zip")]
+    if len(dateien_) > 1 and len(zips) == len(dateien_) and len({tg_norm(n) for n, _ in zips}) > 1:
+        for f in fotos:
+            if os.path.exists(f):
+                os.remove(f)
+        return "\n\n".join(tg_ablegen([d], [], "", quelle) for d in zips)
+    return tg_ablegen(dateien_, fotos, text, quelle)
+
+
 def tg_eingang():
     d = os.path.join(TG_ORDNER, ".eingang")
     os.makedirs(d, exist_ok=True)
@@ -3300,7 +3311,7 @@ async def tg_bot_verarbeiten(msgs):
         z = os.path.join(d, uuid.uuid4().hex + ".jpg")
         await b.download_media(m, file=z)
         fot.append(z)
-    await erste.reply(await asyncio.to_thread(tg_ablegen, dat, fot, text, quelle))
+    await erste.reply(await asyncio.to_thread(tg_ablegen_mehr, dat, fot, text, quelle))
 
 
 # ---- Bot nur mit Token (Bot-API, ohne api_id): Dateien bis 20 MB, Kopplung per Code
@@ -3384,7 +3395,7 @@ def tgb_nachricht(token, msgs):
                 os.remove(z)
             antwort = ""
         else:
-            antwort = tg_ablegen(dat, fot, text, quelle)
+            antwort = tg_ablegen_mehr(dat, fot, text, quelle)
         if zu_gross:
             antwort += ("\n" if antwort else "") + "✗ Zu groß für den Bot (über 20 MB): " + ", ".join(zu_gross) + \
                        "\nSobald api_id und api_hash eingetragen sind, gehen bis 2 GB."
