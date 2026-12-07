@@ -419,7 +419,8 @@ async function oeffne(p,m,reiter){
  AKT={p,m};$('app').classList.add('detail');
  history.replaceState(null,'','#'+enc(p)+'/'+enc(m));
  if(!DETAIL||DETAIL.plattform!==p||DETAIL.name!==m){PWAHL=null;PFILTER='alle'}
- try{DETAIL=await api('/api/modell?p='+enc(p)+'&m='+enc(m))}catch(e){toast('Modell nicht gefunden');return start()}
+ let fehler=null;for(let v=0;v<3;v++){try{DETAIL=await api('/api/modell?p='+enc(p)+'&m='+enc(m));fehler=null;break}catch(e){fehler=e;if(/nicht gefunden|404|anmelden/i.test(e.message))break;await new Promise(r=>setTimeout(r,1500))}}
+ if(fehler){AKT=null;$('app').classList.remove('detail');toast(/404/.test(fehler.message)?'Modell nicht gefunden':'Server antwortet gerade nicht – bitte gleich nochmal tippen');zeichneBaum();return}
  REITER=reiter||'uebersicht';
  zeichneBaum();zeichneDetail();
 }
