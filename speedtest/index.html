@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Speedtest</title>
+<style>:root{--g:#f2f2f7;--k:#fff;--t:#000;--l:#6c6c70;--r:#d8d8dc;--d:#007aff;--u:#1f9d48}
+@media(prefers-color-scheme:dark){:root{--g:#000;--k:#1c1c1e;--t:#fff;--l:#98989f;--r:#38383a;--d:#0a84ff;--u:#30d158}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;background:var(--g);color:var(--t);font:16px/1.35 -apple-system,"Inter","Segoe UI",sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 16px 40px}
+h1{font-size:32px;margin:4px 0 14px}h2{font-size:17px;margin:0 0 10px}.k{background:var(--k);border-radius:16px;padding:16px;margin-bottom:14px}
+.z{display:flex;justify-content:space-between;gap:12px}.n{font-size:38px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}.l{color:var(--l);font-size:14px}
+.d{color:var(--d)}.u{color:var(--u)}button{width:100%;border:0;border-radius:12px;background:var(--d);color:#fff;font:600 17px inherit;font-family:inherit;padding:14px;margin-top:14px}button:disabled{opacity:.5}
+.b{height:10px;border-radius:5px;background:var(--r);overflow:hidden;margin:5px 0 12px}.b i{display:block;height:100%;border-radius:5px;min-width:3px}
+svg{width:100%;display:block}svg text{font-size:11px;fill:var(--l)}.m{border-top:1px solid var(--r);padding:10px 0}a{color:var(--d);text-decoration:none}.f{color:#ff453a;font-size:14px}</style>
+<h1>Speedtest</h1>
+<div class="k"><div class="z"><div><div class="l">Download</div><span class="n d" id="dn">–</span> <span class="l">Mbit/s</span></div><div><div class="l">Upload</div><span class="n u" id="up">–</span> <span class="l">Mbit/s</span></div></div>
+<div class="l" id="info" style="margin-top:10px">Noch keine Messung</div><div class="f" id="tf"></div><button id="go">Test starten</button></div>
+<div class="k" id="sg" hidden><h2>Netzauslastung im Kabelsegment</h2><div class="l">Upload, letzte 24 Stunden</div><svg id="s2" viewBox="0 0 340 150"></svg><div class="l"><span style="color:#7fe3a0">■</span> Segment gesamt <span style="color:#1f9d48;margin-left:10px">■</span> dein Anteil</div><div class="l" style="margin-top:14px">Download, letzte 24 Stunden</div><svg id="s1" viewBox="0 0 340 150"></svg><div class="l"><span style="color:#8ec5ff">■</span> Segment gesamt <span style="color:#0062cc;margin-left:10px">■</span> dein Anteil</div></div>
+<div class="k"><h2>Deine eigene Nutzung gerade</h2><div class="z"><span>Download</span><span id="ad">–</span></div><div class="b"><i id="bd" style="background:var(--d)"></i></div>
+<div class="z"><span>Upload</span><span id="au">–</span></div><div class="b"><i id="bu" style="background:var(--u)"></i></div>
+<div class="l">Letzte 10 Minuten, in Prozent der Leitung</div><svg id="gl" viewBox="-6 0 346 130"></svg><div class="l" id="ff"></div></div>
+<div class="k"><h2>Verlauf</h2><div class="l">Download in Mbit/s</div><svg id="g1" viewBox="0 0 340 110"></svg><div class="l" style="margin-top:10px">Upload in Mbit/s</div><svg id="g2" viewBox="0 0 340 110"></svg><div id="li" style="margin-top:10px"></div></div>
+<script>
+const $=i=>document.getElementById(i),mb=x=>{x/=1e6;return x.toLocaleString('de-DE',{maximumFractionDigits:x<100?1:0})},pz=(x,m)=>m?Math.min(100,x/m*100):0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),wann=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function kurve(el,reihen,max,eh,h){const X=(i,n)=>34+i/Math.max(1,n-1)*300,Y=v=>h-8-v/max*(h-24);let s='';
+for(const q of[0,.5,1])s+=`<line x1="34" x2="334" y1="${Y(max*q)}" y2="${Y(max*q)}" stroke="var(--r)"/><text x="29" y="${Y(max*q)+4}" text-anchor="end">${(max*q).toLocaleString('de-DE')}${eh}</text>`;
+for(const r of reihen){const p=r.w.map((v,i)=>[X(i,r.w.length),Y(v)]);s+=`<polyline points="${p.join(' ')}" fill="none" stroke="${r.f}" stroke-width="2" stroke-linejoin="round"/>`;if(r.p)s+=p.map(a=>`<circle cx="${a[0]}" cy="${a[1]}" r="3" fill="${r.f}"/>`).join('')}el.innerHTML=s}
+const rund=m=>{const s=[10,20,40,60,100,200,400,600,1000,1200,2000];return s.find(x=>x>=m)||Math.ceil(m/1000)*1000};
+function malen(a){const T=a.test,F=a.fritz,M=a.messungen,m=M[M.length-1];
+if(m){$('dn').textContent=mb(m.down);$('up').textContent=mb(m.up);$('info').textContent=`Ping ${Math.round(m.ping)} ms · ${m.server} · ${wann(m.zeit)}`}
+if(T.laeuft){$('dn').textContent=T.phase=='download'?mb(T.wert):T.phase=='upload'?$('dn').dataset.w||'–':'–';if(T.phase=='download')$('dn').dataset.w=mb(T.wert);$('up').textContent=T.phase=='upload'?mb(T.wert):'–'}
+$('go').disabled=T.laeuft;$('go').textContent=T.laeuft?({ping:'Ping läuft …',download:'Download läuft …',upload:'Upload läuft …'}[T.phase]||'Startet …'):'Test starten';$('tf').textContent=T.fehler?'Test fehlgeschlagen: '+T.fehler:'';
+if(a.segment){$('sg').hidden=false;saeulen($('s2'),a.segment.up,'#7fe3a0','#1f9d48',a.segment.ab);saeulen($('s1'),a.segment.down,'#8ec5ff','#0062cc',a.segment.ab)}
+const L=a.live,l=L[L.length-1];if(l&&F.ok){for(const[k,i,x]of[['d',1,F.max_down],['u',2,F.max_up]]){const p=pz(l[i],x);$('a'+k).textContent=`${mb(l[i])} von ${mb(x)} Mbit/s · ${Math.round(p)} %`;$('b'+k).style.width=p+'%'}}else{for(const k of['d','u']){$('a'+k).textContent='–';$('b'+k).style.width=0}}
+$('ff').textContent=F.ok?'':F.fehler;
+if(L.length)kurve($('gl'),[{w:L.map(x=>pz(x[1],F.max_down)),f:'var(--d)'},{w:L.map(x=>pz(x[2],F.max_up)),f:'var(--u)'}],100,' %',130);
+if(M.length){for(const[g,k,f]of[['g1','down','var(--d)'],['g2','up','var(--u)']]){const w=M.map(x=>x[k]/1e6);kurve($(g),[{w,f,p:1}],rund(Math.max(...w)),'',110)}
+$('li').innerHTML=M.slice(-6).reverse().map(x=>`<div class="m z"><span>${wann(x.zeit)}</span><span>↓ ${mb(x.down)} ↑ ${mb(x.up)} ${/^https:\/\//.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener">Beleg</a>`:''}</span></div>`).join('')}}
+function saeulen(el,w,f1,f2,ab){let s='';const Y=v=>124-v*1.12;for(const q of[0,50,100])s+=`<line x1="38" x2="336" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--r)"/><text x="33" y="${Y(q)+4}" text-anchor="end">${q} %</text>`;
+const b=296/w.length;w.forEach((x,i)=>{for(const[v,f]of[[x[0],f1],[x[1],f2]])s+=`<rect x="${40+i*b}" width="${b*.8}" y="${Y(v)}" height="${v*1.12}" fill="${f}"/>`});
+for(let i=0;i<4;i++)s+=`<text x="${40+i*74}" y="142">${new Date((ab+i*21600)*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</text>`;el.innerHTML=s}
+async function lade(){try{malen(await(await fetch('api')).json())}catch(e){$('ff').textContent='Keine Verbindung zur NAS'}setTimeout(lade,document.hidden?10000:1500)}
+$('go').onclick=()=>{$('go').disabled=true;fetch('start',{method:'POST',headers:{'X-Speedtest':'1'}})};
+if(window.DEMO)malen(window.DEMO);else lade();
+</script></html>
