@@ -1222,7 +1222,7 @@ class NasDatei:
 
 
 MODELL_ENDUNGEN = (".zip", ".rar", ".7z", ".stl", ".3mf", ".step", ".stp", ".obj")
-BILD_ENDUNGEN = (".jpg", ".jpeg", ".png", ".webp")
+BILD_ENDUNGEN = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
 
 
 def nas_version(name):
@@ -4770,6 +4770,53 @@ DESIGNER_LINKS = {
 }
 
 
+def bild_art(kopf):
+    """Echte Bildart aus den ersten Bytes – Cults liefert als „Bild“ manchmal ein MP4-Video."""
+    if kopf[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if kopf[:4] == b"\x89PNG":
+        return ".png"
+    if kopf[:4] == b"RIFF" and kopf[8:12] == b"WEBP":
+        return ".webp"
+    if kopf[:4] == b"GIF8":
+        return ".gif"
+    if kopf[4:8] == b"ftyp" and kopf[8:12] in (b"avif", b"avis"):
+        return ".avif"
+    return None  # Video, HTML-Fehlerseite o. Ä.
+
+
+def web_bilder_pruefen():
+    """Einmalig: bereits geholte Web-Bilder mit falscher Endung umbenennen, Videos entfernen."""
+    marke = os.path.join(DATEN, ".web_bilder_geprueft")
+    if os.path.exists(marke):
+        return
+    n = 0
+    for g in set(DESIGNER_LINKS) | set(DESIGNER_CULTS):
+        pg = os.path.join(DATEN, g)
+        if not os.path.isdir(pg):
+            continue
+        for m in os.listdir(pg):
+            bo = os.path.join(pg, m, "Bilder")
+            if not os.path.isdir(bo):
+                continue
+            for d in dateien(bo):
+                if not d["name"].startswith("0web_"):
+                    continue
+                f = os.path.join(bo, d["name"])
+                with open(f, "rb") as h:
+                    art = bild_art(h.read(16))
+                if art is None:
+                    os.remove(f)
+                    n += 1
+                elif not d["name"].lower().endswith(art):
+                    os.replace(f, os.path.splitext(f)[0] + art)
+                    n += 1
+    with open(marke, "w") as h:
+        h.write(time.strftime("%Y-%m-%d %H:%M"))
+    BAUM_ZWISCHEN["veraltet"] = True
+    print(f"Web-Bilder geprüft: {n} korrigiert", flush=True)
+
+
 def huebscher_titel(t):
     """„WhitesTreeFrog“ → „Whites Tree Frog“, „Tarantula r“ → „Tarantula“, „great white shark“ → „Great White Shark“."""
     t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t or "")
@@ -4828,8 +4875,11 @@ def designer_anreichern(o, url):
                 daten = r.read(15 * 1024 ** 2)
             if len(daten) < 5000:
                 continue
+            art = bild_art(daten[:16])
+            if not art:
+                continue
             n += 1
-            with open(os.path.join(bo, f"0web_{n:02d}{os.path.splitext(b)[1].lower()}"), "wb") as f:
+            with open(os.path.join(bo, f"0web_{n:02d}{art}"), "wb") as f:
                 f.write(daten)
         except Exception as ex:
             print("Bild nicht geladen:", b, ex, flush=True)
@@ -4879,6 +4929,10 @@ def designer_sammlungen():
         designer_cults()
     except Exception as ex:
         print("Cults-Designer:", ex, flush=True)
+    try:
+        web_bilder_pruefen()
+    except Exception as ex:
+        print("Web-Bilder prüfen:", ex, flush=True)
 
 
 
@@ -4955,9 +5009,11 @@ def cults_anreichern(o, c):
                 daten = r.read(15 * 1024 ** 2)
             if len(daten) < 5000:
                 continue
+            art = bild_art(daten[:16])
+            if not art:
+                continue
             n += 1
-            endung = os.path.splitext(urllib.parse.urlparse(u).path)[1].lower() or ".jpg"
-            with open(os.path.join(bo, f"0web_{n:02d}{endung if endung in BILD_ENDUNGEN else '.jpg'}"), "wb") as f:
+            with open(os.path.join(bo, f"0web_{n:02d}{art}"), "wb") as f:
                 f.write(daten)
         except Exception as ex:
             print("Cults-Bild nicht geladen:", u, ex, flush=True)
