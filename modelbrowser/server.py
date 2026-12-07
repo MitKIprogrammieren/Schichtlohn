@@ -126,6 +126,30 @@ def baum():
         return z["daten"]
 
 
+KLEIN_ORDNER = os.path.join(DATEN, ".klein")
+
+
+def klein_bild(f, breite=480):
+    """Verkleinerte Vorschau für Listen und Kacheln (Fotos von Cults & Co. sind oft über 1 MB groß)."""
+    try:
+        st = os.stat(f)
+        if st.st_size < 120 * 1024:
+            return None
+        k = os.path.join(KLEIN_ORDNER, hashlib.sha1(f"{f}|{st.st_mtime}|{breite}".encode()).hexdigest() + ".jpg")
+        if os.path.exists(k):
+            return k
+        from PIL import Image
+        os.makedirs(KLEIN_ORDNER, exist_ok=True)
+        with Image.open(f) as b:
+            b.thumbnail((breite, breite))
+            b.convert("RGB").save(k + ".tmp", "JPEG", quality=80, optimize=True)
+        os.replace(k + ".tmp", k)
+        return k
+    except Exception as ex:
+        print("Vorschau klein:", f, ex, flush=True)
+        return None
+
+
 def baum_frisch_halten():
     while True:
         try:
@@ -4328,6 +4352,10 @@ class H(BaseHTTPRequestHandler):
                 f = os.path.realpath(os.path.join(pfad(teile[0], teile[1]), *teile[2:]))
                 if not f.startswith(os.path.realpath(DATEN) + os.sep) or not os.path.isfile(f):
                     return self.senden(404, {"ok": False})
+                if "klein" in q and f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                    k = klein_bild(f)
+                    if k:
+                        return self.datei_senden(k, False)
                 return self.datei_senden(f, "dl" in q)
         except ValueError as e:
             return self.senden(400, {"ok": False, "text": str(e)})
