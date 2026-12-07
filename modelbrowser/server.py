@@ -2786,6 +2786,7 @@ def tg_liste_abfrage(q):
         n = 200
     zahl = {"neu": 0, "version": 0, "da": 0, "alle": 0, "aus": 0}
     treffer, kanaele = [], set()
+    gruppen = {}  # gleiche Datei (Name + Größe) aus mehreren Kanälen nur einmal zeigen
     for e0 in alle:
         kanaele.add(e0.get("kanal") or "")
         if kanal and e0.get("kanal") != kanal:
@@ -2801,6 +2802,15 @@ def tg_liste_abfrage(q):
         if e.get("status") not in ("aus", "geholt"):
             st, a = tg_abgleich(e["name"], e["groesse"], arch)
             e["status"], e["treffer"] = st, tg_treffer(a)
+        schluessel = (re.sub(r"[^a-z0-9]", "", e["name"].lower()), e.get("groesse") or 0)
+        gruppen.setdefault(schluessel, []).append(e)
+    rang = {"geholt": 0, "da": 0, "version": 1, "neu": 2, "aus": 3}
+    for l in gruppen.values():
+        l.sort(key=lambda e: (rang.get(e["status"], 2), -e.get("zeit", 0)))
+        e = l[0]
+        if len(l) > 1:
+            e["auch"] = sorted({x.get("kanal") or "" for x in l[1:]} - {e.get("kanal") or ""})
+            e["doppelt"] = len(l) - 1
         st = "da" if e["status"] == "geholt" else e["status"]
         zahl[st] = zahl.get(st, 0) + 1
         if st != "aus":
