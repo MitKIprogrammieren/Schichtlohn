@@ -2706,8 +2706,25 @@ def step_info_setzen(o, datei, **werte):
 
 
 # ---------- Meldewerk (WhatsApp) ----------
-def melden(titel, text):
-    if not (MELDEWERK_URL and MELDEWERK_SCHLUESSEL):
+MELDUNGEN = ("version", "telegram")  # einzeln abschaltbar (Konten → Meldungen)
+
+
+def meldungen_lesen():
+    m = (json_lesen(EINST) or {}).get("meldungen") or {}
+    return {k: m.get(k) is not False for k in MELDUNGEN}
+
+
+def meldungen_setzen(b):
+    m = meldungen_lesen()
+    m.update({k: b[k] for k in MELDUNGEN if isinstance(b.get(k), bool)})
+    e = json_lesen(EINST) or {}
+    e["meldungen"] = m
+    json_schreiben(EINST, e)
+    return m
+
+
+def melden(titel, text, art):
+    if not (MELDEWERK_URL and MELDEWERK_SCHLUESSEL) or not meldungen_lesen().get(art, True):
         return False
     req = urllib.request.Request(MELDEWERK_URL + "/api/senden", method="POST",
                                  data=json.dumps({"quelle": "modelbrowser", "titel": titel, "text": text, "alexa": False}).encode(),
@@ -2821,7 +2838,7 @@ def updates_pruefen():
             time.sleep(2)
     if namen:
         melden("ModelBrowser: " + (f"{len(namen)} neue Versionen" if len(namen) > 1 else "neue Version"),
-               "\n".join("• " + n for n in namen[:20]) + "\n\nIm ModelBrowser auf „Update laden“ tippen.")
+               "\n".join("• " + n for n in namen[:20]) + "\n\nIm ModelBrowser auf „Update laden“ tippen.", "version")
     return neu
 
 
@@ -3344,7 +3361,7 @@ def tg_scan(nur=None, melden_=False):
         n = tg(tg_scan_a(nur), 3600)
         s.update(text=f"{n} neue Dateien gefunden" if n else "Nichts Neues", neu=n)
         if n and melden_:
-            melden("Telegram", f"{n} neue 3D-Datei{'en' if n != 1 else ''} in deinen Telegram-Kanälen.")
+            melden("Telegram", f"{n} neue 3D-Datei{'en' if n != 1 else ''} in deinen Telegram-Kanälen.", "telegram")
     except Exception as ex:
         s["text"] = "Fehler: " + tg_fehlertext(ex)
         print("Telegram-Scan:", ex, flush=True)
@@ -4779,6 +4796,8 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/nas_suche":
                 return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
+            if u.path == "/api/meldungen":
+                return self.senden(200, meldungen_setzen(b) if b else meldungen_lesen())
             if u.path == "/api/nas_ordner":
                 try:
                     return self.senden(200, nas_ordner(b.get("rel")))

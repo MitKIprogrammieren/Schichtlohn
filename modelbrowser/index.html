@@ -313,6 +313,7 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
  .plf{padding:14px 16px 0}.raster,.raster.klein{padding:14px 16px 30px;gap:16px 12px}.karte{background:none;border:0;border-radius:0;overflow:visible}.karte .b{aspect-ratio:1;border-radius:14px}.karte .t,.raster.klein .t{padding:7px 0 0}
  .held{padding:14px 16px 0}.held .gross{border-radius:16px}.inhalt{padding:14px 16px 30px}.nosuche{padding:14px 16px 4px}#noInhalt{padding:10px 16px 0}
 }
+.dialog label.schalt{display:flex;align-items:center;gap:14px;margin:0;padding:10px 0;color:var(--txt);font-size:16px;cursor:pointer}.schalt+.schalt{border-top:1px solid var(--rand)}.schalt span{flex:1}.schalt b,.schalt small{display:block}.schalt b{font-weight:600}.schalt small{color:var(--txt2);font-size:13px}.schalt input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:#4b535f;position:relative;margin:0;flex:none;transition:background .2s}.schalt input:before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;left:2px;top:2px;transition:transform .2s}.schalt input:checked{background:var(--gruen2)}.schalt input:checked:before{transform:translateX(20px)}
 </style>
 </head>
 <body>
@@ -349,6 +350,8 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
 </div></div>
 
 <div class="dialog" id="dKonten"><div class="box" style="max-height:90vh;overflow:auto">
+ <h2>Meldungen</h2>
+ <div class="konto" id="kMeldungen"></div>
  <h2>Konten</h2>
  <div id="kInhalt"></div>
  <div class="unten"><button onclick="dlgZu()">Schließen</button></div>
@@ -622,7 +625,9 @@ async function profilLaden(id,knopf){
  }catch(e){toast(e.message);knopf.disabled=false;knopf.textContent=id==='alle'?'Alle fehlenden laden':'3MF laden'}
 }
 let KONTEN=null;
-async function kontenAuf(){KONTEN=await api('/api/konten');zeichneKonten();$('dKonten').classList.add('auf')}
+function zeichneMeldungen(m){$('kMeldungen').innerHTML=[['version','Neue Versionen','Für ein gespeichertes Modell gibt es ein Update.'],['telegram','Telegram','In deinen Kanälen sind neue 3D-Dateien.']].map(([k,t,x])=>`<label class="schalt"><span><b>${t}</b><small>${x}</small></span><input type="checkbox" role="switch" ${m[k]?'checked':''} onchange="meldungSetzen('${k}',this)"></label>`).join('')+'<div class="hinweis">Kommt per WhatsApp über Meldewerk.</div>'}
+async function meldungSetzen(k,e){const an=e.checked;e.disabled=true;try{await post('/api/meldungen',{[k]:an});toast(an?'Meldung eingeschaltet':'Meldung ausgeschaltet')}catch(x){e.checked=!an;toast(x.message)}e.disabled=false}
+async function kontenAuf(){const ml=await post('/api/meldungen',{});KONTEN=await api('/api/konten');zeichneMeldungen(ml);zeichneKonten();$('dKonten').classList.add('auf')}
 function zeichneKonten(){
  const mw=KONTEN.makerworld;
  $('kInhalt').innerHTML=`<div class="konto"><div class="k1">MakerWorld <span class="pille ${mw.verbunden?'ja':'nein'}">${mw.verbunden?'Verbunden':'Nicht verbunden'}</span></div>
