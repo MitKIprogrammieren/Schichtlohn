@@ -736,12 +736,13 @@ def modelbrowser_nas_suche_pruefen():
                 f.write("{}")
         code = ("import json, server as s; s.such_index_bauen(); t = s.nas_suche('Skeleton', 'Flexi Factory')['treffer']; "
                 "s.AUFTRAEGE['x'] = {}; s.nas_uebernehmen('x', 'Flexi Factory', 'Skeleton', [t[0]['pfad']]); "
-                "print(json.dumps([[x['ort'] for x in t], s.AUFTRAEGE['x'].get('status')]))")
+                "print(json.dumps([[x['ort'] for x in t], s.AUFTRAEGE['x'].get('status'), s.nas_ordner('DS1819-Cloud')['ordner'], "
+                "s.such_datei_ok('/etc/passwd.stl'), s.such_datei_ok('../daten/Flexi Factory/Skeleton/Daten/Flexi Factory Mini Skeleton.zip')]))")
         e = subprocess.run([sys.executable, "-B", "-c", code], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
         letzte = (e.stdout.strip().splitlines() or [""])[-1]
         da = os.path.isfile(os.path.join(tmp, "daten/Flexi Factory/Skeleton/Daten/Flexi Factory Mini Skeleton.zip"))
-        pruefe("ModelBrowser: Auf NAS suchen", letzte == '[["DS1819 \\u00b7 Tauschen"], "fertig"]' and da, letzte + e.stderr[-500:])
+        pruefe("ModelBrowser: NAS durchsuchen und blättern", letzte == '[["DS1819 \\u00b7 Tauschen"], "fertig", ["Tauschen", "#recycle"], false, false]' and da, letzte + e.stderr[-500:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

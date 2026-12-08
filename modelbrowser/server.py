@@ -258,7 +258,41 @@ def such_ort(voll):
     return " · ".join(ort)
 
 
-def nas_suche(q, plattform=""):
+def such_pfad(p):
+    """Echter Pfad unterhalb der eingebundenen NAS-Freigaben, sonst ValueError."""
+    wurzel = os.path.realpath(SUCHE_LOKAL)
+    voll = os.path.realpath(os.path.join(wurzel, str(p or "")))
+    teile = os.path.relpath(voll, wurzel).split(os.sep)
+    if voll != wurzel and not voll.startswith(wurzel + os.sep) or any(t in SUCH_WEG for t in teile):
+        raise ValueError("ungültiger Pfad")
+    return voll
+
+
+def such_datei_ok(p):
+    try:
+        return isinstance(p, str) and p.lower().endswith(SUCH_ENDUNGEN) and os.path.isfile(such_pfad(p))
+    except (ValueError, OSError):
+        return False
+
+
+def nas_ordner(rel):
+    """Ordner und 3D-Dateien einer NAS-Freigabe zum Durchblättern."""
+    voll, ordner, fs = such_pfad(rel), [], []
+    with os.scandir(voll) as it:
+        for e in it:
+            if e.name.startswith((".", "@")) or e.name in SUCH_WEG:
+                continue
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    ordner.append(e.name)
+                elif e.name.lower().endswith(SUCH_ENDUNGEN) and e.is_file(follow_symlinks=False):
+                    fs.append({"pfad": e.path, "name": e.name, "groesse": e.stat().st_size})
+            except OSError:
+                continue
+    return {"ordner": sorted(ordner, key=lambda n: (n == "#recycle", n.lower())), "dateien": sorted(fs, key=lambda f: f["name"].lower())[:1500]}
+
+
+def nas_suche(q, plattform="", genau=False):
     """Dateien, in deren Name (oder Ordner) alle Suchwörter vorkommen. Das Verzeichnis wird im Hintergrund gelesen."""
     with SUCH_SPERRE:
         if time.time() - SUCH_INDEX["zeit"] > 3600 and not SUCH_INDEX["laeuft"]:
@@ -269,7 +303,7 @@ def nas_suche(q, plattform=""):
     if SUCH_INDEX["fehler"]:
         return {"laeuft": False, "text": SUCH_INDEX["fehler"], "treffer": []}
     alle = such_wort(q).split()
-    w = [x for x in alle if x not in SUCH_FUELL] or alle
+    w = alle if genau else [x for x in alle if x not in SUCH_FUELL] or alle
     if not w or len("".join(w)) < 2:
         return {"laeuft": False, "treffer": []}
     pw = such_wort(plattform).replace(" ", "")
@@ -290,7 +324,7 @@ def nas_suche(q, plattform=""):
             continue
         da.add((f, g))
         erg.append({"pfad": voll, "name": os.path.basename(voll), "groesse": g, "ort": such_ort(voll)})
-        if len(erg) >= 60:
+        if len(erg) >= (200 if genau else 60):
             break
     return {"laeuft": False, "treffer": erg}
 
@@ -4744,9 +4778,14 @@ class H(BaseHTTPRequestHandler):
                 threading.Thread(target=importieren, args=(aid, url) + ziel, daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/nas_suche":
-                return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or "")))
+                return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
+            if u.path == "/api/nas_ordner":
+                try:
+                    return self.senden(200, nas_ordner(b.get("rel")))
+                except OSError:
+                    return self.senden(404, {"ok": False, "text": "Dieser NAS-Ordner ist gerade nicht lesbar."})
             if u.path == "/api/nas_uebernehmen":
-                pfade = [x for x in (b.get("pfade") or []) if isinstance(x, str) and x in SUCH_INDEX["pfade"]][:60]
+                pfade = [x for x in (b.get("pfade") or []) if such_datei_ok(x)][:60]
                 if not pfade or not os.path.isdir(pfad(b.get("p"), b.get("m"))):
                     return self.senden(400, {"ok": False, "text": "Keine Datei ausgewählt"})
                 aid = uuid.uuid4().hex[:10]
