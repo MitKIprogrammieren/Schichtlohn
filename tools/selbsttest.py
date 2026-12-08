@@ -737,7 +737,10 @@ def modelbrowser_nas_suche_pruefen():
         code = ("import json, server as s; s.such_index_bauen(); t = s.nas_suche('Skeleton', 'Flexi Factory')['treffer']; "
                 "s.AUFTRAEGE['x'] = {}; s.nas_uebernehmen('x', 'Flexi Factory', 'Skeleton', [t[0]['pfad']]); "
                 "assert s.netz_datei({'n': '/etc/passwd'}) is None and s.netz_datei({'n': 'DS1819-Cloud/Huhn.stl'}).endswith('Huhn.stl'); "
-                "s.meldungen_setzen({'telegram': False}); assert s.meldungen_lesen() == {'version': True, 'telegram': False}; "
+                "s.meldungen_setzen({'telegram': False}); m = s.meldungen_lesen(); assert m['version'] and not m['telegram']; import time as t2; um = lambda h: t2.mktime((2026, 12, 8, h, 0, 0, 0, 0, -1)); "
+                "assert s.meld_ruhe(m, um(23)) and s.meld_ruhe(m, um(5)) and not s.meld_ruhe(m, um(12)); m['wann'] = 'tag'; x = {'zeit': um(12)}; "
+                "assert not s.meld_faellig(x, m, um(17)) and s.meld_faellig(x, m, um(19)) and not s.meld_faellig({'zeit': um(19)}, m, um(20)); "
+                ""
                 "print(json.dumps([[x['ort'] for x in t], s.AUFTRAEGE['x'].get('status'), s.nas_ordner('DS1819-Cloud')['ordner'], "
                 "s.such_datei_ok('/etc/passwd.stl'), s.such_datei_ok('../daten/Flexi Factory/Skeleton/Daten/Flexi Factory Mini Skeleton.zip')]))")
         e = subprocess.run([sys.executable, "-B", "-c", code], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=60,

@@ -321,6 +321,7 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
 #bPillen i{font-style:normal;font-weight:600;font-size:13px;background:#16181cd9;color:#f5f5f5;padding:6px 10px;border-radius:8px}#bPillen .ol,#bPillen .or2{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 46px)}#bPillen .ol{left:14px}#bPillen .or2{right:14px}#bPillen .gr{color:#4ade80}#bPillen .unt{position:absolute;left:14px;right:14px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}#bPillen .unt>div{display:flex;gap:8px}#bPillen button{padding:11px 16px;border-radius:11px}
 #bPillen button.an{background:var(--gruen-bg);border-color:var(--gruen2);color:#86efac}#bPillen .tb{background:#0f1f16}.tb{background:#0f1f16}
 @media (max-width:820px){.kopf:has(.tgaktion){flex-wrap:wrap}.kopf .tgaktion{order:3;flex-basis:100%;margin:0}.kopf .tgaktion:empty{display:none}.kopf .tgaktion button{flex:1}}
+#kMeldungen h3{font-size:15px;margin:14px 0 8px}#kMeldungen .konto,#kDrucker .konto{padding:4px 14px}#dKonten h2{margin-top:18px}#dKonten h2:first-child{margin-top:0}.seg{display:flex;background:var(--fl);border-radius:11px;padding:3px;margin:10px 0}.seg button{flex:1;background:none;border:0;padding:9px 2px;border-radius:9px;color:var(--txt2);font-size:14px}.seg button.an{background:var(--gruen2);color:#fff;font-weight:600}.einz{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--rand)}.seg+.einz{border-top:0;padding-top:0}.einz>span{flex:1}.einz>.eng{flex:none;color:var(--txt2)}.einz input,.einz select{color-scheme:dark;background:var(--fl);color:var(--txt);border:1px solid var(--rand);border-radius:9px;padding:7px 8px;font-size:16px;min-width:0}.einz input[type=number]{width:70px;text-align:center}.druck{border-top:1px solid var(--rand)}.druck .einz{border-top:0;padding-top:0}.breit{width:100%;padding:12px;border-radius:12px;margin-top:4px}.or2{cursor:pointer}
 </style>
 </head>
 <body>
@@ -358,7 +359,9 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
 
 <div class="dialog" id="dKonten"><div class="box" style="max-height:90vh;overflow:auto">
  <h2>Meldungen</h2>
- <div class="konto" id="kMeldungen"></div>
+ <div id="kMeldungen"></div>
+ <h2>Drucker</h2>
+ <div id="kDrucker"></div>
  <h2>Konten</h2>
  <div id="kInhalt"></div>
  <div class="unten"><button onclick="dlgZu()">Schließen</button></div>
@@ -633,9 +636,19 @@ async function profilLaden(id,knopf){
  }catch(e){toast(e.message);knopf.disabled=false;knopf.textContent=id==='alle'?'Alle fehlenden laden':'3MF laden'}
 }
 let KONTEN=null;
-function zeichneMeldungen(m){$('kMeldungen').innerHTML=[['version','Neue Versionen','Für ein gespeichertes Modell gibt es ein Update.'],['telegram','Telegram','In deinen Kanälen sind neue 3D-Dateien.']].map(([k,t,x])=>`<label class="schalt"><span><b>${t}</b><small>${x}</small></span><input type="checkbox" role="switch" ${m[k]?'checked':''} onchange="meldungSetzen('${k}',this)"></label>`).join('')+'<div class="hinweis">Kommt per WhatsApp über Meldewerk.</div>'}
-async function meldungSetzen(k,e){const an=e.checked;e.disabled=true;try{await post('/api/meldungen',{[k]:an});toast(an?'Meldung eingeschaltet':'Meldung ausgeschaltet')}catch(x){e.checked=!an;toast(x.message)}e.disabled=false}
-async function kontenAuf(){const ml=await post('/api/meldungen',{});KONTEN=await api('/api/konten');zeichneMeldungen(ml);zeichneKonten();$('dKonten').classList.add('auf')}
+let MELDE={};
+const schalter=(t,x,an,tun)=>`<label class="schalt"><span><b>${t}</b>${x?`<small>${x}</small>`:''}</span><input type="checkbox" role="switch" ${an?'checked':''} onchange="${tun}"></label>`;
+function zeichneMeldungen(m){MELDE=m;const sw=(k,t,x)=>schalter(t,x,m[k],`meldungSetzen({${k}:this.checked})`);
+ $('kMeldungen').innerHTML=`<div class="konto">${sw('version','Neue Versionen','Update für ein gespeichertes Modell')}${sw('import_ok','Import fertig','Ein Link wurde fertig gespeichert')}${sw('import_fehler','Import fehlgeschlagen','Ein Link ließ sich nicht speichern')}${sw('nas','NAS nicht erreichbar','Kommt sofort, außer in der Nachtruhe')}${sw('telegram','Telegram','Neue 3D-Dateien in deinen Kanälen')}</div>
+ <h3>Wann</h3><div class="konto"><div class="seg">${[['sofort','Sofort'],['tag','1× am Tag'],['woche','1× die Woche']].map(([k,t])=>`<button class="${m.wann===k?'an':''}" aria-pressed="${m.wann===k}" onclick="meldungSetzen({wann:'${k}'})">${t}</button>`).join('')}</div>${m.wann==='sofort'?'':`<div class="einz">${m.wann==='woche'?`<select aria-label="Wochentag" onchange="meldungSetzen({tag:+this.value})">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map((t,i)=>`<option value="${i}" ${m.tag===i?'selected':''}>${t}</option>`).join('')}</select>`:''}<span>Uhrzeit</span><input type="time" aria-label="Uhrzeit" value="${esc(m.uhr)}" onchange="this.value&&meldungSetzen({uhr:this.value})"></div>`}</div>
+ <h3>Nachtruhe</h3><div class="konto">${sw('ruhe','Nachts nicht stören','Meldungen kommen danach gesammelt')}${m.ruhe?`<div class="einz"><span>Von</span><input type="time" aria-label="Ruhe von" value="${esc(m.von)}" onchange="this.value&&meldungSetzen({von:this.value})"><span class="eng">bis</span><input type="time" aria-label="Ruhe bis" value="${esc(m.bis)}" onchange="this.value&&meldungSetzen({bis:this.value})"></div>`:''}</div>
+ <button class="breit" onclick="meldungTest(this)">Testmeldung schicken</button>`}
+async function meldungSetzen(b){try{zeichneMeldungen(await post('/api/meldungen',b));toast('Gespeichert')}catch(x){zeichneMeldungen(MELDE);toast(x.message)}}
+async function meldungTest(k){k.disabled=true;try{await post('/api/meldung_test',{});toast('Testmeldung ist unterwegs')}catch(x){toast(x.message)}k.disabled=false}
+let DRUCKER=null;
+function zeichneDrucker(){const d=DRUCKER;$('kDrucker').innerHTML=`<div class="konto">${schalter('„Passt auf …“ anzeigen','Hinweis in der 3D-Ansicht',d.an,'DRUCKER.an=this.checked;druckerSichern()')}${d.an?d.liste.map((x,i)=>`<div class="druck">${schalter(esc(x.n),'',x.an,`DRUCKER.liste[${i}].an=this.checked;druckerSichern()`)}${x.an?`<div class="einz">${['x','y','z'].map((k,j)=>`<input type="number" inputmode="numeric" min="10" max="2000" aria-label="${['Breite','Tiefe','Höhe'][j]}" value="${x[k]}" onchange="DRUCKER.liste[${i}].${k}=+this.value;druckerSichern()">`).join('<span class="eng">×</span>')}<span class="eng">mm</span></div>`:''}</div>`).join(''):''}</div>`}
+async function druckerSichern(){try{DRUCKER=await post('/api/drucker',DRUCKER);toast('Gespeichert')}catch(e){toast(e.message);DRUCKER=await post('/api/drucker',{})}zeichneDrucker()}
+async function kontenAuf(){const ml=await post('/api/meldungen',{});DRUCKER=await post('/api/drucker',{});KONTEN=await api('/api/konten');zeichneMeldungen(ml);zeichneDrucker();zeichneKonten();$('dKonten').classList.add('auf')}
 function zeichneKonten(){
  const mw=KONTEN.makerworld;
  $('kInhalt').innerHTML=`<div class="konto"><div class="k1">MakerWorld <span class="pille ${mw.verbunden?'ja':'nein'}">${mw.verbunden?'Verbunden':'Nicht verbunden'}</span></div>
@@ -827,7 +840,7 @@ async function netzWeiter(){if(NETZ_LAEUFT)return;NETZ_LAEUFT=true;
   }catch(e){NETZ_NEIN.add(t.dataset.q)}
   if(sc)sc.weg();t.classList.remove('laedt');await new Promise(r=>setTimeout(r,30))}
  NETZ_LAEUFT=false}
-function druckerPasst(x,y,z){const p=(a,b,h)=>z<=h&&(x<=a&&y<=b||y<=a&&x<=b);return p(180,180,180)?'passt auf A1 mini':p(300,320,325)?'passt auf H2C und H2S':p(340,320,340)?'passt auf H2S':'zu groß für deine Drucker'}
+function druckerPasst(x,y,z){const l=DRUCKER&&DRUCKER.an?DRUCKER.liste.filter(d=>d.an).sort((a,b)=>a.x*a.y*a.z-b.x*b.y*b.z):[];if(!l.length)return '';const d=l.find(d=>z<=d.z&&(x<=d.x&&y<=d.y||y<=d.x&&x<=d.y));return d?'passt auf '+d.n:l.length>1?'zu groß für deine Drucker':'zu groß für '+l[0].n}
 async function betrachterAuf(datei,qs){
  const b=$('betrachter'),q=qs||new URLSearchParams({p:AKT.p,m:AKT.m,d:datei}).toString(),nas=new URLSearchParams(q).get('n');
  b.classList.add('auf');$('bName').textContent=datei.replace(/\+/g,' ');$('bPillen').innerHTML='';$('bLade').style.display='flex';$('bLade').textContent=/\.st(e)?p$/i.test(datei)?'STEP wird mit Mesh2STEP gelesen …':'3D-Modell wird geladen …';
@@ -838,8 +851,10 @@ async function betrachterAuf(datei,qs){
   const s=netzSzene(T,geo),st=new OrbitControls(s.kam,lw);st.enableDamping=true;st.maxPolarAngle=Math.PI*.95;
   const mass=()=>{const w=lw.clientWidth,h=lw.clientHeight;r.setSize(w,h,false);s.kam.aspect=w/h;s.kam.updateProjectionMatrix()};s.einpassen(lw.clientWidth/lw.clientHeight);st.target.copy(s.ziel);st.update();mass();addEventListener('resize',mass);
   let sl=localStorageGet('mbSL')==='1';s.sl(sl);let dreh=false,lauf=true;const schleife=()=>{if(!lauf)return;if(dreh)s.grp.rotation.y+=.01;st.update();r.render(s.sz,s.kam);requestAnimationFrame(schleife)};schleife();
+  if(!DRUCKER)try{DRUCKER=await post('/api/drucker',{})}catch(e){}
+  const passt=/\.3mf$/i.test(datei)?'':druckerPasst(s.gr.x,s.gr.z,s.gr.y);
   const mm=v=>v<10?v.toFixed(1).replace('.',','):Math.round(v),g=s.gr;
-  $('bPillen').innerHTML=`<i class="ol gr">${netzArt(datei)}</i>${/\.3mf$/i.test(datei)?'':`<i class="or2">${druckerPasst(g.x,g.z,g.y)}</i>`}<div class="unt"><i>${mm(g.x)} × ${mm(g.z)} × ${mm(g.y)} mm</i><div><button id="bSL" class="${sl?'an':''}" aria-pressed="${sl}" onclick="BETR&&BETR.sl()">SL-Stil</button>${s.kanten?'<button onclick="BETR&&BETR.kanten()">Kanten</button>':''}${nas?'<button class="haupt" id="bHinzu">Hinzufügen</button>':''}</div></div>`;
+  $('bPillen').innerHTML=`<i class="ol gr">${netzArt(datei)}</i>${passt?`<i class="or2" role="button" onclick="betrachterZu();kontenAuf()">${esc(passt)}</i>`:''}<div class="unt"><i>${mm(g.x)} × ${mm(g.z)} × ${mm(g.y)} mm</i><div><button id="bSL" class="${sl?'an':''}" aria-pressed="${sl}" onclick="BETR&&BETR.sl()">SL-Stil</button>${s.kanten?'<button onclick="BETR&&BETR.kanten()">Kanten</button>':''}${nas?'<button class="haupt" id="bHinzu">Hinzufügen</button>':''}</div></div>`;
   if(nas)$('bHinzu').onclick=()=>{betrachterZu();if(!NASSEITE){toast('Bitte in der Liste anhaken');return}NO.wahl.set(nas,datei);nasInhalt();noDialog()};
   $('bLade').style.display='none';
   BETR={drehen(){dreh=!dreh},sl(){sl=!sl;s.sl(sl);localStorageSet('mbSL',sl?'1':'0');$('bSL').classList.toggle('an',sl);$('bSL').setAttribute('aria-pressed',sl)},kanten(){s.kanten.visible=!s.kanten.visible},weg(){lauf=false;removeEventListener('resize',mass);st.dispose();s.weg();r.dispose()}};

@@ -2797,25 +2797,66 @@ def step_info_setzen(o, datei, **werte):
 
 
 # ---------- Meldewerk (WhatsApp) ----------
-MELDUNGEN = ("version", "telegram")  # einzeln abschaltbar (Konten → Meldungen)
+# Meldungen: jede Art einzeln abschaltbar, sofort oder gesammelt, mit Nachtruhe (Personen-Symbol → Meldungen)
+MELD_ARTEN = {"version": True, "import_ok": False, "import_fehler": True, "nas": True, "telegram": True}
+MELD_STANDARD = dict(MELD_ARTEN, wann="sofort", uhr="18:00", tag=6, ruhe=True, von="22:00", bis="06:00")
+MELD_DATEI = os.path.join(DATEN, ".meldungen.json")  # wartende Meldungen
+MELD = {"einst": None, "warten": []}
+MELD_SPERRE = threading.Lock()
 
 
 def meldungen_lesen():
-    m = (json_lesen(EINST) or {}).get("meldungen") or {}
-    return {k: m.get(k) is not False for k in MELDUNGEN}
+    if MELD["einst"] is None:  # im Speicher halten: bei einem NAS-Ausfall ist die Datei nicht lesbar
+        alt = (json_lesen(EINST) or {}).get("meldungen") or {}
+        MELD["einst"] = dict(MELD_STANDARD, **{k: v for k, v in alt.items() if k in MELD_STANDARD and type(v) is type(MELD_STANDARD[k])})
+    return dict(MELD["einst"])
 
 
 def meldungen_setzen(b):
     m = meldungen_lesen()
-    m.update({k: b[k] for k in MELDUNGEN if isinstance(b.get(k), bool)})
+    for k, std in MELD_STANDARD.items():
+        v = b.get(k)
+        if isinstance(std, bool):
+            ok = isinstance(v, bool)
+        elif k == "wann":
+            ok = v in ("sofort", "tag", "woche")
+        elif k == "tag":
+            ok = type(v) is int and 0 <= v <= 6
+        else:
+            ok = isinstance(v, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v)
+        if ok:
+            m[k] = v
     e = json_lesen(EINST) or {}
     e["meldungen"] = m
     json_schreiben(EINST, e)
-    return m
+    MELD["einst"] = m
+    return dict(m)
 
 
-def melden(titel, text, art):
-    if not (MELDEWERK_URL and MELDEWERK_SCHLUESSEL) or not meldungen_lesen().get(art, True):
+def meld_ruhe(e, jetzt):
+    if not e["ruhe"] or e["von"] == e["bis"]:
+        return False
+    t = time.strftime("%H:%M", time.localtime(jetzt))
+    return e["von"] <= t < e["bis"] if e["von"] < e["bis"] else t >= e["von"] or t < e["bis"]
+
+
+def meld_faellig(m, e, jetzt):
+    """Darf eine wartende Meldung jetzt raus? Gesammelte warten auf den nächsten Termin, nachts wartet alles."""
+    if meld_ruhe(e, jetzt):
+        return False
+    if e["wann"] == "sofort" or m.get("eilig"):
+        return True
+    from datetime import datetime, timedelta
+    n = datetime.fromtimestamp(jetzt)
+    h, mi = map(int, e["uhr"].split(":"))
+    termin = n.replace(hour=h, minute=mi, second=0, microsecond=0)
+    while termin > n or e["wann"] == "woche" and termin.weekday() != e["tag"]:
+        termin -= timedelta(days=1)
+    return m["zeit"] <= termin.timestamp()
+
+
+def meld_senden(titel, text):
+    if not (MELDEWERK_URL and MELDEWERK_SCHLUESSEL):
         return False
     req = urllib.request.Request(MELDEWERK_URL + "/api/senden", method="POST",
                                  data=json.dumps({"quelle": "modelbrowser", "titel": titel, "text": text, "alexa": False}).encode(),
@@ -2826,6 +2867,112 @@ def melden(titel, text, art):
     except Exception as e:
         print("Meldewerk:", e, flush=True)
         return False
+
+
+def meld_sichern():
+    try:
+        json_schreiben(MELD_DATEI, [m for m in MELD["warten"] if not m.get("eilig")])
+    except OSError as e:
+        print("Meldungen:", e, flush=True)
+
+
+def melden(titel, text, art):
+    """Meldung nach den Einstellungen verschicken oder zurückstellen. NAS-Ausfälle sind eilig (nur die Nachtruhe gilt)."""
+    e, jetzt = meldungen_lesen(), time.time()
+    if not e.get(art):
+        return False
+    m = {"titel": titel, "text": text, "zeit": jetzt, "eilig": art == "nas"}
+    if (e["wann"] == "sofort" or m["eilig"]) and not meld_ruhe(e, jetzt):
+        return meld_senden(titel, text)
+    with MELD_SPERRE:
+        MELD["warten"] = (MELD["warten"] + [m])[-100:]
+    if not m["eilig"]:
+        meld_sichern()
+    return True
+
+
+def meld_schleife():
+    alt = json_lesen(MELD_DATEI)
+    with MELD_SPERRE:
+        MELD["warten"] = (alt if isinstance(alt, list) else []) + MELD["warten"]
+    while True:
+        time.sleep(30)
+        try:
+            e, jetzt = meldungen_lesen(), time.time()
+            raus = [m for m in list(MELD["warten"]) if meld_faellig(m, e, jetzt)]
+            if not raus:
+                continue
+            if len(raus) == 1:
+                ok = meld_senden(raus[0]["titel"], raus[0]["text"])
+            else:
+                ok = meld_senden(f"ModelBrowser: {len(raus)} Meldungen", "\n\n".join(f'*{m["titel"]}*\n{m["text"]}' for m in raus)[:3500])
+            if ok:
+                with MELD_SPERRE:
+                    MELD["warten"] = [m for m in MELD["warten"] if m not in raus]
+                if any(not m.get("eilig") for m in raus):
+                    meld_sichern()
+        except Exception as ex:
+            print("Meldungen:", ex, flush=True)
+
+
+NAS_PRUEFEN = os.environ.get("NAS_PRUEFEN", "DsCLoud=192.168.1.4:2049,DS1819=192.168.1.2:2049")
+
+
+def nas_wache():
+    """Alle zwei Minuten anklopfen; nach drei Fehlversuchen melden. Eine nie erreichte NAS löst nichts aus."""
+    import socket
+    stand = {}
+    ziele = [z.split("=", 1) for z in NAS_PRUEFEN.split(",") if "=" in z]
+    while True:
+        for name, adr in ziele:
+            host, _, port = adr.partition(":")
+            try:
+                socket.create_connection((host, int(port or 2049)), 5).close()
+                da = True
+            except (OSError, ValueError):
+                da = False
+            alt = stand.get(name)
+            if da:
+                if alt is not None and alt >= 3:
+                    melden("NAS wieder da", f"{name} ist wieder erreichbar.", "nas")
+                stand[name] = 0
+            elif alt is not None:
+                stand[name] = alt + 1
+                if stand[name] == 3:
+                    melden("NAS nicht erreichbar", f"{name} antwortet seit etwa 5 Minuten nicht.", "nas")
+        time.sleep(120)
+
+
+def import_mit_meldung(aid, url, p=None, m=None):
+    importieren(aid, url, p, m)
+    a = AUFTRAEGE.get(aid) or {}
+    if a.get("status") == "fertig":
+        melden("Import fertig", f'{a.get("modell") or url}\n{a.get("schritt") or ""}'.strip(), "import_ok")
+    elif a.get("status") == "fehler":
+        melden("Import fehlgeschlagen", f'{url}\n{a.get("schritt") or ""}'.strip(), "import_fehler")
+
+
+# Drucker für den Hinweis „passt auf …“ in der 3D-Ansicht
+DRUCKER_STANDARD = {"an": True, "liste": [{"n": "A1 mini", "x": 180, "y": 180, "z": 180, "an": True},
+                                          {"n": "H2C", "x": 300, "y": 320, "z": 325, "an": True},
+                                          {"n": "H2S", "x": 340, "y": 320, "z": 340, "an": True}]}
+
+
+def drucker_lesen():
+    return (json_lesen(EINST) or {}).get("drucker") or DRUCKER_STANDARD
+
+
+def drucker_setzen(b):
+    liste = []
+    for d in (b.get("liste") or [])[:8]:
+        mass = [d.get(k) for k in "xyz"]
+        if not str(d.get("n") or "").strip() or any(type(v) not in (int, float) or not 10 <= v <= 2000 for v in mass):
+            raise ValueError("Bitte Maße zwischen 10 und 2000 mm eintragen")
+        liste.append({"n": str(d["n"]).strip()[:30], "x": mass[0], "y": mass[1], "z": mass[2], "an": d.get("an") is not False})
+    e = json_lesen(EINST) or {}
+    e["drucker"] = {"an": b.get("an") is not False, "liste": liste}
+    json_schreiben(EINST, e)
+    return e["drucker"]
 
 
 FREIGABE_DATEI = os.path.join(DATEN, ".freigabe_schluessel")
@@ -4899,10 +5046,15 @@ class H(BaseHTTPRequestHandler):
                 aid = uuid.uuid4().hex[:10]
                 AUFTRAEGE[aid] = {"id": aid, "url": url, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 ziel = (b.get("p"), b.get("m")) if b.get("p") and b.get("m") else (None, None)
-                threading.Thread(target=importieren, args=(aid, url) + ziel, daemon=True).start()
+                threading.Thread(target=import_mit_meldung, args=(aid, url) + ziel, daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/nas_suche":
                 return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
+            if u.path == "/api/drucker":
+                return self.senden(200, drucker_setzen(b) if b else drucker_lesen())
+            if u.path == "/api/meldung_test":
+                ok = meld_senden("ModelBrowser", "Testmeldung – deine Meldungen funktionieren.")
+                return self.senden(200 if ok else 502, {"ok": ok, "text": "" if ok else "Meldewerk ist nicht erreichbar."})
             if u.path == "/api/meldungen":
                 return self.senden(200, meldungen_setzen(b) if b else meldungen_lesen())
             if u.path == "/api/netzbild":
@@ -5440,6 +5592,8 @@ if __name__ == "__main__":
     threading.Thread(target=update_schleife, daemon=True).start()
     threading.Thread(target=baum_frisch_halten, daemon=True).start()
     threading.Thread(target=tg_hintergrund, daemon=True).start()
+    threading.Thread(target=meld_schleife, daemon=True).start()
+    threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()
