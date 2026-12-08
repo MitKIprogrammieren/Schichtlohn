@@ -218,7 +218,7 @@ SUCHE_LOKAL = os.environ.get("SUCHE_LOKAL", "/suche")
 SUCH_ENDUNGEN = (".zip", ".rar", ".7z", ".stl", ".3mf", ".step", ".stp", ".obj")
 SUCH_WEG = {"@eaDir", "#snapshot", ".papierkorb", ".alt-3dmodelle", ".tmp", "node_modules", ".git", "ModelBrowser"}
 SUCH_FUELL = {"with", "and", "the", "for", "version", "versions", "included", "mit", "und", "xl", "xxl", "cut", "flexi", "factory"}
-SUCH_INDEX = {"zeit": 0, "liste": [], "pfade": set(), "laeuft": False, "fehler": ""}
+SUCH_INDEX = {"zeit": 0, "liste": [], "pfade": set(), "namen": {}, "ordner": set(), "laeuft": False, "fehler": ""}
 SUCH_SPERRE = threading.Lock()
 
 
@@ -238,7 +238,11 @@ def such_index_bauen():
                     voll = os.path.join(d, f)
                     rel = os.path.relpath(d, SUCHE_LOKAL)
                     liste.append((voll, f, such_wort(f), such_wort(rel), such_wort(os.path.basename(d)), "#recycle" in voll))
-        SUCH_INDEX.update(liste=liste, pfade={x[0] for x in liste}, zeit=time.time(), fehler="")
+        namen, ordner = {}, set()
+        for voll, f, *_ in liste:
+            namen.setdefault(f.lower(), []).append(voll)
+            ordner.update(such_wort(t) for t in os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:])
+        SUCH_INDEX.update(liste=liste, pfade={x[0] for x in liste}, namen=namen, ordner=ordner, zeit=time.time(), fehler="")
         print(f"NAS-Suche: {len(liste)} Dateien im Verzeichnis", flush=True)
     except OSError as e:
         SUCH_INDEX.update(fehler="NAS nicht lesbar: " + str(e), zeit=time.time())
@@ -268,6 +272,35 @@ def such_pfad(p):
     return voll
 
 
+def such_anstossen():
+    """NAS-Verzeichnis im Hintergrund neu lesen, wenn es älter als eine Stunde ist."""
+    with SUCH_SPERRE:
+        if time.time() - SUCH_INDEX["zeit"] > 3600 and not SUCH_INDEX["laeuft"]:
+            SUCH_INDEX["laeuft"] = True
+            threading.Thread(target=such_index_bauen, daemon=True).start()
+
+
+def auf_nas(name, groesse):
+    """NAS-Dateien mit gleichem Namen und gleicher Größe, Papierkorb zuletzt."""
+    erg = []
+    for voll in sorted(SUCH_INDEX["namen"].get(name.lower(), []), key=lambda x: "#recycle" in x):
+        try:
+            if os.path.getsize(voll) == groesse:
+                erg.append(voll)
+        except OSError:
+            pass
+    return erg
+
+
+def dbx_pruefsumme(datei):
+    """Dropbox content_hash: SHA-256 über die SHA-256-Summen der 4-MB-Blöcke."""
+    h = hashlib.sha256()
+    with open(datei, "rb") as f:
+        for block in iter(lambda: f.read(4 * 1024 * 1024), b""):
+            h.update(hashlib.sha256(block).digest())
+    return h.hexdigest()
+
+
 def such_datei_ok(p):
     try:
         return isinstance(p, str) and p.lower().endswith(SUCH_ENDUNGEN) and os.path.isfile(such_pfad(p))
@@ -294,10 +327,7 @@ def nas_ordner(rel):
 
 def nas_suche(q, plattform="", genau=False):
     """Dateien, in deren Name (oder Ordner) alle Suchwörter vorkommen. Das Verzeichnis wird im Hintergrund gelesen."""
-    with SUCH_SPERRE:
-        if time.time() - SUCH_INDEX["zeit"] > 3600 and not SUCH_INDEX["laeuft"]:
-            SUCH_INDEX["laeuft"] = True
-            threading.Thread(target=such_index_bauen, daemon=True).start()
+    such_anstossen()
     if SUCH_INDEX["laeuft"] and not SUCH_INDEX["liste"]:
         return {"laeuft": True, "treffer": []}
     if SUCH_INDEX["fehler"]:
@@ -336,6 +366,7 @@ DBX = {"verifier": "", "key": "", "token": "", "bis": 0}
 DBX_SPERRE = threading.Lock()
 DBX_API, DBX_INHALT = "https://api.dropboxapi.com", "https://content.dropboxapi.com"
 DBX_ENDUNGEN = SUCH_ENDUNGEN + (".pdf",)
+ORDNER_BILDER = (".jpg", ".jpeg", ".png", ".webp")
 
 
 def dbx_fehler(e):
@@ -387,7 +418,7 @@ def dbx_link(name):
     return next((l["url"] for l in dbx_links() if l["name"] == name), None)
 
 
-def dbx_liste(rel):
+def dbx_liste(rel, endungen=DBX_ENDUNGEN):
     """rel '' = alle eingebundenen Freigaben, sonst 'Name/Unterordner…'."""
     if not rel:
         return {"ordner": [{"t": l["name"], "rel": "dbx/" + l["name"]} for l in dbx_links()], "dateien": []}
@@ -401,9 +432,11 @@ def dbx_liste(rel):
         d = dbx_post("/2/files/list_folder/continue", {"cursor": d["cursor"]})
         eintraege += d["entries"]
     vor = "/" + unter if unter else ""
-    ordner = [{"t": e["name"], "rel": f'dbx/{rel}/{e["name"]}'} for e in eintraege if e.get(".tag") == "folder"]
-    fs = [{"pfad": f'dbx:{name}:{vor}/{e["name"]}', "name": e["name"], "groesse": e.get("size") or 0} for e in eintraege
-          if e.get(".tag") == "file" and e["name"].lower().endswith(DBX_ENDUNGEN)]
+    such_anstossen()
+    ordner = [{"t": e["name"], "rel": f'dbx/{rel}/{e["name"]}', "nas": such_wort(e["name"]) in SUCH_INDEX["ordner"]} for e in eintraege if e.get(".tag") == "folder"]
+    fs = [{"pfad": f'dbx:{name}:{vor}/{e["name"]}', "name": e["name"], "groesse": e.get("size") or 0, "summe": e.get("content_hash") or "",
+           "nas": bool(auf_nas(e["name"], e.get("size") or 0))} for e in eintraege
+          if e.get(".tag") == "file" and e["name"].lower().endswith(endungen)]
     return {"ordner": sorted(ordner, key=lambda o: o["t"].lower()), "dateien": sorted(fs, key=lambda f: f["name"].lower())}
 
 
@@ -411,7 +444,7 @@ def dbx_teile(q):
     """„dbx:Name:/Pfad“ → (Freigabe-Link, Pfad) oder None."""
     t = q.split(":", 2) if isinstance(q, str) and q.startswith("dbx:") else []
     url = dbx_link(t[1]) if len(t) == 3 else None
-    return (url, t[2]) if url and t[2].startswith("/") and t[2].lower().endswith(DBX_ENDUNGEN) else None
+    return (url, t[2]) if url and t[2].startswith("/") and t[2].lower().endswith(DBX_ENDUNGEN + ORDNER_BILDER) else None
 
 
 def dbx_laden(q, ziel, a):
@@ -475,6 +508,171 @@ def dbx_aktion(b):
     else:
         raise ValueError("Unbekannte Aktion")
     return konten_status()
+
+
+# ---- Ganze Ordner übernehmen: jeder Ordner (mit Unterordnern) wird ein eigenes Modell
+ORDNER_LAUF = {"laeuft": False, "schritt": "", "nr": 0, "von": 0, "stopp": False, "fehler": []}
+ORDNER_SPERRE = threading.Lock()
+
+
+def ordner_dateien(rel):
+    """Alle Dateien eines Dropbox- oder NAS-Ordners als (Quelle, Name, Größe)."""
+    erg = []
+    if rel.startswith("dbx/"):
+        offen = [rel]
+        while offen and len(erg) < 2000:
+            d = dbx_geduld(lambda o=offen.pop(): dbx_liste(o[4:], DBX_ENDUNGEN + ORDNER_BILDER))
+            erg += [(f["pfad"], f["name"], f["groesse"], f["summe"]) for f in d["dateien"]]
+            if len(offen) < 300:
+                offen += [o["rel"] for o in d["ordner"]]
+        return erg
+    for d, ds, fs in os.walk(such_pfad(rel)):
+        ds[:] = [x for x in ds if x not in SUCH_WEG and not x.startswith(".")]
+        for f in fs:
+            voll = os.path.join(d, f)
+            if f.startswith(".") or os.path.islink(voll) or not f.lower().endswith(DBX_ENDUNGEN + ORDNER_BILDER):
+                continue
+            erg.append((voll, f, os.path.getsize(voll), ""))
+        if len(erg) >= 2000:
+            break
+    return erg[:2000]
+
+
+def dbx_geduld(tun):
+    """Dropbox-Aufruf; wenn Dropbox bremst oder kurz hakt, warten und nochmal."""
+    for v in range(4):
+        try:
+            return tun()
+        except urllib.error.HTTPError as e:
+            if v == 3 or e.code != 429 and e.code < 500:
+                raise
+            time.sleep(min(int(e.headers.get("Retry-After") or 0) or 15 * (v + 1), 120))
+        except urllib.error.URLError:
+            if v == 3:
+                raise
+            time.sleep(10)
+
+
+def nas_gleich(name, groesse, summe):
+    """NAS-Datei mit nachweislich gleichem Inhalt (Prüfsumme von Dropbox) oder None."""
+    if summe and groesse:
+        for voll in auf_nas(name, groesse):
+            try:
+                if dbx_pruefsumme(voll) == summe:
+                    return voll
+            except OSError:
+                pass
+    return None
+
+
+def datei_holen(q, name, groesse, ziel, stand):
+    """Eine Datei nach ziel kopieren; gibt es sie dort schon in gleicher Größe, passiert nichts."""
+    stamm, endung = os.path.splitext(sauber(name))
+    z, nr = os.path.join(ziel, stamm + endung), 2
+    while os.path.exists(z) and os.path.getsize(z) != groesse:
+        z, nr = os.path.join(ziel, f"{stamm} ({nr}){endung}"), nr + 1
+    if os.path.exists(z):
+        return False
+    os.makedirs(ziel, exist_ok=True)
+    teil = os.path.join(ziel, "." + uuid.uuid4().hex[:8] + ".teil")
+    try:
+        if q.startswith("dbx:"):
+            dbx_geduld(lambda: dbx_laden(q, teil, stand))
+        else:
+            shutil.copyfile(q, teil)
+        os.replace(teil, z)
+    finally:
+        if os.path.exists(teil):
+            os.remove(teil)
+    return True
+
+
+def ordner_lauf(p, rels):
+    l, modelle, dateien_neu, pech, von_nas = ORDNER_LAUF, 0, 0, 0, 0
+    grund = ""
+    try:
+        if any(x.startswith("dbx/") for x in rels):  # erst wissen, was schon auf den NAS liegt
+            l["schritt"] = "NAS-Verzeichnis wird gelesen …"
+            such_anstossen()
+            for _ in range(600):
+                if not SUCH_INDEX["laeuft"] or l["stopp"]:
+                    break
+                time.sleep(1)
+        for k, rel in enumerate(rels, 1):
+            if l["stopp"]:
+                grund = "Angehalten. "
+                break
+            if shutil.disk_usage(DATEN).free < 20_000_000_000:
+                grund = "Zu wenig Platz auf der NAS. "
+                break
+            name = sauber(rel.rsplit("/", 1)[-1])
+            l.update(nr=k, schritt=name)
+            try:
+                liste = ordner_dateien(rel)
+                daten = [x for x in liste if not x[1].lower().endswith(ORDNER_BILDER)]
+                bilder = [x for x in liste if x[1].lower().endswith(ORDNER_BILDER) and 8000 < x[2] < 20_000_000][:12]
+                if not daten:
+                    continue
+                o = pfad(p, name)
+                neu = not os.path.isdir(o)
+                for q, n, g, summe in bilder + daten:
+                    if l["stopp"]:
+                        break
+                    unter = "Bilder" if n.lower().endswith(ORDNER_BILDER) else "Daten"
+                    stand = {"schritt": name + " –"}
+                    l["stand"] = stand
+                    lokal = nas_gleich(n, g, summe) if q.startswith("dbx:") else None
+                    if datei_holen(lokal or q, n, g, os.path.join(o, unter), stand):
+                        dateien_neu += 1
+                        von_nas += bool(lokal)
+                os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
+                if neu:
+                    info_setzen(o, titel=name, autor=sauber(p), quelle="Dropbox" if rel.startswith("dbx/") else "NAS",
+                                gespeichert=time.strftime("%Y-%m-%d %H:%M"))
+                else:
+                    info_setzen(o, platzhalter=None)
+                modelle += 1
+                pech = 0
+            except Exception as e:
+                text = dbx_fehler(e) if isinstance(e, urllib.error.URLError) else str(e)
+                print("Ordner übernehmen:", name, text, flush=True)
+                l["fehler"].append(f"{name}: {text}")
+                pech += 1
+                if pech >= 3:
+                    grund = f"Abgebrochen: {text} "
+                    break
+    finally:
+        BAUM_ZWISCHEN["veraltet"] = True
+        fehl = len(l["fehler"])
+        text = f"{grund}{modelle} Modelle übernommen, {dateien_neu} neue Dateien" + (f" (davon {von_nas} von der NAS)" if von_nas else "") + (f", {fehl} mit Fehler" if fehl else "")
+        l.update(laeuft=False, schritt=text, stopp=False, stand=None)
+        print("Ordner übernehmen:", text, flush=True)
+        melden("Ordner übernommen", f"{p}: {text}", "import_fehler" if fehl or grund.startswith(("Ab", "Zu")) else "import_ok")
+
+
+def ordner_starten(p, rels):
+    p = str(p or "").strip()
+    gut = []
+    for x in rels if isinstance(rels, list) else []:
+        t = x.split("/") if isinstance(x, str) else []
+        if any(y in ("", ".", "..") for y in t):
+            continue
+        if x.startswith("dbx/") and len(t) >= 3 and dbx_link(t[1]) or not x.startswith("dbx/") and len(t) >= 2 and os.path.isdir(such_pfad(x)):
+            gut.append(x)
+    if not p or not gut:
+        raise ValueError("Bitte Sammlung und mindestens einen Ordner wählen")
+    pfad(p, "x")  # prüft den Namen
+    with ORDNER_SPERRE:
+        if ORDNER_LAUF["laeuft"]:
+            raise ValueError("Es läuft schon eine Übernahme")
+        ORDNER_LAUF.update(laeuft=True, schritt="Startet …", nr=0, von=len(gut[:2000]), stopp=False, fehler=[], stand=None)
+    threading.Thread(target=ordner_lauf, args=(p, gut[:2000]), daemon=True).start()
+
+
+def ordner_stand():
+    l = ORDNER_LAUF
+    st = l.get("stand") or {}
+    return {"laeuft": l["laeuft"], "nr": l["nr"], "von": l["von"], "schritt": st.get("schritt", "").rstrip(" –") or l["schritt"], "fehler": l["fehler"][-20:]}
 
 
 def nas_uebernehmen(aid, p, m, pfade):
@@ -5201,6 +5399,12 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/nas_suche":
                 return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
+            if u.path == "/api/ordnerlauf":
+                if b.get("ordner"):
+                    ordner_starten(b.get("p"), b["ordner"])
+                elif b.get("stopp"):
+                    ORDNER_LAUF["stopp"] = ORDNER_LAUF["laeuft"]
+                return self.senden(200, ordner_stand())
             if u.path == "/api/dropbox":
                 try:
                     return self.senden(200, dbx_aktion(b))

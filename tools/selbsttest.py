@@ -739,6 +739,8 @@ def modelbrowser_nas_suche_pruefen():
                 "assert s.netz_datei({'n': '/etc/passwd'}) is None and s.netz_datei({'n': 'DS1819-Cloud/Huhn.stl'}).endswith('Huhn.stl'); "
                 "s.konten_lesen = lambda: {'dropbox': {'links': [{'name': 'A', 'url': 'https://www.dropbox.com/sh/x'}]}}; "
                 "assert s.dbx_teile('dbx:A:/b/c.stl') == ('https://www.dropbox.com/sh/x', '/b/c.stl') and not s.dbx_teile('dbx:B:/c.stl') and not s.dbx_teile('dbx:A:/x.exe'); "
+                "w = s.such_datei_ok and s.auf_nas('flexi factory mini skeleton.ZIP', 2); assert len(w) == 2 and '#recycle' in w[1]; "
+                "assert s.nas_gleich('Huhn.stl', 2, s.dbx_pruefsumme(w[0])) and not s.nas_gleich('Huhn.stl', 2, 'x'); "
                 "s.meldungen_setzen({'telegram': False}); m = s.meldungen_lesen(); assert m['version'] and not m['telegram']; import time as t2; um = lambda h: t2.mktime((2026, 12, 8, h, 0, 0, 0, 0, -1)); "
                 "assert s.meld_ruhe(m, um(23)) and s.meld_ruhe(m, um(5)) and not s.meld_ruhe(m, um(12)); m['wann'] = 'tag'; x = {'zeit': um(12)}; "
                 "assert not s.meld_faellig(x, m, um(17)) and s.meld_faellig(x, m, um(19)) and not s.meld_faellig({'zeit': um(19)}, m, um(20)); "
