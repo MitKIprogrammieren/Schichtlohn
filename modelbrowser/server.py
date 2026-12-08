@@ -2433,6 +2433,97 @@ def vorschau_stl(quelle):
     return ziel
 
 
+# ---- Vorschau im Mesh2STEP-Stil: Datei als Netz (STL) und kleines Bild dazu
+NETZ_SPERRE = threading.Semaphore(1)  # 3MF und STEP umwandeln braucht viel Speicher: immer nur eine zurzeit
+NETZ_ENDUNGEN = (".stl", ".3mf", ".step", ".stp")
+NETZ_GRENZE = {".stl": 400_000_000, ".3mf": 150_000_000, ".step": 80_000_000, ".stp": 80_000_000}
+
+
+def netz_datei(q):
+    """Pfad der gemeinten Datei: n = NAS-Bereich, s = DsCLoud-Verknüpfung eines Modells, sonst p/m/d = Datei im Modell."""
+    try:
+        if q.get("n"):
+            f = such_pfad(q["n"])
+        elif q.get("s"):
+            if not nas_pfad_ok(q["s"]):
+                return None
+            f = os.path.realpath(LokalNas()._p(q["s"]))
+            if not any(f.startswith(os.path.realpath(w) + os.sep) for w in (NAS_LOKAL, SAMMLUNG_LOKAL)):
+                return None
+        else:
+            f = os.path.join(pfad(q.get("p"), q.get("m")), "Daten", sauber(q.get("d")))
+        return f if f.lower().endswith(NETZ_ENDUNGEN) and os.path.isfile(f) else None
+    except (ValueError, OSError):
+        return None
+
+
+def netz_schluessel(f):
+    st = os.stat(f)
+    return hashlib.sha1(f"{f}|{st.st_size}|{st.st_mtime}".encode()).hexdigest()
+
+
+def netz_holen(f):
+    """Pfad einer STL mit der ganzen Datei (3MF und STEP werden umgewandelt und zwischengespeichert)."""
+    endung = os.path.splitext(f)[1].lower()
+    if os.path.getsize(f) > NETZ_GRENZE[endung]:
+        raise ValueError("Die Datei ist zu groß für die Vorschau.")
+    if endung == ".stl":
+        return f
+    with NETZ_SPERRE:
+        if endung == ".3mf":
+            return vorschau_stl(f)
+        cache = os.path.join(DATEN, ".cache")
+        os.makedirs(cache, exist_ok=True)
+        ziel = os.path.join(cache, netz_schluessel(f) + ".stl")
+        if not os.path.exists(ziel):
+            with open(f, "rb") as h:
+                roh = h.read()
+            req = urllib.request.Request(SCHNITTWERK + "/api/steplesen?defl=0.05", data=roh, method="POST",
+                                         headers={"Content-Type": "application/octet-stream"})
+            with urllib.request.urlopen(req, timeout=180) as a:
+                netz = a.read()
+            with open(ziel + ".tmp", "wb") as h:
+                h.write(netz)
+            os.replace(ziel + ".tmp", ziel)
+        return ziel
+
+
+def netzbild_speichern(f, roh):
+    from PIL import Image
+    ordner = os.path.join(DATEN, ".netzbilder")
+    os.makedirs(ordner, exist_ok=True)
+    ziel = os.path.join(ordner, netz_schluessel(f) + ".jpg")
+    b = Image.open(io.BytesIO(roh))
+    if b.width * b.height > 16_000_000:
+        raise ValueError("Bild zu groß")
+    b = b.convert("RGBA")
+    b.thumbnail((320, 320))
+    grund = Image.new("RGB", (max(b.size),) * 2, (43, 45, 48))
+    grund.paste(b, ((grund.width - b.width) // 2, (grund.height - b.height) // 2), b)
+    tmp = ziel + "." + uuid.uuid4().hex[:6]
+    grund.save(tmp, "JPEG", quality=86)
+    os.replace(tmp, ziel)
+    return ziel
+
+
+def netzbild(f):
+    """Gespeichertes Vorschaubild; bei 3MF notfalls das farbige Plattenbild aus der Datei. Sonst None."""
+    ziel = os.path.join(DATEN, ".netzbilder", netz_schluessel(f) + ".jpg")
+    if os.path.exists(ziel):
+        return ziel
+    if f.lower().endswith(".3mf"):
+        try:
+            with zipfile.ZipFile(f) as z:
+                namen = [i for i in z.infolist() if re.search(r"(plate_\d+|thumbnail[^/]*)\.png$", i.filename, re.I) and
+                         "small" not in i.filename.lower() and 500 < i.file_size < 8_000_000]
+                namen.sort(key=lambda i: (not i.filename.lower().endswith("plate_1.png"), -i.file_size))
+                if namen:
+                    return netzbild_speichern(f, z.read(namen[0]))
+        except Exception as e:
+            print("Vorschaubild 3MF:", os.path.basename(f), e, flush=True)
+    return None
+
+
 def stl_auftrag(aid, p, m, datei):
     a = AUFTRAEGE[aid]
     try:
@@ -4439,6 +4530,22 @@ class H(BaseHTTPRequestHandler):
         if not self.erlaubt("GET", u.path):
             return
         try:
+            if u.path in ("/api/netz", "/api/netzbild"):
+                f = netz_datei(q)
+                if not f:
+                    return self.senden(404, {"ok": False, "text": "Datei nicht gefunden"})
+                if u.path == "/api/netzbild":
+                    b = netzbild(f)
+                    if not b:
+                        return self.senden(404, {"ok": False})
+                    with open(b, "rb") as h:
+                        return self.senden(200, h.read(), "image/jpeg", {"Cache-Control": "private, max-age=3600"})
+                try:
+                    n = netz_holen(f)
+                except Exception as e:
+                    print("Vorschau:", os.path.basename(f), e, flush=True)
+                    return self.senden(502, {"ok": False, "text": str(e) if isinstance(e, ValueError) else "Die Datei lässt sich nicht anzeigen."})
+                return self.datei_senden(n)
             if u.path == "/api/steplesen":
                 # STEP mit dem eigenen Mesh2STEP-Leser (Schnittwerk) in ein Netz umwandeln
                 o = pfad(q.get("p", ""), q.get("m", ""))
@@ -4798,6 +4905,15 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
             if u.path == "/api/meldungen":
                 return self.senden(200, meldungen_setzen(b) if b else meldungen_lesen())
+            if u.path == "/api/netzbild":
+                f = netz_datei(b)
+                try:
+                    if not f:
+                        raise ValueError
+                    netzbild_speichern(f, base64.b64decode(str(b.get("bild") or "").split(",", 1)[-1]))
+                except Exception:
+                    return self.senden(400, {"ok": False, "text": "Bild nicht lesbar"})
+                return self.senden(200, {"ok": True})
             if u.path == "/api/nas_ordner":
                 try:
                     return self.senden(200, nas_ordner(b.get("rel")))

@@ -736,6 +736,7 @@ def modelbrowser_nas_suche_pruefen():
                 f.write("{}")
         code = ("import json, server as s; s.such_index_bauen(); t = s.nas_suche('Skeleton', 'Flexi Factory')['treffer']; "
                 "s.AUFTRAEGE['x'] = {}; s.nas_uebernehmen('x', 'Flexi Factory', 'Skeleton', [t[0]['pfad']]); "
+                "assert s.netz_datei({'n': '/etc/passwd'}) is None and s.netz_datei({'n': 'DS1819-Cloud/Huhn.stl'}).endswith('Huhn.stl'); "
                 "s.meldungen_setzen({'telegram': False}); assert s.meldungen_lesen() == {'version': True, 'telegram': False}; "
                 "print(json.dumps([[x['ort'] for x in t], s.AUFTRAEGE['x'].get('status'), s.nas_ordner('DS1819-Cloud')['ordner'], "
                 "s.such_datei_ok('/etc/passwd.stl'), s.such_datei_ok('../daten/Flexi Factory/Skeleton/Daten/Flexi Factory Mini Skeleton.zip')]))")

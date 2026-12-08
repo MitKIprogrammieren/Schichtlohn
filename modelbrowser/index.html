@@ -316,6 +316,9 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
 .dialog label.schalt{display:flex;align-items:center;gap:14px;margin:0;padding:10px 0;color:var(--txt);font-size:16px;cursor:pointer}.schalt+.schalt{border-top:1px solid var(--rand)}.schalt span{flex:1}.schalt b,.schalt small{display:block}.schalt b{font-weight:600}.schalt small{color:var(--txt2);font-size:13px}.schalt input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:#4b535f;position:relative;margin:0;flex:none;transition:background .2s}.schalt input:before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;left:2px;top:2px;transition:transform .2s}.schalt input:checked{background:var(--gruen2)}.schalt input:checked:before{transform:translateX(20px)}
 .karte{min-width:0}.karte .t,.karte .t>div{min-width:0}
 @media (max-width:820px){.raster,.raster.klein,.ordr{grid-template-columns:repeat(2,minmax(0,1fr))}.karte .b img{position:absolute;inset:0}.karte .t>div:first-child{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}}
+.tb{position:relative;display:block;width:72px;height:72px;flex:none;border-radius:12px;background:#2b2d30;overflow:hidden;cursor:pointer}.tb img{display:block;width:100%;height:100%;object-fit:cover}.tb em{position:absolute;left:4px;top:4px;font-style:normal;font-weight:700;font-size:10px;line-height:1;background:#000b;color:#4ade80;padding:3px 5px;border-radius:5px}.tb.laedt{animation:tbp 1.2s infinite alternate}@keyframes tbp{to{background:#3d4046}}
+.kopf h1{overflow-wrap:anywhere;word-break:normal}
+#bPillen i{font-style:normal;font-weight:600;font-size:13px;background:#16181cd9;color:#f5f5f5;padding:6px 10px;border-radius:8px}#bPillen .ol,#bPillen .or2{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 46px)}#bPillen .ol{left:14px}#bPillen .or2{right:14px}#bPillen .gr{color:#4ade80}#bPillen .unt{position:absolute;left:14px;right:14px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}#bPillen .unt>div{display:flex;gap:8px}#bPillen button{padding:11px 16px;border-radius:11px}
 </style>
 </head>
 <body>
@@ -380,6 +383,7 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
  <canvas id="bLeinwand"></canvas>
  <div class="lade" id="bLade">3D-Modell wird geladen …</div>
  <div class="vgl" id="bVgl"></div>
+ <div id="bPillen"></div>
  <div class="leiste"><span id="bName"></span><button class="klein" id="bDreh" onclick="BETR&&BETR.drehen()">Drehen</button><button class="klein" onclick="betrachterZu()">✕ Schließen</button></div>
 </div>
 
@@ -468,12 +472,12 @@ async function nasLaden(n){try{
   else{const e=await post('/api/nas_ordner',{rel:n.rel});n.ordner=e.ordner.map(o=>({t:o==='#recycle'?'Papierkorb':o,rel:n.rel+'/'+o}));n.dateien=e.dateien}
  }catch(e){n.text=e.message}n.laeuft=false;if(NO===n&&NASSEITE)nasInhalt()}
 function nasHoch(){if(NO.q){nasAuf(NO.rel);return}const r=NO.rel;if(!r)return start();if(r.includes('/'))return nasAuf(r.slice(0,r.lastIndexOf('/')));nasAuf(r.includes('-')?r.split('-')[0]:'')}
-function nasSeite(){const r=NO.rel,t=!r?'Meine NAS':r.includes('/')?r.split('/').pop().replace('#recycle','Papierkorb'):r.replace('-',' · ');
+function nasSeite(){const r=NO.rel,t=!r?'Meine NAS':r.includes('/')?r.split('/').pop().replace('#recycle','Papierkorb').replace(/\+/g,' '):r.replace('-',' · ');
  $('haupt').innerHTML=`<div class="kopf"><button class="zurueck klein" onclick="nasHoch()" aria-label="Zurück">‹<span class="zt"> Zurück</span></button><div class="ktitel"><h1>${esc(t)}</h1>${r.includes('/')?`<div class="unter">${esc(r.split('/').slice(0,-1).join(' › ').replace('-',' › ').replace('#recycle','Papierkorb'))}</div>`:''}</div></div>
  <form class="nosuche" onsubmit="event.preventDefault();nasFinden($('noQ').value);$('noQ').blur()"><input type="search" id="noQ" value="${esc(NO.q)}" placeholder="Auf beiden NAS suchen" enterkeyhint="search" autocomplete="off"><button class="haupt">Suchen</button></form><div id="noInhalt"></div>`;nasInhalt()}
 function nasInhalt(){const n=NO,e=$('noInhalt');if(!e)return;const f=n.q?n.treffer||[]:n.dateien||[];
  e.innerHTML=(n.laeuft?`<div class="leerseite">${n.lang?'Das NAS-Verzeichnis wird gelesen – beim ersten Mal dauert das ein bis zwei Minuten.':'Lädt …'}</div>`:
-  `${n.q?`<div class="nozahl">${f.length>=200?'Die ersten 200 Treffer':f.length+' Treffer'}</div>`:''}<div class="noliste">${n.q?'':(n.ordner||[]).map((o,j)=>`<button class="noo" onclick="nasAuf(NO.ordner[${j}].rel)">${n.rel?ORDNER_SVG:NAS_SVG}<span>${esc(o.t)}</span><i>›</i></button>`).join('')}${f.map((x,j)=>`<label class="nz"><input type="checkbox" ${n.wahl.has(x.pfad)?'checked':''} onchange="noWahl(${j},this.checked)"><span class="ne">${esc((x.name.split('.').pop()||'').slice(0,4).toUpperCase())}</span><span class="nt"><b>${esc(x.name)}</b><i>${x.ort?esc(x.ort)+' · ':''}${groesse(x.groesse)}</i></span></label>`).join('')}</div>
+  `${n.q?`<div class="nozahl">${f.length>=200?'Die ersten 200 Treffer':f.length+' Treffer'}</div>`:''}<div class="noliste">${n.q?'':(n.ordner||[]).map((o,j)=>`<button class="noo" onclick="nasAuf(NO.ordner[${j}].rel)">${n.rel?ORDNER_SVG:NAS_SVG}<span>${esc(o.t.replace(/\+/g,' '))}</span><i>›</i></button>`).join('')}${f.map((x,j)=>`<label class="nz"><input type="checkbox" ${n.wahl.has(x.pfad)?'checked':''} onchange="noWahl(${j},this.checked)">${netzBild(x.name,{n:x.pfad},x.groesse)}<span class="nt"><b>${esc(x.name.replace(/\+/g,' '))}</b><i>${x.ort?esc(x.ort)+' · ':''}${groesse(x.groesse)}</i></span></label>`).join('')}</div>
   ${!f.length&&(n.q||!(n.ordner||[]).length)?`<div class="leerseite">${esc(n.text||(n.q?'Nichts gefunden. Versuch es mit einem kürzeren Begriff.':'Hier liegen keine 3D-Dateien.'))}</div>`:''}`)+`<div class="noleiste" id="noLeiste"></div>`;noLeiste()}
 function noWahl(j,an){const x=(NO.q?NO.treffer:NO.dateien)[j];if(an&&NO.wahl.size>=60){toast('Höchstens 60 Dateien auf einmal');nasInhalt();return}an?NO.wahl.set(x.pfad,x.name):NO.wahl.delete(x.pfad);noLeiste()}
 function noLeiste(){const z=NO.wahl.size,e=$('noLeiste');if(!e)return;e.className='noleiste'+(z?' auf':'');e.innerHTML=z?`<button onclick="NO.wahl.clear();nasInhalt()">Abwählen</button><button class="haupt" onclick="noDialog()">${z} ${z===1?'Datei':'Dateien'} hinzufügen</button>`:''}
@@ -564,7 +568,7 @@ async function teilenDatei(n,k){k.disabled=true;const t=k.textContent;k.textCont
  k.disabled=false;k.textContent=t}
 const KANN_TEILEN=!!(navigator.canShare&&/iPhone|iPad|Android/i.test(navigator.userAgent));
 function dateiZeile(d,f,anzeige,anz){const e=(f.name.split('.').pop()||'').slice(0,4).toUpperCase(),mf=/\.3mf$/i.test(f.name);
- return `<div class="zeile${mf||/\.(stl|step|stp)$/i.test(f.name)?' viel':''}"><div class="ico">${esc(e)}</div><div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}${vglMarke(d,f.name)}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf?`<button class="klein" data-n="${esc(f.name)}" onclick="LWAHL=this.dataset.n;zeichneDetail();scrollTo({top:0,behavior:'smooth'})" title="Filament prüfen und in SchichtLohn berechnen">SL</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stepMachen(this.dataset.n,this)" title="Mit Mesh2STEP in STEP umwandeln">STEP</button>`:''}${/\.(step|stp)$/i.test(f.name)?`<button class="klein studio" data-n="${esc(f.name)}" onclick="vergleichAuf(this.dataset.n)" title="STEP mit STL vergleichen">Vergleich</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1" target="_blank" rel="noopener"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
+ return `<div class="zeile${mf||/\.(stl|step|stp)$/i.test(f.name)?' viel':''}">${/\.(stl|3mf|step|stp)$/i.test(f.name)?netzBild(f.name,{p:d.plattform,m:d.name,d:f.name},f.groesse):`<div class="ico">${esc(e)}</div>`}<div class="n">${esc((anzeige||f.name).replace(/\+/g,' '))}${anz>1?` <span class="anz">${anz}×</span>`:''}${vglMarke(d,f.name)}<div class="g">${groesse(f.groesse)}${anz>1?' · '+anz+' gleiche Dateien':''}</div></div><div class="kn">${mf?`<button class="klein studio" data-n="${esc(f.name)}" onclick="inStudio(this.dataset.n)" title="In Bambu Studio öffnen">Studio</button>`:''}${mf?`<button class="klein" data-n="${esc(f.name)}" onclick="LWAHL=this.dataset.n;zeichneDetail();scrollTo({top:0,behavior:'smooth'})" title="Filament prüfen und in SchichtLohn berechnen">SL</button>`:''}${/\.(stl|3mf)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stepMachen(this.dataset.n,this)" title="Mit Mesh2STEP in STEP umwandeln">STEP</button>`:''}${/\.(step|stp)$/i.test(f.name)?`<button class="klein studio" data-n="${esc(f.name)}" onclick="vergleichAuf(this.dataset.n)" title="STEP mit STL vergleichen">Vergleich</button>`:''}${mf&&KANN_TEILEN?`<button class="klein" data-n="${esc(f.name)}" onclick="teilenDatei(this.dataset.n,this)" title="An Bambu Handy o. a. teilen">Teilen</button>`:''}${/\.(stl|3mf|step|stp)$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="betrachterAuf(this.dataset.n)">3D</button>`:''}${/\.3mf$/i.test(f.name)?`<button class="klein" data-n="${esc(f.name)}" onclick="stlMachen(this.dataset.n,this)">STL</button>`:''}${/\.pdf$/i.test(f.name)?`<a href="${durl(d.plattform,d.name,'Daten',f.name)}" target="_blank" rel="noopener"><button class="klein">Ansehen</button></a>`:''}<a href="${durl(d.plattform,d.name,'Daten',f.name)}?dl=1" target="_blank" rel="noopener"><button class="klein">Laden</button></a><button class="klein gefahr" data-n="${esc(f.name)}" onclick="dateiLoeschen(this.dataset.n,'daten')">✕</button></div></div>`}
 function profilGruppen(d,i){const g=i.geladen||{},belegt=new Set(),gr={};
  for(const x of i.profile||[]){const n=x.id&&g[String(x.id)];if(!n)continue;const st=n.replace(/\.3mf$/i,'')+' - ';
   gr[x.id]=d.dateien.filter(f=>f.name===n||f.name.startsWith(st)).map(f=>({f,anz:f.name===n?f.name:f.name.slice(st.length)}));gr[x.id].forEach(o=>belegt.add(o.f.name))}
@@ -580,7 +584,7 @@ function nasSuchTeil(d,i){if((i.nas||[]).length)return '';
 function nasSuchInnen(){const n=NASS,t=n.treffer||[];
  return `<div class="nh"><b>Auf NAS suchen</b><span>${n.laeuft?'sucht …':t.length+' Treffer'}</span></div>
  <form onsubmit="event.preventDefault();nasSuchen($('nasQ').value)"><input type="search" id="nasQ" value="${esc(n.q)}" enterkeyhint="search" aria-label="Suchbegriff"><button class="haupt" aria-label="Suchen">Los</button></form>
- ${n.laeuft?`<p class="kl">${n.lang?'Das NAS-Verzeichnis wird gelesen – beim ersten Mal dauert das ein bis zwei Minuten.':'Sucht …'}</p>`:t.map((x,j)=>`<label class="nz"><input type="checkbox" ${n.wahl.has(x.pfad)?'checked':''} onchange="nasWahl(${j},this.checked)"><span class="ne">${esc((x.name.split('.').pop()||'').slice(0,4).toUpperCase())}</span><span class="nt"><b>${esc(x.name)}</b><i>${esc(x.ort)} · ${groesse(x.groesse)}</i></span></label>`).join('')||`<p class="kl">${esc(n.text||'Nichts gefunden. Versuch es mit einem kürzeren Begriff.')}</p>`}
+ ${n.laeuft?`<p class="kl">${n.lang?'Das NAS-Verzeichnis wird gelesen – beim ersten Mal dauert das ein bis zwei Minuten.':'Sucht …'}</p>`:t.map((x,j)=>`<label class="nz"><input type="checkbox" ${n.wahl.has(x.pfad)?'checked':''} onchange="nasWahl(${j},this.checked)">${netzBild(x.name,{n:x.pfad},x.groesse)}<span class="nt"><b>${esc(x.name.replace(/\+/g,' '))}</b><i>${esc(x.ort)} · ${groesse(x.groesse)}</i></span></label>`).join('')||`<p class="kl">${esc(n.text||'Nichts gefunden. Versuch es mit einem kürzeren Begriff.')}</p>`}
  ${t.length&&!n.laeuft?`<button class="haupt gb" id="nasOk" ${n.wahl.size?'':'disabled'} onclick="nasUebernehmen()">${nasOkText()}</button><p class="kl">Wird kopiert. Das Original bleibt auf der NAS.</p>`:''}`}
 function nasOkText(){const z=NASS.wahl.size;return z?z+(z===1?' Datei':' Dateien')+' übernehmen':'Dateien anhaken'}
 function nasWahl(j,an){const x=NASS.treffer[j];an?NASS.wahl.add(x.pfad):NASS.wahl.delete(x.pfad);$('nasOk').disabled=!NASS.wahl.size;$('nasOk').textContent=nasOkText()}
@@ -677,7 +681,7 @@ async function kontoVerbinden(){
 }
 async function kontoTrennen(p){if(!confirm('Konto trennen?'))return;KONTEN=await post('/api/konten',{plattform:p,trennen:true});zeichneKonten()}
 function tagKarte(i){const t=[...new Set((i.tags||[]).filter(Boolean).map(x=>x.toLowerCase()))];return t.length?`<div class="karte2">${t.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`:''}
-function nasListe(i){const l=i.nas||[];if(!l.length)return '';const z=(n,g,p,extra)=>`<div class="zeile"><div class="ico">${esc((n.split('.').pop()||'').slice(0,4).toUpperCase())}</div><div class="n">${esc(n)}<div class="g">${groesse(g)}${extra||''}</div></div><a href="/nas?pfad=${enc(p)}"><button class="klein">Laden</button></a></div>`;
+function nasListe(i){const l=i.nas||[];if(!l.length)return '';const z=(n,g,p,extra)=>`<div class="zeile">${/\.(stl|3mf|step|stp)$/i.test(n)?netzBild(n,{s:p},g):`<div class="ico">${esc((n.split('.').pop()||'').slice(0,4).toUpperCase())}</div>`}<div class="n">${esc(n)}<div class="g">${groesse(g)}${extra||''}</div></div><a href="/nas?pfad=${enc(p)}"><button class="klein">Laden</button></a></div>`;
  return `<h3 style="margin:18px 0 6px;font-size:15px">Auf der DsCLoud</h3><div class="liste">${l.map((e,j)=>{const ex=`${e.zeit?' · '+new Date(e.zeit*1000).toLocaleDateString('de-DE'):''}${j===0&&e.version?' · <span style="color:#fcd34d">deine neueste</span>':e.version&&j>0?' · ältere Version':''}`;
   return e.ordner?`<details class="version" style="margin:0 0 6px"><summary><span>📁 ${esc(e.name)} (${(e.inhalt||[]).length} Dateien)</span></summary>${(e.inhalt||[]).map(f=>z(f.name,f.groesse,f.pfad)).join('')}</details>`:z(e.name,e.groesse,e.pfad,ex)}).join('')}</div>`}
 let CL_ALLE=false;
@@ -788,31 +792,54 @@ async function tbSpeichern(k){k.disabled=true;
  catch(e){toast(e.message);k.disabled=false}}
 async function tbLoeschen(id){if(!confirm('Eintrag löschen? Das Foto bleibt unter „Bilder“.'))return;try{await post('/api/tagebuch',{p:AKT.p,m:AKT.m,loeschen:id});await ladeBaum();oeffne(AKT.p,AKT.m,'uebersicht')}catch(e){toast(e.message)}}
 let BETR=null;
-async function betrachterAuf(datei){
- const b=$('betrachter');b.classList.add('auf');$('bName').textContent=datei;$('bLade').style.display='flex';$('bLade').textContent='3D-Modell wird geladen …';
+/* ---- Vorschau im Mesh2STEP-Stil: Druckplatte mit 10/50-mm-Raster, Kanten, weicher Schatten */
+let DREI=null;
+const dreiLaden=()=>DREI||(DREI=Promise.all([import('three'),import('three/addons/loaders/STLLoader.js'),import('three/addons/controls/OrbitControls.js')]).then(([T,a,b])=>({T,STLLoader:a.STLLoader,OrbitControls:b.OrbitControls}),e=>{DREI=null;throw e}));
+const istNetz=n=>/\.(stl|3mf|step|stp)$/i.test(n),netzArt=n=>(n.split('.').pop()||'').slice(0,4).toUpperCase().replace('STP','STEP');
+function netzSzene(T,geo,klein){
+ geo.rotateX(-Math.PI/2);geo.computeBoundingBox();const bb=geo.boundingBox,mi=new T.Vector3(),gr=new T.Vector3();bb.getCenter(mi);bb.getSize(gr);if(!isFinite(gr.x)||!geo.attributes.position.count)throw new Error('Die Datei enthält kein Modell');
+ geo.translate(-mi.x,-bb.min.y,-mi.z);geo.computeBoundingSphere();const rad=Math.max(gr.length()/2,.5),sz=new T.Scene();sz.background=new T.Color(0x2b2d30);
+ const netz=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x22c55e,roughness:.48,side:T.DoubleSide}));netz.castShadow=netz.receiveShadow=true;const grp=new T.Group();grp.add(netz);sz.add(grp);
+ let kanten=null;if(geo.attributes.position.count<(klein?240000:600000)){kanten=new T.LineSegments(new T.EdgesGeometry(geo,28),new T.LineBasicMaterial({color:0x0d0d0d,transparent:true,opacity:.5}));grp.add(kanten)}
+ const bo=Math.max(rad*14,80),bod=new T.Mesh(new T.PlaneGeometry(bo*2,bo*2),new T.MeshLambertMaterial({color:0x3a3c42}));bod.rotation.x=-Math.PI/2;bod.position.y=-rad*.006;bod.receiveShadow=true;sz.add(bod);
+ const st=rad<4?1:rad<400?10:100,ra=(w,f,y)=>{const n=Math.ceil(bo/w),g=new T.GridHelper(n*w*2,n*2,f,f);g.position.y=-rad*y;sz.add(g)};ra(st,0x4b4e55,.004);ra(st*5,0x666a72,.003);
+ sz.add(new T.AmbientLight(0xffffff,.95));const l=new T.DirectionalLight(0xffffff,2.3);l.position.set(-rad*2,rad*4,rad*2);l.target.position.set(0,gr.y/2,0);l.castShadow=true;l.shadow.mapSize.set(klein?1024:2048,klein?1024:2048);l.shadow.bias=-.0006;l.shadow.normalBias=rad*.006;l.shadow.radius=5;Object.assign(l.shadow.camera,{left:-rad*2,right:rad*2,top:rad*2,bottom:-rad*2,near:rad*.1,far:rad*12});sz.add(l,l.target);
+ const f=new T.DirectionalLight(0xffffff,.8);f.position.set(rad*3,rad,rad);sz.add(f);
+ const kam=new T.PerspectiveCamera(22,1,rad*.02,rad*80),ziel=new T.Vector3(0,gr.y/2,0);
+ const einpassen=sv=>{kam.aspect=sv;const hv=11*Math.PI/180,hh=Math.atan(Math.tan(hv)*sv),d=rad/Math.sin(Math.min(hv,hh))*1.06;kam.position.copy(new T.Vector3(.5,.55,.72).normalize().multiplyScalar(d)).add(ziel);kam.lookAt(ziel);kam.updateProjectionMatrix()};
+ return {sz,kam,ziel,grp,kanten,gr,einpassen,weg(){sz.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});l.shadow.map&&l.shadow.map.dispose()}}}
+async function netzLaden(STLLoader,q){const a=await fetch('/api/netz?'+q);if(a.status===401){zeigeLogin();throw new Error('Bitte anmelden')}if(!a.ok){let t='';try{t=(await a.json()).text}catch(e){}throw new Error(t||'Datei nicht ladbar')}return new STLLoader().parse(await a.arrayBuffer())}
+/* Kleine Bilder in Dateilisten: vom Server, sonst hier gezeichnet und für das nächste Mal gespeichert */
+const NETZ_SCHLANGE=[],NETZ_NEIN=new Set();let NETZ_LAEUFT=false,NETZ_R=null;
+function netzBild(n,q,g){if(!istNetz(n))return `<span class="ne">${esc(netzArt(n))}</span>`;const s=new URLSearchParams(q).toString();return `<span class="tb" data-q="${esc(s)}" data-n="${esc(n)}" data-g="${+g||0}" onclick="event.preventDefault();event.stopPropagation();betrachterAuf(this.dataset.n,this.dataset.q)"><img loading="lazy" src="/api/netzbild?${esc(s)}" alt="" onerror="netzFehlt(this)"><em>${esc(netzArt(n))}</em></span>`}
+function netzFehlt(img){const t=img.parentNode;img.remove();if(!t||NETZ_NEIN.has(t.dataset.q)||+t.dataset.g>(/\.stl$/i.test(t.dataset.n)?60e6:25e6))return;t.classList.add('laedt');NETZ_SCHLANGE.push(t);netzWeiter()}
+async function netzWeiter(){if(NETZ_LAEUFT)return;NETZ_LAEUFT=true;
+ while(NETZ_SCHLANGE.length){const t=NETZ_SCHLANGE.shift();if(!t.isConnected)continue;let sc=null;
+  while($('betrachter').classList.contains('auf'))await new Promise(r=>setTimeout(r,500));
+  try{const {T,STLLoader}=await dreiLaden(),geo=await netzLaden(STLLoader,t.dataset.q);
+   if(!NETZ_R){NETZ_R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});NETZ_R.setSize(320,320,false);NETZ_R.shadowMap.enabled=true;NETZ_R.shadowMap.type=T.PCFSoftShadowMap}
+   sc=netzSzene(T,geo,true);sc.einpassen(1);NETZ_R.render(sc.sz,sc.kam);const bild=NETZ_R.domElement.toDataURL('image/jpeg',.86);
+   const i=new Image();i.alt='';i.src=bild;t.prepend(i);post('/api/netzbild',{...Object.fromEntries(new URLSearchParams(t.dataset.q)),bild}).catch(()=>{});
+  }catch(e){NETZ_NEIN.add(t.dataset.q)}
+  if(sc)sc.weg();t.classList.remove('laedt');await new Promise(r=>setTimeout(r,30))}
+ NETZ_LAEUFT=false}
+function druckerPasst(x,y,z){const p=(a,b,h)=>z<=h&&(x<=a&&y<=b||y<=a&&x<=b);return p(180,180,180)?'passt auf A1 mini':p(300,320,325)?'passt auf H2C und H2S':p(340,320,340)?'passt auf H2S':'zu groß für deine Drucker'}
+async function betrachterAuf(datei,qs){
+ const b=$('betrachter'),q=qs||new URLSearchParams({p:AKT.p,m:AKT.m,d:datei}).toString(),nas=new URLSearchParams(q).get('n');
+ b.classList.add('auf');$('bName').textContent=datei.replace(/\+/g,' ');$('bPillen').innerHTML='';$('bLade').style.display='flex';$('bLade').textContent=/\.st(e)?p$/i.test(datei)?'STEP wird mit Mesh2STEP gelesen …':'3D-Modell wird geladen …';
+ if(BETR){BETR.weg();BETR=null}const ich=b._ich=Symbol();
  try{
-  const T=await import('three');const {STLLoader}=await import('three/addons/loaders/STLLoader.js');const {OrbitControls}=await import('three/addons/controls/OrbitControls.js');
-  if(BETR)BETR.weg();
-  const lw=$('bLeinwand'),r=new T.WebGLRenderer({canvas:lw,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));
-  const szene=new T.Scene();szene.background=new T.Color(0x0b0d10);
-  const kam=new T.PerspectiveCamera(40,1,0.1,20000);
-  szene.add(new T.HemisphereLight(0xffffff,0x334155,1.4));const l=new T.DirectionalLight(0xffffff,1.6);l.position.set(1,2,1.5);szene.add(l);
-  const st=new OrbitControls(kam,lw);st.enableDamping=true;
-  const antw=await fetch('/vorschau/'+[AKT.p,AKT.m,datei].map(enc).join('/'));if(antw.status===401){zeigeLogin();throw new Error('Bitte anmelden')}if(!antw.ok)throw new Error('Datei nicht ladbar');
-  const geo=new STLLoader().parse(await antw.arrayBuffer());geo.rotateX(-Math.PI/2);geo.computeBoundingBox();
-  const bb=geo.boundingBox,mitte=new T.Vector3();bb.getCenter(mitte);geo.translate(-mitte.x,-bb.min.y,-mitte.z);
-  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x22c55e,roughness:.55,metalness:.05}));szene.add(mesh);
-  const groesse=new T.Vector3();bb.getSize(groesse);const g=Math.max(groesse.x,groesse.y,groesse.z)||10;
-  const raster=new T.GridHelper(g*2,20,0x2e333b,0x1b1e23);szene.add(raster);
-  kam.position.set(g*1.2,g*0.9,g*1.4);st.target.set(0,groesse.y/2,0);st.update();
-  $('bName').textContent=datei+' · '+Math.round(groesse.x)+' × '+Math.round(groesse.z)+' × '+Math.round(groesse.y)+' mm';
-  let dreh=false,lauf=true;
-  const groesseAnpassen=()=>{const w=lw.clientWidth,h=lw.clientHeight;r.setSize(w,h,false);kam.aspect=w/h;kam.updateProjectionMatrix()};
-  addEventListener('resize',groesseAnpassen);groesseAnpassen();
-  const schleife=()=>{if(!lauf)return;if(dreh)mesh.rotation.y+=0.01;st.update();r.render(szene,kam);requestAnimationFrame(schleife)};schleife();
+  const {T,STLLoader,OrbitControls}=await dreiLaden(),geo=await netzLaden(STLLoader,q);if(b._ich!==ich||!b.classList.contains('auf'))return;
+  const lw=$('bLeinwand'),r=new T.WebGLRenderer({canvas:lw,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  const s=netzSzene(T,geo),st=new OrbitControls(s.kam,lw);st.enableDamping=true;st.maxPolarAngle=Math.PI*.95;
+  const mass=()=>{const w=lw.clientWidth,h=lw.clientHeight;r.setSize(w,h,false);s.kam.aspect=w/h;s.kam.updateProjectionMatrix()};s.einpassen(lw.clientWidth/lw.clientHeight);st.target.copy(s.ziel);st.update();mass();addEventListener('resize',mass);
+  let dreh=false,lauf=true;const schleife=()=>{if(!lauf)return;if(dreh)s.grp.rotation.y+=.01;st.update();r.render(s.sz,s.kam);requestAnimationFrame(schleife)};schleife();
+  const mm=v=>v<10?v.toFixed(1).replace('.',','):Math.round(v),g=s.gr;
+  $('bPillen').innerHTML=`<i class="ol gr">${netzArt(datei)}</i>${/\.3mf$/i.test(datei)?'':`<i class="or2">${druckerPasst(g.x,g.z,g.y)}</i>`}<div class="unt"><i>${mm(g.x)} × ${mm(g.z)} × ${mm(g.y)} mm</i><div>${s.kanten?'<button onclick="BETR&&BETR.kanten()">Kanten</button>':''}${nas?'<button class="haupt" id="bHinzu">Hinzufügen</button>':''}</div></div>`;
+  if(nas)$('bHinzu').onclick=()=>{betrachterZu();if(!NASSEITE){toast('Bitte in der Liste anhaken');return}NO.wahl.set(nas,datei);nasInhalt();noDialog()};
   $('bLade').style.display='none';
-  BETR={drehen(){dreh=!dreh},weg(){lauf=false;removeEventListener('resize',groesseAnpassen);geo.dispose();r.dispose()}};
- }catch(e){$('bLade').textContent='3D-Ansicht nicht möglich: '+e.message}
+  BETR={drehen(){dreh=!dreh},kanten(){s.kanten.visible=!s.kanten.visible},weg(){lauf=false;removeEventListener('resize',mass);st.dispose();s.weg();r.dispose()}};
+ }catch(e){if(b._ich===ich)$('bLade').textContent='3D-Ansicht nicht möglich: '+e.message}
 }
 /* ---------- STEP mit STL vergleichen (im Browser: OpenCascade für STEP, Abstände per BVH) ---------- */
 const VGL_TOL=0.05;
@@ -910,7 +937,7 @@ async function vergleichAuf(stepN,netzN){
   $('bName').textContent=stepN+' ↔ '+netzN;
   post('/api/stepvergleich',{p:AKT.p,m:AKT.m,datei:stepN,quelle:netzN,werte}).then(()=>{(DETAIL.stepinfo=DETAIL.stepinfo||{})[stepN]=Object.assign({},si,{vergleich:Object.assign({gegen:netzN},werte)})}).catch(()=>{});
  }catch(e){st('Vergleich nicht möglich: '+e.message)}}
-function betrachterZu(){$('betrachter').classList.remove('auf');if(BETR){BETR.weg();BETR=null}if(DETAIL&&REITER==='dateien')zeichneDetail()}
+function betrachterZu(){$('betrachter').classList.remove('auf');$('bPillen').innerHTML='';if(BETR){BETR.weg();BETR=null}if(DETAIL&&REITER==='dateien')zeichneDetail()}
 let LOGIN_NEU=false;
 async function zeigeLogin(){
  try{const s=await (await fetch('/api/status')).json();LOGIN_NEU=!s.pin}catch(e){}
