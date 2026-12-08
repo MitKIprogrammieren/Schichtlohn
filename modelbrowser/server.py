@@ -329,6 +329,154 @@ def nas_suche(q, plattform="", genau=False):
     return {"laeuft": False, "treffer": erg}
 
 
+# ------------------------------------------------------------------ Dropbox-Freigaben
+# Geteilte Ordner über die offizielle Dropbox-Schnittstelle (eigene App des Nutzers, PKCE – ohne App-Geheimnis).
+# Pfade: „dbx:<Name>:/Ordner/Datei.stl“. Geladen wird nur, was der Nutzer auswählt.
+DBX = {"verifier": "", "key": "", "token": "", "bis": 0}
+DBX_SPERRE = threading.Lock()
+DBX_API, DBX_INHALT = "https://api.dropboxapi.com", "https://content.dropboxapi.com"
+DBX_ENDUNGEN = SUCH_ENDUNGEN + (".pdf",)
+
+
+def dbx_fehler(e):
+    if isinstance(e, urllib.error.HTTPError):
+        roh = e.read(2000).decode("utf-8", "replace")
+        if e.code == 401:
+            return "Dropbox-Anmeldung abgelaufen – bitte unter Konten neu verbinden." if "missing_scope" not in roh else \
+                "Der Dropbox-App fehlt eine Berechtigung (sharing.read, files.metadata.read, files.content.read)."
+        if e.code == 429:
+            return "Dropbox bremst gerade – bitte später nochmal."
+        if "access_denied" in roh or "not_found" in roh or "settings_error" in roh:
+            return "Dropbox lässt diesen Link nicht zu (abgelaufen, gesperrt oder Herunterladen nicht erlaubt)."
+        if "invalid_grant" in roh or "invalid_client" in roh:
+            return "Dropbox hat den Code oder App-Schlüssel nicht angenommen."
+        return f"Dropbox meldet Fehler {e.code}."
+    return "Dropbox ist gerade nicht erreichbar."
+
+
+def dbx_oauth(**felder):
+    req = urllib.request.Request(DBX_API + "/oauth2/token", data=urllib.parse.urlencode(felder).encode(), method="POST")
+    with urllib.request.urlopen(req, timeout=30) as a:
+        return json.loads(a.read())
+
+
+def dbx_token():
+    with DBX_SPERRE:
+        if DBX["token"] and time.time() < DBX["bis"] - 120:
+            return DBX["token"]
+        k = konten_lesen().get("dropbox") or {}
+        if not k.get("refresh"):
+            raise ValueError("Dropbox ist noch nicht verbunden (Personen-Symbol → Konten).")
+        t = dbx_oauth(grant_type="refresh_token", refresh_token=k["refresh"], client_id=k["key"])
+        DBX.update(token=t["access_token"], bis=time.time() + int(t.get("expires_in") or 3600))
+        return DBX["token"]
+
+
+def dbx_post(weg, arg):
+    req = urllib.request.Request(DBX_API + weg, data=json.dumps(arg).encode(), method="POST",
+                                 headers={"Authorization": "Bearer " + dbx_token(), "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as a:
+        return json.loads(a.read())
+
+
+def dbx_links():
+    return (konten_lesen().get("dropbox") or {}).get("links") or []
+
+
+def dbx_link(name):
+    return next((l["url"] for l in dbx_links() if l["name"] == name), None)
+
+
+def dbx_liste(rel):
+    """rel '' = alle eingebundenen Freigaben, sonst 'Name/Unterordner…'."""
+    if not rel:
+        return {"ordner": [{"t": l["name"], "rel": "dbx/" + l["name"]} for l in dbx_links()], "dateien": []}
+    name, _, unter = rel.partition("/")
+    url = dbx_link(name)
+    if not url:
+        raise ValueError("Diese Dropbox-Freigabe gibt es hier nicht mehr.")
+    d = dbx_post("/2/files/list_folder", {"path": "/" + unter if unter else "", "shared_link": {"url": url}})
+    eintraege = d["entries"]
+    while d.get("has_more") and len(eintraege) < 5000:
+        d = dbx_post("/2/files/list_folder/continue", {"cursor": d["cursor"]})
+        eintraege += d["entries"]
+    vor = "/" + unter if unter else ""
+    ordner = [{"t": e["name"], "rel": f'dbx/{rel}/{e["name"]}'} for e in eintraege if e.get(".tag") == "folder"]
+    fs = [{"pfad": f'dbx:{name}:{vor}/{e["name"]}', "name": e["name"], "groesse": e.get("size") or 0} for e in eintraege
+          if e.get(".tag") == "file" and e["name"].lower().endswith(DBX_ENDUNGEN)]
+    return {"ordner": sorted(ordner, key=lambda o: o["t"].lower()), "dateien": sorted(fs, key=lambda f: f["name"].lower())}
+
+
+def dbx_teile(q):
+    """„dbx:Name:/Pfad“ → (Freigabe-Link, Pfad) oder None."""
+    t = q.split(":", 2) if isinstance(q, str) and q.startswith("dbx:") else []
+    url = dbx_link(t[1]) if len(t) == 3 else None
+    return (url, t[2]) if url and t[2].startswith("/") and t[2].lower().endswith(DBX_ENDUNGEN) else None
+
+
+def dbx_laden(q, ziel, a):
+    url, weg = dbx_teile(q)
+    req = urllib.request.Request(DBX_INHALT + "/2/sharing/get_shared_link_file", data=b"", method="POST",
+                                 headers={"Authorization": "Bearer " + dbx_token(), "Content-Type": "application/octet-stream",
+                                          "Dropbox-API-Arg": json.dumps({"url": url, "path": weg})})  # json.dumps: nur ASCII
+    vor = a.get("schritt", "")
+    with urllib.request.urlopen(req, timeout=120) as r, open(ziel, "wb") as f:
+        soll, da = int(r.headers.get("Content-Length") or 0), 0
+        while True:
+            stueck = r.read(1 << 20)
+            if not stueck:
+                break
+            f.write(stueck)
+            da += len(stueck)
+            if soll:
+                a["schritt"] = f"{vor} {da * 100 // soll} %"
+        if soll and da != soll:
+            raise ValueError("Die Verbindung zu Dropbox ist abgebrochen.")
+
+
+def dbx_aktion(b):
+    akt, k = b.get("aktion"), konten_lesen()
+    if akt == "liste":
+        return dbx_liste(str(b.get("rel") or "").strip("/"))
+    if akt == "start":
+        key = str(b.get("key") or "").strip()
+        if not re.fullmatch(r"[a-z0-9]{10,30}", key):
+            raise ValueError("Der App-Schlüssel sieht nicht richtig aus.")
+        DBX.update(verifier=secrets.token_urlsafe(64)[:90], key=key)
+        ch = base64.urlsafe_b64encode(hashlib.sha256(DBX["verifier"].encode()).digest()).decode().rstrip("=")
+        return {"url": "https://www.dropbox.com/oauth2/authorize?" + urllib.parse.urlencode(
+            {"client_id": key, "response_type": "code", "code_challenge": ch, "code_challenge_method": "S256", "token_access_type": "offline"})}
+    if akt == "code":
+        if not DBX["verifier"]:
+            raise ValueError("Bitte noch einmal von vorn verbinden.")
+        t = dbx_oauth(grant_type="authorization_code", code=str(b.get("code") or "").strip(), client_id=DBX["key"], code_verifier=DBX["verifier"])
+        alt = k.get("dropbox") or {}
+        k["dropbox"] = {"key": DBX["key"], "refresh": t["refresh_token"], "links": alt.get("links") or []}
+        DBX.update(verifier="", token=t["access_token"], bis=time.time() + int(t.get("expires_in") or 3600))
+        konten_schreiben(k)
+    elif akt == "link":
+        url = str(b.get("url") or "").strip()
+        if not re.match(r"https://(www\.)?dropbox\.com/(sh|scl/fo)/", url):
+            raise ValueError("Bitte den Link zu einem geteilten Dropbox-Ordner einfügen.")
+        d = dbx_post("/2/sharing/get_shared_link_metadata", {"url": url})
+        if d.get(".tag") != "folder":
+            raise ValueError("Der Link führt nicht zu einem Ordner.")
+        name = sauber(str(b.get("name") or "").strip() or d.get("name"))
+        name, n, basis = name, 2, name
+        while any(l["name"] == name for l in dbx_links()):
+            name, n = f"{basis} {n}", n + 1
+        k.setdefault("dropbox", {}).setdefault("links", []).append({"name": name, "url": url})
+        konten_schreiben(k)
+    elif akt == "weg":
+        dx = k.get("dropbox") or {}
+        dx["links"] = [l for l in dx.get("links") or [] if l["name"] != b.get("name")]
+        k["dropbox"] = dx
+        konten_schreiben(k)
+    else:
+        raise ValueError("Unbekannte Aktion")
+    return konten_status()
+
+
 def nas_uebernehmen(aid, p, m, pfade):
     """Ausgewählte NAS-Dateien in den Ordner „Daten“ kopieren. Die Originale bleiben, vorhandene Dateien auch."""
     a = AUFTRAEGE[aid]
@@ -340,14 +488,15 @@ def nas_uebernehmen(aid, p, m, pfade):
         for k, q in enumerate(pfade, 1):
             a["schritt"] = f"Kopiert {k} von {len(pfade)} …"
             stamm, endung = os.path.splitext(sauber(os.path.basename(q)))
+            dropbox = q.startswith("dbx:")
             z, nr = os.path.join(ziel, stamm + endung), 2
-            while os.path.exists(z) and os.path.getsize(z) != os.path.getsize(q):
+            while os.path.exists(z) and (dropbox or os.path.getsize(z) != os.path.getsize(q)):
                 z, nr = os.path.join(ziel, f"{stamm} ({nr}){endung}"), nr + 1
             if os.path.exists(z):
                 continue
             teil = os.path.join(ziel, "." + uuid.uuid4().hex[:8] + ".teil")
             try:
-                shutil.copyfile(q, teil)
+                dbx_laden(q, teil, a) if dropbox else shutil.copyfile(q, teil)
                 os.replace(teil, z)
             finally:
                 if os.path.exists(teil):
@@ -356,7 +505,8 @@ def nas_uebernehmen(aid, p, m, pfade):
         info_setzen(o, platzhalter=None)
         a.update(status="fertig", schritt=f"{n} Datei{'en' if n != 1 else ''} übernommen", plattform=sauber(p), modell=sauber(m))
     except Exception as e:
-        a.update(status="fehler", schritt="Kopieren: " + str(e), plattform=sauber(p), modell=sauber(m))
+        grund = dbx_fehler(e) if isinstance(e, urllib.error.URLError) else str(e)
+        a.update(status="fehler", schritt="Kopieren: " + grund, plattform=sauber(p), modell=sauber(m))
 
 
 def titel_sauber(t):
@@ -2088,6 +2238,7 @@ def konten_status():
     mw = k.get("makerworld") or {}
     return {"makerworld": {"verbunden": bool(mw.get("token")), "name": mw.get("name", ""), "geprueft": mw.get("geprueft", "")},
             "printables": {"bald": True},
+            "dropbox": {"verbunden": bool((k.get("dropbox") or {}).get("refresh")), "links": [l["name"] for l in (k.get("dropbox") or {}).get("links") or []]},
             "cults": {"verbunden": bool((k.get("cults") or {}).get("key")), "name": (k.get("cults") or {}).get("name", ""),
                       "geprueft": (k.get("cults") or {}).get("geprueft", "")}}
 
@@ -5050,6 +5201,11 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/nas_suche":
                 return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
+            if u.path == "/api/dropbox":
+                try:
+                    return self.senden(200, dbx_aktion(b))
+                except urllib.error.URLError as e:
+                    return self.senden(502, {"ok": False, "text": dbx_fehler(e)})
             if u.path == "/api/drucker":
                 return self.senden(200, drucker_setzen(b) if b else drucker_lesen())
             if u.path == "/api/meldung_test":
@@ -5072,7 +5228,7 @@ class H(BaseHTTPRequestHandler):
                 except OSError:
                     return self.senden(404, {"ok": False, "text": "Dieser NAS-Ordner ist gerade nicht lesbar."})
             if u.path == "/api/nas_uebernehmen":
-                pfade = [x for x in (b.get("pfade") or []) if such_datei_ok(x)][:60]
+                pfade = [x for x in (b.get("pfade") or []) if such_datei_ok(x) or dbx_teile(x)][:500]
                 if not pfade or not os.path.isdir(pfad(b.get("p"), b.get("m"))):
                     return self.senden(400, {"ok": False, "text": "Keine Datei ausgewählt"})
                 aid = uuid.uuid4().hex[:10]
@@ -5085,6 +5241,8 @@ class H(BaseHTTPRequestHandler):
                 if b.get("trennen"):
                     k = konten_lesen()
                     k.pop(b.get("plattform", ""), None)
+                    if b.get("plattform") == "dropbox":
+                        DBX.update(token="", bis=0)
                     konten_schreiben(k)
                     return self.senden(200, konten_status())
                 if b.get("plattform") == "cults":
