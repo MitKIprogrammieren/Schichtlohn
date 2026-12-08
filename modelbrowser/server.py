@@ -5042,13 +5042,18 @@ def cults_anreichern(o, c):
     return n
 
 
+def designer_offen(i):
+    """Noch ohne echte Modellseite: kein Link, nur ein Telegram-Link oder eine Seite, die Cults blockiert hat."""
+    return not i.get("url") or i["url"].startswith("https://t.me/") or (i.get("titel") or "").startswith("Just a moment")
+
+
 def designer_cults():
     for g, nick in DESIGNER_CULTS.items():
         pg = os.path.join(DATEN, g)
         if not os.path.isdir(pg):
             continue
         offen = [m for m in sorted(os.listdir(pg)) if info_lesen(os.path.join(pg, m)) and
-                 not info_lesen(os.path.join(pg, m)).get("url")]
+                 designer_offen(info_lesen(os.path.join(pg, m)))]
         try:
             liste = cults_designer_liste(nick)
         except Exception as ex:
