@@ -4947,8 +4947,8 @@ def designer_sammlungen():
 
 
 # Designer, deren Modelle auf Cults liegen (Gruppe → Cults-Nick). Abfrage über das verbundene Cults-Konto (nur lesen).
-DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes"}
-MERKMALE = ("mini", "magnet", "bonus", "robo", "winter", "santa", "zombie", "little", "baby", "set")
+DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes", "Flexi Factory": "FlexiFactory"}
+MERKMALE = ("mini", "magnet", "bonus", "robo", "winter", "santa", "zombie", "little", "baby", "set", "skeleton", "cyber", "plaque", "planter")
 
 
 def cults_designer_liste(nick):
@@ -5000,6 +5000,7 @@ def cults_treffer(titel, liste):
 def kurz_titel(name):
     """„Caterpillar Articulated fidget figure, 3mf included“ → „Caterpillar“."""
     t = re.split(r"\s*[,(|–]\s*|\s+-\s+", name or "")[0]
+    t = re.sub(r"\bflexi[ _-]*factory\b|\s+(now\s+)?(with|w/)\s+3mf\b.*|\s+now\s+with\b.*|!", " ", t, flags=re.I)
     t = re.sub(r"\b(articulated|fidget|figure|toy|print[- ]in[- ]place|cute|flexi|snap[- ]fit|3mf|included|multicolor|"
                r"posable|desk|pet|body|head|assembly)\b", " ", t, flags=re.I)
     return re.sub(r"\s+", " ", t).strip(" -,") or (name or "").strip()
