@@ -40,6 +40,9 @@ body.zieh::after{content:"Loslassen zum Hochladen";position:fixed;inset:12px;z-i
 <script>
 "use strict";
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+// Apple speichert Sonderzeichen über SMB als Ersatzzeichen (U+F0xx), z. B. ein Leerzeichen am Namensende
+const APPLE={"\uf020":'"',"\uf021":"*","\uf022":":","\uf023":"<","\uf024":">","\uf025":"?","\uf026":"\\","\uf027":"|","\uf028":" ","\uf029":"."};
+const rein=s=>String(s??"").replace(/[\uf020-\uf029]/g,c=>APPLE[c]).replace(/[\uf001-\uf01f]/g,"").trim(),nm=s=>esc(rein(s));
 const st=Array.from({length:13},(_,i)=>`<rect y="${(4+i*3.4).toFixed(1)}" width="48" height="2.4"/>`).join("");
 $("#logo").innerHTML=`<svg class="lg" viewBox="0 0 48 48"><clipPath id="c"><path clip-rule="evenodd" d="M12 5h24a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM24 11a9 9 0 1 0 .01 0zM24 17a3 3 0 1 1-.01 0z"/></clipPath><g clip-path="url(#c)" fill="currentColor">${st}</g></svg>`;
 const I={o:'<path d="M3 11 12 4l9 7v9H3z"/>',d:'<path d="M3 6h6l2 3h10v10H3z"/>',h:'<path d="M12 16V5M7 10l5-5 5 5M4 20h16"/>',p:'<rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="10" r="4"/>'};
@@ -52,7 +55,7 @@ const endung=n=>{const m=/\.([a-z0-9]{1,5})$/i.exec(n);return m?m[1].toUpperCase
 async function api(m,u,d){const r=await fetch(u,{method:m,cache:"no-store",headers:m==="GET"?{}:{"X-Netzplatte":"1","Content-Type":"application/json"},body:d?JSON.stringify(d):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.fehler||"Das hat nicht geklappt");return j}
 function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());const e=document.createElement("div");e.className="toast";e.role="status";e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3200)}
 function zeile(x,mitOrt){const o=mitOrt&&x.p.includes("/")?x.p.slice(0,x.p.lastIndexOf("/"))+" · ":"";
- return `<div class="z"><button class="tx" style="display:flex;gap:12px;align-items:center" data-${x.o?"ordner":"menue"}="${esc(x.p)}"><span class="typ">${x.o?ic("d"):esc(endung(x.n))}</span><span style="min-width:0"><b>${esc(x.n)}</b><small>${esc(o)}${zeit(x.z)}${x.o?"":" · "+gr(x.g)}</small></span></button><button class="m" data-menue="${esc(x.p)}"${x.o?" data-istordner":""} aria-label="Mehr">⋯</button></div>`}
+ return `<div class="z"><button class="tx" style="display:flex;gap:12px;align-items:center" data-${x.o?"ordner":"menue"}="${esc(x.p)}"><span class="typ">${x.o?ic("d"):esc(endung(x.n))}</span><span style="min-width:0"><b>${nm(x.n)}</b><small>${nm(o)} ${zeit(x.z)}${x.o?"":" · "+gr(x.g)}</small></span></button><button class="m" data-menue="${esc(x.p)}"${x.o?" data-istordner":""} aria-label="Mehr">⋯</button></div>`}
 function zeichne(){document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===seite));
  const z=$("#seite");if(!S){z.innerHTML=`<p class="leer">${fehl?esc(fehl):"Lädt …"}</p>`;return}
  const pr=S.belegt/S.gesamt*100,pt=pr>0&&pr<1?"<1":Math.round(pr),d=S.ssd||{},t=d.temperatur;
@@ -60,7 +63,7 @@ function zeichne(){document.querySelectorAll("[data-nav]").forEach(b=>b.classLis
  <button class="btn" data-nav="h">${ic("h")} Dateien hochladen</button>
  <div class="pa"><section class="k s"><small>Dateien</small><b>${S.dateien.toLocaleString("de-DE")}</b></section><section class="k s"><small>Diese Woche</small><b>+ ${gr(S.woche)}</b></section></div>
  <section class="k"><h2>Zuletzt abgelegt</h2>${S.neueste.slice(0,6).map(x=>zeile(x,1)).join("")||'<div class="leer">Noch nichts da – lade deine erste Datei hoch.</div>'}</section>`;
- if(seite==="d"){const t=ort?ort.split("/"):[];z.innerHTML=`<div class="weg"><button data-ordner="">Netzplatte</button>${t.map((n,i)=>`<span>›</span><button data-ordner="${esc(t.slice(0,i+1).join("/"))}">${esc(n)}</button>`).join("")}</div><section class="k">${liste?liste.map(x=>zeile(x)).join("")||'<div class="leer">Der Ordner ist leer.</div>':'<div class="leer">Lädt …</div>'}</section><div class="pa"><button class="btn g" data-neu>Neuer Ordner</button><button class="btn" style="font-size:15px" data-nav="h">Hier hochladen</button></div>`}
+ if(seite==="d"){const t=ort?ort.split("/"):[];z.innerHTML=`<div class="weg"><button data-ordner="">Netzplatte</button>${t.map((n,i)=>`<span>›</span><button data-ordner="${esc(t.slice(0,i+1).join("/"))}">${nm(n)}</button>`).join("")}</div><section class="k">${liste?liste.map(x=>zeile(x)).join("")||'<div class="leer">Der Ordner ist leer.</div>':'<div class="leer">Lädt …</div>'}</section><div class="pa"><button class="btn g" data-neu>Neuer Ordner</button><button class="btn" style="font-size:15px" data-nav="h">Hier hochladen</button></div>`}
  if(seite==="p"){const w=(a,b)=>`<div class="w"><span>${a}</span><b>${b}</b></div>`,u="smb://"+location.hostname;
  z.innerHTML=`<section class="k"><h2>Samsung 860</h2>${w("Temperatur",t?t+" °C":"keine Werte")}${w("Zustand",d.zustand?(d.zustand==="PASSED"||d.zustand==="OK"?"gut":esc(d.zustand)):"keine Werte")}${w("Rest-Lebensdauer",d.rest!=null?d.rest+" %":"keine Werte")}${w("Belegt",gr(S.belegt)+" von "+gr(S.gesamt))}</section><section class="k"><h2>Am Mac öffnen</h2>${w("Adresse",esc(u+"/Netzplatte"))}${w("Benutzer","benny")}<a class="btn" style="margin-top:8px" href="${esc(u)}/Netzplatte">Im Finder öffnen</a><small style="margin-top:10px">iPhone: Dateien-App → ⋯ → Mit Server verbinden</small></section><section class="k"><h2>Papierkorb</h2>${w("Belegt",gr(S.papierkorb))}<button class="btn r" data-leeren>Papierkorb leeren</button></section>`}}
 async function laden(){try{S=await api("GET","/api/stand");fehl="";$("#sync").className="sync";$("#sync span").textContent="online";if(!$("#dlg").open)zeichne()}catch(e){fehl="Keine Verbindung zur Netzplatte";$("#sync").className="sync aus";$("#sync span").textContent="offline";if(!S)zeichne()}}
@@ -68,9 +71,9 @@ async function oeffne(p){ort=p;seite="d";liste=null;zeichne();try{const j=await 
 const frisch=()=>{setTimeout(laden,1800);if(seite==="d")oeffne(ort)};
 function frage(html){const d=$("#dlg");d.innerHTML=`<form method="dialog">${html}<button class="btn g" value="">Abbrechen</button></form>`;d.returnValue="";d.showModal();return new Promise(r=>d.onclose=()=>r(d.returnValue&&{w:d.returnValue,t:d.querySelector("input")?.value}))}
 async function menue(p,istOrdner){const n=p.split("/").pop();
- const a=await frage(`<p>${esc(n)}</p>${istOrdner?"":`<a class="btn" href="/datei?p=${encodeURIComponent(p)}" download>Herunterladen</a>`}<button class="btn g" value="um">Umbenennen</button><button class="btn r" value="weg">Löschen</button>`);
- try{if(a?.w==="um"){const b=await frage(`<p>Umbenennen</p><input value="${esc(n)}" aria-label="Neuer Name"><button class="btn" value="ja">Speichern</button>`);if(b&&b.t!==n){await api("POST","/api/umbenennen",{p,n:b.t});frisch()}}
- if(a?.w==="weg"){const b=await frage(`<p>„${esc(n)}“ in den Papierkorb?</p><button class="btn r" value="ja">Löschen</button>`);if(b){await api("POST","/api/loeschen",{p});toast("Im Papierkorb");frisch()}}}catch(e){toast(e.message)}}
+ const a=await frage(`<p>${nm(n)}</p>${istOrdner?"":`<a class="btn" href="/datei?p=${encodeURIComponent(p)}" download>Herunterladen</a>`}<button class="btn g" value="um">Umbenennen</button><button class="btn r" value="weg">Löschen</button>`);
+ try{if(a?.w==="um"){const b=await frage(`<p>Umbenennen</p><input value="${nm(n)}" aria-label="Neuer Name"><button class="btn" value="ja">Speichern</button>`);if(b&&b.t!==n){await api("POST","/api/umbenennen",{p,n:b.t});frisch()}}
+ if(a?.w==="weg"){const b=await frage(`<p>„${nm(n)}“ in den Papierkorb?</p><button class="btn r" value="ja">Löschen</button>`);if(b){await api("POST","/api/loeschen",{p});toast("Im Papierkorb");frisch()}}}catch(e){toast(e.message)}}
 let schlange=[],laeuft=false;
 function hoch(fs){const ziel=seite==="d"?ort:"";for(const f of fs)schlange.push({f,ziel});if(!laeuft)arbeite()}
 async function arbeite(){laeuft=true;$("#lauf").hidden=false;let ok=0,schlecht=[];
