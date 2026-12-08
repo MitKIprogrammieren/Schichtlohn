@@ -511,7 +511,7 @@ def dbx_aktion(b):
 
 
 # ---- Ganze Ordner übernehmen: jeder Ordner (mit Unterordnern) wird ein eigenes Modell
-ORDNER_LAUF = {"laeuft": False, "schritt": "", "nr": 0, "von": 0, "stopp": False, "fehler": []}
+ORDNER_LAUF = {"laeuft": False, "schritt": "", "nr": 0, "von": 0, "stopp": False, "fehler": [], "plan": None, "aktiv": {}, "grund": "", "pech": 0}
 ORDNER_SPERRE = threading.Lock()
 
 
@@ -587,9 +587,73 @@ def datei_holen(q, name, groesse, ziel, stand):
     return True
 
 
+ORDNER_DATEI = os.path.join(DATEN, ".ordnerlauf.json")  # laufender oder geplanter Auftrag – übersteht einen Neustart
+
+
+def ordner_modell(p, rel, l):
+    """Einen Ordner als Modell übernehmen. Gibt (Modelle, neue Dateien, davon von der NAS) zurück."""
+    name = sauber(rel.rsplit("/", 1)[-1])
+    stand = l["aktiv"][rel] = {"schritt": name}
+    liste = ordner_dateien(rel)
+    daten = [x for x in liste if not x[1].lower().endswith(ORDNER_BILDER)]
+    bilder = [x for x in liste if x[1].lower().endswith(ORDNER_BILDER) and 8000 < x[2] < 20_000_000][:12]
+    if not daten:
+        return 0, 0, 0
+    o, neu, von_nas = pfad(p, name), 0, 0
+    frisch = not os.path.isdir(o)
+    for unter in ("Daten", "Bilder"):  # Reste eines abgebrochenen Laufs
+        d = os.path.join(o, unter)
+        for x in os.listdir(d) if os.path.isdir(d) else []:
+            if x.startswith(".") and x.endswith(".teil"):
+                os.remove(os.path.join(d, x))
+    for q, n, g, summe in bilder + daten:
+        if l["stopp"]:
+            return 0, neu, von_nas
+        unter = "Bilder" if n.lower().endswith(ORDNER_BILDER) else "Daten"
+        stand["schritt"] = name
+        lokal = nas_gleich(n, g, summe) if q.startswith("dbx:") else None
+        if datei_holen(lokal or q, n, g, os.path.join(o, unter), stand):
+            neu += 1
+            von_nas += bool(lokal)
+    os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
+    if frisch or not info_lesen(o):
+        info_setzen(o, titel=name, autor=sauber(p), quelle="Dropbox" if rel.startswith("dbx/") else "NAS",
+                    gespeichert=time.strftime("%Y-%m-%d %H:%M"))
+    elif info_lesen(o).get("platzhalter"):
+        info_setzen(o, platzhalter=None)
+    return 1, neu, von_nas
+
+
 def ordner_lauf(p, rels):
-    l, modelle, dateien_neu, pech, von_nas = ORDNER_LAUF, 0, 0, 0, 0
-    grund = ""
+    from concurrent.futures import ThreadPoolExecutor
+    l, summe, sperre = ORDNER_LAUF, [0, 0, 0], threading.Lock()
+    l.update(grund="", pech=0, aktiv={})
+
+    def einer(rel):
+        if l["stopp"] or l["grund"]:
+            return
+        try:
+            ort = pfad(p)
+            if shutil.disk_usage(ort if os.path.isdir(ort) else DATEN).free < 20_000_000_000:
+                l["grund"] = "Zu wenig Platz auf der NAS. "
+                return
+            e = ordner_modell(p, rel, l)
+            with sperre:
+                for k in range(3):
+                    summe[k] += e[k]
+                l["pech"] = 0
+        except Exception as ex:
+            text = dbx_fehler(ex) if isinstance(ex, urllib.error.URLError) else str(ex)
+            print("Ordner übernehmen:", rel, text, flush=True)
+            with sperre:
+                l["fehler"].append(f'{rel.rsplit("/", 1)[-1]}: {text}')
+                l["pech"] += 1
+                if l["pech"] >= 6:
+                    l["grund"] = f"Abgebrochen: {text} "
+        finally:
+            l["aktiv"].pop(rel, None)
+            with sperre:
+                l["nr"] += 1
     try:
         if any(x.startswith("dbx/") for x in rels):  # erst wissen, was schon auf den NAS liegt
             l["schritt"] = "NAS-Verzeichnis wird gelesen …"
@@ -598,60 +662,52 @@ def ordner_lauf(p, rels):
                 if not SUCH_INDEX["laeuft"] or l["stopp"]:
                     break
                 time.sleep(1)
-        for k, rel in enumerate(rels, 1):
-            if l["stopp"]:
-                grund = "Angehalten. "
-                break
-            ort = pfad(p)
-            if shutil.disk_usage(ort if os.path.isdir(ort) else DATEN).free < 20_000_000_000:
-                grund = "Zu wenig Platz auf der NAS. "
-                break
-            name = sauber(rel.rsplit("/", 1)[-1])
-            l.update(nr=k, schritt=name)
-            try:
-                liste = ordner_dateien(rel)
-                daten = [x for x in liste if not x[1].lower().endswith(ORDNER_BILDER)]
-                bilder = [x for x in liste if x[1].lower().endswith(ORDNER_BILDER) and 8000 < x[2] < 20_000_000][:12]
-                if not daten:
-                    continue
-                o = pfad(p, name)
-                neu = not os.path.isdir(o)
-                for q, n, g, summe in bilder + daten:
-                    if l["stopp"]:
-                        break
-                    unter = "Bilder" if n.lower().endswith(ORDNER_BILDER) else "Daten"
-                    stand = {"schritt": name + " –"}
-                    l["stand"] = stand
-                    lokal = nas_gleich(n, g, summe) if q.startswith("dbx:") else None
-                    if datei_holen(lokal or q, n, g, os.path.join(o, unter), stand):
-                        dateien_neu += 1
-                        von_nas += bool(lokal)
-                os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
-                if neu:
-                    info_setzen(o, titel=name, autor=sauber(p), quelle="Dropbox" if rel.startswith("dbx/") else "NAS",
-                                gespeichert=time.strftime("%Y-%m-%d %H:%M"))
-                else:
-                    info_setzen(o, platzhalter=None)
-                modelle += 1
-                pech = 0
-            except Exception as e:
-                text = dbx_fehler(e) if isinstance(e, urllib.error.URLError) else str(e)
-                print("Ordner übernehmen:", name, text, flush=True)
-                l["fehler"].append(f"{name}: {text}")
-                pech += 1
-                if pech >= 3:
-                    grund = f"Abgebrochen: {text} "
-                    break
+        l["schritt"] = ""
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(einer, rels))
     finally:
         BAUM_ZWISCHEN["veraltet"] = True
-        fehl = len(l["fehler"])
-        text = f"{grund}{modelle} Modelle übernommen, {dateien_neu} neue Dateien" + (f" (davon {von_nas} von der NAS)" if von_nas else "") + (f", {fehl} mit Fehler" if fehl else "")
-        l.update(laeuft=False, schritt=text, stopp=False, stand=None)
+        fehl, grund = len(l["fehler"]), "Angehalten. " if l["stopp"] else l["grund"]
+        text = f"{grund}{summe[0]} Modelle übernommen, {summe[1]} neue Dateien" + \
+            (f" (davon {summe[2]} von der NAS)" if summe[2] else "") + (f", {fehl} mit Fehler" if fehl else "")
+        l.update(laeuft=False, schritt=text, stopp=False, aktiv={}, plan=None)
+        try:
+            os.remove(ORDNER_DATEI)
+        except OSError:
+            pass
         print("Ordner übernehmen:", text, flush=True)
-        melden("Ordner übernommen", f"{p}: {text}", "import_fehler" if fehl or grund.startswith(("Ab", "Zu")) else "import_ok")
+        melden("Ordner übernommen", f"{p}: {text}", "import_fehler" if fehl or l["grund"] else "import_ok")
 
 
-def ordner_starten(p, rels):
+def ordner_los():
+    """Den gespeicherten Auftrag starten."""
+    l = ORDNER_LAUF
+    with ORDNER_SPERRE:
+        j = l.get("plan")
+        if l["laeuft"] or not j:
+            return
+        rels = j.get("rels") or [o["rel"] for o in dbx_liste(j["alle"][4:])["ordner"]]
+        l.update(laeuft=True, schritt="Startet …", nr=0, von=len(rels), stopp=False, fehler=[], aktiv={})
+    threading.Thread(target=ordner_lauf, args=(j["p"], rels), daemon=True).start()
+
+
+def ordner_planer():
+    """Nach dem Start einen unterbrochenen Auftrag fortsetzen und geplante zur richtigen Zeit beginnen."""
+    j = json_lesen(ORDNER_DATEI)
+    if isinstance(j, dict) and j.get("p") and (j.get("rels") or str(j.get("alle") or "").startswith("dbx/")):
+        ORDNER_LAUF["plan"] = j
+    while True:
+        time.sleep(10)
+        j = ORDNER_LAUF.get("plan")
+        if j and not ORDNER_LAUF["laeuft"] and time.time() >= (j.get("ab") or 0):
+            try:
+                ordner_los()
+            except Exception as e:
+                print("Ordner-Auftrag:", dbx_fehler(e) if isinstance(e, urllib.error.URLError) else e, flush=True)
+                j["ab"] = time.time() + 300
+
+
+def ordner_starten(p, rels, nachts=False):
     p = str(p or "").strip()
     gut = []
     for x in rels if isinstance(rels, list) else []:
@@ -663,17 +719,36 @@ def ordner_starten(p, rels):
     if not p or not gut:
         raise ValueError("Bitte Sammlung und mindestens einen Ordner wählen")
     pfad(p, "x")  # prüft den Namen
+    ab = 0
+    if nachts:
+        from datetime import datetime, timedelta
+        ab = (datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).timestamp()
     with ORDNER_SPERRE:
-        if ORDNER_LAUF["laeuft"]:
-            raise ValueError("Es läuft schon eine Übernahme")
-        ORDNER_LAUF.update(laeuft=True, schritt="Startet …", nr=0, von=len(gut[:2000]), stopp=False, fehler=[], stand=None)
-    threading.Thread(target=ordner_lauf, args=(p, gut[:2000]), daemon=True).start()
+        if ORDNER_LAUF["laeuft"] or ORDNER_LAUF.get("plan"):
+            raise ValueError("Es läuft oder wartet schon ein Download")
+        ORDNER_LAUF["plan"] = {"p": p, "rels": gut[:2000], "ab": ab}
+    json_schreiben(ORDNER_DATEI, ORDNER_LAUF["plan"])
+    if not ab:
+        ordner_los()
+
+
+def ordner_stopp():
+    l = ORDNER_LAUF
+    if l["laeuft"]:
+        l["stopp"] = True
+    elif l.get("plan"):
+        l["plan"] = None
+        try:
+            os.remove(ORDNER_DATEI)
+        except OSError:
+            pass
 
 
 def ordner_stand():
-    l = ORDNER_LAUF
-    st = l.get("stand") or {}
-    return {"laeuft": l["laeuft"], "nr": l["nr"], "von": l["von"], "schritt": st.get("schritt", "").rstrip(" –") or l["schritt"], "fehler": l["fehler"][-20:]}
+    l, j = ORDNER_LAUF, ORDNER_LAUF.get("plan") or {}
+    akt = [st["schritt"] for st in list((l.get("aktiv") or {}).values())]
+    return {"laeuft": l["laeuft"], "nr": l["nr"], "von": l["von"], "schritt": " · ".join(akt) or l["schritt"], "fehler": l["fehler"][-20:],
+            "wartet": time.strftime("%H:%M", time.localtime(j["ab"])) if j.get("ab") and not l["laeuft"] else "", "p": j.get("p", "")}
 
 
 def nas_uebernehmen(aid, p, m, pfade):
@@ -5406,9 +5481,11 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or ""), bool(b.get("genau"))))
             if u.path == "/api/ordnerlauf":
                 if b.get("ordner"):
-                    ordner_starten(b.get("p"), b["ordner"])
+                    ordner_starten(b.get("p"), b["ordner"], bool(b.get("nachts")))
                 elif b.get("stopp"):
-                    ORDNER_LAUF["stopp"] = ORDNER_LAUF["laeuft"]
+                    ordner_stopp()
+                elif b.get("jetzt"):
+                    ordner_los()
                 return self.senden(200, ordner_stand())
             if u.path == "/api/dropbox":
                 try:
@@ -5756,7 +5833,19 @@ def designer_anreichern(o, url):
     return n
 
 
+DESIGNER_SPERRE = threading.Lock()
+
+
 def designer_sammlungen():
+    """Nie zweimal gleichzeitig (Start und Einlesen können zusammenfallen)."""
+    if DESIGNER_SPERRE.acquire(blocking=False):
+        try:
+            designer_abgleich()
+        finally:
+            DESIGNER_SPERRE.release()
+
+
+def designer_abgleich():
     """Einmalig je Modell: Designer-Seite holen bzw. Titel aufhübschen."""
     links = {g: dict(l) for g, l in DESIGNER_LINKS.items()}
     for g, l in (json_lesen(os.path.join(DATEN, ".designer_links.json")) or {}).items():
@@ -5795,7 +5884,7 @@ def designer_sammlungen():
 
 
 # Designer, deren Modelle auf Cults liegen (Gruppe → Cults-Nick). Abfrage über das verbundene Cults-Konto (nur lesen).
-DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes", "Flexi Factory": "FlexiFactory"}
+DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes", "Flexi Factory": "FlexiFactory", "PA1 Maker": "PA1_MAKER"}
 MERKMALE = ("mini", "magnet", "bonus", "robo", "winter", "santa", "zombie", "little", "baby", "set", "skeleton", "cyber", "plaque", "planter")
 
 
@@ -5900,6 +5989,10 @@ def designer_cults():
         pg = os.path.join(DATEN, g)
         if not os.path.isdir(pg):
             continue
+        for m in os.listdir(pg):  # von Hand abgelegte Modellordner ohne Angaben
+            o = os.path.join(pg, m)
+            if os.path.isdir(os.path.join(o, "Daten")) and not info_lesen(o):
+                info_setzen(o, titel=m.title().replace("'S", "'s") if m == m.upper() else m, autor=g, quelle="NAS", gespeichert=time.strftime("%Y-%m-%d %H:%M"))
         offen = [m for m in sorted(os.listdir(pg)) if info_lesen(os.path.join(pg, m)) and
                  designer_offen(info_lesen(os.path.join(pg, m)))]
         try:
@@ -5911,6 +6004,9 @@ def designer_cults():
         for m in offen:
             o = os.path.join(pg, m)
             c = cults_treffer(info_lesen(o).get("titel") or m, liste) or cults_treffer(m, liste)
+            kern = re.sub(r"^.*?\s-\s", "", m)  # „BIRDHOUSES - FIRE HYDRANT“ → „FIRE HYDRANT“
+            if not c and kern != m and len(wort_set(kern)) >= 2:
+                c = cults_treffer(kern, liste)
             if c:
                 try:
                     print(f"{g}: {m} – {cults_anreichern(o, c)} Bilder von Cults ({c.get('name')})", flush=True)
@@ -5960,6 +6056,7 @@ if __name__ == "__main__":
     threading.Thread(target=baum_frisch_halten, daemon=True).start()
     threading.Thread(target=tg_hintergrund, daemon=True).start()
     threading.Thread(target=meld_schleife, daemon=True).start()
+    threading.Thread(target=ordner_planer, daemon=True).start()
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
