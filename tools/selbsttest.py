@@ -745,7 +745,7 @@ def modelbrowser_nas_suche_pruefen():
                 "assert s.meld_ruhe(m, um(23)) and s.meld_ruhe(m, um(5)) and not s.meld_ruhe(m, um(12)); m['wann'] = 'tag'; x = {'zeit': um(12)}; "
                 "assert not s.meld_faellig(x, m, um(17)) and s.meld_faellig(x, m, um(19)) and not s.meld_faellig({'zeit': um(19)}, m, um(20)); "
                 "import os; k = os.path.join(s.DATEN, 'Koza Design', 'Iguana'); os.makedirs(k); s.info_setzen(k, titel='Iguana'); "
-                "assert s.designer_patreon() == 1 and s.designer_patreon() == 0 and 'patreon.com/KozaDesign' in s.info_lesen(k)['beschreibung']; "
+                "assert s.designer_patreon() == 1 and s.designer_patreon() == 0 and 'patreon.com/KozaDesign' in s.info_lesen(k)['beschreibung']; os.makedirs(os.path.join(s.DATEN, 'PA1 Maker', 'a')); os.makedirs(os.path.join(s.DATEN, 'PA1 Maker', 'b')); r = [x[0] for x in s.designer_reihenfolge()]; assert r.index('Koza Design') < r.index('PA1 Maker'); "
                 "print(json.dumps([[x['ort'] for x in t], s.AUFTRAEGE['x'].get('status'), s.nas_ordner('DS1819-Cloud')['ordner'], "
                 "s.such_datei_ok('/etc/passwd.stl'), s.such_datei_ok('../daten/Flexi Factory/Skeleton/Daten/Flexi Factory Mini Skeleton.zip')]))")
         e = subprocess.run([sys.executable, "-B", "-c", code], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=60,

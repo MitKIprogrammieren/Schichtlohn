@@ -6006,8 +6006,16 @@ def designer_offen(i):
     return not i.get("url") or i["url"].startswith("https://t.me/") or (i.get("titel") or "").startswith("Just a moment")
 
 
+def designer_reihenfolge():
+    """Kleine Sammlungen zuerst – sonst wartet eine neue, bis Hunderte andere Modelle durch sind."""
+    def anzahl(g):
+        pg = os.path.join(DATEN, g)
+        return len(os.listdir(pg)) if os.path.isdir(pg) else 0
+    return sorted(DESIGNER_CULTS.items(), key=lambda x: anzahl(x[0]))
+
+
 def designer_cults():
-    for g, nick in DESIGNER_CULTS.items():
+    for g, nick in designer_reihenfolge():
         pg = os.path.join(DATEN, g)
         if not os.path.isdir(pg):
             continue
@@ -6038,6 +6046,7 @@ def designer_cults():
             platzhalter_anlegen(g, pg, liste)
         except Exception as ex:
             print("Platzhalter:", ex, flush=True)
+        designer_patreon()
 
 
 def platzhalter_anlegen(g, pg, liste):
