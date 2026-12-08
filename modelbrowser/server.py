@@ -602,7 +602,8 @@ def ordner_lauf(p, rels):
             if l["stopp"]:
                 grund = "Angehalten. "
                 break
-            if shutil.disk_usage(DATEN).free < 20_000_000_000:
+            ort = pfad(p)
+            if shutil.disk_usage(ort if os.path.isdir(ort) else DATEN).free < 20_000_000_000:
                 grund = "Zu wenig Platz auf der NAS. "
                 break
             name = sauber(rel.rsplit("/", 1)[-1])
@@ -1550,6 +1551,10 @@ SAMMLUNG_ORDNER = "/3DModelle"
 SAMMLUNG_LOKAL = os.environ.get("SAMMLUNG_LOKAL", "/sammlungen")
 
 
+# Sammlungen, deren Modellordner direkt in 3DModelle liegen (in /daten eingehängt): nicht noch einmal einlesen
+SAMMLUNG_DIREKT = {x.strip() for x in os.environ.get("SAMMLUNG_DIREKT", "").split(",") if x.strip()}
+
+
 def sammlungen_frei():
     """Nur ausdrücklich freigegebene Unterordner von 3DModelle werden eingelesen (/daten/.sammlungen.json)."""
     l = json_lesen(os.path.join(DATEN, ".sammlungen.json"))
@@ -2156,7 +2161,7 @@ def nas_scan(aid=None, mit_vorschau=True):
         if isinstance(nas, LokalNas) and os.path.isdir(SAMMLUNG_LOKAL):
             a["schritt"] = "3DModelle wird gelesen …"
             for g in nas.liste(SAMMLUNG_ORDNER):
-                if g["ordner"] and g["name"] not in gruppen and g["name"] in sammlungen_frei():
+                if g["ordner"] and g["name"] not in gruppen and g["name"] in sammlungen_frei() - SAMMLUNG_DIREKT:
                     gruppen[g["name"]] = [dict(x, pfad=f'{SAMMLUNG_ORDNER}/{g["name"]}/{x["name"]}')
                                           for x in nas.liste(f'{SAMMLUNG_ORDNER}/{g["name"]}')
                                           if x["ordner"] or x["name"].lower().endswith(MODELL_ENDUNGEN + (".pdf",))]
@@ -2165,7 +2170,7 @@ def nas_scan(aid=None, mit_vorschau=True):
             rest = []
             for g in nas.liste(SAMMLUNG_ORDNER):
                 n = g["name"]
-                if not g["ordner"] or n in frei or n in gruppen or n[:1] in ".#@" or n.lower().endswith((".app", ".pvm", ".prefpane")):
+                if not g["ordner"] or n in frei or n in SAMMLUNG_DIREKT or n in gruppen or n[:1] in ".#@" or n.lower().endswith((".app", ".pvm", ".prefpane")):
                     continue
                 e = dict(g, pfad=f"{SAMMLUNG_ORDNER}/{n}")
                 e["inhalt"] = nas_inhalt(nas, e["pfad"])
