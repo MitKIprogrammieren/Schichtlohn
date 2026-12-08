@@ -5877,6 +5877,10 @@ def designer_abgleich():
     except Exception as ex:
         print("Cults-Designer:", ex, flush=True)
     try:
+        designer_patreon()
+    except Exception as ex:
+        print("Patreon-Links:", ex, flush=True)
+    try:
         web_bilder_pruefen()
     except Exception as ex:
         print("Web-Bilder prüfen:", ex, flush=True)
@@ -5884,7 +5888,25 @@ def designer_abgleich():
 
 
 # Designer, deren Modelle auf Cults liegen (Gruppe → Cults-Nick). Abfrage über das verbundene Cults-Konto (nur lesen).
-DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes", "Flexi Factory": "FlexiFactory", "PA1 Maker": "PA1_MAKER"}
+DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes", "Flexi Factory": "FlexiFactory", "PA1 Maker": "PA1_MAKER", "Koza Design": "KOZA"}
+# Designer mit Patreon-Seite: Link steht am Ende der Beschreibung jedes Modells.
+DESIGNER_PATREON = {"Koza Design": "https://www.patreon.com/KozaDesign"}
+
+
+def designer_patreon():
+    n = 0
+    for g, url in DESIGNER_PATREON.items():
+        pg = os.path.join(DATEN, g)
+        for m in sorted(os.listdir(pg)) if os.path.isdir(pg) else []:
+            o = os.path.join(pg, m)
+            i = info_lesen(o)
+            alt = i.get("beschreibung") or ""
+            if i and url not in alt:
+                info_setzen(o, beschreibung=alt + f'<p><a href="{url}" target="_blank" rel="noopener">{g} auf Patreon</a></p>')
+                n += 1
+    return n
+
+
 MERKMALE = ("mini", "magnet", "bonus", "robo", "winter", "santa", "zombie", "little", "baby", "set", "skeleton", "cyber", "plaque", "planter")
 
 
