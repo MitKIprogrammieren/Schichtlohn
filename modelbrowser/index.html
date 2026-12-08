@@ -287,6 +287,11 @@ a.pa{text-decoration:none}
 a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:var(--fl2);border:1px solid var(--rand);border-radius:8px;padding:4px 9px;font-size:13px;color:var(--txt)}a.knopf.haupt{background:var(--gruen2);border-color:var(--gruen2);color:#fff;font-weight:600}
 .tgol{padding-left:18px;margin:8px 0 0}.tgol li{margin-bottom:4px}
 @media (max-width:700px){.tgliste{padding:6px 10px 30px}.tgfilter{padding:8px 10px 4px}.tgb{flex-basis:64px;height:64px}}
+.kopier{background:none;border:0;padding:6px;margin:-6px 0 -6px 6px;color:var(--txt2);vertical-align:middle;line-height:0}.kopier:active{color:var(--gruen)}.kopier svg{width:20px;height:20px}
+.nasleer{text-align:center;padding:34px 22px;border:1px dashed var(--rand);border-radius:14px;margin-bottom:14px}.nasleer b{font-size:17px}.nasleer p,.nassuche .kl{color:var(--txt2)}.nasleer button,.nassuche .gb{width:100%;max-width:420px;padding:13px;font-size:16px;border-radius:11px}
+.nassuche{background:var(--fl);border:1px solid var(--rand);border-radius:14px;padding:14px;margin-bottom:14px}.nassuche .nh{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;margin-bottom:10px}.nassuche .nh span{color:var(--txt2);font-size:14px}.nassuche form{display:flex;gap:8px;margin-bottom:4px}.nassuche form input{font-size:16px;min-width:0}
+.nassuche .nz{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--rand);cursor:pointer}.nassuche .nz input{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:2px solid #4b535f;border-radius:6px;background:var(--fl2);flex:none;margin:0}.nassuche .nz input:checked{border-color:var(--gruen2);background:var(--gruen2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E") center/16px no-repeat}
+.nassuche .ne{background:var(--gruen-bg);color:var(--gruen);font-weight:700;font-size:12px;border-radius:7px;width:44px;text-align:center;padding:8px 0;flex:none}.nassuche .nt{min-width:0}.nassuche .nt b{display:block;font-weight:600;overflow-wrap:anywhere}.nassuche .nt i{font-style:normal;color:var(--txt2);font-size:13px}.nassuche .gb{display:block;margin:12px auto 0}.nassuche .gb:disabled{opacity:.5}.nassuche .kl{text-align:center;font-size:13px;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -435,7 +440,7 @@ function zeichneDetail(){
  let h=`<div class="kopf"><button class="zurueck klein" onclick="zurueck()">‹ ${ANSICHT?esc(ANSICHT):'Übersicht'}</button><div style="flex:1"></div>
  <div class="menue" id="menue"><button class="klein" onclick="menue(event)" aria-label="Mehr">•••</button><div class="liste2">
  ${url&&!/^https:\/\/t\.me\//.test(url)?'<button onclick="neuEinlesen()">Neu einlesen</button>':''}${d.plattform==='Telegram'?'<button onclick="tgVerknuepfen()">Webseite verknüpfen</button>':''}<button onclick="seiteFuer()">SingleFile-Seite hochladen</button><button onclick="umbenennen()">Umbenennen / verschieben</button><button class="gefahr" onclick="modellLoeschen()">Löschen</button></div></div>
- <div style="flex-basis:100%"><h1>${esc(i.titel||d.name)}</h1><div class="unter">${esc(d.plattform)}${i.autor?' · von '+esc(i.autor):''}${url?` · <a href="${esc(url)}" target="_blank" rel="noopener">Original öffnen ↗</a>`:''}</div>${(()=>{anl=(d.dateien||[]).find(f=>/^Bauanleitung.*\.pdf$/i.test(f.name))||(d.dateien||[]).find(f=>/\.pdf$/i.test(f.name)&&/anleitung|manual|guide|instruction/i.test(f.name));return ''})()}${(anl||i.version||i.anleitung||i.eigene_version)?`<div class="chips2">${i.version?`<span class="chip2 akt">Aktuell: ${esc(i.version)}${i.version_datum?' · '+esc(i.version_datum):''}</span>`:''}${i.eigene_version?`<span class="chip2 ${i.eigene_veraltet?'alt':'akt'}">Deine Dateien: ${esc(i.eigene_version)}${i.eigene_veraltet?'':' ✓'}</span>`:''}${anl||i.anleitung?`<a class="chip2" href="${anl?durl(d.plattform,d.name,'Daten',anl.name):esc(i.anleitung)}" target="_blank" rel="noopener">📘 Bauanleitung</a>`:''}</div>`:''}</div></div>
+ <div style="flex-basis:100%"><h1>${esc(i.titel||d.name)}<button class="kopier" onclick="nameKopieren()" aria-label="Namen kopieren" title="Namen kopieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.500V4.500A1.500 1.500 0 0 1 4.500 3h9A1.500 1.500 0 0 1 15 4.500V5"/></svg></button></h1><div class="unter">${esc(d.plattform)}${i.autor?' · von '+esc(i.autor):''}${url?` · <a href="${esc(url)}" target="_blank" rel="noopener">Original öffnen ↗</a>`:''}</div>${(()=>{anl=(d.dateien||[]).find(f=>/^Bauanleitung.*\.pdf$/i.test(f.name))||(d.dateien||[]).find(f=>/\.pdf$/i.test(f.name)&&/anleitung|manual|guide|instruction/i.test(f.name));return ''})()}${(anl||i.version||i.anleitung||i.eigene_version)?`<div class="chips2">${i.version?`<span class="chip2 akt">Aktuell: ${esc(i.version)}${i.version_datum?' · '+esc(i.version_datum):''}</span>`:''}${i.eigene_version?`<span class="chip2 ${i.eigene_veraltet?'alt':'akt'}">Deine Dateien: ${esc(i.eigene_version)}${i.eigene_veraltet?'':' ✓'}</span>`:''}${anl||i.anleitung?`<a class="chip2" href="${anl?durl(d.plattform,d.name,'Daten',anl.name):esc(i.anleitung)}" target="_blank" rel="noopener">📘 Bauanleitung</a>`:''}</div>`:''}</div></div>
  ${d.plattform==='Telegram'?`<div class="hinweisbox">Aus Telegram${i.autor?' ('+esc(i.autor)+')':''} – noch ohne Webseite. Mit dem Link von MakerWorld, Printables & Co. kommen Bilder und Beschreibung dazu.<button class="klein haupt" onclick="tgVerknuepfen()">Webseite verknüpfen</button></div>`:''}${i.eigene_veraltet&&!i.update?`<div class="hinweisbox">Neuere Version ${esc(i.version||'')} bei ${esc(d.plattform)} verfügbar – deine Dateien sind ${esc(i.eigene_version)}. Im Changelog steht, was sich geändert hat.</div>`:''}${i.update?`<div class="hinweisbox">Neue Version auf ${esc(d.plattform)}<button class="klein haupt" onclick="updateLaden()">Update laden</button><span class="klein2">Deine jetzigen Dateien bleiben erhalten und werden als Version gesichert.</span></div>`:''}`;
  if(d.bilder.length&&REITER==='uebersicht'){
   h+=`<div class="held"><div><div class="gross" onclick="lupeAuf(BILD)"><img id="grossBild" src="${durl(d.plattform,d.name,'Bilder',d.bilder[Math.min(BILD,d.bilder.length-1)].name)}" alt=""></div>
@@ -489,11 +494,35 @@ function profilGruppen(d,i){const g=i.geladen||{},belegt=new Set(),gr={};
  for(const x of i.profile||[]){const n=x.id&&g[String(x.id)];if(!n)continue;const st=n.replace(/\.3mf$/i,'')+' - ';
   gr[x.id]=d.dateien.filter(f=>f.name===n||f.name.startsWith(st)).map(f=>({f,anz:f.name===n?f.name:f.name.slice(st.length)}));gr[x.id].forEach(o=>belegt.add(o.f.name))}
  return {gr,rest:d.dateien.filter(f=>!belegt.has(f.name))}}
+function nameKopieren(){const d=DETAIL,t=(d.info&&d.info.titel)||d.name;
+ const alt=()=>{const x=document.createElement('textarea');x.value=t;x.readOnly=true;x.style.cssText='position:fixed;top:0;opacity:0;font-size:16px';document.body.appendChild(x);x.select();x.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();toast(ok?'Name kopiert':'Kopieren nicht möglich')};
+ if(navigator.clipboard&&isSecureContext)navigator.clipboard.writeText(t).then(()=>toast('Name kopiert'),alt);else alt()}
+let NASS={};
+const nasKey=d=>d.plattform+'/'+d.name;
+function nasSuchTeil(d,i){if((i.nas||[]).length)return '';
+ if(NASS.key!==nasKey(d))return `<div class="nasleer"><b>Noch keine Dateien</b><p>Vielleicht liegt das Modell schon auf einer deiner NAS.</p><button class="haupt" onclick="nasSuchen()">Auf NAS suchen</button></div>`;
+ return `<div class="nassuche" id="nasSuche">${nasSuchInnen()}</div>`}
+function nasSuchInnen(){const n=NASS,t=n.treffer||[];
+ return `<div class="nh"><b>Auf NAS suchen</b><span>${n.laeuft?'sucht …':t.length+' Treffer'}</span></div>
+ <form onsubmit="event.preventDefault();nasSuchen($('nasQ').value)"><input type="search" id="nasQ" value="${esc(n.q)}" enterkeyhint="search" aria-label="Suchbegriff"><button class="haupt" aria-label="Suchen">Los</button></form>
+ ${n.laeuft?`<p class="kl">${n.lang?'Das NAS-Verzeichnis wird gelesen – beim ersten Mal dauert das ein bis zwei Minuten.':'Sucht …'}</p>`:t.map((x,j)=>`<label class="nz"><input type="checkbox" ${n.wahl.has(x.pfad)?'checked':''} onchange="nasWahl(${j},this.checked)"><span class="ne">${esc((x.name.split('.').pop()||'').slice(0,4).toUpperCase())}</span><span class="nt"><b>${esc(x.name)}</b><i>${esc(x.ort)} · ${groesse(x.groesse)}</i></span></label>`).join('')||`<p class="kl">${esc(n.text||'Nichts gefunden. Versuch es mit einem kürzeren Begriff.')}</p>`}
+ ${t.length&&!n.laeuft?`<button class="haupt gb" id="nasOk" ${n.wahl.size?'':'disabled'} onclick="nasUebernehmen()">${nasOkText()}</button><p class="kl">Wird kopiert. Das Original bleibt auf der NAS.</p>`:''}`}
+function nasOkText(){const z=NASS.wahl.size;return z?z+(z===1?' Datei':' Dateien')+' übernehmen':'Dateien anhaken'}
+function nasWahl(j,an){const x=NASS.treffer[j];an?NASS.wahl.add(x.pfad):NASS.wahl.delete(x.pfad);$('nasOk').disabled=!NASS.wahl.size;$('nasOk').textContent=nasOkText()}
+function nasNeu(){const e=$('nasSuche');if(e&&DETAIL&&NASS.key===nasKey(DETAIL))e.innerHTML=nasSuchInnen()}
+async function nasSuchen(q){const d=DETAIL,n=NASS={key:nasKey(d),q:(q??((d.info&&d.info.titel)||d.name)).trim(),laeuft:true,wahl:new Set(),treffer:[]};zeichneDetail();
+ try{for(let k=0;k<200&&NASS===n;k++){const e=await post('/api/nas_suche',{q:n.q,plattform:d.plattform});if(!e.laeuft){n.treffer=e.treffer;n.text=e.text;break}if(!n.lang){n.lang=true;nasNeu()}await new Promise(r=>setTimeout(r,2000))}}catch(e){n.text=e.message}
+ n.laeuft=false;if(NASS===n)nasNeu()}
+async function nasUebernehmen(){const n=NASS,d=DETAIL,k=$('nasOk');k.disabled=true;
+ try{const a=await post('/api/nas_uebernehmen',{p:d.plattform,m:d.name,pfade:[...n.wahl]});
+  while(true){await new Promise(r=>setTimeout(r,1500));const j=(await api('/api/auftraege')).find(x=>x.id===a.id);if(!j)throw new Error('Auftrag verschwunden');
+   if(j.status==='läuft'){k.textContent=j.schritt;continue}toast(j.schritt);if(j.status==='fertig'){if(NASS===n)NASS={};await ladeBaum();if(DETAIL&&nasKey(DETAIL)===n.key)oeffne(d.plattform,d.name,'dateien')}else nasNeu();break}
+ }catch(e){toast(e.message);nasNeu()}}
 function dateienTeil(d,i){return lagerPlatz(d,i)+dateienTeil2(d,i)}
 function dateienTeil2(d,i){
  const prof=(i.profile||[]).filter(x=>x.id),mw=d.plattform==='MakerWorld';
  const alleZip=d.dateien.length>1?`<a href="/zip/${enc(d.plattform)}/${enc(d.name)}"><button>Alles als ZIP (${d.dateien.length})</button></a>`:'';
- if(!mw||!prof.length)return `${alleZip?`<div class="aktionen">${alleZip}</div>`:''}${d.dateien.length?dateiListe(d,d.dateien.map(f=>({f}))):'<div class="hinweis">Noch keine Dateien im Ordner „Daten“.</div>'}`;
+ if(!mw||!prof.length)return `${alleZip?`<div class="aktionen">${alleZip}</div>`:''}${d.dateien.length?dateiListe(d,d.dateien.map(f=>({f}))):nasSuchTeil(d,i)}`;
  const {gr,rest}=profilGruppen(d,i),da=x=>!!gr[x.id],nGel=prof.filter(da).length,nFehlt=prof.length-nGel;
  if(PFILTER==='geladen'&&!nGel||PFILTER==='fehlt'&&!nFehlt)PFILTER='alle';
  const sicht=prof.filter(x=>PFILTER==='alle'||(PFILTER==='geladen')===da(x));

@@ -725,6 +725,27 @@ def duesenwerk_pruefen():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+def modelbrowser_nas_suche_pruefen():
+    """ModelBrowser: „Auf NAS suchen“ findet Dateien, überspringt Doppelte und kopiert nur Dateien aus dem Verzeichnis."""
+    tmp = tempfile.mkdtemp()
+    try:
+        for rel in ("suche/DS1819-Cloud/Tauschen/Flexi Factory Mini Skeleton.zip", "suche/DS1819-Cloud/#recycle/Flexi Factory Mini Skeleton.zip",
+                    "suche/DS1819-Cloud/Huhn.stl", "daten/Flexi Factory/Skeleton/info.json"):
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+            with open(os.path.join(tmp, rel), "w") as f:
+                f.write("{}")
+        code = ("import json, server as s; s.such_index_bauen(); t = s.nas_suche('Skeleton', 'Flexi Factory')['treffer']; "
+                "s.AUFTRAEGE['x'] = {}; s.nas_uebernehmen('x', 'Flexi Factory', 'Skeleton', [t[0]['pfad']]); "
+                "print(json.dumps([[x['ort'] for x in t], s.AUFTRAEGE['x'].get('status')]))")
+        e = subprocess.run([sys.executable, "-B", "-c", code], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
+        letzte = (e.stdout.strip().splitlines() or [""])[-1]
+        da = os.path.isfile(os.path.join(tmp, "daten/Flexi Factory/Skeleton/Daten/Flexi Factory Mini Skeleton.zip"))
+        pruefe("ModelBrowser: Auf NAS suchen", letzte == '[["DS1819 \\u00b7 Tauschen"], "fertig"]' and da, letzte + e.stderr[-500:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
@@ -738,6 +759,7 @@ def main():
     kraftwerk_pruefen()
     lichtwerk_pruefen()
     duesenwerk_pruefen()
+    modelbrowser_nas_suche_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")

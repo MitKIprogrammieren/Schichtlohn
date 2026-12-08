@@ -212,6 +212,119 @@ def versionen(o):
     return [{"name": n, "dateien": dateien(os.path.join(v, n, "Daten"))} for n in namen]
 
 
+# ------------------------------------------------------------------ Auf NAS suchen
+# Unter /suche sind die NAS-Freigaben nur lesend eingebunden (ein Ordner je Freigabe, z. B. „DS1819-Cloud“).
+SUCHE_LOKAL = os.environ.get("SUCHE_LOKAL", "/suche")
+SUCH_ENDUNGEN = (".zip", ".rar", ".7z", ".stl", ".3mf", ".step", ".stp", ".obj")
+SUCH_WEG = {"@eaDir", "#snapshot", ".papierkorb", ".alt-3dmodelle", ".tmp", "node_modules", ".git", "ModelBrowser"}
+SUCH_FUELL = {"with", "and", "the", "for", "version", "versions", "included", "mit", "und", "xl", "xxl", "cut", "flexi", "factory"}
+SUCH_INDEX = {"zeit": 0, "liste": [], "pfade": set(), "laeuft": False, "fehler": ""}
+SUCH_SPERRE = threading.Lock()
+
+
+def such_wort(t):
+    return re.sub(r"[^a-z0-9äöüß]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t or "").lower()).strip()
+
+
+def such_index_bauen():
+    try:
+        liste = []
+        for w in sorted(os.listdir(SUCHE_LOKAL)):
+            for d, ds, fs in os.walk(os.path.join(SUCHE_LOKAL, w)):
+                ds[:] = [x for x in ds if x not in SUCH_WEG]
+                for f in fs:
+                    if f.startswith("._") or not f.lower().endswith(SUCH_ENDUNGEN):
+                        continue
+                    voll = os.path.join(d, f)
+                    rel = os.path.relpath(d, SUCHE_LOKAL)
+                    liste.append((voll, f, such_wort(f), such_wort(rel), such_wort(os.path.basename(d)), "#recycle" in voll))
+        SUCH_INDEX.update(liste=liste, pfade={x[0] for x in liste}, zeit=time.time(), fehler="")
+        print(f"NAS-Suche: {len(liste)} Dateien im Verzeichnis", flush=True)
+    except OSError as e:
+        SUCH_INDEX.update(fehler="NAS nicht lesbar: " + str(e), zeit=time.time())
+    finally:
+        SUCH_INDEX["laeuft"] = False
+
+
+def such_ort(voll):
+    t = os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)
+    ort = [t[0].split("-")[0]]
+    if "#recycle" in t:
+        ort.append("Papierkorb")
+    if len(t) > 1 and t[-1] != "#recycle":
+        ort.append(t[-1])
+    elif "-" in t[0]:
+        ort.append(t[0].split("-", 1)[1])
+    return " · ".join(ort)
+
+
+def nas_suche(q, plattform=""):
+    """Dateien, in deren Name (oder Ordner) alle Suchwörter vorkommen. Das Verzeichnis wird im Hintergrund gelesen."""
+    with SUCH_SPERRE:
+        if time.time() - SUCH_INDEX["zeit"] > 3600 and not SUCH_INDEX["laeuft"]:
+            SUCH_INDEX["laeuft"] = True
+            threading.Thread(target=such_index_bauen, daemon=True).start()
+    if SUCH_INDEX["laeuft"] and not SUCH_INDEX["liste"]:
+        return {"laeuft": True, "treffer": []}
+    if SUCH_INDEX["fehler"]:
+        return {"laeuft": False, "text": SUCH_INDEX["fehler"], "treffer": []}
+    alle = such_wort(q).split()
+    w = [x for x in alle if x not in SUCH_FUELL] or alle
+    if not w or len("".join(w)) < 2:
+        return {"laeuft": False, "treffer": []}
+    pw = such_wort(plattform).replace(" ", "")
+    gefunden = []
+    for voll, f, fw, dw, ordner, rec in SUCH_INDEX["liste"]:
+        if not all(x in fw or x in ordner for x in w):
+            continue
+        punkte = 4 * (bool(pw) and pw in (dw + fw).replace(" ", "")) + 3 * all(x in fw for x in w) - rec - 0.1 * len(fw.split())
+        gefunden.append((-punkte, rec, f.lower(), voll))
+    gefunden.sort()
+    erg, da = [], set()
+    for _, rec, f, voll in gefunden:
+        try:
+            g = os.path.getsize(voll)
+        except OSError:
+            continue
+        if (f, g) in da:
+            continue
+        da.add((f, g))
+        erg.append({"pfad": voll, "name": os.path.basename(voll), "groesse": g, "ort": such_ort(voll)})
+        if len(erg) >= 60:
+            break
+    return {"laeuft": False, "treffer": erg}
+
+
+def nas_uebernehmen(aid, p, m, pfade):
+    """Ausgewählte NAS-Dateien in den Ordner „Daten“ kopieren. Die Originale bleiben, vorhandene Dateien auch."""
+    a = AUFTRAEGE[aid]
+    try:
+        o = pfad(p, m)
+        ziel = os.path.join(o, "Daten")
+        os.makedirs(ziel, exist_ok=True)
+        n = 0
+        for k, q in enumerate(pfade, 1):
+            a["schritt"] = f"Kopiert {k} von {len(pfade)} …"
+            stamm, endung = os.path.splitext(sauber(os.path.basename(q)))
+            z, nr = os.path.join(ziel, stamm + endung), 2
+            while os.path.exists(z) and os.path.getsize(z) != os.path.getsize(q):
+                z, nr = os.path.join(ziel, f"{stamm} ({nr}){endung}"), nr + 1
+            if os.path.exists(z):
+                continue
+            teil = os.path.join(ziel, "." + uuid.uuid4().hex[:8] + ".teil")
+            try:
+                shutil.copyfile(q, teil)
+                os.replace(teil, z)
+            finally:
+                if os.path.exists(teil):
+                    os.remove(teil)
+            n += 1
+        info_setzen(o, platzhalter=None)
+        a.update(status="fertig", schritt=f"{n} Datei{'en' if n != 1 else ''} übernommen", plattform=sauber(p), modell=sauber(m))
+    except Exception as e:
+        a.update(status="fehler", schritt="Kopieren: " + str(e), plattform=sauber(p), modell=sauber(m))
+
+
 def titel_sauber(t):
     import html as h
     t = h.unescape(str(t or "")).strip()
@@ -4629,6 +4742,16 @@ class H(BaseHTTPRequestHandler):
                 AUFTRAEGE[aid] = {"id": aid, "url": url, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 ziel = (b.get("p"), b.get("m")) if b.get("p") and b.get("m") else (None, None)
                 threading.Thread(target=importieren, args=(aid, url) + ziel, daemon=True).start()
+                return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/nas_suche":
+                return self.senden(200, nas_suche(str(b.get("q") or "")[:120], str(b.get("plattform") or "")))
+            if u.path == "/api/nas_uebernehmen":
+                pfade = [x for x in (b.get("pfade") or []) if isinstance(x, str) and x in SUCH_INDEX["pfade"]][:60]
+                if not pfade or not os.path.isdir(pfad(b.get("p"), b.get("m"))):
+                    return self.senden(400, {"ok": False, "text": "Keine Datei ausgewählt"})
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Kopiert …", "zeit": int(time.time())}
+                threading.Thread(target=nas_uebernehmen, args=(aid, b.get("p"), b.get("m"), pfade), daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/telegram":
                 return self.telegram_post(b)
