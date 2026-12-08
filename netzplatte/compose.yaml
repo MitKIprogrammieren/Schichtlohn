@@ -1,0 +1,29 @@
+name: netzplatte
+# Weboberfläche der Netzplatte (LXC „netzplatte“, 192.168.1.151). Holt sich beim Start die neueste Fassung aus diesem Repo.
+services:
+  netzplatte:
+    image: python:3.12-alpine
+    container_name: netzplatte
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - /srv/netzplatte:/daten
+      - ./app:/app
+    command:
+      - sh
+      - -c
+      - |
+        for f in server.py index.html symbol.png; do
+          wget -q -T 20 -O /tmp/$$f "https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/netzplatte/$$f" && [ -s /tmp/$$f ] && cp /tmp/$$f /app/$$f
+        done
+        exec python3 -u /app/server.py
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/gesund"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+    init: true
+    mem_limit: 256m

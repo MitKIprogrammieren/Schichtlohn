@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Netzplatte">
+<meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)">
+<link rel="apple-touch-icon" href="/symbol.png"><link rel="icon" href="/symbol.png"><title>Netzplatte</title>
+<style>
+/* SchichtLohn-Stil „Klar“ */
+:root{--bg:#f2f2f5;--k:#fff;--k2:#f0f1f4;--l:#ececf0;--fg:#111114;--f2:#6b6b73;--f3:#8a8a92;--a:#00ae42;--at:#008f36;--ai:#fff;--as:rgba(0,174,66,.12);--w:#b36b00;--b:#e0362c;--sh:0 2px 12px rgba(0,0,0,.05);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--k:#1c1c1e;--k2:#2c2c2e;--l:#2c2c2e;--fg:#f5f5f7;--f2:#a1a1a8;--f3:#85858d;--a:#30d158;--at:#30d158;--ai:#04140a;--as:rgba(48,209,88,.16);--w:#ff9f0a;--b:#ff453a;--sh:none;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+header div{max-width:720px;margin:auto;display:flex;align-items:center;gap:8px;font-size:21px;letter-spacing:-.02em}header b{font-weight:800}
+.lg{width:32px;height:32px;color:var(--a)}.sync{margin-left:auto;font-size:12px;font-weight:600;background:var(--k);padding:6px 12px;border-radius:99px;color:var(--f2);letter-spacing:0;box-shadow:var(--sh)}
+.sync i{display:inline-block;width:8px;height:8px;border-radius:9px;background:var(--a);margin-right:6px}.sync.aus i{background:var(--b)}
+main{max-width:720px;margin:auto;padding:4px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.k{background:var(--k);border-radius:22px;padding:16px;box-shadow:var(--sh);min-width:0}small{color:var(--f2);font-size:13px;display:block}
+.ring{display:flex;gap:20px;align-items:center}.gr{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.chip{display:inline-block;margin-top:8px;background:var(--as);color:var(--at);font-weight:600;font-size:12px;border-radius:99px;padding:4px 11px}.chip.w{color:var(--w);background:color-mix(in srgb,var(--w) 16%,transparent)}
+.btn{display:flex;gap:9px;align-items:center;justify-content:center;width:100%;background:var(--a);color:var(--ai);border-radius:16px;padding:14px;font-weight:700;font-size:17px;text-decoration:none}.btn.g{background:var(--k2);color:var(--fg);font-size:15px}.btn.r{background:var(--k2);color:var(--b);font-size:15px}
+.pa{display:grid;grid-template-columns:1fr 1fr;gap:12px}.s{padding:13px 16px}.s b{font-size:21px}
+h2{font-size:19px;margin:0 0 6px;letter-spacing:-.01em}
+.z{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--l);width:100%}.z:first-of-type{border:0}.z>.tx{flex:1;min-width:0}.z b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.z small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.z .m{color:var(--f3);padding:10px 4px 10px 12px;font-weight:700}
+.typ{flex:none;width:46px;height:40px;border-radius:12px;background:var(--as);color:var(--at);font-weight:800;font-size:11px;display:grid;place-items:center;overflow:hidden}
+.weg{display:flex;flex-wrap:wrap;gap:4px;font-weight:600;color:var(--at);padding:0 4px}.weg span{color:var(--f3)}.leer{color:var(--f2);text-align:center;padding:22px 0}
+.w{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--l)}.w:first-of-type{border:0}.w span{color:var(--f2)}.w b{font-weight:600;text-align:right}
+nav{position:fixed;z-index:6;left:12px;right:12px;bottom:max(12px,calc(env(safe-area-inset-bottom) - 6px));max-width:520px;margin:auto;background:color-mix(in srgb,var(--k) 92%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:34px;padding:9px 6px;display:grid;grid-template-columns:repeat(4,1fr);box-shadow:0 8px 30px rgba(0,0,0,.16)}nav button{display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--f3)}nav .on{color:var(--at)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bal{height:8px;border-radius:9px;background:var(--k2);overflow:hidden;margin-top:8px}.bal i{display:block;height:100%;background:var(--a);width:0}
+dialog{border:0;border-radius:26px;background:var(--k);color:var(--fg);padding:20px;width:min(400px,calc(100% - 32px))}dialog::backdrop{background:rgba(0,0,0,.45)}dialog form{display:grid;gap:10px}dialog p{margin:0;overflow-wrap:anywhere;font-weight:600}dialog input{font:inherit;font-size:16px;border:0;border-radius:12px;background:var(--k2);color:var(--fg);padding:12px;width:100%}
+.toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(66px + env(safe-area-inset-top));background:var(--fg);color:var(--bg);border-radius:16px;padding:11px 18px;font-weight:600;max-width:90vw;text-align:center}
+body.zieh::after{content:"Loslassen zum Hochladen";position:fixed;inset:12px;z-index:20;border:3px dashed var(--a);border-radius:26px;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center;font-size:24px;font-weight:800;pointer-events:none}
+</style></head><body>
+<header><div><span id="logo" style="display:flex"></span><b>Netzplatte</b><span class="sync" id="sync"><i></i><span>lädt</span></span></div></header>
+<main><section class="k" id="lauf" hidden><b id="ltext"></b><small id="lzahl"></small><div class="bal"><i id="lbal"></i></div></section><div id="seite" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px"></div></main>
+<nav id="nav"></nav><input type="file" id="wahl" multiple hidden><dialog id="dlg"></dialog>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const st=Array.from({length:13},(_,i)=>`<rect y="${(4+i*3.4).toFixed(1)}" width="48" height="2.4"/>`).join("");
+$("#logo").innerHTML=`<svg class="lg" viewBox="0 0 48 48"><clipPath id="c"><path clip-rule="evenodd" d="M12 5h24a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM24 11a9 9 0 1 0 .01 0zM24 17a3 3 0 1 1-.01 0z"/></clipPath><g clip-path="url(#c)" fill="currentColor">${st}</g></svg>`;
+const I={o:'<path d="M3 11 12 4l9 7v9H3z"/>',d:'<path d="M3 6h6l2 3h10v10H3z"/>',h:'<path d="M12 16V5M7 10l5-5 5 5M4 20h16"/>',p:'<rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="10" r="4"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24">${I[n]}</svg>`;
+let seite="o",ort="",S=null,liste=null,fehl="";
+$("#nav").innerHTML=[["o","Übersicht"],["d","Dateien"],["h","Hochladen"],["p","Platte"]].map(([k,t])=>`<button data-nav="${k}">${ic(k)}${t}</button>`).join("");
+const gr=b=>{b=b||0;const e=["B","KB","MB","GB","TB"];let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toLocaleString("de-DE",{maximumFractionDigits:i>2&&b<10?1:0})+" "+e[i]};
+const zeit=t=>{const s=Date.now()/1e3-t;if(s<90)return"gerade eben";if(s<3600)return`vor ${Math.round(s/60)} Min`;const d=new Date(t*1e3),h=new Date();h.setHours(0,0,0,0);const u=(h-new Date(d).setHours(0,0,0,0))/864e5;return u<.5?"heute":u<1.5?"gestern":d.toLocaleDateString("de-DE")};
+const endung=n=>{const m=/\.([a-z0-9]{1,5})$/i.exec(n);return m?m[1].toUpperCase():"—"};
+async function api(m,u,d){const r=await fetch(u,{method:m,cache:"no-store",headers:m==="GET"?{}:{"X-Netzplatte":"1","Content-Type":"application/json"},body:d?JSON.stringify(d):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.fehler||"Das hat nicht geklappt");return j}
+function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());const e=document.createElement("div");e.className="toast";e.role="status";e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3200)}
+function zeile(x,mitOrt){const o=mitOrt&&x.p.includes("/")?x.p.slice(0,x.p.lastIndexOf("/"))+" · ":"";
+ return `<div class="z"><button class="tx" style="display:flex;gap:12px;align-items:center" data-${x.o?"ordner":"menue"}="${esc(x.p)}"><span class="typ">${x.o?ic("d"):esc(endung(x.n))}</span><span style="min-width:0"><b>${esc(x.n)}</b><small>${esc(o)}${zeit(x.z)}${x.o?"":" · "+gr(x.g)}</small></span></button><button class="m" data-menue="${esc(x.p)}"${x.o?" data-istordner":""} aria-label="Mehr">⋯</button></div>`}
+function zeichne(){document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===seite));
+ const z=$("#seite");if(!S){z.innerHTML=`<p class="leer">${fehl?esc(fehl):"Lädt …"}</p>`;return}
+ const pr=S.belegt/S.gesamt*100,pt=pr>0&&pr<1?"<1":Math.round(pr),d=S.ssd||{},t=d.temperatur;
+ if(seite==="o")z.innerHTML=`<section class="k ring"><svg width="112" height="112" viewBox="0 0 112 112" style="flex:none"><circle cx="56" cy="56" r="46" fill="none" stroke="var(--k2)" stroke-width="13"/><circle cx="56" cy="56" r="46" fill="none" stroke="var(--${pr>90?"b":"a"})" stroke-width="13" stroke-linecap="round" stroke-dasharray="${Math.max(.1,pr*2.89).toFixed(1)} 289.1" transform="rotate(-90 56 56)"/><text x="56" y="64" text-anchor="middle" fill="var(--fg)" font-size="24" font-weight="800">${pt}%</text></svg><div><div class="gr">${gr(S.frei)}</div><small>frei von ${gr(S.gesamt)}</small><div class="chip ${t>=60?"w":""}">Samsung 860${t?` · ${t} °C`:""}</div></div></section>
+ <button class="btn" data-nav="h">${ic("h")} Dateien hochladen</button>
+ <div class="pa"><section class="k s"><small>Dateien</small><b>${S.dateien.toLocaleString("de-DE")}</b></section><section class="k s"><small>Diese Woche</small><b>+ ${gr(S.woche)}</b></section></div>
+ <section class="k"><h2>Zuletzt abgelegt</h2>${S.neueste.slice(0,6).map(x=>zeile(x,1)).join("")||'<div class="leer">Noch nichts da – lade deine erste Datei hoch.</div>'}</section>`;
+ if(seite==="d"){const t=ort?ort.split("/"):[];z.innerHTML=`<div class="weg"><button data-ordner="">Netzplatte</button>${t.map((n,i)=>`<span>›</span><button data-ordner="${esc(t.slice(0,i+1).join("/"))}">${esc(n)}</button>`).join("")}</div><section class="k">${liste?liste.map(x=>zeile(x)).join("")||'<div class="leer">Der Ordner ist leer.</div>':'<div class="leer">Lädt …</div>'}</section><div class="pa"><button class="btn g" data-neu>Neuer Ordner</button><button class="btn" style="font-size:15px" data-nav="h">Hier hochladen</button></div>`}
+ if(seite==="p"){const w=(a,b)=>`<div class="w"><span>${a}</span><b>${b}</b></div>`,u="smb://"+location.hostname;
+ z.innerHTML=`<section class="k"><h2>Samsung 860</h2>${w("Temperatur",t?t+" °C":"keine Werte")}${w("Zustand",d.zustand?(d.zustand==="PASSED"||d.zustand==="OK"?"gut":esc(d.zustand)):"keine Werte")}${w("Rest-Lebensdauer",d.rest!=null?d.rest+" %":"keine Werte")}${w("Belegt",gr(S.belegt)+" von "+gr(S.gesamt))}</section><section class="k"><h2>Am Mac öffnen</h2>${w("Adresse",esc(u+"/Netzplatte"))}${w("Benutzer","benny")}<a class="btn" style="margin-top:8px" href="${esc(u)}/Netzplatte">Im Finder öffnen</a><small style="margin-top:10px">iPhone: Dateien-App → ⋯ → Mit Server verbinden</small></section><section class="k"><h2>Papierkorb</h2>${w("Belegt",gr(S.papierkorb))}<button class="btn r" data-leeren>Papierkorb leeren</button></section>`}}
+async function laden(){try{S=await api("GET","/api/stand");fehl="";$("#sync").className="sync";$("#sync span").textContent="online";if(!$("#dlg").open)zeichne()}catch(e){fehl="Keine Verbindung zur Netzplatte";$("#sync").className="sync aus";$("#sync span").textContent="offline";if(!S)zeichne()}}
+async function oeffne(p){ort=p;seite="d";liste=null;zeichne();try{const j=await api("GET","/api/ordner?p="+encodeURIComponent(p));if(ort===p)liste=j.liste}catch(e){toast(e.message);if(ort===p)liste=[]}zeichne()}
+const frisch=()=>{setTimeout(laden,1800);if(seite==="d")oeffne(ort)};
+function frage(html){const d=$("#dlg");d.innerHTML=`<form method="dialog">${html}<button class="btn g" value="">Abbrechen</button></form>`;d.returnValue="";d.showModal();return new Promise(r=>d.onclose=()=>r(d.returnValue&&{w:d.returnValue,t:d.querySelector("input")?.value}))}
+async function menue(p,istOrdner){const n=p.split("/").pop();
+ const a=await frage(`<p>${esc(n)}</p>${istOrdner?"":`<a class="btn" href="/datei?p=${encodeURIComponent(p)}" download>Herunterladen</a>`}<button class="btn g" value="um">Umbenennen</button><button class="btn r" value="weg">Löschen</button>`);
+ try{if(a?.w==="um"){const b=await frage(`<p>Umbenennen</p><input value="${esc(n)}" aria-label="Neuer Name"><button class="btn" value="ja">Speichern</button>`);if(b&&b.t!==n){await api("POST","/api/umbenennen",{p,n:b.t});frisch()}}
+ if(a?.w==="weg"){const b=await frage(`<p>„${esc(n)}“ in den Papierkorb?</p><button class="btn r" value="ja">Löschen</button>`);if(b){await api("POST","/api/loeschen",{p});toast("Im Papierkorb");frisch()}}}catch(e){toast(e.message)}}
+let schlange=[],laeuft=false;
+function hoch(fs){const ziel=seite==="d"?ort:"";for(const f of fs)schlange.push({f,ziel});if(!laeuft)arbeite()}
+async function arbeite(){laeuft=true;$("#lauf").hidden=false;let ok=0,schlecht=[];
+ while(schlange.length){const {f,ziel}=schlange.shift();$("#ltext").textContent=f.name;$("#lbal").style.width="0";
+ try{await new Promise((ja,nein)=>{const x=new XMLHttpRequest();x.open("PUT",`/api/datei?p=${encodeURIComponent(ziel)}&n=${encodeURIComponent(f.name)}`);x.setRequestHeader("X-Netzplatte","1");x.upload.onprogress=e=>{if(e.lengthComputable){$("#lbal").style.width=e.loaded/e.total*100+"%";$("#lzahl").textContent=`${gr(e.loaded)} von ${gr(e.total)}${schlange.length?` · noch ${schlange.length} Dateien`:""}`}};x.onload=()=>{if(x.status===200)return ja();let t;try{t=JSON.parse(x.responseText).fehler}catch(_){}nein(new Error(t||"Fehler"))};x.onerror=()=>nein(new Error("Verbindung abgebrochen"));x.send(f)});ok++}catch(e){schlecht.push(f.name+": "+e.message)}}
+ laeuft=false;$("#lauf").hidden=true;toast(schlecht.length?schlecht[0]:ok===1?"Datei ist drauf":ok+" Dateien sind drauf");frisch()}
+$("#wahl").onchange=e=>{hoch([...e.target.files]);e.target.value=""};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-nav],[data-ordner],[data-menue],[data-neu],[data-leeren]");if(!b)return;const d=b.dataset;
+ if(d.nav==="h")return $("#wahl").click();if(d.nav==="d")return oeffne("");if(d.nav){seite=d.nav;scrollTo(0,0);return zeichne()}
+ if(d.ordner!==undefined)return oeffne(d.ordner);if(d.menue!==undefined)return menue(d.menue,d.istordner!==undefined);
+ try{if(d.neu!==undefined){const a=await frage('<p>Neuer Ordner</p><input aria-label="Name" placeholder="Name"><button class="btn" value="ja">Anlegen</button>');if(a){await api("POST","/api/ordner",{p:ort,n:a.t});frisch()}}
+ if(d.leeren!==undefined){const a=await frage('<p>Papierkorb endgültig leeren?</p><button class="btn r" value="ja">Leeren</button>');if(a){await api("POST","/api/papierkorb",{});toast("Papierkorb ist leer");frisch()}}}catch(x){toast(x.message)}});
+let zt=0;addEventListener("dragenter",e=>{e.preventDefault();zt++;document.body.classList.add("zieh")});addEventListener("dragleave",()=>{if(--zt<=0){zt=0;document.body.classList.remove("zieh")}});addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();zt=0;document.body.classList.remove("zieh");const fs=[...(e.dataTransfer.items||[])].filter(i=>i.kind==="file"&&!i.webkitGetAsEntry?.()?.isDirectory).map(i=>i.getAsFile()).filter(Boolean);if(fs.length)hoch(fs);else toast("Ordner bitte über den Finder kopieren")});
+zeichne();laden();setInterval(()=>{if(!document.hidden)laden()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)laden()});
+</script></body></html>
