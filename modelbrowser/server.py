@@ -2492,13 +2492,13 @@ def netzbild_speichern(f, roh):
     from PIL import Image
     ordner = os.path.join(DATEN, ".netzbilder")
     os.makedirs(ordner, exist_ok=True)
-    ziel = os.path.join(ordner, netz_schluessel(f) + ".jpg")
+    ziel = os.path.join(ordner, netz_schluessel(f) + "-sl.jpg")
     b = Image.open(io.BytesIO(roh))
     if b.width * b.height > 16_000_000:
         raise ValueError("Bild zu groß")
     b = b.convert("RGBA")
     b.thumbnail((320, 320))
-    grund = Image.new("RGB", (max(b.size),) * 2, (43, 45, 48))
+    grund = Image.new("RGB", (max(b.size),) * 2, (15, 31, 22))
     grund.paste(b, ((grund.width - b.width) // 2, (grund.height - b.height) // 2), b)
     tmp = ziel + "." + uuid.uuid4().hex[:6]
     grund.save(tmp, "JPEG", quality=86)
@@ -2508,7 +2508,7 @@ def netzbild_speichern(f, roh):
 
 def netzbild(f):
     """Gespeichertes Vorschaubild; bei 3MF notfalls das farbige Plattenbild aus der Datei. Sonst None."""
-    ziel = os.path.join(DATEN, ".netzbilder", netz_schluessel(f) + ".jpg")
+    ziel = os.path.join(DATEN, ".netzbilder", netz_schluessel(f) + "-sl.jpg")
     if os.path.exists(ziel):
         return ziel
     if f.lower().endswith(".3mf"):

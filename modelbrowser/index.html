@@ -319,6 +319,7 @@ a.knopf{text-decoration:none;display:inline-flex;align-items:center;background:v
 .tb{position:relative;display:block;width:72px;height:72px;flex:none;border-radius:12px;background:#2b2d30;overflow:hidden;cursor:pointer}.tb img{display:block;width:100%;height:100%;object-fit:cover}.tb em{position:absolute;left:4px;top:4px;font-style:normal;font-weight:700;font-size:10px;line-height:1;background:#000b;color:#4ade80;padding:3px 5px;border-radius:5px}.tb.laedt{animation:tbp 1.2s infinite alternate}@keyframes tbp{to{background:#3d4046}}
 .kopf h1{overflow-wrap:anywhere;word-break:normal}
 #bPillen i{font-style:normal;font-weight:600;font-size:13px;background:#16181cd9;color:#f5f5f5;padding:6px 10px;border-radius:8px}#bPillen .ol,#bPillen .or2{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 46px)}#bPillen .ol{left:14px}#bPillen .or2{right:14px}#bPillen .gr{color:#4ade80}#bPillen .unt{position:absolute;left:14px;right:14px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}#bPillen .unt>div{display:flex;gap:8px}#bPillen button{padding:11px 16px;border-radius:11px}
+#bPillen button.an{background:var(--gruen-bg);border-color:var(--gruen2);color:#86efac}#bPillen .tb{background:#0f1f16}.tb{background:#0f1f16}
 </style>
 </head>
 <body>
@@ -799,15 +800,17 @@ const istNetz=n=>/\.(stl|3mf|step|stp)$/i.test(n),netzArt=n=>(n.split('.').pop()
 function netzSzene(T,geo,klein){
  geo.rotateX(-Math.PI/2);geo.computeBoundingBox();const bb=geo.boundingBox,mi=new T.Vector3(),gr=new T.Vector3();bb.getCenter(mi);bb.getSize(gr);if(!isFinite(gr.x)||!geo.attributes.position.count)throw new Error('Die Datei enthält kein Modell');
  geo.translate(-mi.x,-bb.min.y,-mi.z);geo.computeBoundingSphere();const rad=Math.max(gr.length()/2,.5),sz=new T.Scene();sz.background=new T.Color(0x2b2d30);
- const netz=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x22c55e,roughness:.48,side:T.DoubleSide}));netz.castShadow=netz.receiveShadow=true;const grp=new T.Group();grp.add(netz);sz.add(grp);
+ const mt=new T.MeshStandardMaterial({color:0x22c55e,roughness:.48,side:T.DoubleSide}),uAn={value:0},per=Math.max(gr.y/(klein?9:16),.01);
+ mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uAn,uP:{value:per},uG:{value:rad*.004}});sh.vertexShader='varying float vH,vO;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvH=position.y;vO=abs(normal.y);');sh.fragmentShader='varying float vH,vO;uniform float uP,uG,uAn;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','if(uAn>.5&&vO<.9&&fract((vH+uG)/uP)>.68)outgoingLight=vec3(.005,.018,.009);\n#include <opaque_fragment>')};const netz=new T.Mesh(geo,mt);netz.castShadow=netz.receiveShadow=true;const grp=new T.Group();grp.add(netz);sz.add(grp);
  let kanten=null;if(geo.attributes.position.count<(klein?240000:600000)){kanten=new T.LineSegments(new T.EdgesGeometry(geo,28),new T.LineBasicMaterial({color:0x0d0d0d,transparent:true,opacity:.5}));grp.add(kanten)}
  const bo=Math.max(rad*14,80),bod=new T.Mesh(new T.PlaneGeometry(bo*2,bo*2),new T.MeshLambertMaterial({color:0x3a3c42}));bod.rotation.x=-Math.PI/2;bod.position.y=-rad*.006;bod.receiveShadow=true;sz.add(bod);
- const st=rad<4?1:rad<400?10:100,ra=(w,f,y)=>{const n=Math.ceil(bo/w),g=new T.GridHelper(n*w*2,n*2,f,f);g.position.y=-rad*y;sz.add(g)};ra(st,0x4b4e55,.004);ra(st*5,0x666a72,.003);
+ const st=rad<4?1:rad<400?10:100,ra=(w,f,y)=>{const n=Math.ceil(bo/w),g=new T.GridHelper(n*w*2,n*2,f,f);g.position.y=-rad*y;sz.add(g);return g};const r1=ra(st,0x4b4e55,.004),r2=ra(st*5,0x666a72,.003),r3=ra(st*5,0x1d3a28,.003);
+ const sl=an=>{uAn.value=an?1:0;sz.background.set(an?0x0f1f16:0x2b2d30);bod.material.color.set(an?0x12251a:0x3a3c42);r1.visible=r2.visible=!an;r3.visible=an;if(kanten)kanten.material.color.set(an?0x052e16:0x0d0d0d)};sl(!!klein);
  sz.add(new T.AmbientLight(0xffffff,.95));const l=new T.DirectionalLight(0xffffff,2.3);l.position.set(-rad*2,rad*4,rad*2);l.target.position.set(0,gr.y/2,0);l.castShadow=true;l.shadow.mapSize.set(klein?1024:2048,klein?1024:2048);l.shadow.bias=-.0006;l.shadow.normalBias=rad*.006;l.shadow.radius=5;Object.assign(l.shadow.camera,{left:-rad*2,right:rad*2,top:rad*2,bottom:-rad*2,near:rad*.1,far:rad*12});sz.add(l,l.target);
  const f=new T.DirectionalLight(0xffffff,.8);f.position.set(rad*3,rad,rad);sz.add(f);
  const kam=new T.PerspectiveCamera(22,1,rad*.02,rad*80),ziel=new T.Vector3(0,gr.y/2,0);
  const einpassen=sv=>{kam.aspect=sv;const hv=11*Math.PI/180,hh=Math.atan(Math.tan(hv)*sv),d=rad/Math.sin(Math.min(hv,hh))*1.06;kam.position.copy(new T.Vector3(.5,.55,.72).normalize().multiplyScalar(d)).add(ziel);kam.lookAt(ziel);kam.updateProjectionMatrix()};
- return {sz,kam,ziel,grp,kanten,gr,einpassen,weg(){sz.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});l.shadow.map&&l.shadow.map.dispose()}}}
+ return {sz,kam,ziel,grp,kanten,gr,sl,einpassen,weg(){sz.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});l.shadow.map&&l.shadow.map.dispose()}}}
 async function netzLaden(STLLoader,q){const a=await fetch('/api/netz?'+q);if(a.status===401){zeigeLogin();throw new Error('Bitte anmelden')}if(!a.ok){let t='';try{t=(await a.json()).text}catch(e){}throw new Error(t||'Datei nicht ladbar')}return new STLLoader().parse(await a.arrayBuffer())}
 /* Kleine Bilder in Dateilisten: vom Server, sonst hier gezeichnet und für das nächste Mal gespeichert */
 const NETZ_SCHLANGE=[],NETZ_NEIN=new Set();let NETZ_LAEUFT=false,NETZ_R=null;
@@ -833,12 +836,12 @@ async function betrachterAuf(datei,qs){
   const lw=$('bLeinwand'),r=new T.WebGLRenderer({canvas:lw,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   const s=netzSzene(T,geo),st=new OrbitControls(s.kam,lw);st.enableDamping=true;st.maxPolarAngle=Math.PI*.95;
   const mass=()=>{const w=lw.clientWidth,h=lw.clientHeight;r.setSize(w,h,false);s.kam.aspect=w/h;s.kam.updateProjectionMatrix()};s.einpassen(lw.clientWidth/lw.clientHeight);st.target.copy(s.ziel);st.update();mass();addEventListener('resize',mass);
-  let dreh=false,lauf=true;const schleife=()=>{if(!lauf)return;if(dreh)s.grp.rotation.y+=.01;st.update();r.render(s.sz,s.kam);requestAnimationFrame(schleife)};schleife();
+  let sl=localStorageGet('mbSL')==='1';s.sl(sl);let dreh=false,lauf=true;const schleife=()=>{if(!lauf)return;if(dreh)s.grp.rotation.y+=.01;st.update();r.render(s.sz,s.kam);requestAnimationFrame(schleife)};schleife();
   const mm=v=>v<10?v.toFixed(1).replace('.',','):Math.round(v),g=s.gr;
-  $('bPillen').innerHTML=`<i class="ol gr">${netzArt(datei)}</i>${/\.3mf$/i.test(datei)?'':`<i class="or2">${druckerPasst(g.x,g.z,g.y)}</i>`}<div class="unt"><i>${mm(g.x)} × ${mm(g.z)} × ${mm(g.y)} mm</i><div>${s.kanten?'<button onclick="BETR&&BETR.kanten()">Kanten</button>':''}${nas?'<button class="haupt" id="bHinzu">Hinzufügen</button>':''}</div></div>`;
+  $('bPillen').innerHTML=`<i class="ol gr">${netzArt(datei)}</i>${/\.3mf$/i.test(datei)?'':`<i class="or2">${druckerPasst(g.x,g.z,g.y)}</i>`}<div class="unt"><i>${mm(g.x)} × ${mm(g.z)} × ${mm(g.y)} mm</i><div><button id="bSL" class="${sl?'an':''}" aria-pressed="${sl}" onclick="BETR&&BETR.sl()">SL-Stil</button>${s.kanten?'<button onclick="BETR&&BETR.kanten()">Kanten</button>':''}${nas?'<button class="haupt" id="bHinzu">Hinzufügen</button>':''}</div></div>`;
   if(nas)$('bHinzu').onclick=()=>{betrachterZu();if(!NASSEITE){toast('Bitte in der Liste anhaken');return}NO.wahl.set(nas,datei);nasInhalt();noDialog()};
   $('bLade').style.display='none';
-  BETR={drehen(){dreh=!dreh},kanten(){s.kanten.visible=!s.kanten.visible},weg(){lauf=false;removeEventListener('resize',mass);st.dispose();s.weg();r.dispose()}};
+  BETR={drehen(){dreh=!dreh},sl(){sl=!sl;s.sl(sl);localStorageSet('mbSL',sl?'1':'0');$('bSL').classList.toggle('an',sl);$('bSL').setAttribute('aria-pressed',sl)},kanten(){s.kanten.visible=!s.kanten.visible},weg(){lauf=false;removeEventListener('resize',mass);st.dispose();s.weg();r.dispose()}};
  }catch(e){if(b._ich===ich)$('bLade').textContent='3D-Ansicht nicht möglich: '+e.message}
 }
 /* ---------- STEP mit STL vergleichen (im Browser: OpenCascade für STEP, Abstände per BVH) ---------- */
