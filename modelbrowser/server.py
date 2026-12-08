@@ -2773,6 +2773,31 @@ def tg_liste_lesen():
     return TG_LCACHE["daten"]
 
 
+TG_RANG = {"geholt": 0, "da": 0, "version": 1, "neu": 2, "aus": 3}
+
+
+def tg_doppelt_schluessel(e):
+    """Gleiche Datei = gleicher Name (ohne Sonderzeichen/Endung) und gleiche Größe auf ~0,1 MB genau."""
+    n = re.sub(r"[^a-z0-9]", "", os.path.splitext(e.get("name") or "")[0].lower())
+    return n, round((e.get("groesse") or 0) / 100000)
+
+
+def tg_doppelt_vertreter(l):
+    l.sort(key=lambda e: (TG_RANG.get(e.get("status"), 2), -(e.get("zeit") or 0)))
+    e = l[0]
+    if len(l) > 1:
+        e["auch"] = sorted({x.get("kanal") or "" for x in l[1:]} - {e.get("kanal") or ""})
+        e["doppelt"] = len(l) - 1
+    return e
+
+
+def tg_doppelte_weg(liste):
+    gruppen = {}
+    for e in liste:
+        gruppen.setdefault(tg_doppelt_schluessel(e), []).append(e)
+    return [tg_doppelt_vertreter(l) for l in gruppen.values()]
+
+
 def tg_liste_abfrage(q):
     """Gefilterte, durchsuchte Liste mit Zahlen über alle Einträge (nicht nur die angezeigten)."""
     arch = tg_archiv()
@@ -2802,15 +2827,9 @@ def tg_liste_abfrage(q):
         if e.get("status") not in ("aus", "geholt"):
             st, a = tg_abgleich(e["name"], e["groesse"], arch)
             e["status"], e["treffer"] = st, tg_treffer(a)
-        schluessel = (re.sub(r"[^a-z0-9]", "", e["name"].lower()), e.get("groesse") or 0)
-        gruppen.setdefault(schluessel, []).append(e)
-    rang = {"geholt": 0, "da": 0, "version": 1, "neu": 2, "aus": 3}
+        gruppen.setdefault(tg_doppelt_schluessel(e), []).append(e)
     for l in gruppen.values():
-        l.sort(key=lambda e: (rang.get(e["status"], 2), -e.get("zeit", 0)))
-        e = l[0]
-        if len(l) > 1:
-            e["auch"] = sorted({x.get("kanal") or "" for x in l[1:]} - {e.get("kanal") or ""})
-            e["doppelt"] = len(l) - 1
+        e = tg_doppelt_vertreter(l)
         st = "da" if e["status"] == "geholt" else e["status"]
         zahl[st] = zahl.get(st, 0) + 1
         if st != "aus":
@@ -3202,7 +3221,8 @@ def tg_titel(text, dateiname):
         z = re.sub(r"[*_`#>\[\]]+", "", z).strip(" -–:|")
         z = re.sub(r"https?://\S+", "", z).strip()
         z = re.sub(r"^[^\wÄÖÜäöü(]+|[^\wÄÖÜäöü)!?]+$", "", z).strip()
-        if len(z) >= 3 and re.search(r"[A-Za-zÄÖÜäöü]", z):
+        # nur Kürzel wie „MMM“ oder „NEW“ sind kein Titel – dann lieber den Dateinamen nehmen
+        if len(z) >= 3 and re.search(r"[A-Za-zÄÖÜäöü]", z) and (" " in z or len(z) >= 6 or not z.isupper()):
             return z[:80]
     return re.sub(r"^\d+[_ -]+", "", os.path.splitext(dateiname)[0]).replace("_", " ").strip()
 
@@ -3538,7 +3558,11 @@ def tg_verknuepfen(aid, url, p, m):
 
 
 # Designer mit eigener Webseite: Name (= Ordner im ModelBrowser) und Muster der Modellseite
-TG_DESIGNER = {"zou3d": ("ZOU3D", "https://zou3d.com/{slug}/")}
+# Erkennungsmerkmal (Text, Titel oder Dateiname) → (Ordner, Muster der Modellseite oder "" ohne Seitensuche)
+TG_DESIGNER = {"zou3d": ("ZOU3D", "https://zou3d.com/{slug}/"),
+               "flexi factory": ("Flexi Factory", ""), "flexifactory": ("Flexi Factory", ""),
+               "matmire": ("Matmire Makes", ""), "mmmini": ("Matmire Makes", ""), "mmm_": ("Matmire Makes", ""),
+               "mmm-": ("Matmire Makes", "")}
 
 
 def tg_designer(o, seite_suchen=True):
@@ -3546,10 +3570,11 @@ def tg_designer(o, seite_suchen=True):
     i = info_lesen(o)
     alles = " ".join([i.get("titel") or "", i.get("autor") or "", re.sub(r"<[^>]+>", " ", i.get("beschreibung") or "")]).lower()
     namen = [i.get("titel") or ""] + [re.sub(r"^\d+[_ -]+", "", os.path.splitext(d["name"])[0]) for d in dateien(os.path.join(o, "Daten"))]
+    alles += " " + " ".join(d["name"] for d in dateien(os.path.join(o, "Daten"))).lower()
     for kenn, (name, muster) in TG_DESIGNER.items():
         if kenn not in alles:
             continue
-        if not seite_suchen:
+        if not seite_suchen or not muster:
             return name, ""
         for slug in dict.fromkeys(re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in namen if n):
             if len(slug) < 3:
@@ -3573,6 +3598,13 @@ def tg_designer_seite(o):
 def tg_umziehen(o, plattform):
     """Telegram-Modell in den Ordner des Designers verschieben. Gibt den neuen Modellnamen zurück."""
     m0 = os.path.basename(o)
+    if re.fullmatch(r"[A-Z]{2,5}( \(\d+\))?", m0):  # nur ein Kürzel wie „MMM (2)“ → Name aus der Datei
+        d0 = [d["name"] for d in dateien(os.path.join(o, "Daten"))]
+        if d0:
+            t = sauber(nas_titel(re.sub(r"^\d+[_ -]+", "", d0[0])))
+            if t:
+                m0 = t
+                info_setzen(o, titel=t)
     m, n = m0, 2
     while os.path.exists(pfad(plattform, m)):
         m, n = f"{m0} ({n})", n + 1
@@ -3610,7 +3642,7 @@ def tg_aufraeumen():
     """Einmalig: Telegram-Modelle bekannter Designer in deren Ordner, und bei verknüpften Modellen die echten
     Fotos aus der ZIP statt der allgemeinen Webseiten-Bilder verwenden."""
     e = tg_einst()
-    if e.get("aufgeraeumt", 0) >= 1:
+    if e.get("aufgeraeumt", 0) >= 2:  # 2: auch Flexi Factory und Matmire Makes einsortieren
         return
     tp = os.path.join(DATEN, TG_PLATTFORM)
     for m in (sorted(os.listdir(tp)) if os.path.isdir(tp) else []):
@@ -3627,7 +3659,7 @@ def tg_aufraeumen():
             if os.path.isdir(o) and info_lesen(o).get("telegram"):
                 tg_zip_bilder_bevorzugen(o)
     e = tg_einst()
-    e["aufgeraeumt"] = 1
+    e["aufgeraeumt"] = 2
     tg_einst_schreiben(e)
 
 
@@ -4322,7 +4354,7 @@ class H(BaseHTTPRequestHandler):
                 if len(text) < 2:
                     return self.senden(400, {"ok": False, "text": "Bitte mindestens 2 Zeichen eingeben"})
                 try:
-                    return self.senden(200, {"dateien": tg(tg_global_a(text), 120)})
+                    return self.senden(200, {"dateien": tg_doppelte_weg(tg(tg_global_a(text), 120))})
                 except ValueError:
                     raise
                 except Exception as ex:
