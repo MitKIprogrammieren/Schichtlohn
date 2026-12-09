@@ -26,6 +26,8 @@ const bemalung = nr => stand?.bemalung?.find(b => b.teil === nr);
 
 // ───────── Zustand ─────────
 let sid = null, stand = null, werkzeug = 'band', auswahl = null, plan = null, band = null;
+// Scan (nach Cleave): Einteilung je Dreieck, gewähltes Teil, Werkzeug, Ansicht
+let scan = null, scanSel = null, scanWz = 'waehlen', scanAnsicht = 'teile', scanGeo = null, scanVorher = null, scanZug = null, scanZusammenA = null;
 let naht = null; // Naht-Werkzeug: { teil, pts: [Vector3 im Teil], anker: [Längen], zu, zieht, maus: [x, y] }
 let letzteDauer = null;
 const teilObj = new Map();        // nr → THREE.Mesh
@@ -75,7 +77,7 @@ new ResizeObserver(groesse).observe(view); groesse();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { scene.background = hgFarbe(); });
 
 function maus() {
-  const links = ['band', 'naht', 'ebene', 'mehrfach', 'auto', 'farben'].includes(werkzeug) ? THREE.MOUSE.ROTATE : null;
+  const links = scanZiehtSelbst() ? null : scan && scanWz !== 'naht' ? THREE.MOUSE.ROTATE : ['band', 'naht', 'ebene', 'mehrfach', 'auto', 'farben'].includes(werkzeug) ? THREE.MOUSE.ROTATE : null;
   ctl.mouseButtons = { LEFT: links, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
 }
 
@@ -102,6 +104,8 @@ async function api(pfad, daten, text = 'Rechne …', still = false) {
 
 function drucker() { return DRUCKER[einst.drucker] || DRUCKER[0]; }
 function verbindung() {
+  if (['kugel', 'stab'].includes(einst.art) || ['d', 'schwalbe'].includes(einst.form) && !['magnet', 'keine'].includes(einst.art))
+    return { art: 'keine', form: 'rund', d: 0, spiel: +einst.spiel || 0, anzahl: 0, magnet_d: 6, magnet_h: 3, nummern: einst.nummern };
   return { art: einst.art, form: einst.form, d: +einst.d || 0, spiel: +einst.spiel || 0, anzahl: +einst.anz || 0, magnet_d: +einst.md || 6, magnet_h: +einst.mh || 3, nummern: einst.nummern };
 }
 function passt(g) {
@@ -135,6 +139,7 @@ async function laden(datei) {
     const r = await fetch('/api/teilen/laden', { method: 'POST', body: fd });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Fehler');
+    scan = null; scanGeo = null; scanSel = null; scanGrp.clear(); explGrp.clear(); plattenWeg();
     sid = j.sid; geoCache.clear(); malGeo.clear(); for (const m of teilObj.values()) teileGrp.remove(m); teilObj.clear();
     auswahl = null; nahtWeg();
     await zeigen(j, true);
@@ -180,6 +185,8 @@ async function zeigen(st, kamera = false) {
   werkzeugOptionen();
   knoepfe();
   if (st.hinweise?.length) meldung(st.hinweise);
+  if (scan && !teilInfo(scan.teil)) scanAus();
+  scanModus();
 }
 
 const malGeo = new Map(); // nr → bemalte Vorschau-Geometrie
@@ -213,6 +220,7 @@ function faerben() {
     m.material.emissive.set(nr === auswahl && fil && !mg ? 0x3a1c00 : 0x000000);
     m.material.needsUpdate = true;
   }
+  scanFaerben();
 }
 
 function explosion() {
@@ -254,6 +262,7 @@ $('#vVorne').onclick = () => blick('vorne');
 
 // ───────── Teileliste & Werte ─────────
 function liste() {
+  if (scan) { scanListe(); return; }
   const st = stand;
   if (!st?.teile.length) { $('#teile').innerHTML = '<div class="leer">Noch kein Modell geladen</div>'; return; }
   $('#teile').innerHTML = st.teile.map(t => {
@@ -297,7 +306,9 @@ function knoepfe() {
   $('#zurueck').disabled = !(hat && stand.zurueck);
   $('#speichern').disabled = !hat;
   $$('[data-ex]').forEach(b => b.disabled = !hat); $('#pdf').disabled = !hat;
-  $('#bar').style.display = hat && ['band', 'naht', 'malen', 'linie', 'ebene'].includes(werkzeug) ? 'flex' : 'none';
+  $('#bar').style.display = hat && ['band', 'naht', 'malen', 'linie', 'ebene'].includes(werkzeug) && (!scan || scanWz === 'naht') ? 'flex' : 'none';
+  if (scan) $('#schneidenUnten').style.display = 'none'; else $('#schneidenUnten').style.display = '';
+  scanModus();
 }
 
 // ───────── Einstellungen ─────────
@@ -307,7 +318,7 @@ function sw(id, key, nach) {
 }
 sw('#swNum', 'nummern');
 sw('#swLbl', 'labels');
-sw('#swExp', 'explo', () => { explosion(); ringeZeigen(); });
+sw('#swExp', 'explo', () => { explosion(); ringeZeigen(); if (scan) { scanExplodieren(); scanRinge(); } scanModus(); });
 function seg(id, key, nach) {
   $$(`${id} [data-v]`).forEach(el => {
     el.classList.toggle('on', el.dataset.v === einst[key]);
@@ -315,7 +326,7 @@ function seg(id, key, nach) {
   });
 }
 function artUmschalten() {
-  $('#formWahl').style.display = ['magnet', 'keine'].includes(einst.art) ? 'none' : '';
+  $('#formWahl').style.display = ['magnet', 'keine', 'stab'].includes(einst.art) ? 'none' : '';
   $('#magnetWahl').style.display = einst.art === 'magnet' ? '' : 'none';
 }
 seg('#art', 'art', artUmschalten); seg('#form', 'form'); artUmschalten();
@@ -394,6 +405,7 @@ function werkzeugOptionen() {
     hilfGrp.clear();
   }
   knoepfe();
+  if (scan) scanOptionen();
 }
 
 function farbOptionen(o, t) {
@@ -556,6 +568,7 @@ function treffer(e) {
 let unten = null, malt = false, linie = null, pinselWelt = 5;
 cv.addEventListener('pointerdown', e => {
   if (!sid || e.button !== 0) return;
+  if (scanZeiger('down', e)) return;
   unten = { x: e.clientX, y: e.clientY };
   if (e.pointerType === 'touch') return;
   if (werkzeug === 'malen') {
@@ -570,6 +583,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointerleave', () => { if (werkzeug === 'malen' && !malt) $('#overlay').innerHTML = ''; });
 cv.addEventListener('pointermove', e => {
+  if (sid && scanZeiger('move', e)) return;
   if (werkzeug === 'naht') { nahtZug(e); }
   if (werkzeug === 'malen' && e.pointerType !== 'touch') {
     const r = cv.getBoundingClientRect();
@@ -579,6 +593,7 @@ cv.addEventListener('pointermove', e => {
   else if (linie?.zieht) { const r = cv.getBoundingClientRect(); linie.b = [e.clientX - r.left, e.clientY - r.top]; linieMalen(); }
 });
 cv.addEventListener('pointerup', e => {
+  if (sid && scanZeiger('up', e)) return;
   if (werkzeug === 'naht') {
     const klick = unten && Math.hypot(e.clientX - unten.x, e.clientY - unten.y) < 8; unten = null;
     if (klick) nahtKlick(e);
@@ -840,6 +855,7 @@ function nahtSchliessen() {
   const [sx, sy] = nahtBild(naht.pts[0]);
   if (!nahtBis(sx, sy)) { naht.pts.length = naht.schluss; meldung(['Der Weg zurück zum Startpunkt springt über eine Kante – noch einen Punkt dazwischen setzen.']); return; }
   naht.zu = true;
+  if (scan) { scanNaht(naht.pts); return; }
   plan = { teil: naht.teil, punkt: [0, 0, 0], normale: [0, 0, 1], ort: 'naht', naht: naht.pts.map(arr) };
   meldung([]); nahtMalen(); knoepfe();
 }
@@ -865,12 +881,14 @@ ctl.addEventListener('change', () => { if (naht) nahtMalen(); });
 async function schneiden() {
   if (!sid) return;
   const t0 = performance.now();
+  const alteFugen = new Set((stand?.fugen || []).map(f => f.nr));
   try {
     let r;
     if (werkzeug === 'mehrfach') r = await api(`${sid}/mehrfach`, { teil: auswahl, anzahl: einst.mf, verbindung: verbindung() }, 'Schneide …');
     else if (werkzeug === 'auto') r = await api(`${sid}/auto`, { teil: auswahl, drucker: drucker(), rand: +einst.rand || 0, verbindung: verbindung() }, 'Teile fürs Druckbett …');
     else if (plan) r = await api(`${sid}/schneiden`, { ...plan, verbindung: verbindung() }, 'Schneide …');
     else return;
+    r = await anbauNachSchnitt(r, alteFugen);
     letzteDauer = performance.now() - t0;
     nahtWeg();
     const alt = new Set(stand.teile.map(t => t.nr));
@@ -929,6 +947,17 @@ function beschriftungen(kamera, breite, hoehe, nurTeile) {
 }
 function labelsZeichnen() {
   const box = $('#labels');
+  if (scan && scanGeo) {
+    if (!einst.labels || scanAnsicht === 'platten') { box.innerHTML = ''; return; }
+    const m = teilObj.get(scan.teil), w = view.clientWidth, h = view.clientHeight;
+    box.innerHTML = [...scanMitten()].map(([id, c]) => {
+      const s = c.clone().add(m ? m.position : new THREE.Vector3()).add(scanVersatz(id)).project(cam);
+      if (s.z >= 1) return '';
+      return `<div class="lbl" style="left:${(s.x + 1) / 2 * w}px;top:${(1 - s.y) / 2 * h}px;background:${segFarbe(id)}">${id}</div>`;
+    }).join('');
+    return;
+  }
+  if (scanAnsicht === 'platten') { box.innerHTML = ''; return; }
   if (!einst.labels || !stand) { box.innerHTML = ''; return; }
   const l = beschriftungen(cam, view.clientWidth, view.clientHeight).filter(x => x.sichtbar);
   box.innerHTML = l.map(x => `<div class="lbl ${x.fuge ? 'f' : ''}" style="left:${x.x}px;top:${x.y}px">${x.text}</div>`).join('');
@@ -1093,4 +1122,565 @@ function umbrechen(t, n) {
   for (const x of w) { if ((z + ' ' + x).trim().length > n) { if (z) out.push(z); z = x; } else z = (z + ' ' + x).trim(); }
   if (z) out.push(z);
   return out;
+}
+
+// ═════════ Scannen & Nachbessern (nach dem Vorbild von Cleave) ═════════
+// Formwerk zerlegt ein Teil selbst in N Stücke an den natürlichen Trennstellen. Die Einteilung lässt
+// sich nachbessern (Pinsel, Lasso, Rechteck, Naht, Zusammen, Aufteilen, An Kante, Stöpsel); je Grenze
+// gibt es einen Verbinder (Zapfen in vier Profilen, Dübel, Stab, Magnet, Kugelgelenk). „Schneiden ✓“
+// schneidet dann wirklich. Druckplatten zeigt die fertigen Teile auf möglichst wenigen Platten.
+const SEG_FARBEN = ['#9aa0a6', '#00AE42', '#F07A1A', '#4DA3FF', '#E94F8A', '#9B6BFF', '#FFC531', '#00ACC1', '#8D6E63', '#C0CA33', '#5C6BC0', '#EF5350', '#26A69A', '#AB47BC', '#FFA726', '#7CB342', '#29B6F6', '#EC407A', '#8E24AA', '#D4E157'];
+const scanGrp = new THREE.Group(), plattenGrp = new THREE.Group(), explGrp = new THREE.Group();
+scene.add(scanGrp, plattenGrp, explGrp);
+Object.assign(einst, Object.assign({ scanAnz: 6, scanNeu: false, sb: { art: 'zapfen', form: 'rund', d: '', laenge: '', spiel: 0.15, anzahl: '', magnet_d: 6, magnet_h: 3, stab_d: 3, schlitze: true, ringe: 0, fase: 0.5, neigung: 0, rand: 0.8, doppel: false } }, { ...einst }));
+function segFarbe(id) { return SEG_FARBEN[id % SEG_FARBEN.length]; }
+function segInfo(id) { return scan?.segmente.find(s => s.id === id); }
+function scanAn() { return !!scan; }
+
+function scanModus() {
+  $('#main').classList.toggle('scanan', scanAn());
+  $('#main').classList.toggle('scanaus', !scanAn());
+  $('#scanLos').disabled = !sid; $('#reparieren').disabled = !sid;
+  $('#sbar').style.display = sid ? 'flex' : 'none';
+  $('#scanSchneiden').style.display = scanAn() ? '' : 'none';
+  $$('#sbar [data-ans]').forEach(b => b.classList.toggle('an', b.dataset.ans === (scanAnsicht === 'teile' ? (einst.explo ? 'auseinander' : 'teile') : scanAnsicht)));
+  $('#bar').style.bottom = $('#sbar').style.display !== 'none' && $('#bar').style.display !== 'none' ? '62px' : '';
+}
+
+// Einstellungen „Scannen“
+$('#scanAnz').value = einst.scanAnz; $('#scanAnzW').textContent = einst.scanAnz;
+$('#scanAnz').oninput = e => { einst.scanAnz = +e.target.value; $('#scanAnzW').textContent = e.target.value; merken(); };
+$('#drucker2').innerHTML = $('#drucker').innerHTML; $('#drucker2').value = einst.drucker;
+$('#drucker2').onchange = () => { $('#drucker').value = $('#drucker2').value; $('#drucker').onchange(); scanPruefenBett(); };
+const altDruckerWechsel = $('#drucker').onchange;
+$('#drucker').onchange = () => { altDruckerWechsel(); $('#drucker2').value = einst.drucker; scanPruefenBett(); };
+
+function scanPruefenBett() {
+  if (!scan) return;
+  const d = drucker(), r = +einst.rand || 0, b = [d.x - 2 * r, d.y - 2 * r, d.z].sort((x, y) => y - x);
+  for (const s of scan.segmente) s.passt = s.groesse.every((x, i) => x <= b[i] + 1e-6);
+  scanListe();
+}
+
+$('#scanLos').onclick = async () => {
+  if (!sid || auswahl == null) return;
+  const t = teilInfo(auswahl);
+  try {
+    nahtWeg();
+    const r = await api(`${sid}/scan`, { teil: t.nr, anzahl: einst.scanAnz, drucker: drucker(), anbau: anbauAusEinst() }, `Scanne ${t.name} …`);
+    await scanSetzen(r, true);
+    meldung(r.hinweise || []);
+  } catch (e) { meldung([e.message], true); }
+};
+$('#scanWeg').onclick = async () => { try { await api(`${sid}/scan/verwerfen`, {}, '', true); } catch { } scanAus(); };
+$('#reparieren').onclick = async () => {
+  if (!sid || auswahl == null) return;
+  try {
+    scanAus();
+    const nr = auswahl;
+    const r = await api(`${sid}/reparieren`, { teil: nr }, 'Repariere das Netz …');
+    geoCache.delete(nr); const m = teilObj.get(nr); if (m) { teileGrp.remove(m); teilObj.delete(nr); }
+    await zeigen(r);
+    meldung(r.hinweise || []);
+  } catch (e) { meldung([e.message], true); }
+};
+
+function scanAus() {
+  scan = null; scanSel = null; scanGeo = null; scanGrp.clear(); explGrp.clear();
+  if (scanVorher) { werkzeug = scanVorher; scanVorher = null; $$('#tools .t').forEach(x => x.classList.toggle('on', x.dataset.t === werkzeug)); }
+  scanWz = 'waehlen'; $$('#scanTools .t').forEach(x => x.classList.remove('on'));
+  for (const m of teilObj.values()) m.visible = true;
+  nahtWeg(); maus(); faerben(); liste(); werkzeugOptionen(); scanModus();
+}
+
+async function scanSetzen(r, neu) {
+  const alt = scan;
+  scan = { teil: r.teil, segmente: r.segmente, bett: r.bett, labels: r.labels ? Uint16Array.from(r.labels) : alt?.labels };
+  if (!scan.labels) { scan = null; return; }
+  if (neu || !segInfo(scanSel)) scanSel = null;
+  auswahl = r.teil;
+  if (!scanVorher) scanVorher = werkzeug;
+  await scanGeoBauen();
+  scanModus(); faerben(); scanRinge(); scanListe(); scanVerbinder(); scanOptionen(); maus(); knoepfe();
+  if (einst.explo) scanExplodieren();
+}
+
+async function scanGeoBauen() {
+  const g0 = await geometrie(scan.teil);
+  const n = g0.getAttribute('position').count / 3;
+  if (n !== scan.labels.length) { meldung(['Die Einteilung passt nicht zum Teil – bitte neu scannen.'], true); scan = null; return; }
+  if (!scanGeo || scanGeo.userData.teil !== scan.teil) {
+    scanGeo = new THREE.BufferGeometry();
+    scanGeo.setAttribute('position', g0.getAttribute('position'));
+    scanGeo.setAttribute('normal', g0.getAttribute('normal'));
+    scanGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 9), 3));
+    scanGeo.boundingBox = g0.boundingBox; scanGeo.boundingSphere = g0.boundingSphere;
+    scanGeo.userData.teil = scan.teil;
+    const a = g0.getAttribute('position').array, mi = new Float32Array(n * 3), no = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) mi[i * 3 + k] = (a[i * 9 + k] + a[i * 9 + 3 + k] + a[i * 9 + 6 + k]) / 3;
+      const ux = a[i * 9 + 3] - a[i * 9], uy = a[i * 9 + 4] - a[i * 9 + 1], uz = a[i * 9 + 5] - a[i * 9 + 2];
+      const vx = a[i * 9 + 6] - a[i * 9], vy = a[i * 9 + 7] - a[i * 9 + 1], vz = a[i * 9 + 8] - a[i * 9 + 2];
+      no[i * 3] = uy * vz - uz * vy; no[i * 3 + 1] = uz * vx - ux * vz; no[i * 3 + 2] = ux * vy - uy * vx;
+    }
+    scanGeo.userData.mitten = mi; scanGeo.userData.normalen = no;
+  }
+  scanFarbenSetzen();
+}
+
+function scanFarbenSetzen(nurTris) {
+  if (!scanGeo) return;
+  const col = scanGeo.getAttribute('color'), L = scan.labels, c = new THREE.Color();
+  const cache = new Map();
+  const farbe = l => {
+    if (!cache.has(l)) { const x = new THREE.Color(segFarbe(l)); if (scanSel != null && l !== scanSel) x.lerp(new THREE.Color(0xffffff), 0.35); cache.set(l, x.convertSRGBToLinear()); }
+    return cache.get(l);
+  };
+  const setze = i => { const f = farbe(L[i]); for (let k = 0; k < 3; k++) col.setXYZ(i * 3 + k, f.r, f.g, f.b); };
+  if (nurTris) nurTris.forEach(setze); else for (let i = 0; i < L.length; i++) setze(i);
+  col.needsUpdate = true;
+  void c;
+}
+
+// in faerben() eingehängt: das gescannte Teil bunt nach Einteilung
+function scanFaerben() {
+  if (!scan || !scanGeo) return;
+  const m = teilObj.get(scan.teil); if (!m) return;
+  if (m.geometry !== scanGeo) m.geometry = scanGeo;
+  m.material.vertexColors = true; m.material.color.set(0xffffff); m.material.emissive.set(0x000000); m.material.needsUpdate = true;
+  m.visible = scanAnsicht === 'teile' && !einst.explo;
+}
+
+// Nähte und Verbinder-Vorschau
+function scanRinge() {
+  scanGrp.clear();
+  if (!scan || scanAnsicht === 'platten') return;
+  const off = einst.explo ? null : new THREE.Vector3();
+  for (const s of scan.segmente) {
+    if (s.eltern === 0) continue;
+    const verschub = off || scanVersatz(s.id);
+    const breit = s.id === scanSel;
+    for (const r of [s.ring, ...(s.ringe || [])]) {
+      if (!r || r.length < 3) continue;
+      const g = new THREE.BufferGeometry().setFromPoints(r.map(p => v3(p).add(verschub)));
+      const l = new THREE.LineLoop(g, new THREE.LineDashedMaterial({ color: breit ? 0x262e30 : 0x3c4246, dashSize: breit ? 3 : 2, gapSize: breit ? 1.2 : 1.6, depthTest: false, transparent: true, opacity: breit ? 1 : 0.75 }));
+      l.computeLineDistances(); l.renderOrder = 10; scanGrp.add(l);
+    }
+    for (const st of s.vorschau?.stellen || []) {
+      const n = v3(st.normale).normalize(), h = st.tief_a + st.tief_b, r = Math.max(st.radius, 0.6);
+      const zyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.max(h, 0.5), 24),
+        new THREE.MeshBasicMaterial({ color: st.passt ? 0x00ae42 : 0xd32f2f, transparent: true, opacity: breit ? 0.85 : 0.55, depthTest: false }));
+      zyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      zyl.position.copy(v3(st.punkt).add(verschub)).addScaledVector(n, (st.tief_b - st.tief_a) / 2);
+      zyl.renderOrder = 11; zyl.userData.griff = { seg: s.id, idx: (s.vorschau.stellen).indexOf(st) };
+      scanGrp.add(zyl);
+    }
+  }
+}
+
+function scanVersatz(id) {
+  if (!einst.explo || !scan) return new THREE.Vector3();
+  const c = scanMitten().get(id); const g = scanGeo?.boundingBox;
+  if (!c || !g) return new THREE.Vector3();
+  return c.clone().sub(g.getCenter(new THREE.Vector3())).multiplyScalar(0.45);
+}
+let mittenCache = null;
+function scanMitten() {
+  if (mittenCache?.labels === scan.labels && mittenCache.n === scan.segmente.length) return mittenCache.m;
+  const m = new Map(), z = new Map(), mi = scanGeo.userData.mitten;
+  for (let i = 0; i < scan.labels.length; i++) {
+    const l = scan.labels[i]; if (!m.has(l)) { m.set(l, new THREE.Vector3()); z.set(l, 0); }
+    m.get(l).x += mi[i * 3]; m.get(l).y += mi[i * 3 + 1]; m.get(l).z += mi[i * 3 + 2]; z.set(l, z.get(l) + 1);
+  }
+  for (const [l, v] of m) v.multiplyScalar(1 / z.get(l));
+  mittenCache = { labels: scan.labels, n: scan.segmente.length, m };
+  return m;
+}
+
+// Auseinander: je Teil ein eigenes Netz, nach außen geschoben
+function scanExplodieren() {
+  explGrp.clear();
+  if (!scan || !einst.explo || scanAnsicht !== 'teile') { scanFaerben(); return; }
+  const pos = scanGeo.getAttribute('position').array, L = scan.labels;
+  const je = new Map();
+  for (let i = 0; i < L.length; i++) { if (!je.has(L[i])) je.set(L[i], []); je.get(L[i]).push(i); }
+  for (const [l, tris] of je) {
+    const p = new Float32Array(tris.length * 9);
+    tris.forEach((t, k) => p.set(pos.subarray(t * 9, t * 9 + 9), k * 9));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: segFarbe(l), roughness: 0.7, metalness: 0.04, emissive: l === scanSel ? 0x222222 : 0 }));
+    m.position.copy(scanVersatz(l)); m.userData.seg = l; explGrp.add(m);
+  }
+  scanFaerben();
+}
+
+// Liste rechts
+function scanListe() {
+  if (!scan) return;
+  const d = drucker();
+  const segs = [...scan.segmente].sort((a, b) => a.id - b.id);
+  $('#teile').innerHTML = `<div class="leer" style="padding:6px 12px">Einteilung · ${esc(d.name.replace('Bambu Lab ', ''))}</div>` + segs.map(s => {
+    const g = s.groesse.map(x => Math.round(x)).join('×');
+    return `<div class="obj ${s.id === scanSel ? 'on' : ''}" data-seg="${s.id}"><i style="background:${segFarbe(s.id)}"></i><span class="n">${s.id} · ${esc(s.eltern === 0 ? 'Grundteil' : s.titel)}</span><span class="s">${g}</span><span class="${s.passt ? 'ok' : 'no'}">${s.passt ? 'passt' : 'zu groß'}</span></div>`;
+  }).join('');
+  $$('#teile [data-seg]').forEach(el => el.onclick = () => segWaehlen(+el.dataset.seg));
+  const fugen = scan.segmente.filter(s => s.eltern !== 0);
+  const zaehl = a => fugen.filter(s => s.anbau.art === a).reduce((n, s) => n + (s.vorschau?.stellen.filter(x => x.passt).length || 0), 0);
+  const stab = fugen.reduce((n, s) => n + (s.vorschau?.stab_mm || 0), 0);
+  const ok = scan.segmente.filter(s => s.passt).length;
+  $('#stats').innerHTML = [
+    ['Teile', scan.segmente.length], ['Fugen', fugen.length],
+    ['Zapfen / Dübel', `${zaehl('zapfen')} / ${zaehl('duebel')}`], ['Magnete', zaehl('magnet')],
+    ['Kugelgelenke', zaehl('kugel') + zaehl('kugel2')], ['Stab-Länge', stab ? `${Math.round(stab)} mm` : '–'],
+    ['Passt aufs Bett', ok === scan.segmente.length ? '<span class="ok">alle ✓</span>' : `<span class="no">${ok} von ${scan.segmente.length}</span>`],
+  ].map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
+  $('#mi').innerHTML = `<b>${scan.segmente.length} Teile</b> · ${ok === scan.segmente.length ? 'alle passen' : `${scan.segmente.length - ok} zu groß`}`;
+}
+
+function segWaehlen(id) {
+  scanSel = scanSel === id ? null : id;
+  scanFarbenSetzen(); scanRinge(); scanListe(); scanVerbinder(); if (einst.explo) scanExplodieren();
+}
+
+// Werkzeuge „Nachbessern“
+const SCAN_HINWEIS = {
+  waehlen: 'Teil antippen zum Auswählen · grüne Zapfen ziehen zum Verschieben · Ziehen dreht',
+  pinsel: 'Über die Fläche malen – sie kommt zum gewählten Teil · Shift: neues Teil · Rechtsklick dreht',
+  lasso: 'Bereich umfahren · Rechtsklick dreht',
+  rechteck: 'Rechteck aufziehen · Rechtsklick dreht',
+  naht: 'Punkte rund um das Stück setzen, grünen Startpunkt antippen schließt',
+  zusammen: 'Erst ein Teil, dann das Nachbarteil antippen',
+  aufteilen: 'Stelle antippen – Formwerk teilt das Teil dort an der schmalsten Stelle',
+  kante: 'Teil antippen – seine Grenze rutscht in die nächste echte Falte',
+  stoepsel: 'Dünnes Teil (Auge, Zahn …) antippen – es bekommt einen Stöpsel zum Einstecken',
+};
+$$('#scanTools .t').forEach(el => el.onclick = () => {
+  const neu = scanWz === el.dataset.s ? 'waehlen' : el.dataset.s;
+  scanWz = neu; scanZusammenA = null;
+  $$('#scanTools .t').forEach(x => x.classList.toggle('on', x.dataset.s === scanWz));
+  if (scanWz === 'naht') { werkzeug = 'naht'; } else if (werkzeug === 'naht') { werkzeug = scanVorher || 'band'; nahtWeg(); }
+  maus(); scanOptionen();
+});
+function scanOptionen() {
+  if (!scan) return;
+  $('#hint').textContent = SCAN_HINWEIS[scanWz] || '';
+  const o = $('#scanOpt');
+  if (['pinsel', 'lasso', 'rechteck'].includes(scanWz)) {
+    o.innerHTML = (scanWz === 'pinsel' ? zeile('Pinselgröße', regler('spinsel', 5, 120, 1, einst.pinselPx, ' px')) : '') +
+      zeile('Als neues Teil', '<div class="sw" id="swScanNeu"></div>') +
+      `<div class="help">${scanSel != null && !einst.scanNeu ? `Malt zu Teil <b style="color:${segFarbe(scanSel)}">${scanSel}</b>.` : 'Erzeugt ein neues Teil.'}</div>`;
+    if ($('#spinsel')) $('#spinsel').oninput = e => { einst.pinselPx = +e.target.value; $('#spinselW').textContent = e.target.value + ' px'; merken(); };
+    sw('#swScanNeu', 'scanNeu', scanOptionen);
+  } else if (scanWz === 'kante') {
+    o.innerHTML = '<div class="help">Die Naht legt sich in die nächste Falte (Hals, Gürtel, Ärmel) – so sieht man sie später kaum.</div>';
+  } else o.innerHTML = '';
+}
+
+// Verbinder-Einstellungen (für das gewählte Teil oder alle)
+function anbauAusEinst(sb = einst.sb) {
+  const art = sb.art === 'kugel' && sb.doppel ? 'kugel2' : sb.art;
+  return { art, form: sb.form, d: +sb.d || 0, laenge: +sb.laenge || 0, spiel: +sb.spiel || 0, anzahl: +sb.anzahl || 0, tauschen: !!sb.tauschen,
+    magnet_d: +sb.magnet_d || 6, magnet_h: +sb.magnet_h || 3, stab_d: +sb.stab_d || 3, schlitze: !!sb.schlitze, ringe: +sb.ringe || 0, fase: +sb.fase || 0, neigung: +sb.neigung || 0, rand: +sb.rand || 0.8, mitte: sb.mitte || null };
+}
+function einstAusAnbau(a) {
+  return { art: a.art === 'kugel2' ? 'kugel' : a.art, doppel: a.art === 'kugel2', form: a.form, d: a.d || '', laenge: a.laenge || '', spiel: a.spiel, anzahl: a.anzahl || '', tauschen: a.tauschen,
+    magnet_d: a.magnet_d, magnet_h: a.magnet_h, stab_d: a.stab_d, schlitze: a.schlitze, ringe: a.ringe, fase: a.fase, neigung: a.neigung, rand: a.rand, mitte: a.mitte };
+}
+function scanVerbinder() {
+  const b = $('#verbBody'); if (!scan) { b.innerHTML = ''; return; }
+  const s = segInfo(scanSel);
+  const fuge = s && s.eltern !== 0 ? s : null;
+  const sb = fuge ? einstAusAnbau(fuge.anbau) : einst.sb;
+  $('#verbTitel').textContent = fuge ? `Verbinder – Fuge ${fuge.id} (Teil ${fuge.id} ↔ ${fuge.eltern})` : 'Verbinder – für alle Fugen';
+  const segHtml = (id, werte, akt) => `<div class="seg klein" id="${id}">${werte.map(([v, t]) => `<span data-v="${v}" class="${v === akt ? 'on' : ''}">${t}</span>`).join('')}</div>`;
+  const zahl = (k, label, einheit, step = 0.5, ph = '') => zeile(label, `<input type="number" data-k="${k}" step="${step}" min="0" value="${sb[k] ?? ''}" placeholder="${ph}"><span class="u">${einheit}</span>`);
+  let h = segHtml('sbArt', [['keine', 'Keiner'], ['zapfen', 'Zapfen'], ['duebel', 'Dübel'], ['stab', 'Stab'], ['magnet', 'Magnet'], ['kugel', 'Kugel']], sb.art === 'stoepsel' ? '' : sb.art);
+  if (sb.art === 'zapfen' || sb.art === 'duebel') {
+    h += segHtml('sbForm', [['eckig', 'Eckig'], ['rund', 'Rund'], ['d', 'D'], ['schwalbe', 'Schwalbe']], sb.form);
+    h += zahl('d', 'Durchmesser', 'mm', 0.5, 'auto') + zahl('laenge', 'Länge', 'mm', 0.5, 'auto') + zahl('spiel', 'Spiel', 'mm', 0.05) + zahl('anzahl', 'Anzahl', '', 1, 'auto');
+  } else if (sb.art === 'magnet') {
+    h += zahl('magnet_d', 'Magnet Ø', 'mm') + zahl('magnet_h', 'Magnet Höhe', 'mm') + zahl('spiel', 'Spiel', 'mm', 0.05) + zahl('anzahl', 'Anzahl', '', 1, 'auto');
+  } else if (sb.art === 'stab') {
+    h += zahl('stab_d', 'Stab Ø', 'mm') + zahl('spiel', 'Spiel', 'mm', 0.05) + '<div class="help">Kanal für einen Verstärkungsstab (Messing, Carbon, Draht) durch beide Teile.</div>';
+  } else if (sb.art === 'kugel') {
+    h += segHtml('sbKugel', [['ein', 'Kugel am Teil'], ['doppel', 'Doppelkugel-Stift']], sb.doppel ? 'doppel' : 'ein');
+    h += zahl('d', 'Kugel Ø', 'mm', 0.5, 'auto') + zahl('spiel', 'Spiel', 'mm', 0.05) + zeile('Schlitze in der Pfanne', '<div class="sw" id="swSchlitz"></div>');
+  } else if (sb.art === 'stoepsel') {
+    h += '<div class="help">Stöpsel: das kleinere Teil wird zum Einstecken verlängert.</div>' + zahl('laenge', 'Länge', 'mm', 0.5, 'auto') + zahl('rand', 'Wand zum Rand', 'mm', 0.1) +
+      zahl('ringe', 'Ringe', '', 1) + zahl('fase', 'Fase an der Spitze', 'mm', 0.1) + zahl('neigung', 'Neigung', '°', 1) + zahl('spiel', 'Spiel', 'mm', 0.05);
+  }
+  if (!['keine', 'stab', 'magnet'].includes(sb.art)) h += `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" id="sbTausch" style="flex:1">⇅ ${sb.art === 'kugel' ? 'Kugel/Pfanne' : 'Zapfen/Loch'} tauschen${sb.tauschen ? ' ✓' : ''}</button>${fuge ? '<button class="btn" id="sbAlle">Für alle</button>' : ''}</div>`;
+  else if (fuge) h += '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" id="sbAlle" style="flex:1">Für alle übernehmen</button></div>';
+  if (fuge?.anbau.mitte) h += '<div style="margin-top:6px"><button class="btn" id="sbAuto" style="width:100%">Lage wieder automatisch</button></div>';
+  const warn = fuge ? (fuge.vorschau?.hinweise || []) : scan.segmente.flatMap(x => (x.vorschau?.hinweise || []).map(w => `Fuge ${x.id}: ${w}`));
+  if (fuge?.vorschau?.stab_mm) h += `<div class="help">Stab zuschneiden: <b>${Math.round(fuge.vorschau.stab_mm)} mm</b></div>`;
+  h += warn.slice(0, 4).map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  if (!fuge) h += '<div class="help">Teil antippen, um nur seine Fuge einzustellen.</div>';
+  b.innerHTML = h;
+  const senden = async (neu, alle) => {
+    Object.assign(sb, neu);
+    if (!fuge || alle) { Object.assign(einst.sb, sb, { mitte: null }); merken(); }
+    try {
+      const r = await api(`${sid}/scan/anbau`, { teil: fuge && !alle ? fuge.id : null, anbau: anbauAusEinst(alle ? { ...sb, mitte: null } : sb) }, 'Plane Verbinder …', true);
+      await scanSetzen(r, false);
+    } catch (e) { meldung([e.message], true); }
+  };
+  $$('#sbArt [data-v]').forEach(x => x.onclick = () => senden({ art: x.dataset.v }));
+  $$('#sbForm [data-v]').forEach(x => x.onclick = () => senden({ form: x.dataset.v }));
+  $$('#sbKugel [data-v]').forEach(x => x.onclick = () => senden({ doppel: x.dataset.v === 'doppel' }));
+  $$('#verbBody [data-k]').forEach(x => x.onchange = () => senden({ [x.dataset.k]: x.value === '' ? '' : +x.value }));
+  if ($('#swSchlitz')) { $('#swSchlitz').classList.toggle('on', !!sb.schlitze); $('#swSchlitz').onclick = () => senden({ schlitze: !sb.schlitze }); }
+  if ($('#sbTausch')) $('#sbTausch').onclick = () => senden({ tauschen: !sb.tauschen });
+  if ($('#sbAlle')) $('#sbAlle').onclick = () => senden({}, true);
+  if ($('#sbAuto')) $('#sbAuto').onclick = () => senden({ mitte: null });
+}
+
+// Zeiger im Scan-Modus. Liefert true, wenn das Ereignis hier behandelt wurde.
+function scanTreffer(e) {
+  const r = cv.getBoundingClientRect();
+  rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+  const ziele = einst.explo ? explGrp.children : [teilObj.get(scan.teil)].filter(Boolean);
+  const h = rc.intersectObjects(ziele, false)[0];
+  if (!h) return null;
+  const seg = h.object.userData.seg ?? scan.labels[h.faceIndex];
+  const punkt = h.point.clone().sub(h.object.position);
+  return { seg, punkt, sn: h.face.normal.clone(), index: h.faceIndex };
+}
+function scanPx(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function scanZiehtSelbst() { return scanAn() && ['pinsel', 'lasso', 'rechteck'].includes(scanWz); }
+
+function scanZeiger(typ, e) {
+  if (!scanAn() || scanAnsicht === 'platten') return scanAnsicht === 'platten';
+  if (scanWz === 'naht') return false; // klassische Naht zeichnet, scanNaht übernimmt beim Schließen
+  if (typ === 'down') {
+    if (e.button !== 0) return true;
+    // Griff eines Verbinders?
+    const r = cv.getBoundingClientRect();
+    rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+    const g = rc.intersectObjects(scanGrp.children.filter(x => x.userData.griff), false)[0];
+    if (g && scanWz === 'waehlen' && !einst.explo) {
+      const gr = g.object.userData.griff, s = segInfo(gr.seg), st = s.vorschau.stellen[gr.idx];
+      scanZug = { art: 'griff', seg: s, idx: gr.idx, ebene: new THREE.Plane().setFromNormalAndCoplanarPoint(v3(st.normale).normalize(), v3(st.punkt)), obj: g.object, start: v3(st.punkt) };
+      ctl.enabled = false; cv.setPointerCapture(e.pointerId); return true;
+    }
+    if (scanZiehtSelbst()) {
+      scanZug = { art: scanWz, pts: [scanPx(e)], tris: new Set(), neu: e.shiftKey || einst.scanNeu };
+      cv.setPointerCapture(e.pointerId);
+      if (scanWz === 'pinsel') scanPinsel(e);
+      return true;
+    }
+    unten = { x: e.clientX, y: e.clientY };
+    return true;
+  }
+  if (typ === 'move') {
+    if (scanWz === 'pinsel' && e.pointerType !== 'touch') {
+      const [x, y] = scanPx(e);
+      $('#overlay').innerHTML = `<circle cx="${x}" cy="${y}" r="${einst.pinselPx}" fill="rgba(0,174,66,.12)" stroke="#00AE42" stroke-width="1.5"/>` + scanUmriss();
+    }
+    if (!scanZug) return true;
+    if (scanZug.art === 'griff') {
+      const r = cv.getBoundingClientRect();
+      rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+      const p = rc.ray.intersectPlane(scanZug.ebene, new THREE.Vector3());
+      if (p) { scanZug.obj.position.add(p.clone().sub(scanZug.start)); scanZug.start = p; scanZug.neu = p; }
+      return true;
+    }
+    scanZug.pts.push(scanPx(e));
+    if (scanZug.art === 'pinsel') scanPinsel(e); else $('#overlay').innerHTML = scanUmriss();
+    return true;
+  }
+  if (typ === 'up') {
+    if (scanZug) {
+      const z = scanZug; scanZug = null; ctl.enabled = true;
+      if (z.art === 'griff') { if (z.neu) scanGriffFertig(z); return true; }
+      $('#overlay').innerHTML = '';
+      if (z.art === 'lasso' || z.art === 'rechteck') scanFlaeche(z);
+      scanMalenSenden(z);
+      return true;
+    }
+    if (!unten || e.button !== 0) return true;
+    const weit = Math.hypot(e.clientX - unten.x, e.clientY - unten.y); unten = null;
+    if (weit > 5) return true;
+    const h = scanTreffer(e);
+    if (!h) { if (scanWz === 'waehlen' && scanSel != null) segWaehlen(scanSel); return true; }
+    scanKlick(h);
+    return true;
+  }
+  return false;
+}
+
+function scanUmriss() {
+  if (!scanZug || !['lasso', 'rechteck'].includes(scanZug.art)) return '';
+  const p = scanZug.pts;
+  if (scanZug.art === 'rechteck') {
+    const [a, b] = [p[0], p[p.length - 1]];
+    return `<rect x="${Math.min(a[0], b[0])}" y="${Math.min(a[1], b[1])}" width="${Math.abs(b[0] - a[0])}" height="${Math.abs(b[1] - a[1])}" fill="rgba(0,174,66,.10)" stroke="#00AE42" stroke-width="2" stroke-dasharray="6 4"/>`;
+  }
+  return `<path d="${p.map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join('')}Z" fill="rgba(0,174,66,.10)" stroke="#00AE42" stroke-width="2"/>`;
+}
+
+// Dreiecke zur Fläche auf dem Bildschirm (nur zur Kamera gewandte)
+function scanSichtbar() {
+  const m = teilObj.get(scan.teil), mi = scanGeo.userData.mitten, no = scanGeo.userData.normalen, n = scan.labels.length;
+  const w = cv.clientWidth, h = cv.clientHeight, v = new THREE.Vector3(), out = new Float32Array(n * 3);
+  const cp = cam.position.clone().sub(m.position);
+  for (let i = 0; i < n; i++) {
+    v.set(mi[i * 3], mi[i * 3 + 1], mi[i * 3 + 2]);
+    const vor = (cp.x - v.x) * no[i * 3] + (cp.y - v.y) * no[i * 3 + 1] + (cp.z - v.z) * no[i * 3 + 2] > 0;
+    v.add(m.position).project(cam);
+    out[i * 3] = (v.x + 1) / 2 * w; out[i * 3 + 1] = (1 - v.y) / 2 * h; out[i * 3 + 2] = vor && v.z < 1 ? 1 : 0;
+  }
+  return out;
+}
+function scanPinsel(e) {
+  const [x, y] = scanPx(e), r2 = einst.pinselPx ** 2;
+  if (!scanZug.bild) scanZug.bild = scanSichtbar();
+  const b = scanZug.bild, n = scan.labels.length, ziel = scanZug.neu || scanSel == null ? 65535 : scanSel, neu = [];
+  for (let i = 0; i < n; i++) {
+    if (!b[i * 3 + 2]) continue;
+    const dx = b[i * 3] - x, dy = b[i * 3 + 1] - y;
+    if (dx * dx + dy * dy > r2 || scanZug.tris.has(i)) continue;
+    scanZug.tris.add(i); neu.push(i); scan.labels[i] = ziel;
+  }
+  if (neu.length) scanFarbenSetzen(neu);
+}
+function scanFlaeche(z) {
+  const b = scanSichtbar(), n = scan.labels.length, p = z.pts;
+  let drin;
+  if (z.art === 'rechteck') {
+    const [a, c] = [p[0], p[p.length - 1]], x0 = Math.min(a[0], c[0]), x1 = Math.max(a[0], c[0]), y0 = Math.min(a[1], c[1]), y1 = Math.max(a[1], c[1]);
+    drin = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  } else {
+    drin = (x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; } return c; };
+  }
+  for (let i = 0; i < n; i++) if (b[i * 3 + 2] && drin(b[i * 3], b[i * 3 + 1])) z.tris.add(i);
+}
+async function scanMalenSenden(z) {
+  if (!z.tris.size) return;
+  try {
+    const r = await api(`${sid}/scan/malen`, { ziel: z.neu || scanSel == null ? 0 : scanSel, tris: [...z.tris] }, 'Übernehme …', z.art === 'pinsel');
+    const ziel = (r.hinweise || []).find(x => x.startsWith('ziel:'));
+    if (ziel) scanSel = +ziel.slice(5);
+    r.hinweise = (r.hinweise || []).filter(x => !x.startsWith('ziel:'));
+    await scanSetzen(r, false);
+  } catch (e) { meldung([e.message], true); }
+}
+async function scanGriffFertig(z) {
+  const s = z.seg, st = s.vorschau.stellen.map(x => x.punkt);
+  st[z.idx] = arr(z.neu);
+  const sb = einstAusAnbau(s.anbau); sb.mitte = st;
+  try { await scanSetzen(await api(`${sid}/scan/anbau`, { teil: s.id, anbau: anbauAusEinst(sb) }, 'Plane Verbinder …', true), false); scanSel = s.id; scanVerbinder(); } catch (e) { meldung([e.message], true); }
+}
+async function scanKlick(h) {
+  try {
+    if (scanWz === 'waehlen') { segWaehlen(h.seg); return; }
+    if (scanWz === 'zusammen') {
+      if (scanZusammenA == null || scanZusammenA === h.seg) {
+        scanZusammenA = h.seg; scanSel = h.seg; scanFarbenSetzen(); scanRinge(); scanListe(); scanVerbinder();
+        $('#hint').textContent = `Teil ${h.seg} gewählt – jetzt das Nachbarteil antippen`; return;
+      }
+      const r = await api(`${sid}/scan/zusammen`, { a: scanZusammenA, b: h.seg }, 'Lege zusammen …');
+      scanZusammenA = null; scanSel = null; await scanSetzen(r, false); scanOptionen(); return;
+    }
+    if (scanWz === 'aufteilen') { await scanSetzen(await api(`${sid}/scan/aufteilen`, { punkt: arr(h.punkt), normale: arr(h.sn) }, 'Suche die beste Stelle …'), false); return; }
+    if (scanWz === 'kante') { scanSel = h.seg; await scanSetzen(await api(`${sid}/scan/einrasten`, { teil: h.seg }, 'Lege die Naht in die Falte …'), false); return; }
+    if (scanWz === 'stoepsel') {
+      const s = segInfo(h.seg); if (!s || s.eltern === 0) { meldung(['Das Grundteil kann kein Stöpsel sein – ein kleines Teil antippen.']); return; }
+      const sb = einstAusAnbau(s.anbau); sb.art = 'stoepsel';
+      scanSel = h.seg; await scanSetzen(await api(`${sid}/scan/anbau`, { teil: s.id, anbau: anbauAusEinst(sb) }, 'Plane Stöpsel …'), false); return;
+    }
+  } catch (e) { meldung([e.message], true); }
+}
+// klassische Naht im Scan-Modus: geschlossene Naht → neues Teil
+async function scanNaht(pts) {
+  try {
+    const r = await api(`${sid}/scan/naht`, { pts: pts.map(arr) }, 'Trenne entlang der Naht …');
+    const ziel = (r.hinweise || []).find(x => x.startsWith('ziel:')); if (ziel) scanSel = +ziel.slice(5);
+    r.hinweise = [];
+    nahtWeg(); await scanSetzen(r, false);
+  } catch (e) { meldung([e.message], true); }
+}
+
+// Wirklich schneiden
+$('#scanSchneiden').onclick = async () => {
+  if (!scan) return;
+  const t0 = performance.now();
+  try {
+    const r = await api(`${sid}/scan/anwenden`, { nummern: !!einst.nummern }, 'Schneide alle Teile und setze Verbinder …');
+    letzteDauer = performance.now() - t0;
+    scan = null; scanGeo = null; scanGrp.clear(); explGrp.clear();
+    scanWz = 'waehlen'; $$('#scanTools .t').forEach(x => x.classList.remove('on'));
+    if (scanVorher) { werkzeug = scanVorher; scanVorher = null; }
+    auswahl = null;
+    await zeigen(r); scanModus();
+    if (!einst.explo) { einst.explo = true; $('#swExp').classList.add('on'); merken(); explosion(); }
+    scanModus();
+    meldung(r.hinweise || []);
+  } catch (e) { meldung([e.message], true); }
+};
+
+// Ansichten: Teile · Auseinander · Zusammenbauen · Druckplatten
+$$('#sbar [data-ans]').forEach(b => b.onclick = async () => {
+  const a = b.dataset.ans;
+  if (a === 'platten') { await plattenZeigen(); scanModus(); return; }
+  plattenWeg();
+  einst.explo = a === 'auseinander'; $('#swExp').classList.toggle('on', einst.explo); merken();
+  explosion(); ringeZeigen();
+  if (scan) { scanExplodieren(); scanRinge(); }
+  scanModus();
+});
+
+function plattenWeg() {
+  if (scanAnsicht !== 'platten') return;
+  scanAnsicht = 'teile'; plattenGrp.clear();
+  teileGrp.visible = true; bettGrp.visible = true; hilfGrp.visible = true; explGrp.visible = true; scanGrp.visible = true;
+  $('#legende').style.display = 'none';
+  faerben(); if (scan) { scanRinge(); scanExplodieren(); }
+  blick('home');
+}
+async function plattenZeigen() {
+  if (!sid) return;
+  if (scan) { meldung(['Druckplatten zeigen die fertigen Teile – erst „Schneiden ✓“.']); return; }
+  try {
+    const d = drucker();
+    const r = await api(`${sid}/platten`, { drucker: d, rand: +einst.rand || 5 }, 'Verteile auf Druckplatten …');
+    const buf = await r.arrayBuffer(), n = new Uint32Array(buf, 0, 1)[0];
+    const kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+    let off = 4 + n; while (off % 4) off++;
+    const daten = new Float32Array(buf, off);
+    scanAnsicht = 'platten'; plattenGrp.clear();
+    teileGrp.visible = false; bettGrp.visible = false; hilfGrp.visible = false; explGrp.visible = false; scanGrp.visible = false;
+    const abst = d.x + 40;
+    for (let k = 0; k < kopf.platten; k++) {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(d.x, d.y), new THREE.MeshStandardMaterial({ color: 0xd4d4d4, roughness: 1 }));
+      pl.position.set(k * abst + d.x / 2, d.y / 2, -0.3); plattenGrp.add(pl);
+      const rahmen = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[0, 0], [d.x, 0], [d.x, d.y], [0, d.y]].map(([x, y]) => new THREE.Vector3(k * abst + x, y, 0))), new THREE.LineBasicMaterial({ color: 0x888888 }));
+      plattenGrp.add(rahmen);
+    }
+    let p = 0;
+    for (const t of kopf.teile) {
+      const pos = daten.slice(p, p + t.dreiecke * 9); p += t.dreiecke * 9;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: t.passt ? 0x00ae42 : 0xd32f2f, roughness: 0.7 }));
+      m.position.x = t.platte * abst; plattenGrp.add(m);
+    }
+    const zu = kopf.teile.filter(t => !t.passt).length;
+    $('#legende').innerHTML = `<b>${kopf.platten} ${kopf.platten === 1 ? 'Platte' : 'Platten'}</b> · ${kopf.teile.length} Teile · <span class="ok">grün passt</span>${zu ? ` · <span class="no">${zu} zu groß</span>` : ''}`;
+    $('#legende').style.display = 'block';
+    const box = new THREE.Box3().setFromObject(plattenGrp), c = box.getCenter(new THREE.Vector3()), rr = box.getSize(new THREE.Vector3()).length() * 0.5;
+    const dist = rr / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2)) * 0.95;
+    cam.position.copy(c).add(new THREE.Vector3(0, -0.8, 1).normalize().multiplyScalar(dist)); cam.near = Math.max(0.5, dist / 500); cam.far = dist * 20; cam.updateProjectionMatrix();
+    ctl.target.copy(c); ctl.update();
+  } catch (e) { meldung([e.message], true); }
+}
+
+// Klassische Werkzeuge: Kugel und Stab gibt es dort auch (Schnitt ohne Verbinder, dann Anbau)
+async function anbauNachSchnitt(r, alteFugen) {
+  if (!['kugel', 'stab'].includes(einst.art) && !['d', 'schwalbe'].includes(einst.form)) return r;
+  const art = einst.art === 'kugel' ? 'kugel' : einst.art === 'stab' ? 'stab' : einst.art === 'lose' ? 'duebel' : einst.art === 'magnet' ? 'magnet' : 'zapfen';
+  const an = { ...anbauAusEinst({ ...einst.sb, art, form: einst.form, d: einst.d, spiel: einst.spiel, anzahl: einst.anz, magnet_d: einst.md, magnet_h: einst.mh }) };
+  for (const f of r.fugen.filter(f => !alteFugen.has(f.nr))) {
+    try { r = await api(`${sid}/anbau`, { fuge: f.nr, anbau: an }, 'Setze Verbinder …'); } catch (e) { meldung([e.message], true); }
+  }
+  return r;
 }

@@ -5,6 +5,7 @@ mod fest;
 mod werk;
 mod mesh;
 mod prep;
+mod reparatur;
 mod schnitt;
 mod section;
 mod teilen_api;
@@ -76,6 +77,18 @@ async fn main() {
         .route("/api/teilen/{sid}/bemalung/{nr}", get(teilen_api::bemalung_bin))
         .route("/api/teilen/{sid}/zurueck", post(teilen_api::zurueck))
         .route("/api/teilen/{sid}/export", post(teilen_api::export))
+        .route("/api/teilen/{sid}/scan", post(teilen_api::scan_start).get(teilen_api::scan_holen))
+        .route("/api/teilen/{sid}/scan/aufteilen", post(teilen_api::scan_aufteilen))
+        .route("/api/teilen/{sid}/scan/zusammen", post(teilen_api::scan_zusammen))
+        .route("/api/teilen/{sid}/scan/malen", post(teilen_api::scan_malen))
+        .route("/api/teilen/{sid}/scan/einrasten", post(teilen_api::scan_einrasten))
+        .route("/api/teilen/{sid}/scan/naht", post(teilen_api::scan_naht))
+        .route("/api/teilen/{sid}/scan/anbau", post(teilen_api::scan_anbau))
+        .route("/api/teilen/{sid}/scan/anwenden", post(teilen_api::scan_anwenden))
+        .route("/api/teilen/{sid}/scan/verwerfen", post(teilen_api::scan_verwerfen))
+        .route("/api/teilen/{sid}/anbau", post(teilen_api::fuge_anbau))
+        .route("/api/teilen/{sid}/reparieren", post(teilen_api::reparieren))
+        .route("/api/teilen/{sid}/platten", post(teilen_api::platten))
         .route("/api/prep/load", post(prep_load))
         .route("/api/prep/{sid}/{id}/bin", get(prep_bin))
         .route("/api/prep/{sid}/export", post(prep_export))

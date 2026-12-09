@@ -386,9 +386,11 @@ pub struct ExportAnfrage {
 pub async fn export(Path(sid): Path<String>, Json(a): Json<ExportAnfrage>) -> Response {
     let Some((name, st, _)) = schnitt::aktuell(&sid) else { return abgelaufen() };
     let art = a.art.clone();
+    let name_z = name.clone();
     let r = blocking(move || {
         Ok(match a.art.as_str() {
             "stl" => schnitt::stl_zip(&st, &a.drucker),
+            "platten" => schnitt::platten_zip(&st, &a.drucker, a.rand, &name_z),
             "projekt" => schnitt::projekt(&st),
             _ => schnitt::bambu(&st, &a.drucker, a.rand),
         })
@@ -401,8 +403,313 @@ pub async fn export(Path(sid): Path<String>, Json(a): Json<ExportAnfrage>) -> Re
     let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     let (fname, ct) = match art.as_str() {
         "stl" => (format!("{safe}_teile.zip"), "application/zip"),
+        "platten" => (format!("{safe}_platten.zip"), "application/zip"),
         "projekt" => (format!("{safe}_projekt.3mf"), "model/3mf"),
         _ => (format!("{safe}_geteilt.3mf"), "model/3mf"),
     };
     ([(header::CONTENT_TYPE, ct.to_string()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{fname}\""))], bytes).into_response()
+}
+
+// ───────────────────────── Scannen (nach Cleave) ─────────────────────────
+
+use crate::schnitt::anbau::Anbau;
+use crate::schnitt::scan;
+
+fn scan_json(sc: &scan::Scan, mit_labels: bool, hinweise: &[String]) -> Value {
+    let vs = scan::vorschau(sc);
+    let segmente: Vec<Value> = sc
+        .segmente
+        .iter()
+        .map(|s| {
+            let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
+            if let Some(p) = vs.get(&s.id) {
+                v["vorschau"] = serde_json::to_value(p).unwrap_or(Value::Null);
+            }
+            if s.art == scan::Art::Naht {
+                v["ring"] = json!(scan::ring_von(sc, s));
+            }
+            v
+        })
+        .collect();
+    let mut out = json!({ "teil": sc.teil, "segmente": segmente, "hinweise": hinweise, "bett": sc.bett });
+    if mit_labels {
+        out["labels"] = json!(sc.labels);
+    }
+    out
+}
+
+#[derive(Deserialize)]
+pub struct ScanAnfrage {
+    teil: u32,
+    anzahl: usize,
+    drucker: Drucker,
+    #[serde(default)]
+    anbau: Option<Anbau>,
+}
+
+pub async fn scan_start(Path(sid): Path<String>, Json(a): Json<ScanAnfrage>) -> Response {
+    let Some((_, st, _)) = schnitt::aktuell(&sid) else { return abgelaufen() };
+    let Some(t) = st.teile.iter().find(|t| t.nr == a.teil).cloned() else { return err("Teil nicht gefunden") };
+    let sid2 = sid.clone();
+    match blocking(move || {
+        let mut sc = scan::scannen(a.teil, t.mesh.clone(), a.anzahl, [a.drucker.x, a.drucker.y, a.drucker.z])?;
+        if let Some(an) = &a.anbau {
+            scan::anbau_setzen(&mut sc, None, an);
+        }
+        let mut h = Vec::new();
+        let zu_gross = sc.segmente.iter().filter(|s| !s.passt).count();
+        if zu_gross > 0 {
+            h.push(format!("{zu_gross} Teil(e) passen noch nicht auf den {} – mehr Teile wählen oder aufteilen.", a.drucker.name));
+        }
+        if sc.segmente.len() < a.anzahl {
+            h.push(format!("Nur {} sinnvolle Teile gefunden.", sc.segmente.len()));
+        }
+        let v = scan_json(&sc, true, &h);
+        scan::ablegen(&sid2, sc);
+        Ok(v)
+    })
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => e,
+    }
+}
+
+/// Einen Schritt am abgelegten Scan ausführen und den neuen Stand liefern
+async fn scan_schritt(sid: String, mit_labels: bool, f: impl FnOnce(&mut scan::Scan) -> anyhow::Result<Vec<String>> + Send + 'static) -> Response {
+    let Some(sc) = scan::holen(&sid) else { return err("Kein Scan vorhanden – bitte zuerst scannen.") };
+    match blocking(move || {
+        let mut g = sc.lock().unwrap();
+        let h = f(&mut g)?;
+        Ok(scan_json(&g, mit_labels, &h))
+    })
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => e,
+    }
+}
+
+pub async fn scan_holen(Path(sid): Path<String>) -> Response {
+    if scan::holen(&sid).is_none() {
+        return Json(Value::Null).into_response();
+    }
+    scan_schritt(sid, true, |_| Ok(vec![])).await
+}
+
+#[derive(Deserialize)]
+pub struct AufteilenAnfrage {
+    punkt: V3,
+    normale: V3,
+}
+
+pub async fn scan_aufteilen(Path(sid): Path<String>, Json(a): Json<AufteilenAnfrage>) -> Response {
+    scan_schritt(sid, true, move |sc| {
+        scan::aufteilen(sc, a.punkt, a.normale)?;
+        Ok(vec![])
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct ZusammenAnfrage {
+    a: u16,
+    b: u16,
+}
+
+pub async fn scan_zusammen(Path(sid): Path<String>, Json(a): Json<ZusammenAnfrage>) -> Response {
+    scan_schritt(sid, true, move |sc| {
+        scan::zusammen(sc, a.a, a.b)?;
+        Ok(vec![])
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct MalAnfrage {
+    #[serde(default)]
+    ziel: u16,
+    tris: Vec<u32>,
+}
+
+pub async fn scan_malen(Path(sid): Path<String>, Json(a): Json<MalAnfrage>) -> Response {
+    scan_schritt(sid, true, move |sc| {
+        let id = scan::malen(sc, a.ziel, &a.tris)?;
+        Ok(vec![format!("ziel:{id}")])
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct NahtAnfrage {
+    pts: Vec<V3>,
+}
+
+pub async fn scan_naht(Path(sid): Path<String>, Json(a): Json<NahtAnfrage>) -> Response {
+    scan_schritt(sid, true, move |sc| {
+        let id = scan::naht(sc, &a.pts)?;
+        Ok(vec![format!("ziel:{id}")])
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct EinrastAnfrage {
+    teil: u16,
+}
+
+pub async fn scan_einrasten(Path(sid): Path<String>, Json(a): Json<EinrastAnfrage>) -> Response {
+    scan_schritt(sid, true, move |sc| {
+        scan::einrasten(sc, a.teil)?;
+        Ok(vec![])
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct ScanAnbauAnfrage {
+    /// Teil (Grenze zum Elternteil); fehlt es, gilt die Einstellung für alle
+    #[serde(default)]
+    teil: Option<u16>,
+    anbau: Anbau,
+}
+
+pub async fn scan_anbau(Path(sid): Path<String>, Json(a): Json<ScanAnbauAnfrage>) -> Response {
+    scan_schritt(sid, false, move |sc| {
+        scan::anbau_setzen(sc, a.teil, &a.anbau);
+        Ok(vec![])
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct AnwendenAnfrage {
+    #[serde(default = "ja")]
+    nummern: bool,
+}
+
+fn ja() -> bool {
+    true
+}
+
+pub async fn scan_anwenden(Path(sid): Path<String>, Json(a): Json<AnwendenAnfrage>) -> Response {
+    let Some(sc) = scan::holen(&sid) else { return err("Kein Scan vorhanden – bitte zuerst scannen.") };
+    let sid2 = sid.clone();
+    let r = aendern(sid, move |st, h| {
+        let g = sc.lock().unwrap();
+        let n = scan::anwenden(st, &g, a.nummern, h)?;
+        if n == 0 {
+            anyhow::bail!("Es gab nichts zu schneiden.");
+        }
+        Ok(())
+    })
+    .await;
+    if r.status().is_success() {
+        scan::verwerfen(&sid2);
+    }
+    r
+}
+
+pub async fn scan_verwerfen(Path(sid): Path<String>) -> Response {
+    scan::verwerfen(&sid);
+    Json(json!({ "ok": true })).into_response()
+}
+
+// ───────────────────────── Verbinder an fertiger Fuge, Reparatur, Druckplatten ─────────────────────────
+
+#[derive(Deserialize)]
+pub struct FugenAnbau {
+    fuge: u32,
+    anbau: Anbau,
+    #[serde(default)]
+    nur_planen: bool,
+}
+
+pub async fn fuge_anbau(Path(sid): Path<String>, Json(a): Json<FugenAnbau>) -> Response {
+    if a.nur_planen {
+        let Some((_, st, _)) = schnitt::aktuell(&sid) else { return abgelaufen() };
+        return match blocking(move || {
+            let f = st.fugen.iter().find(|f| f.nr == a.fuge).cloned().ok_or_else(|| anyhow::anyhow!("Fuge fehlt"))?;
+            Ok(serde_json::to_value(schnitt::anbau::planen(&st, &f, &a.anbau)?)?)
+        })
+        .await
+        {
+            Ok(v) => Json(v).into_response(),
+            Err(e) => e,
+        };
+    }
+    aendern(sid, move |st, h| {
+        let plan = schnitt::anbau::anbauen(st, a.fuge, &a.anbau, h)?;
+        if !plan.stellen.iter().any(|s| s.passt) {
+            anyhow::bail!("{}", plan.hinweise.first().cloned().unwrap_or_else(|| "Kein Platz für diesen Verbinder.".into()));
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct ReparaturAnfrage {
+    teil: u32,
+}
+
+pub async fn reparieren(Path(sid): Path<String>, Json(a): Json<ReparaturAnfrage>) -> Response {
+    scan::verwerfen(&sid);
+    aendern(sid, move |st, h| {
+        let Some(t) = st.teile.iter_mut().find(|t| t.nr == a.teil) else { anyhow::bail!("Teil nicht gefunden") };
+        let (m, b) = crate::reparatur::reparieren(&t.mesh);
+        if b.dicht && b.loecher == 0 && b.entfernt == 0 && b.gedreht == 0 {
+            h.push("Das Netz ist schon dicht – nichts zu reparieren.".into());
+        } else if b.dicht {
+            h.push(format!("Repariert: {} Löcher gefüllt, {} Dreiecke entfernt, {} umgedreht – jetzt dicht.", b.loecher, b.entfernt, b.gedreht));
+        } else {
+            h.push(format!("Teilweise repariert ({} Löcher gefüllt) – das Netz ist aber noch nicht ganz dicht. Stark kaputte Netze lassen sich nicht immer retten.", b.loecher));
+        }
+        t.mesh = std::sync::Arc::new(m);
+        st.bemalung.retain(|x| x.teil != a.teil);
+        Ok(())
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct PlattenAnfrage {
+    drucker: Drucker,
+    #[serde(default)]
+    rand: f64,
+}
+
+/// Druckansicht: Teile auf den Platten. Antwort: JSON-Länge (u32), JSON, dann je Teil Float32-Dreiecke
+pub async fn platten(Path(sid): Path<String>, Json(a): Json<PlattenAnfrage>) -> Response {
+    let Some((_, st, _)) = schnitt::aktuell(&sid) else { return abgelaufen() };
+    let r = blocking(move || {
+        let pp = schnitt::platten(&st, &a.drucker, a.rand);
+        let n = pp.iter().map(|p| p.0.plate + 1).max().unwrap_or(0);
+        let mut daten: Vec<u8> = Vec::new();
+        let mut teile = Vec::new();
+        for (p, ok) in &pp {
+            teile.push(json!({ "name": p.name, "platte": p.plate, "passt": ok, "dreiecke": p.mesh.tris.len() }));
+            for t in &p.mesh.tris {
+                for q in t {
+                    for c in q {
+                        daten.extend_from_slice(&(*c as f32).to_le_bytes());
+                    }
+                }
+            }
+        }
+        let kopf = serde_json::to_vec(&json!({ "platten": n, "teile": teile, "bett": [a.drucker.x, a.drucker.y, a.drucker.z] }))?;
+        let mut out = Vec::with_capacity(8 + kopf.len() + daten.len());
+        out.extend_from_slice(&(kopf.len() as u32).to_le_bytes());
+        out.extend_from_slice(&kopf);
+        while out.len() % 4 != 0 {
+            out.push(b' ');
+        }
+        out.extend_from_slice(&daten);
+        Ok(out)
+    })
+    .await;
+    match r {
+        Ok(b) => ([(header::CONTENT_TYPE, "application/octet-stream")], b).into_response(),
+        Err(e) => e,
+    }
 }

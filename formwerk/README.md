@@ -36,6 +36,29 @@ Zwei flache Schalen drucken, warm machen, in der eigenen Pressform wölben und R
 - Ansichten Flach, Geformt, Zusammen, Formen; Rückgängig/Wiederholen
 - Die Geometrie rechnet im Browser (Manifold, WebAssembly, im Web Worker); der Server baut nur die 3MF.
 
+## Scannen & Nachbessern (`/teilen`) – nach dem Vorbild von Cleave
+
+Große Modelle selbst zerlegen lassen – an den natürlichen Trennstellen, nie quer durchs Gesicht:
+
+1. **Scannen** – Anzahl Teile mit dem Regler wählen. Formwerk sucht die Enden des Modells (Kopf, Hände, Füße, Schwanz …),
+   misst von dort die Oberfläche ab und schneidet an den deutlichsten Engstellen (Hals, Schulter, Ellbogen, Hüfte, Knie).
+   Reicht das nicht, teilt ein gerader Schnitt das größte Teil quer zu seiner Längsachse. Jedes Teil wird gegen den
+   gewählten Drucker geprüft (passt / zu groß). **Netz reparieren** verschweißt offene Nähte und füllt Löcher (KI-Netze aus
+   Meshy, Tripo …; stark kaputte Netze lassen sich nicht immer retten).
+2. **Nachbessern** – Pinsel, Lasso, Rechteck (Fläche einem Teil zuordnen oder neues Teil), Naht (rund um ein Stück tippen),
+   Zusammen, Aufteilen (Stelle antippen), An Kante (Grenze rutscht in die nächste Falte), Stöpsel (dünne Teile wie Augen
+   bekommen einen Stöpsel zum Einstecken – mit Ringen, Fase und Neigung)
+3. **Verbinder** je Fuge oder für alle: Zapfen (eckig, rund, D, Schwalbenschwanz), Dübel (loser Stift), Stab (Kanal für einen
+   Verstärkungsstab, nötige Länge wird angezeigt), Magnet, Kugelgelenk (Kugel am Teil oder Doppelkugel-Stift, Pfanne mit
+   Schlitzen). Maße in mm, Zapfen/Loch tauschen, grüne Griffe in der Ansicht verschieben, Warnung wenn ein Verbinder nicht passt.
+4. **Schneiden ✓** – ungeänderte Grenzen als ebener Schnitt, nachgemalte als gebogene Naht; Verbinder und Fugennummern
+   werden als echte Körper (Manifold) angesetzt, die Teile bleiben dicht.
+   **Auseinander / Zusammenbauen / Druckplatten** – Druckplatten verteilen die Teile auf möglichst wenige Platten
+   (grün passt, rot zu groß); Export als Bambu-3MF, STL je Teil oder **eine 3MF je Platte** (ZIP).
+
+Kugel und Stab gibt es auch bei den klassischen Werkzeugen (Band, Naht, Ebene …) und am Handy (`/teilen/handy`:
+„Wie viele Teile?“-Regler, „Teil antippen“ teilt weiter, Schneiden).
+
 ## Teilen am Handy (`/teilen/handy`) – Antippen und fertig
 
 Am Handy öffnet `/teilen` automatisch diese Seite (Profi-Werkzeuge über `/teilen?klassisch=1`):

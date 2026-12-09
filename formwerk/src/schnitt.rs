@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 pub mod vorschlag;
+pub mod anbau;
+pub mod scan;
 
 // ───────────────────────── Rahmen: Schnittebene als z = konst. ─────────────────────────
 
@@ -1803,6 +1805,34 @@ pub fn bambu(st: &Stand, dr: &Drucker, rand: f64) -> Vec<u8> {
     let pp: Vec<PlatePart> = export::arrange_on_plates(teile, [dr.x, dr.y], rand.max(2.0), 0);
     let n = pp.iter().map(|p| p.plate + 1).max().unwrap_or(1);
     export::bambu_3mf(&pp, [dr.x, dr.y], &vec![dr.name.clone(); n])
+}
+
+/// Teile auf Druckplatten (für die Druckansicht): Teil, Platte, passt aufs Bett
+pub fn platten(st: &Stand, dr: &Drucker, rand: f64) -> Vec<(PlatePart, bool)> {
+    let teile = export_teile(st, dr);
+    let pp = export::arrange_on_plates(teile, [dr.x, dr.y], rand.max(2.0), 0);
+    pp.into_iter()
+        .map(|p| {
+            let s = p.mesh.bbox().size();
+            let ok = s[2] <= dr.z + 1e-6 && passt([s[0], s[1], 0.0], [dr.x - 2.0 * rand.max(2.0) + 1e-6, dr.y - 2.0 * rand.max(2.0) + 1e-6, 0.0]);
+            (p, ok)
+        })
+        .collect()
+}
+
+/// Je Druckplatte eine eigene 3MF (im ZIP)
+pub fn platten_zip(st: &Stand, dr: &Drucker, rand: f64, name: &str) -> Vec<u8> {
+    let pp = platten(st, dr, rand);
+    let n = pp.iter().map(|p| p.0.plate + 1).max().unwrap_or(0);
+    let mut files = Vec::new();
+    for k in 0..n {
+        let teile: Vec<PlatePart> = pp.iter().filter(|p| p.0.plate == k).map(|p| PlatePart { name: p.0.name.clone(), mesh: p.0.mesh.clone(), plate: 0 }).collect();
+        if teile.is_empty() {
+            continue;
+        }
+        files.push((format!("{name} - Platte {}.3mf", k + 1), export::bambu_3mf(&teile, [dr.x, dr.y], &[dr.name.clone()])));
+    }
+    export::zip_files(&files)
 }
 
 pub fn stl_zip(st: &Stand, dr: &Drucker) -> Vec<u8> {

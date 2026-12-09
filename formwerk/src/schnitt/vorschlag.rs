@@ -27,6 +27,9 @@ pub struct Vorschlag {
     pub titel: String,
     /// Ecken des abgetrennten Stücks (Glied) als Läufe [Anfang, Anzahl] über tri*3 + k
     pub glied: Vec<[u32; 2]>,
+    /// Güte (kleiner = deutlichere Engstelle), für den Scan
+    #[serde(skip)]
+    pub guete: f64,
 }
 
 /// Eine Querschnittsfläche
@@ -448,7 +451,7 @@ pub fn vorschlaege(mesh: &Mesh, tipp: V3, flaeche_n: V3, anzahl: usize) -> Resul
         let durchmesser = 2.0 * (sc.flaeche / std::f64::consts::PI).sqrt();
         let zapfen = innen_radius(&sc.poly) >= 4.5;
         let glied = nachbarn.glied(mesh, tipp, nn, sc.val, &sc.poly, &rf, gesamt_flaeche);
-        out.push(Vorschlag { punkt: ring[0], normale: nn, ring, durchmesser, zapfen, titel: k.titel.to_string(), glied });
+        out.push(Vorschlag { punkt: ring[0], normale: nn, ring, durchmesser, zapfen, titel: k.titel.to_string(), glied, guete: k.score });
     }
     if out.is_empty() {
         bail!("Hier finde ich keine gute Schnittstelle.");
@@ -457,15 +460,15 @@ pub fn vorschlaege(mesh: &Mesh, tipp: V3, flaeche_n: V3, anzahl: usize) -> Resul
 }
 
 /// Eckpunkt-Nachbarschaft (für das Einfärben des abgetrennten Stücks)
-struct Nachbarn {
+pub(super) struct Nachbarn {
     /// Eckpunkt-Nummer je Dreiecksecke (tri*3 + k)
-    id: Vec<u32>,
-    pos: Vec<V3>,
-    nb: Vec<Vec<u32>>,
+    pub(super) id: Vec<u32>,
+    pub(super) pos: Vec<V3>,
+    pub(super) nb: Vec<Vec<u32>>,
 }
 
 impl Nachbarn {
-    fn neu(mesh: &Mesh) -> Self {
+    pub(super) fn neu(mesh: &Mesh) -> Self {
         let k = |p: V3| [(p[0] * 1e4).round() as i64, (p[1] * 1e4).round() as i64, (p[2] * 1e4).round() as i64];
         let mut index: HashMap<[i64; 3], u32> = HashMap::with_capacity(mesh.tris.len());
         let mut pos = Vec::new();

@@ -61,6 +61,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 .tipp{color:var(--mu);font-size:13px;margin:8px 2px 0;text-align:center}
 .unten{display:flex;justify-content:center;gap:16px;margin-top:18px;font-size:13px}
 .unten a{color:var(--mu)}
+.anz{display:flex;align-items:center;gap:10px;margin:6px 0 12px}.anz input{flex:1;accent-color:var(--gr)}.anz b{font-size:24px;min-width:30px;text-align:center}.anz span{color:var(--mu);font-size:13px}
+.karte h3.kl{margin:0 0 4px;font-size:16px}
+.btn.an{border-color:var(--gr);color:var(--gr-t);background:var(--gr-bg)}
 </style>
 </head>
 <body>
@@ -97,6 +100,12 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
   <div id="hinweis" class="hinweis" hidden></div>
 
   <div id="bereich" hidden>
+    <div class="karte" id="scanKarte">
+      <h3 class="kl">Wie viele Teile?</h3>
+      <div class="anz"><span>2</span><input type="range" id="scanAnz" min="2" max="20" step="1" value="6"><span>20</span><b id="scanAnzW">6</b></div>
+      <div class="knoepfe"><button class="btn" id="bTippen">Teil antippen</button><button class="btn gruen" id="bScanSchneiden" disabled>Schneiden</button></div>
+      <p class="tipp" id="scanText" style="margin-top:10px">Regler ziehen – Formwerk sucht die natürlichen Trennstellen (Hals, Schultern, Hüfte …).</p>
+    </div>
     <p class="tipp" id="tippText">Tippe auf das, was ab soll – Arm, Bein, Kopf …</p>
     <div class="karte">
       <div class="zwei">
@@ -110,7 +119,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 
     <div class="lbl">Verbinder</div>
     <div class="wahl" id="wVerb">
-      <button data-v="fest" class="an">Zapfen</button><button data-v="lose">Loser Stift</button><button data-v="magnet">Magnet 6×3</button><button data-v="keine">Keiner</button>
+      <button data-v="keine">Keiner</button><button data-v="fest" class="an">Zapfen</button><button data-v="lose">Dübel</button><button data-v="stab">Stab</button><button data-v="magnet">Magnet 6×3</button><button data-v="kugel">Kugel</button>
     </div>
     <div class="lbl">Drucker</div>
     <div class="wahl" id="wDrucker">
@@ -254,7 +263,8 @@ async function zeigen(st) {
     camera.position.copy(modellMitte).add(new THREE.Vector3(0.9, -1.6, 0.8).normalize().multiplyScalar(modellGroesse * 1.6));
     camera.near = modellGroesse / 500; camera.far = modellGroesse * 50; camera.updateProjectionMatrix();
   }
-  teileListe();
+  if (scanH && !st.teile.some((t) => t.nr === scanH.teil)) scanAus();
+  if (scanH) { scanFaerben(); scanListe(); } else teileListe();
   $('bZurueck').disabled = !st.zurueck;
   if (st.hinweise && st.hinweise.length) chip(st.hinweise[0], 5000);
 }
@@ -298,6 +308,7 @@ cv.addEventListener('pointerup', (e) => {
   if (!hit) { vorschlagWeg(); return; }
   const nr = hit.object.userData.nr;
   const p = hit.point.clone().sub(hit.object.position); // Modellkoordinaten
+  if (scanH && nr === scanH.teil) { if (tippen) scanAufteilen(p, hit.face.normal.clone()); else chip(`Teil ${scanH.labels[hit.faceIndex]}`, 1500); return; }
   antippen(nr, p, hit.face.normal.clone());
 });
 cv.addEventListener('pointercancel', () => { druck = null; });
@@ -356,6 +367,7 @@ function vorschlagWeg() {
   vorschlaege = []; vTeil = null;
   if (ringObj) { scene.remove(ringObj); ringObj.geometry.dispose(); ringObj = null; }
   if (teile.size) faerben(null, null);
+  if (scanH) scanFaerben();
   $('vorschlag').hidden = true;
 }
 
@@ -363,12 +375,26 @@ $('bAndere').onclick = () => { if (vorschlaege.length) { vIndex = (vIndex + 1) %
 $('bAbbrechen').onclick = vorschlagWeg;
 
 function verbindung() {
-  return { art: wahl.verb, form: 'rund', d: 0, spiel: 0.2, anzahl: 0, magnet_d: 6, magnet_h: 3, nummern: true };
+  const art = ['stab', 'kugel'].includes(wahl.verb) ? 'keine' : wahl.verb;
+  return { art, form: 'rund', d: 0, spiel: 0.2, anzahl: 0, magnet_d: 6, magnet_h: 3, nummern: true };
+}
+// Verbinder für Scan und Anbau (Kugel, Stab gibt es nur so)
+function anbau() {
+  const art = { fest: 'zapfen', lose: 'duebel', magnet: 'magnet', stab: 'stab', kugel: 'kugel', keine: 'keine' }[wahl.verb] || 'zapfen';
+  return { art, form: 'rund', spiel: 0.2, magnet_d: 6, magnet_h: 3, stab_d: 3, schlitze: true };
+}
+async function anbauNachSchnitt(st, alte) {
+  if (!['stab', 'kugel'].includes(wahl.verb)) return st;
+  for (const f of st.fugen.filter((f) => !alte.has(f.nr))) {
+    try { st = await (await api(`${sid}/anbau`, { fuge: f.nr, anbau: anbau() })).json(); } catch (e) { hinweis(e.message); }
+  }
+  return st;
 }
 
 async function aendern(pfad, daten, text) {
   warte(true, text); hinweis('');
-  try { const r = await api(pfad, daten); await zeigen(await r.json()); }
+  const alte = new Set((stand?.fugen || []).map((f) => f.nr));
+  try { const r = await api(pfad, daten); await zeigen(await anbauNachSchnitt(await r.json(), alte)); }
   catch (e) { hinweis(e.message); }
   warte(false);
 }
@@ -392,8 +418,9 @@ $('bAuto').onclick = async () => {
   try {
     let st = null;
     for (const t of zuGross) {
+      const alte = new Set(((st || stand).fugen || []).map((f) => f.nr));
       const r = await api(`${sid}/auto`, { teil: t.nr, drucker: { name: d.name, x: d.x, y: d.y, z: d.z }, rand: 5, verbindung: verbindung() });
-      st = await r.json();
+      st = await anbauNachSchnitt(await r.json(), alte);
     }
     if (st) await zeigen(st);
   } catch (e) { hinweis(e.message); }
@@ -413,6 +440,97 @@ $('bSpeichern').onclick = async () => {
   warte(false);
 };
 
+// ── Scannen: Formwerk zerlegt in N Teile (nach Cleave) ──
+const SEGF = [0x9aa0a6, 0x00ae42, 0xf07a1a, 0x4da3ff, 0xe94f8a, 0x9b6bff, 0xffc531, 0x00acc1, 0x8d6e63, 0xc0ca33, 0x5c6bc0, 0xef5350, 0x26a69a, 0xab47bc, 0xffa726];
+let scanH = null, tippen = false, scanTimer = null, scanNr = 0, nahtObj = [];
+$('scanAnz').value = wahl.anz || 6; $('scanAnzW').textContent = $('scanAnz').value;
+$('scanAnz').oninput = () => {
+  $('scanAnzW').textContent = $('scanAnz').value; wahl.anz = +$('scanAnz').value;
+  try { localStorage.setItem('fw_teilen_handy', JSON.stringify(wahl)); } catch (e) {}
+  clearTimeout(scanTimer); scanTimer = setTimeout(scannen, 350);
+};
+function groesstesTeil() { return [...stand.teile].sort((a, b) => b.volumen - a.volumen)[0]; }
+async function scannen() {
+  if (!sid || !stand) return;
+  const t = scanH ? stand.teile.find((x) => x.nr === scanH.teil) || groesstesTeil() : groesstesTeil();
+  const d = DRUCKER[wahl.drucker], meine = ++scanNr;
+  vorschlagWeg(); chip('Formwerk sucht die Trennstellen …');
+  try {
+    const r = await api(`${sid}/scan`, { teil: t.nr, anzahl: +$('scanAnz').value, drucker: { name: d.name, x: d.x, y: d.y, z: d.z }, anbau: anbau() });
+    const j = await r.json(); if (meine !== scanNr) return;
+    scanSetzen(j);
+    $('chip').classList.add('weg');
+  } catch (e) { chip(e.message, 4000); }
+}
+function scanSetzen(j) {
+  scanH = { teil: j.teil, labels: Uint16Array.from(j.labels || scanH?.labels || []), segmente: j.segmente };
+  scanFaerben(); scanNaehte(); scanListe();
+  $('bScanSchneiden').disabled = false;
+  const zu = j.segmente.filter((s) => !s.passt).length;
+  $('scanText').textContent = `${j.segmente.length} Teile` + (zu ? ` · ${zu} noch zu groß für den ${DRUCKER[wahl.drucker].name.replace('Bambu Lab ', '')}` : ' · alle passen aufs Bett') + (tippen ? ' · tippe auf ein Teil, um es weiter zu teilen' : '');
+}
+function scanFaerben() {
+  const t = teile.get(scanH?.teil); if (!t) return;
+  const a = t.mesh.geometry.attributes.color, L = scanH.labels, c = new THREE.Color();
+  if (a.count / 3 !== L.length) return;
+  for (let i = 0; i < L.length; i++) { c.setHex(SEGF[L[i] % SEGF.length]); for (let k = 0; k < 3; k++) a.setXYZ(i * 3 + k, c.r, c.g, c.b); }
+  a.needsUpdate = true;
+}
+function scanNaehte() {
+  for (const o of nahtObj) { scene.remove(o); o.geometry.dispose(); } nahtObj = [];
+  if (!scanH) return;
+  const dicke = Math.max(modellGroesse / 450, 0.2);
+  for (const s of scanH.segmente) {
+    if (!s.eltern || !s.ring || s.ring.length < 4) continue;
+    const pts = s.ring.map((q) => new THREE.Vector3(q[0], q[1], q[2]));
+    const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), Math.min(300, pts.length * 2), dicke, 5, true), new THREE.MeshBasicMaterial({ color: 0x262e30, depthTest: false, transparent: true, opacity: 0.8 }));
+    o.renderOrder = 9; scene.add(o); nahtObj.push(o);
+  }
+}
+function scanListe() {
+  const d = DRUCKER[wahl.drucker], box = $('teile'); box.innerHTML = '';
+  for (const s of [...scanH.segmente].sort((a, b) => a.id - b.id)) {
+    const el = document.createElement('div'); el.className = 'teil';
+    const i = document.createElement('i'); i.style.background = '#' + new THREE.Color(SEGF[s.id % SEGF.length]).getHexString();
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = `Teil ${s.id}`;
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = s.groesse.map(Math.round).join('×') + ' mm';
+    const ok = passt(s.groesse, d);
+    const st = document.createElement('span'); st.className = ok ? 'ok' : 'zugross'; st.textContent = ok ? '✓ passt' : 'zu groß';
+    el.append(i, n, m, st); box.append(el);
+  }
+}
+function scanAus() {
+  scanH = null; tippen = false; $('bTippen').classList.remove('an');
+  for (const o of nahtObj) { scene.remove(o); o.geometry.dispose(); } nahtObj = [];
+  $('bScanSchneiden').disabled = true;
+  $('scanText').textContent = 'Regler ziehen – Formwerk sucht die natürlichen Trennstellen (Hals, Schultern, Hüfte …).';
+}
+async function scanAufteilen(p, n) {
+  chip('Suche die beste Stelle …');
+  try {
+    const r = await api(`${sid}/scan/aufteilen`, { punkt: [p.x, p.y, p.z], normale: [n.x, n.y, n.z] });
+    scanSetzen(await r.json());
+    $('scanAnz').value = scanH.segmente.length; $('scanAnzW').textContent = scanH.segmente.length;
+    $('chip').classList.add('weg');
+  } catch (e) { chip(e.message, 4000); }
+}
+$('bTippen').onclick = () => {
+  if (!scanH) { tippen = false; chip('Erst mit dem Regler scannen – oder direkt auf ein Glied tippen', 3500); return; }
+  tippen = !tippen; $('bTippen').classList.toggle('an', tippen);
+  chip(tippen ? 'Tippe auf ein Teil, um es zu teilen' : 'Antippen aus', 2500);
+};
+$('bScanSchneiden').onclick = async () => {
+  if (!scanH) return;
+  warte(true, 'Schneide alle Teile und setze Verbinder …'); hinweis('');
+  try {
+    const r = await api(`${sid}/scan/anwenden`, { nummern: true });
+    scanAus();
+    await zeigen(await r.json());
+    if (!explo) $('bExplo').click();
+  } catch (e) { hinweis(e.message); }
+  warte(false);
+};
+
 // ── Auswahl ──
 function waehler(id, attr, key, nach) {
   const box = $(id);
@@ -425,8 +543,11 @@ function waehler(id, attr, key, nach) {
   };
   setzen();
 }
-waehler('wVerb', 'v', 'verb', () => { if (vorschlaege.length) vorschlagZeigen(); });
-waehler('wDrucker', 'd', 'drucker', () => { if (stand) teileListe(); });
+waehler('wVerb', 'v', 'verb', async () => {
+  if (vorschlaege.length) vorschlagZeigen();
+  if (scanH) { try { scanSetzen(await (await api(`${sid}/scan/anbau`, { teil: null, anbau: anbau() })).json()); } catch (e) { hinweis(e.message); } }
+});
+waehler('wDrucker', 'd', 'drucker', () => { if (stand) teileListe(); if (scanH) scannen(); });
 waehler('wArt', 'a', 'art');
 </script>
 </body>

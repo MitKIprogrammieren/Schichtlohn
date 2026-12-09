@@ -42,7 +42,7 @@ button,input,select{font:inherit;color:inherit}
 .row input:focus,.row select:focus{outline:none;border-color:var(--green)}
 .u{color:var(--muted);font-size:12px;min-width:18px}
 .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:2px 0 6px}.seg span{flex:1;text-align:center;padding:4px 0;font-size:12px;color:var(--muted);cursor:pointer;user-select:none;line-height:1.2}.seg span+span{border-left:1px solid var(--line)}.seg span.on{background:var(--green-bg);color:var(--green);font-weight:600}
-.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0 6px}
+.keys{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:4px 0 6px}
 .k{border:1px solid var(--line);border-radius:6px;height:38px;display:grid;place-items:center;cursor:pointer;color:var(--text)}.k:hover{border-color:var(--green)}.k.on{border:2px solid var(--green);background:var(--green-bg);color:var(--green)}
 .k svg{width:20px;height:20px}
 .sw{width:34px;height:18px;border-radius:9px;background:var(--line);position:relative;cursor:pointer;flex:none}.sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
@@ -73,6 +73,15 @@ button,input,select{font:inherit;color:inherit}
 .col{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .leer{padding:8px 12px;color:var(--muted);font-size:12px}
 @media (max-width:1000px){.right{display:none}}
+.sec h3 .nr{width:18px;height:18px;border-radius:50%;background:var(--green);color:#fff;font-size:11px;display:grid;place-items:center;flex:none}
+.scanaus .nurscan,.scanan .ohnescan{display:none!important}
+.warn{font-size:12px;color:var(--warn);margin-top:4px}
+.seg.klein span{font-size:11.5px;padding:4px 0}
+.rg2{display:flex;align-items:center;gap:6px}.rg2 input[type=range]{flex:1;accent-color:var(--green)}.rg2 b{min-width:20px;text-align:right}
+.bar .btn.an{border-color:var(--green);color:var(--green);background:var(--green-bg);font-weight:600}
+.sbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;z-index:4}
+.sbar .btn.an{border-color:var(--green);color:var(--green);background:var(--green-bg);font-weight:600}
+.legende{position:absolute;left:10px;bottom:70px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;display:none}
 .akt{display:flex;gap:10px}.kl{display:none}
 /* Handy: Look der Druckvorbereitung – Kopf, Umschalter, 3D-Karte (bleibt stehen), Karten, Leiste unten */
 .mkopf,.mschalter,.mi{display:none}
@@ -165,9 +174,33 @@ button,input,select{font:inherit;color:inherit}
   <button class="btn p" id="schneidenOben" disabled>Schneiden</button>
   </div>
 </div>
-<div class="main">
+<div class="main scanaus" id="main">
 <aside class="side">
-  <div class="sec"><h3><span class="ic">✂</span>Schnittwerkzeug<span class="ch">▾</span></h3><div class="body">
+  <div class="sec" id="secScan"><h3><span class="nr">1</span>Scannen<span class="ch">▾</span></h3><div class="body">
+    <div class="help">Formwerk sucht die natürlichen Trennstellen – Hals, Schultern, Hüfte, Gelenke – nie quer durchs Gesicht.</div>
+    <div class="row"><label>Anzahl Teile</label><div class="c rg2"><input type="range" id="scanAnz" min="2" max="20" step="1"><b id="scanAnzW">6</b></div></div>
+    <div class="row"><label>Drucker</label><div class="c"><select id="drucker2"></select></div></div>
+    <div style="display:flex;gap:6px;margin-top:6px"><button class="btn p" id="scanLos" style="flex:1" disabled>Scannen</button><button class="btn" id="reparieren" disabled title="Offene Nähte verschweißen, Löcher füllen (für KI-Netze aus Meshy, Tripo …)">Netz reparieren</button></div>
+    <div class="nurscan" style="margin-top:6px"><button class="btn" id="scanWeg" style="width:100%">Scan verwerfen</button></div>
+  </div></div>
+  <div class="sec nurscan" id="secNach"><h3><span class="nr">2</span>Nachbessern<span class="ch">▾</span></h3><div class="body">
+    <div class="tools" id="scanTools">
+      <div class="t" data-s="pinsel" title="Fläche dem gewählten Teil zumalen · Shift: neues Teil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20c3 0 5-2 5-4l9-9-3-3-9 9c-2 0-4 2-4 7z"/></svg>Pinsel</div>
+      <div class="t" data-s="lasso" title="Bereich umfahren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 9c0-4 14-4 14 1s-10 5-11 9"/><circle cx="8" cy="19" r="1.5"/></svg>Lasso</div>
+      <div class="t" data-s="rechteck" title="Rechteck aufziehen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="6" width="16" height="12" stroke-dasharray="3 2"/></svg>Rechteck</div>
+      <div class="t" data-s="naht" title="Naht rund um ein Stück auf die Oberfläche setzen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h18M12 3v4M12 17v4"/><circle cx="12" cy="12" r="3"/></svg>Naht</div>
+      <div class="t" data-s="zusammen" title="Erst ein Teil, dann das andere antippen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 8h8v8H8zM3 3l5 5M21 21l-5-5"/></svg>Zusammen</div>
+      <div class="t" data-s="aufteilen" title="Stelle antippen – das Teil wird dort geteilt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v18M5 8l-2 4 2 4M19 8l2 4-2 4"/></svg>Aufteilen</div>
+      <div class="t" data-s="kante" title="Grenze des angetippten Teils in die nächste echte Falte legen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16 10 8l4 5 6-7"/></svg>An Kante</div>
+      <div class="t" data-s="stoepsel" title="Dünnes Teil (z. B. Auge) als Stöpsel zum Einstecken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v10M8 10l4 4 4-4"/><rect x="9" y="17" width="6" height="4"/></svg>Stöpsel</div>
+    </div>
+    <div id="scanOpt" style="margin-top:6px"></div>
+  </div></div>
+  <div class="sec nurscan" id="secVerb"><h3><span class="nr">3</span><span id="verbTitel">Verbinder</span><span class="ch">▾</span></h3><div class="body" id="verbBody"></div></div>
+  <div class="sec nurscan zu" id="secDruck"><h3><span class="nr">4</span>Drucken<span class="ch">▾</span></h3><div class="body">
+    <div class="help">Nach „Schneiden ✓“ zeigt <b>Druckplatten</b>, wie die Teile auf möglichst wenige Platten passen – grün passt, rot ist zu groß.</div>
+  </div></div>
+  <div class="sec ohnescan"><h3><span class="ic">✂</span>Schnittwerkzeug<span class="ch">▾</span></h3><div class="body">
     <div class="tools" id="tools">
       <div class="t" data-t="ebene" title="Gerader Schnitt durch das ganze Teil"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="18" height="18" rx="2"/><path d="M2 13h22" stroke="#00AE42" stroke-width="2.4"/></svg>Ebene</div>
       <div class="t on" data-t="band" title="Auf ein Glied klicken – das Band legt sich quer herum"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3v20M18 3v20"/><ellipse cx="13" cy="13" rx="7" ry="3" stroke="#00AE42" stroke-width="2.4"/></svg>Band</div>
@@ -181,8 +214,8 @@ button,input,select{font:inherit;color:inherit}
     </div>
     <div id="werkzeugOpt" style="margin-top:6px"></div>
   </div></div>
-  <div class="sec"><h3><span class="ic">⊕</span>Verbindung<span class="ch">▾</span></h3><div class="body">
-    <div class="seg" id="art"><span data-v="fest" class="on">Fester Zapfen</span><span data-v="lose">Loser Zapfen</span><span data-v="magnet">Magnet</span><span data-v="steck">Steck</span><span data-v="keine">Keine</span></div>
+  <div class="sec ohnescan"><h3><span class="ic">⊕</span>Verbindung<span class="ch">▾</span></h3><div class="body">
+    <div class="seg" id="art"><span data-v="fest" class="on">Fester Zapfen</span><span data-v="lose">Loser Zapfen</span><span data-v="magnet">Magnet</span><span data-v="steck">Steck</span><span data-v="kugel">Kugel</span><span data-v="stab">Stab</span><span data-v="keine">Keine</span></div>
     <div id="formWahl">
       <div class="keys" id="form">
         <div class="k on" data-v="rund" title="Rund"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="currentColor"/></svg></div>
@@ -191,6 +224,8 @@ button,input,select{font:inherit;color:inherit}
         <div class="k" data-v="kreuz" title="Kreuz"><svg viewBox="0 0 20 20"><path d="M7 2h6v5h5v6h-5v5H7v-5H2V7h5z" fill="currentColor"/></svg></div>
         <div class="k" data-v="stern" title="Stern"><svg viewBox="0 0 20 20"><path d="M10 1l2.6 5.6 6.1.7-4.5 4.2 1.2 6L10 14.5 4.6 17.5l1.2-6L1.3 7.3l6.1-.7z" fill="currentColor"/></svg></div>
         <div class="k" data-v="sechs" title="Sechskant"><svg viewBox="0 0 20 20"><path d="M10 2l7 4v8l-7 4-7-4V6z" fill="currentColor"/></svg></div>
+        <div class="k" data-v="d" title="D-Form (verdrehsicher)"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 0 14h3V3z" fill="currentColor"/></svg></div>
+        <div class="k" data-v="schwalbe" title="Schwalbenschwanz"><svg viewBox="0 0 20 20"><path d="M6 4h8l3 12H3z" fill="currentColor"/></svg></div>
       </div>
       <div class="row"><label>Durchmesser</label><div class="c"><input type="number" id="vd" placeholder="auto" min="0" step="0.5"><span class="u">mm</span></div></div>
     </div>
@@ -215,6 +250,8 @@ button,input,select{font:inherit;color:inherit}
     <div class="hint" id="hint">Modell öffnen</div>
     <div class="vt"><button id="vHome" title="Ansicht zurücksetzen">⌂</button><button id="vOben" title="Von oben">◫</button><button id="vVorne" title="Von vorne">⤢</button></div>
     <div class="bar" id="bar" style="display:none"><button class="btn" id="nahtPunkt" style="display:none">↶ Punkt</button><button class="btn" id="nahtWeg">Naht löschen</button><button class="btn p" id="schneidenUnten">Schneiden</button></div>
+    <div class="sbar" id="sbar" style="display:none"><button class="btn an" data-ans="teile">Teile</button><button class="btn" data-ans="auseinander">Auseinander</button><button class="btn" data-ans="zusammen">Zusammenbauen</button><button class="btn" data-ans="platten">Druckplatten</button><button class="btn p" id="scanSchneiden" style="display:none">Schneiden ✓</button></div>
+    <div class="legende" id="legende"></div>
     <div class="drop" id="drop"><div id="dropBox"><b class="lg">Modell hierher ziehen</b><b class="kl">Modell öffnen</b><br><span class="lg">oder klicken · </span>STL, 3MF oder OBJ<br><span class="lg" style="font-size:12px">Läuft auf deinem Formwerk-Server · gespeicherte Projekte (3MF) lassen sich wieder öffnen</span></div></div>
     <div class="busy" id="busy"><div style="text-align:center"><div class="spin"></div><span id="busyText">Rechne …</span></div></div>
   </div>
@@ -233,6 +270,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="col">
       <button class="btn p" data-ex="3mf" disabled>Bambu-3MF (Platten)</button>
       <button class="btn" data-ex="stl" disabled>STL je Teil (ZIP)</button>
+      <button class="btn" data-ex="platten" disabled>3MF je Platte (ZIP)</button>
       <button class="btn" id="pdf" disabled>Montage-PDF</button>
     </div>
     <div class="help">Teile werden mit einer Schnittfläche nach unten hingelegt. Lose Zapfen kommen als eigene Teile mit.</div>
