@@ -1155,6 +1155,11 @@ $('#drucker2').onchange = () => { $('#drucker').value = $('#drucker2').value; $(
 const altDruckerWechsel = $('#drucker').onchange;
 $('#drucker').onchange = () => { altDruckerWechsel(); $('#drucker2').value = einst.drucker; scanPruefenBett(); };
 
+sw('#swAugen', 'augen', async () => {
+  if (!scan || !einst.augen) return;
+  try { const r = await api(`${sid}/scan/augen`, {}, 'Suche die Augen …'); await scanSetzen(r, false); meldung(r.hinweise || []); } catch (e) { meldung([e.message], true); }
+});
+
 function scanPruefenBett() {
   if (!scan) return;
   const d = drucker(), r = +einst.rand || 0, b = [d.x - 2 * r, d.y - 2 * r, d.z].sort((x, y) => y - x);
@@ -1167,7 +1172,8 @@ $('#scanLos').onclick = async () => {
   const t = teilInfo(auswahl);
   try {
     nahtWeg();
-    const r = await api(`${sid}/scan`, { teil: t.nr, anzahl: einst.scanAnz, drucker: drucker(), anbau: anbauAusEinst() }, `Scanne ${t.name} …`);
+    let r = await api(`${sid}/scan`, { teil: t.nr, anzahl: einst.scanAnz, drucker: drucker(), anbau: anbauAusEinst() }, `Scanne ${t.name} …`);
+    if (einst.augen) { try { r = await api(`${sid}/scan/augen`, {}, 'Suche die Augen …'); } catch (e) { r.hinweise = [...(r.hinweise || []), e.message]; } }
     await scanSetzen(r, true);
     meldung(r.hinweise || []);
   } catch (e) { meldung([e.message], true); }

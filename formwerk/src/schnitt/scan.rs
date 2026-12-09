@@ -32,6 +32,8 @@ pub enum Art {
     Alle,
     /// nachgemalte Grenze: gebogene Naht
     Naht,
+    /// Einsatz (z. B. Auge): wird als Scheibe herausgetrennt, das Teil bekommt eine passende Tasche
+    Einsatz,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -213,6 +215,11 @@ impl Scan {
             flaechen,
             bett,
         }
+    }
+
+    /// Eckpunkt-Nummer je Dreiecksecke (tri*3 + k)
+    pub fn ecken(&self) -> &[u32] {
+        &self.nb.id
     }
 
     fn gesamt(&self) -> f64 {
@@ -1527,11 +1534,20 @@ pub fn anwenden(st: &mut Stand, sc: &Scan, nummern: bool, hinweise: &mut Vec<Str
         }
         d
     };
-    reihe.sort_by_key(|s| (s.art == Art::Alle, std::cmp::Reverse(tiefe(s)), s.id));
+    reihe.sort_by_key(|s| (s.art != Art::Einsatz, s.art == Art::Alle, std::cmp::Reverse(tiefe(s)), s.id));
     // Nummern graviert erst der Anbau (mit Abstand zu den Verbindern)
     let ohne = Verbindung { art: "keine".into(), nummern: false, ..Default::default() };
     let mut schnitte = 0;
     for s in reihe {
+        if s.art == Art::Einsatz {
+            let g = sc.grenze(s.id, s.eltern);
+            let Some(nr) = teil_bei(st, &g) else { continue };
+            match super::augen::einsetzen(st, nr, &g, s.normale, s.punkt, s.anbau.spiel, &s.titel) {
+                Ok(()) => schnitte += 1,
+                Err(e) => hinweise.push(format!("„{}“ ging nicht: {e}", s.titel)),
+            }
+            continue;
+        }
         let (punkte, naht) = match s.art {
             Art::Naht => {
                 let g = sc.grenze(s.id, s.eltern);
@@ -1558,6 +1574,17 @@ pub fn anwenden(st: &mut Stand, sc: &Scan, nummern: bool, hinweise: &mut Vec<Str
         let neu: Vec<u32> = st.fugen.iter().map(|f| f.nr).filter(|n| !vor.contains(n)).collect();
         for fnr in neu {
             let Some(f) = st.fugen.iter().find(|f| f.nr == fnr).cloned() else { continue };
+            // Schnitt über den bisherigen Weg (Flächen eingeflickt): ist ein Teil nicht ganz dicht, reparieren
+            for nr in [f.a, f.b] {
+                if let Some(t) = st.teile.iter_mut().find(|t| t.nr == nr) {
+                    if crate::fest::zu_manifold(&t.mesh).is_none() {
+                        let (m, b) = crate::reparatur::reparieren(&t.mesh);
+                        if b.dicht {
+                            t.mesh = Arc::new(m);
+                        }
+                    }
+                }
+            }
             let mut an = s.anbau.clone();
             // Standard: Zapfen am größeren Teil, Loch im kleineren (z. B. Loch im Kopf)
             let va = st.teile.iter().find(|t| t.nr == f.a).map_or(0.0, |t| t.mesh.volume().abs());
@@ -1580,7 +1607,7 @@ pub fn anwenden(st: &mut Stand, sc: &Scan, nummern: bool, hinweise: &mut Vec<Str
 
 /// Ring einer Grenze (für Anzeige und Vorschau): eigener Schnittring oder die nachgemalte Grenze
 pub fn ring_von(sc: &Scan, s: &Segment) -> Vec<V3> {
-    if s.art == Art::Naht || s.ring.len() < 3 { sc.grenze(s.id, s.eltern) } else { s.ring.clone() }
+    if matches!(s.art, Art::Naht | Art::Einsatz) || s.ring.len() < 3 { sc.grenze(s.id, s.eltern) } else { s.ring.clone() }
 }
 
 /// Verbinder-Vorschau je Teil (Lage der Zapfen, Warnungen)
@@ -1588,7 +1615,7 @@ pub fn vorschau(sc: &Scan) -> HashMap<u16, anbau::Plan> {
     let mut out = HashMap::new();
     let Some(ganz) = crate::fest::zu_manifold(&sc.mesh) else { return out };
     for s in &sc.segmente {
-        if s.eltern == 0 {
+        if s.eltern == 0 || s.art == Art::Einsatz {
             continue;
         }
         let ring = ring_von(sc, s);
@@ -1721,6 +1748,54 @@ mod tests {
         zusammen(&mut sc, kind.eltern, kind.id).unwrap();
         assert_eq!(sc.segmente.len(), 4);
         assert!(!sc.labels.contains(&kind.id));
+    }
+}
+
+#[cfg(test)]
+mod augen_test {
+    use super::*;
+
+    /// FW_MODELL=fuchs.3mf cargo test --release augen_echt -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn augen_echt() {
+        let pfad = std::env::var("FW_MODELL").unwrap();
+        let bytes = std::fs::read(&pfad).unwrap();
+        let objs = crate::mesh::load(&bytes, &pfad).unwrap();
+        let mut m = Mesh::new();
+        for (_, x) in objs {
+            m.extend(&x);
+        }
+        let m = Arc::new(m);
+        let t = std::time::Instant::now();
+        let mut sc = scannen(1, m.clone(), 1, [340.0, 320.0, 340.0]).unwrap();
+        let ids = super::super::augen::augen_finden(&mut sc).unwrap();
+        eprintln!("Augen {:?} in {:?}", ids, t.elapsed());
+        for s in &sc.segmente {
+            eprintln!("  {} ← {} {} {:?} A={:.4}", s.id, s.eltern, s.titel, s.groesse.map(|x| x.round()), s.flaeche);
+        }
+        let mut out = String::new();
+        for (t, l) in m.tris.iter().zip(&sc.labels) {
+            out.push_str(&format!("{} {} {} {} {} {} {} {} {} {}\n", l, t[0][0], t[0][1], t[0][2], t[1][0], t[1][1], t[1][2], t[2][0], t[2][1], t[2][2]));
+        }
+        std::fs::write("/tmp/scan_labels.txt", out).unwrap();
+        if std::env::var("FW_SCHNEIDEN").is_ok() {
+            let mut st = super::super::stand_aus_objekten(vec![("M".into(), (*m).clone())]);
+            let mut h = Vec::new();
+            let k = anwenden(&mut st, &sc, true, &mut h).unwrap();
+            eprintln!("geschnitten: {k}, {} Teile\n{h:#?}", st.teile.len());
+            for t in &st.teile {
+                eprintln!("  Teil {} dicht {} {:?}", t.nr, crate::fest::zu_manifold(&t.mesh).is_some(), t.mesh.bbox().size().map(|x| (x * 10.0).round() / 10.0));
+            }
+            for f in &st.fugen {
+                eprintln!("  Fuge {} {}↔{} {} ×{}", f.nr, f.a, f.b, f.verbinder, f.anzahl);
+            }
+            let mut z = Vec::new();
+            for t in &st.teile {
+                z.push((format!("teil{}.stl", t.nr), t.mesh.to_stl("x")));
+            }
+            std::fs::write("/tmp/fuchs_teile.zip", crate::export::zip_files(&z)).unwrap();
+        }
     }
 }
 

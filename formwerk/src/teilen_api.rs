@@ -425,7 +425,7 @@ fn scan_json(sc: &scan::Scan, mit_labels: bool, hinweise: &[String]) -> Value {
             if let Some(p) = vs.get(&s.id) {
                 v["vorschau"] = serde_json::to_value(p).unwrap_or(Value::Null);
             }
-            if s.art == scan::Art::Naht {
+            if matches!(s.art, scan::Art::Naht | scan::Art::Einsatz) {
                 v["ring"] = json!(scan::ring_von(sc, s));
             }
             v
@@ -549,6 +549,14 @@ pub async fn scan_naht(Path(sid): Path<String>, Json(a): Json<NahtAnfrage>) -> R
     scan_schritt(sid, true, move |sc| {
         let id = scan::naht(sc, &a.pts)?;
         Ok(vec![format!("ziel:{id}")])
+    })
+    .await
+}
+
+pub async fn scan_augen(Path(sid): Path<String>) -> Response {
+    scan_schritt(sid, true, move |sc| {
+        let ids = crate::schnitt::augen::augen_finden(sc)?;
+        Ok(vec![format!("{} {} gefunden – sie werden als Einsatz herausgetrennt, das Teil bekommt passende Taschen.", ids.len(), if ids.len() == 1 { "Auge" } else { "Augen" })])
     })
     .await
 }

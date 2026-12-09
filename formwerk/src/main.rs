@@ -83,6 +83,7 @@ async fn main() {
         .route("/api/teilen/{sid}/scan/malen", post(teilen_api::scan_malen))
         .route("/api/teilen/{sid}/scan/einrasten", post(teilen_api::scan_einrasten))
         .route("/api/teilen/{sid}/scan/naht", post(teilen_api::scan_naht))
+        .route("/api/teilen/{sid}/scan/augen", post(teilen_api::scan_augen))
         .route("/api/teilen/{sid}/scan/anbau", post(teilen_api::scan_anbau))
         .route("/api/teilen/{sid}/scan/anwenden", post(teilen_api::scan_anwenden))
         .route("/api/teilen/{sid}/scan/verwerfen", post(teilen_api::scan_verwerfen))

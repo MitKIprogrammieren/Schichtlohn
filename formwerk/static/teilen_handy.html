@@ -104,6 +104,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
       <h3 class="kl">Wie viele Teile?</h3>
       <div class="anz"><span>2</span><input type="range" id="scanAnz" min="2" max="20" step="1" value="6"><span>20</span><b id="scanAnzW">6</b></div>
       <div class="knoepfe"><button class="btn" id="bTippen">Teil antippen</button><button class="btn gruen" id="bScanSchneiden" disabled>Schneiden</button></div>
+      <div class="wahl" style="margin-top:10px"><button id="bAugen">👁 Augen heraustrennen</button></div>
       <p class="tipp" id="scanText" style="margin-top:10px">Regler ziehen – Formwerk sucht die natürlichen Trennstellen (Hals, Schultern, Hüfte …).</p>
     </div>
     <p class="tipp" id="tippText">Tippe auf das, was ab soll – Arm, Bein, Kopf …</p>
@@ -457,7 +458,9 @@ async function scannen() {
   vorschlagWeg(); chip('Formwerk sucht die Trennstellen …');
   try {
     const r = await api(`${sid}/scan`, { teil: t.nr, anzahl: +$('scanAnz').value, drucker: { name: d.name, x: d.x, y: d.y, z: d.z }, anbau: anbau() });
-    const j = await r.json(); if (meine !== scanNr) return;
+    let j = await r.json(); if (meine !== scanNr) return;
+    if (wahl.augen) { try { j = await (await api(`${sid}/scan/augen`, {})).json(); } catch (e) { chip(e.message, 4000); } }
+    if (meine !== scanNr) return;
     scanSetzen(j);
     $('chip').classList.add('weg');
   } catch (e) { chip(e.message, 4000); }
@@ -514,6 +517,16 @@ async function scanAufteilen(p, n) {
     $('chip').classList.add('weg');
   } catch (e) { chip(e.message, 4000); }
 }
+$('bAugen').classList.toggle('an', !!wahl.augen);
+$('bAugen').onclick = async () => {
+  wahl.augen = !wahl.augen; $('bAugen').classList.toggle('an', wahl.augen);
+  try { localStorage.setItem('fw_teilen_handy', JSON.stringify(wahl)); } catch (e) {}
+  if (!sid) return;
+  if (!wahl.augen) { if (scanH) scannen(); return; }
+  if (!scanH) { scannen(); return; }
+  chip('Suche die Augen …');
+  try { const j = await (await api(`${sid}/scan/augen`, {})).json(); scanSetzen(j); chip(j.hinweise?.[0] || 'Augen gefunden', 3500); } catch (e) { chip(e.message, 4500); }
+};
 $('bTippen').onclick = () => {
   if (!scanH) { tippen = false; chip('Erst mit dem Regler scannen – oder direkt auf ein Glied tippen', 3500); return; }
   tippen = !tippen; $('bTippen').classList.toggle('an', tippen);

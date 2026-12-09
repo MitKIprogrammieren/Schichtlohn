@@ -12,6 +12,7 @@ use std::time::Instant;
 pub mod vorschlag;
 pub mod anbau;
 pub mod scan;
+pub mod augen;
 
 // ───────────────────────── Rahmen: Schnittebene als z = konst. ─────────────────────────
 
