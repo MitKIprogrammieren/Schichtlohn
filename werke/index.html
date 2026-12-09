@@ -94,6 +94,23 @@
   .fenster textarea{font:12px/1.4 ui-monospace,Menlo,monospace;height:120px;resize:vertical}
   .fenster ol{margin:6px 0;padding-left:20px;color:var(--mute);font-size:13px}
   footer{margin-top:28px;color:var(--mute2);font-size:12px;text-align:center}
+  .gkarte .gm{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+  .gkarte .gm span{font-size:11px;padding:1px 7px;border-radius:7px;background:var(--panel2);color:var(--mute)}
+  #gansicht{display:none}
+  body.gruppe #suche,body.gruppe #inhalt,body.gruppe #srvbereich,body.gruppe .wrap>#pibereich,body.gruppe footer{display:none}
+  body.gruppe #gansicht{display:block}
+  .gkopf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
+  .gkopf .ic,.gkopf .ic svg{width:38px;height:38px}
+  .gkopf .t{font-size:19px;font-weight:700}
+  .greiter{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+  .greiter::-webkit-scrollbar{display:none}
+  .greiter button{flex:none;display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:12px;padding:5px 12px 5px 6px;font:inherit;font-size:13.5px;cursor:pointer}
+  .greiter button svg{width:26px;height:26px;display:block}
+  .greiter button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  .grahmen{height:calc(100vh - 215px);min-height:420px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+  .grahmen.frei{height:auto;min-height:0;border:0;overflow:visible}
+  .grahmen iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+  .gleer{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mute);text-align:center;padding:20px}
 </style>
 </head>
 <body>
@@ -106,6 +123,7 @@
 <div class="wrap">
   <input class="search" id="suche" placeholder="Werk suchen …" autocomplete="off">
   <div id="inhalt"></div>
+  <section id="gansicht"></section>
   <section id="srvbereich"></section>
   <section id="pibereich"></section>
   <footer>Grüner Punkt = erreichbar · Stern = oben anheften · ⚙ = Neustart, Update und Logs</footer>
@@ -115,6 +133,18 @@
 <script>
 // Logos im SchichtLohn-Stil: Form wird mit grünen Druckschichten gefüllt
 const FORMEN = {"SchichtLohn": ["RAW", "<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#19d36b\"/><stop offset=\"1\" stop-color=\"#00a845\"/></linearGradient><clipPath id=\"t\"><path d=\"M8 20 20 8h18a3 3 0 0 1 3 3v18L29 41a3 3 0 0 1-4.2 0L8 24.2A3 3 0 0 1 8 20Z\"/></clipPath><mask id=\"h\"><rect width=\"48\" height=\"48\" fill=\"#fff\"/><circle cx=\"33.5\" cy=\"15.5\" r=\"4.4\" fill=\"#000\"/></mask></defs>\n<rect width=\"48\" height=\"48\" rx=\"10.5\" fill=\"#1d1f23\"/><g transform=\"translate(24 24) scale(.82) translate(-24 -24.5)\"><g clip-path=\"url(#t)\" mask=\"url(#h)\" fill=\"url(#g)\"><rect x=\"0\" y=\"8.0\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"11.4\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"14.8\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"18.2\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"21.6\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"25.0\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"28.4\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"31.8\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"35.2\" width=\"48\" height=\"2.4\"/><rect x=\"0\" y=\"38.6\" width=\"48\" height=\"2.4\"/></g><circle cx=\"33.5\" cy=\"15.5\" r=\"2.6\" fill=\"none\" stroke=\"#19d36b\" stroke-width=\"1.5\"/><path d=\"M33.5 12.9V3\" stroke=\"#19d36b\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\"/></g>"], "SchichtRadar": ["<path stroke-width=\"0\" d=\"M24 24 L24 8 A16 16 0 0 1 39.2 19z\"/><g fill=\"none\" stroke-width=\"3.2\"><circle cx=\"24\" cy=\"24\" r=\"16\"/><circle cx=\"24\" cy=\"24\" r=\"9\"/></g>", "<circle cx=\"24\" cy=\"24\" r=\"2.6\" fill=\"#19d36b\"/><circle cx=\"31\" cy=\"15\" r=\"2\" fill=\"#19d36b\"/>"], "ModelBrowser": ["<path stroke-width=\"0\" d=\"M7 14a3 3 0 0 1 3-3h9l4 4h15a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z\"/>", "<path d=\"M20 4h8v3l-4 3-4-3z\" fill=\"#19d36b\"/>"], "Etikettwerk": ["<rect stroke-width=\"0\" x=\"7\" y=\"12\" width=\"34\" height=\"25\" rx=\"4\"/><g fill=\"#000\" stroke=\"none\"><circle cx=\"7\" cy=\"24.5\" r=\"3.2\"/><circle cx=\"41\" cy=\"24.5\" r=\"3.2\"/></g>", ""], "Gridwerk": ["<g stroke-width=\"0\"><rect x=\"8\" y=\"8\" width=\"14\" height=\"14\" rx=\"3\"/><rect x=\"26\" y=\"8\" width=\"14\" height=\"14\" rx=\"3\"/><rect x=\"8\" y=\"26\" width=\"14\" height=\"14\" rx=\"3\"/><rect x=\"26\" y=\"26\" width=\"14\" height=\"14\" rx=\"3\"/></g>", ""], "Fernwerk": ["<rect stroke-width=\"0\" x=\"15\" y=\"4\" width=\"18\" height=\"40\" rx=\"9\"/><circle fill=\"#000\" stroke-width=\"0\" cx=\"24\" cy=\"15\" r=\"6\"/><g fill=\"#000\" stroke-width=\"0\"><circle cx=\"20\" cy=\"27\" r=\"2\"/><circle cx=\"28\" cy=\"27\" r=\"2\"/><circle cx=\"20\" cy=\"34\" r=\"2\"/><circle cx=\"28\" cy=\"34\" r=\"2\"/></g>", "<circle cx=\"24\" cy=\"15\" r=\"2.6\" fill=\"#19d36b\"/>"], "Lichtwerk": ["<path stroke-width=\"0\" d=\"M9 40V22L24 10l15 12v18z\"/><path fill=\"#000\" stroke-width=\"0\" d=\"M18 40v-9h12v9z\"/>", "<g stroke=\"#19d36b\" stroke-width=\"2.4\" stroke-linecap=\"round\"><path d=\"M24 3v3M12 7l2 2.4M36 7l-2 2.4\"/></g>"], "Kraftwerk": ["<path stroke-width=\"0\" d=\"M20 5h8v11h6L24 26 14 16h6z\"/><rect stroke-width=\"0\" x=\"6\" y=\"30\" width=\"36\" height=\"8\" rx=\"2\"/>", ""], "Lithowerk": ["<rect stroke-width=\"0\" x=\"7\" y=\"9\" width=\"34\" height=\"30\" rx=\"4\"/><path fill=\"#000\" stroke-width=\"0\" d=\"M11 35 20 23l6 7 4-4 7 9z\"/>", "<circle cx=\"17\" cy=\"17\" r=\"3.3\" fill=\"#00b7eb\"/><circle cx=\"24\" cy=\"17\" r=\"3.3\" fill=\"#ec008c\"/><circle cx=\"31\" cy=\"17\" r=\"3.3\" fill=\"#ffe600\"/>"], "Formwerk": ["<path stroke-width=\"0\" d=\"M9 39V9l30 30z\"/><path fill=\"#000\" stroke-width=\"0\" d=\"M15 33V22l11 11z\"/>", ""], "Konturwerk": ["<g transform=\"rotate(45 24 24)\"><rect stroke-width=\"0\" x=\"20.5\" y=\"16\" width=\"7\" height=\"27\" rx=\"3.5\"/><circle stroke-width=\"0\" cx=\"24\" cy=\"12\" r=\"9\"/><rect fill=\"#000\" stroke-width=\"0\" x=\"20.5\" y=\"1\" width=\"7\" height=\"11\" rx=\"1\"/></g>", ""], "Schaltwerk": ["<g stroke-width=\"0\"><circle cx=\"24\" cy=\"24\" r=\"12\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(0 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(45 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(90 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(135 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(180 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(225 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(270 24 24)\"/><rect x=\"21\" y=\"5\" width=\"6\" height=\"8\" rx=\"1.5\" transform=\"rotate(315 24 24)\"/><circle fill=\"#000\" cx=\"24\" cy=\"24\" r=\"5\"/></g>", ""], "Meldewerk": ["<path stroke-width=\"0\" d=\"M12 9h24a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H22l-9 7v-7h-1a6 6 0 0 1-6-6V15a6 6 0 0 1 6-6z\"/><circle fill=\"#000\" stroke-width=\"0\" cx=\"36.5\" cy=\"12.5\" r=\"6.6\"/>", "<circle cx=\"36.5\" cy=\"12.5\" r=\"4.2\" fill=\"#19d36b\"/>"], "Netzplatte": ["<rect stroke-width=\"0\" x=\"11\" y=\"6\" width=\"26\" height=\"36\" rx=\"4\"/><circle fill=\"#000\" stroke-width=\"0\" cx=\"24\" cy=\"20\" r=\"9\"/><circle stroke-width=\"0\" cx=\"24\" cy=\"20\" r=\"3.5\"/>", ""], "Paketwerk": ["<path stroke-width=\"0\" d=\"M24 5 41 14v20L24 43 7 34V14z\"/><path fill=\"#000\" stroke-width=\"0\" d=\"M24 23 9.5 15.4 11 14.6 24 21.4 37 14.6l1.5.8zM23 24h2v17h-2z\"/>", "<path fill=\"#19d36b\" d=\"M16 9.4 31.6 17.6v6.2l-4 2.1v-6.2L12.2 11.4z\"/>"], "Pulswerk": ["<rect fill=\"none\" stroke-width=\"3\" x=\"11\" y=\"11\" width=\"26\" height=\"26\" rx=\"5\"/><g stroke-width=\"3\" stroke-linecap=\"round\"><path d=\"M17 5v5M24 5v5M31 5v5M17 38v5M24 38v5M31 38v5M5 17h5M5 24h5M5 31h5M38 17h5M38 24h5M38 31h5\"/></g>", "<path d=\"M8 25h9l3-7 4.5 13 3.5-9 2.5 3H40\" fill=\"none\" stroke=\"#19d36b\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"], "Netzwerk": ["<g fill=\"none\" stroke-width=\"4.5\" stroke-linecap=\"round\"><path d=\"M7 19a24 24 0 0 1 34 0\"/><path d=\"M13 26a15 15 0 0 1 22 0\"/></g><circle stroke-width=\"0\" cx=\"24\" cy=\"35\" r=\"4.5\"/>", ""], "Skizze": ["<g transform=\"rotate(45 24 24)\"><rect stroke-width=\"0\" x=\"19\" y=\"4\" width=\"10\" height=\"28\" rx=\"2\"/><path stroke-width=\"0\" d=\"M19 34h10l-5 10z\"/></g>", "<path d=\"M8 41c6-3 10 2 16-1\" fill=\"none\" stroke=\"#19d36b\" stroke-width=\"2\" stroke-linecap=\"round\"/>"], "ZeichneMichNach": ["<g fill=\"none\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 34c5-14 10-14 13-5s7 9 10-1 6-12 9-8\"/></g><rect stroke-width=\"0\" x=\"7\" y=\"38\" width=\"34\" height=\"3\" rx=\"1.5\"/>", ""], "Filamentwaage": ["<circle stroke-width=\"0\" cx=\"24\" cy=\"18\" r=\"12\"/><circle fill=\"#000\" stroke-width=\"0\" cx=\"24\" cy=\"18\" r=\"4\"/><rect stroke-width=\"0\" x=\"8\" y=\"34\" width=\"32\" height=\"7\" rx=\"2\"/>", ""], "Home Assistant": ["<path stroke-width=\"0\" d=\"M24 6 42 22v17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V22z\"/>", "<g stroke=\"#1d1f23\" stroke-width=\"2.4\" fill=\"#1d1f23\"><circle cx=\"24\" cy=\"27\" r=\"3\"/></g>"], "Proxmox": ["<g stroke-width=\"0\"><rect x=\"8\" y=\"8\" width=\"32\" height=\"9\" rx=\"2.5\"/><rect x=\"8\" y=\"20\" width=\"32\" height=\"9\" rx=\"2.5\"/><rect x=\"8\" y=\"32\" width=\"32\" height=\"9\" rx=\"2.5\"/></g>", "<g fill=\"#1d1f23\"><circle cx=\"34\" cy=\"12.5\" r=\"1.6\"/><circle cx=\"34\" cy=\"24.5\" r=\"1.6\"/><circle cx=\"34\" cy=\"36.5\" r=\"1.6\"/></g>"], "DsCLoud": ["<rect stroke-width=\"0\" x=\"10\" y=\"6\" width=\"28\" height=\"36\" rx=\"4\"/>", "<g fill=\"#1d1f23\"><rect x=\"15\" y=\"12\" width=\"18\" height=\"3\" rx=\"1.5\"/><rect x=\"15\" y=\"19\" width=\"18\" height=\"3\" rx=\"1.5\"/><circle cx=\"24\" cy=\"34\" r=\"2.4\"/></g>"], "AdGuard": ["<path stroke-width=\"0\" d=\"M24 5 39 10v12c0 10-7 17-15 21C16 39 9 32 9 22V10z\"/>", "<path d=\"M17 24l5 5 9-10\" fill=\"none\" stroke=\"#1d1f23\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"], "FRITZ!Box": ["<rect stroke-width=\"0\" x=\"6\" y=\"24\" width=\"36\" height=\"14\" rx=\"4\"/><g stroke-width=\"3\" stroke-linecap=\"round\"><path d=\"M14 24 10 8M34 24l4-16\"/></g>", "<g fill=\"#1d1f23\"><circle cx=\"13\" cy=\"31\" r=\"1.8\"/><circle cx=\"19\" cy=\"31\" r=\"1.8\"/><circle cx=\"25\" cy=\"31\" r=\"1.8\"/></g>"], "_Werke": ["<path stroke-width=\"0\" d=\"M7 10h6.5l3.6 18 4.4-18h5l4.4 18 3.6-18H41l-7 29h-5.6L24 21.5 19.6 39H14z\"/>", "<path d=\"M20 4h8v3l-4 3-4-3z\" fill=\"#19d36b\"/>"]};
+Object.assign(FORMEN, {
+  "Generatorwerk": ['<g transform="rotate(45 24 24)"><rect stroke-width="0" x="21" y="14" width="6" height="32" rx="2"/></g><path stroke-width="0" d="M15 4l2.4 5.6L23 12l-5.6 2.4L15 20l-2.4-5.6L7 12l5.6-2.4z"/>', '<path fill="#19d36b" d="M37 5l1.4 3.6L42 10l-3.6 1.4L37 15l-1.4-3.6L32 10l3.6-1.4z"/>'],
+  "Druckwerk": ['<rect stroke-width="0" x="6" y="16" width="36" height="16" rx="4"/><rect stroke-width="0" x="13" y="5" width="22" height="9" rx="2"/><rect stroke-width="0" x="13" y="27" width="22" height="16" rx="2"/><g fill="#000" stroke-width="0"><rect x="17" y="32" width="14" height="2"/><rect x="17" y="37" width="10" height="2"/></g>', '<circle cx="36" cy="21.5" r="2.2" fill="#19d36b"/>'],
+  "Zeichenwerk": ['<g transform="rotate(-45 24 24)"><rect stroke-width="0" x="3" y="17" width="42" height="14" rx="2"/><g fill="#000" stroke-width="0"><rect x="9" y="17" width="2" height="5"/><rect x="15" y="17" width="2" height="8"/><rect x="21" y="17" width="2" height="5"/><rect x="27" y="17" width="2" height="8"/><rect x="33" y="17" width="2" height="5"/></g></g>', ''],
+  "Hauswerk": ['<path stroke-width="0" d="M24 5 43 21v18a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V21z"/><path fill="#000" stroke-width="0" d="M19 42V31a5 5 0 0 1 10 0v11z"/>', '<circle cx="24" cy="20" r="2.8" fill="#19d36b"/>'],
+  "Bauwerk": ['<g stroke-width="0"><rect x="5" y="31" width="18" height="10" rx="2"/><rect x="25" y="31" width="18" height="10" rx="2"/><rect x="14" y="19" width="20" height="10" rx="2"/><rect x="18" y="7" width="12" height="10" rx="2"/></g>', ''],
+  "Fräswerk": ['<rect stroke-width="0" x="16" y="4" width="16" height="13" rx="2"/><path stroke-width="0" d="M19 17h10v17l-5 10-5-10z"/><g fill="#000" stroke-width="0"><path d="M19 21l10 4v2.4l-10-4zM19 28l10 4v2.4l-10-4z"/></g>', ''],
+  "Düsenwerk": ['<rect stroke-width="0" x="11" y="5" width="26" height="17" rx="3"/><path stroke-width="0" d="M16 24h16l-5 11h-6z"/><path stroke-width="0" d="M21.5 37h5l-1.5 6h-2z"/>', '<circle cx="31" cy="11" r="2.2" fill="#19d36b"/>'],
+  "Schnittwerk": ['<path stroke-width="0" d="M7 14h19l-4 28H7z"/><path stroke-width="0" d="M30 14h11v28H26z"/>', '<path d="M29.5 7 24.5 46" stroke="#19d36b" stroke-width="2.4" stroke-linecap="round"/>'],
+  "Tracefinity": ['<path fill="none" stroke-width="4" stroke-linejoin="round" d="M10 37c-3-8 2-12 6-14s4-10 10-12 13 3 12 10-6 6-6 12 4 8-2 9-17 3-20-5z"/>', ''],
+  "Piwerk": ['<circle stroke-width="0" cx="24" cy="29" r="13"/><path stroke-width="0" d="M13 6c6 0 10 3 11 9-6 0-10-3-11-9zM35 6c-6 0-10 3-11 9 6 0 10-3 11-9z"/>', '']
+});
 const STREIFEN = Array.from({length:13},(_,i)=>`<rect x="0" y="${(4+i*3.4).toFixed(1)}" width="48" height="2.4"/>`).join("");
 let nr = 0;
 function logo(name){
@@ -146,6 +176,13 @@ const WERKE = [
   {g:"Werke", n:"Pulswerk", d:"NUC, Netzwerk & aufgerufene Seiten", lan:"http://192.168.1.43:8088/", ts:"http://nuc-werke.tail293912.ts.net:8088/"},
   {g:"Werke", n:"Skizze → Zeichnung", l:"Skizze", d:"Skizzen umwandeln", lan:"http://192.168.1.43:8095/", ts:"http://nuc-werke.tail293912.ts.net:8095/"},
   {g:"Werke", n:"ZeichneMichNach", d:"Nachzeichnen", lan:"http://192.168.1.43:8094/", ts:"http://nuc-werke.tail293912.ts.net:8094/"},
+  {g:"Werke", n:"Netzwerk", d:"Datenverkehr & AdGuard-Protokoll", lan:"http://192.168.1.43:8098/", ts:"http://nuc-werke.tail293912.ts.net:8098/"},
+  {g:"Werke", n:"Piwerk", d:"Raspberry Pis: Status & Updates", intern:"pi", lan:"/", ts:"/"},
+  {g:"Werke", n:"Tracefinity", d:"Werkzeugumrisse aus Foto (Original)", lan:"http://192.168.1.43:8087/", ts:"http://nuc-werke.tail293912.ts.net:8087/"},
+  {g:"Werke", n:"Düsenwerk", d:"Slicen und Drucken vom Handy", lan:"http://192.168.1.43:8102/", ts:"http://nuc-werke.tail293912.ts.net:8102/"},
+  {g:"Werke", n:"Schnittwerk", d:"Schnitte durch 3D-Modelle", lan:"http://192.168.1.43:8062/", ts:"http://nuc-werke.tail293912.ts.net:8062/"},
+  {g:"Werke", n:"Bauwerk", d:"Schlankes CAD", lan:"http://192.168.1.43:8061/", ts:"http://nuc-werke.tail293912.ts.net:8061/"},
+  {g:"Werke", n:"Fräswerk", d:"Fräsen mit der Carvera", lan:"http://192.168.1.43:8071/", ts:"http://nuc-werke.tail293912.ts.net:8071/"},
   {g:"Werke", n:"Filamentwaage", d:"bambu-scale", lan:"http://192.168.1.96/", ts:null},
 
   {g:"Server & Netz", n:"Home Assistant", d:"Smart Home", lan:"http://192.168.1.66:8123/", ts:null},
@@ -154,6 +191,17 @@ const WERKE = [
   {g:"Server & Netz", n:"AdGuard", d:"Werbeblocker & Kindersperre", lan:"http://192.168.1.34/", ts:null},
   {g:"Server & Netz", n:"FRITZ!Box", d:"Router", lan:"http://192.168.1.1/", ts:null},
 ];
+
+// Gruppen: mehrere Werke unter einer Kachel, darin Reiter (Stacks generatorwerk, druckwerk, zeichenwerk, hauswerk)
+const GRUPPEN = [
+  {n:"Generatorwerk", d:"Gridfinity, Etiketten, Lampen, Lithos", w:["Gridwerk","Etikettwerk","Lichtwerk","Lithowerk","Konturwerk","Tracefinity"]},
+  {n:"Druckwerk", d:"Druckvorbereitung, Slicen, Schnitte", w:["Formwerk","Düsenwerk","Schnittwerk"]},
+  {n:"Zeichenwerk", d:"CAD, Kräfte, Fräsen, Nachzeichnen", w:["Bauwerk","Kraftwerk","Fräswerk","ZeichneMichNach","Skizze → Zeichnung"]},
+  {n:"Hauswerk", d:"Netz, Pis, NUC, Fernbedienung, Pakete", w:["Netzwerk","Piwerk","Pulswerk","Fernwerk","Paketwerk"]},
+];
+const IN_GRUPPE = {};
+GRUPPEN.forEach(gr=>gr.w.forEach(n=>IN_GRUPPE[n]=gr.n));
+function gruppenWerke(gr){ return gr.w.map(n=>WERKE.find(w=>w.n===n)).filter(Boolean); }
 
 let netz = lade("werke_netz","lan");
 let favs = new Set(JSON.parse(lade("werke_favs","[]")));
@@ -165,11 +213,20 @@ function zeichne(){
   const q = document.getElementById("suche").value.trim().toLowerCase();
   const liste = WERKE.filter(w => (w[netz]) && (!q || (w.n+" "+w.d).toLowerCase().includes(q)));
   const gruppen = {};
-  const fav = liste.filter(w=>favs.has(w.n));
+  const fav = liste.filter(w=>favs.has(w.n) && (q || !IN_GRUPPE[w.n]));
   if (fav.length && !q) gruppen["Angeheftet"] = fav;
-  liste.forEach(w => { if (q || !favs.has(w.n)) (gruppen[w.g] ??= []).push(w); });
+  const gesehen = new Set();
+  liste.forEach(w => {
+    const gn = !q && IN_GRUPPE[w.n];
+    if (gn) {
+      if (gesehen.has(gn) || favs.has(gn)) return;
+      gesehen.add(gn); (gruppen[w.g] ??= []).push({gruppe: GRUPPEN.find(x=>x.n===gn)}); return;
+    }
+    if (q || !favs.has(w.n)) (gruppen[w.g] ??= []).push(w);
+  });
+  if (!q) GRUPPEN.filter(gr=>favs.has(gr.n)).forEach(gr=>(gruppen["Angeheftet"] ??= []).unshift({gruppe: gr}));
   inhalt.innerHTML = Object.entries(gruppen).map(([g,ws]) =>
-    `<h2>${g}</h2><div class="grid">${ws.map(karte).join("")}</div>`).join("")
+    `<h2>${g}</h2><div class="grid">${ws.map(w=>w.gruppe?gruppenKarte(w.gruppe):karte(w)).join("")}</div>`).join("")
     || `<p class="d">Nichts gefunden.</p>`;
   document.getElementById("zaehler").textContent =
     `${liste.length} Werke · ${netz==="lan"?"im Heimnetz":"über Tailscale"}`;
@@ -188,6 +245,60 @@ function karte(w){
     <button class="star ${favs.has(w.n)?"on":""}" data-f="${w.n}" title="Anheften">★</button>
   </a>`;
 }
+function gruppenKarte(gr){
+  const ws = gruppenWerke(gr);
+  return `<a class="card gkarte" href="#g=${encodeURIComponent(gr.n)}" data-g="${esc(gr.n)}">
+    <div class="ic">${logo(gr.n)}</div>
+    <div><div class="t">${gr.n}</div><div class="d">${gr.d}</div><div class="d zust">${gruppenZustand(ws)}</div></div>
+    <span class="dot ${gruppenPunkt(ws)}"></span>
+    <button class="star ${favs.has(gr.n)?"on":""}" data-f="${esc(gr.n)}" title="Anheften">★</button>
+  </a>`;
+}
+function gruppenZustand(ws){
+  const cs = ws.map(werkContainer).filter(Boolean);
+  if(!cs.length) return `${ws.length} Werke`;
+  const an = cs.filter(c=>c.zustand==="running").length;
+  return an===cs.length ? `${ws.length} Werke · alle laufen` : `${ws.length} Werke · ${an} von ${cs.length} laufen`;
+}
+function gruppenPunkt(ws){
+  const cs = ws.map(werkContainer).filter(Boolean);
+  if(!cs.length) return "";
+  const an = cs.filter(c=>c.zustand==="running").length;
+  return an===cs.length ? "on" : an ? "warn" : "off";
+}
+// Gruppenansicht: #g=Name&w=Werk – Reiter oben, Werk darunter im Rahmen
+const gansicht = document.getElementById("gansicht");
+const piHeimat = document.getElementById("pibereich");
+function gruppeAusHash(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  const gr = GRUPPEN.find(x=>x.n===h.get("g"));
+  if(!gr){ document.body.classList.remove("gruppe"); piZurueck(); gansicht.innerHTML=""; return; }
+  const ws = gruppenWerke(gr).filter(w=>w[netz]);
+  const w = ws.find(x=>x.n===h.get("w")) || ws.find(x=>x.n===lade("werke_reiter_"+gr.n,"")) || ws[0];
+  if(!w){ location.hash=""; return; }
+  speichere("werke_reiter_"+gr.n, w.n);
+  document.body.classList.add("gruppe");
+  const url = w[netz];
+  const gesperrt = location.protocol==="https:" && url.startsWith("http:");
+  gansicht.innerHTML = `<div class="gkopf"><a class="knopf" href="#">← Werke</a><div class="ic">${logo(gr.n)}</div><div class="t">${gr.n}</div><div class="grow"></div>
+      ${w.intern?"":`<a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">↗ ${esc(w.n)} im eigenen Tab</a>`}</div>
+    <div class="greiter">${ws.map(x=>`<button data-w="${esc(x.n)}" class="${x===w?"on":""}">${logo(x.l||x.n)}${esc(x.n)}</button>`).join("")}</div>
+    <div class="grahmen${w.intern?" frei":""}" id="grahmen">${w.intern?"":gesperrt
+      ? `<div class="gleer"><div>${esc(w.n)} kann unterwegs nicht hier im Rahmen laufen (kein https).</div><a class="knopf gruen" href="${esc(url)}" target="_blank" rel="noopener">↗ ${esc(w.n)} öffnen</a></div>`
+      : `<iframe src="${esc(url)}" title="${esc(w.n)}" allow="clipboard-read; clipboard-write; fullscreen; camera"></iframe>`}</div>`;
+  if(w.intern==="pi"){ document.getElementById("grahmen").appendChild(piHeimat); piZeichnen(); } else piZurueck();
+  window.scrollTo(0,0);
+}
+function piZurueck(){
+  const fuss = document.querySelector(".wrap footer");
+  if(piHeimat.parentElement!==fuss.parentElement) fuss.parentElement.insertBefore(piHeimat, fuss);
+}
+gansicht.addEventListener("click",e=>{
+  const b = e.target.closest(".greiter button"); if(!b) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  location.hash = `g=${encodeURIComponent(h.get("g"))}&w=${encodeURIComponent(b.dataset.w)}`;
+});
+window.addEventListener("hashchange", gruppeAusHash);
 // Netzplatte: Füllstand und Temperatur auf der Kachel (nur im Heimnetz)
 let npDaten = null, npZeit = 0;
 function npZeichnen(){
@@ -561,8 +672,10 @@ function srvZeichnen(){
 function werkContainer(w){
   if(!srvDaten) return null;
   const norm = x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  const m = String(w.lan||"").match(/192\.168\.1\.30:(\d+)/), cs = srvDaten.container||[];
-  return (m && cs.find(c=>(c.ports||[]).includes(m[1]))) || cs.find(c=>norm(c.anzeige)===norm(w.l||w.n)) || null;
+  const m = String(w.lan||"").match(/192\.168\.1\.(?:30|43):(\d+)/), cs = srvDaten.container||[];
+  const k = norm((w.l||w.n).replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue"));
+  return (m && cs.find(c=>(c.ports||[]).includes(m[1]))) || cs.find(c=>norm(c.anzeige)===k)
+    || cs.find(c=>{const t=norm(c.name).replace(/^(generatorwerk|druckwerk|zeichenwerk|hauswerk)/,"").replace(/\d+$/,""); return t===k || t.startsWith(k);}) || null;
 }
 function srvZustand(c){
   const an = c.zustand==="running", lauf = srvLauf[c.name]||c.aktion;
@@ -770,6 +883,7 @@ function srvPorts(){
 }
 
 zeichne();
+gruppeAusHash();
 piLaden();
 srvLaden();
 </script>
