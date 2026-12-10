@@ -750,7 +750,7 @@ class ZIGBEE:
                 e.update(hell=z.get("brightness"), farbe=d.get("farbe"), dimmbar=d.get("hell"))
                 lichter.append(e)
             else:
-                e.update(watt=z.get("power"), kwh=z.get("energy"), druck=SL.druck_an(n))
+                e.update(watt=z.get("power"), kwh=z.get("energy"), grad=z.get("device_temperature"), druck=SL.druck_an(n))
                 stecker.append(e)
         return {"verbunden": self.verbunden, "fehler": self.fehler, "lichter": lichter, "stecker": stecker}
 

@@ -528,8 +528,8 @@ function zigbeeZeigen(licht){
   } else { $("#power").style.visibility="hidden";
     if(ZFRAGE) return; const sig=JSON.stringify(z.stecker); if(sig===ZSIG) return; ZSIG=sig;
     $("#stecker").innerHTML=(z.stecker||[]).map(st=>{ const d=st.druck;
-      const unter=d?`<small class="druckinfo">druckt · ${d.fortschritt} %${d.restzeit?" · noch "+(d.restzeit>=60?Math.floor(d.restzeit/60)+":"+String(d.restzeit%60).padStart(2,"0")+" h":d.restzeit+" min"):""}${st.watt!=null?" · "+Math.round(st.watt)+" W":""}</small>`
-        :`<small>${st.erreichbar?(st.an?(st.watt!=null?Math.round(st.watt)+" W":"An"):"Aus"):"nicht erreichbar"}${st.kwh!=null?" · "+(+st.kwh).toFixed(1)+" kWh":""}</small>`;
+      const unter=d?`<small class="druckinfo">druckt · ${d.fortschritt} %${d.restzeit?" · noch "+(d.restzeit>=60?Math.floor(d.restzeit/60)+":"+String(d.restzeit%60).padStart(2,"0")+" h":d.restzeit+" min"):""}${st.watt!=null?" · "+Math.round(st.watt)+" W":""}${st.grad!=null?` · <span style="color:${st.grad>=60?"#ff453a":st.grad>=45?"#ff9f0a":"inherit"}">${Math.round(st.grad)} °C</span>`:""}</small>`
+        :`<small>${st.erreichbar?(st.an?(st.watt!=null?Math.round(st.watt)+" W":"An"):"Aus"):"nicht erreichbar"}${st.kwh!=null?" · "+(+st.kwh).toFixed(1)+" kWh":""}${st.grad!=null?` · <span style="color:${st.grad>=60?"#ff453a":st.grad>=45?"#ff9f0a":"inherit"}">${Math.round(st.grad)} °C</span>`:""}</small>`;
       return `<div class="z ${st.an?"ein":""}" data-n="${esc(st.name)}" data-w="${st.watt||0}" data-druck="${d?esc(d.fortschritt):""}"><span class="steck">${STECK}</span>
       <span class="nm">${esc(st.name)}${unter}</span>
       <button class="sw ${st.an?"an":""} ${d?"gesperrt":""}" data-sw aria-label="Ein/Aus"></button></div>`; }).join("")||'<div class="leer">Keine Steckdosen gefunden</div>';
