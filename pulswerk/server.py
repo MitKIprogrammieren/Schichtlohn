@@ -481,13 +481,41 @@ STROM_LIVE = {"zeit": 0, "zinto": None, "waechter": None, "watt": {}, "fehler": 
 SENSOR_STROM = SENSOR.rsplit("/", 1)[0] + "/strom"
 
 
+DRUCKER_NAME = re.compile(r"^(h2[cds]|x1c?e?|x2d|p1[ps]|p2s|a1( ?mini)?|k2( ?plus)?)(\b.*)?$", re.I)
+
+
+def _strom_auto(k):
+    """Jede Messsteckdose, die Zigbee2MQTT meldet, kommt von selbst dazu (iMacWin, Fenster, neue Dosen …).
+    Druckernamen (H2C, X1C, A1 …) landen in der Gruppe „drucker“. Im Pulswerk entfernte Dosen bleiben weg."""
+    try:
+        with SPERRE:
+            namen = sorted(MQTT["geraete"])
+    except NameError:
+        return k
+    bekannt = {str(g.get("z2m") or g.get("name") or "").lower() for g in k["geraete"]}
+    weg = {str(n).lower() for n in k.get("ausgeblendet", [])}
+    ids = {g["id"] for g in k["geraete"]}
+    for n in namen:
+        if n.lower() in bekannt or n.lower() in weg:
+            continue
+        gid = re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-")[:30] or "geraet"
+        while gid in ids:
+            gid += "x"
+        ids.add(gid)
+        k["geraete"].append({"id": gid, "name": n[:40], "ort": "wand", "sensor": "", "z2m": n, "fuehler": False,
+                             "gruppe": "drucker" if DRUCKER_NAME.match(n.strip()) else "", "auto": True})
+    return k
+
+
 def strom_konfig():
     try:
         with open(STROM_DATEI) as f:
             k = json.load(f)
-        return {**STROM_STANDARD, **k}
+        k = {**STROM_STANDARD, **k}
     except (OSError, ValueError):
-        return json.loads(json.dumps(STROM_STANDARD))
+        k = json.loads(json.dumps(STROM_STANDARD))
+    k["geraete"] = list(k["geraete"])
+    return _strom_auto(k)
 
 
 def strom_speichern(neu):
@@ -544,6 +572,12 @@ def strom_speichern(neu):
                 raise ValueError("Zigbee2MQTT-Name darf kein # oder + enthalten")
             liste.append({"id": gid, "name": name, "ort": ort, "sensor": sensor, "z2m": z2m, "fuehler": bool(g.get("fuehler")),
                           "gruppe": "drucker" if g.get("gruppe") == "drucker" else ""})
+        # Dosen aus Zigbee2MQTT, die beim Speichern fehlen, wurden bewusst entfernt – nicht wieder automatisch aufnehmen
+        drin = {str(g["z2m"] or g["name"]).lower() for g in liste}
+        with SPERRE:
+            gemeldet = list(MQTT["geraete"])
+        weg = {str(n) for n in k.get("ausgeblendet", [])} | {n for n in gemeldet if n.lower() not in drin}
+        k["ausgeblendet"] = sorted(n for n in weg if n.lower() not in drin)
         k["geraete"] = liste
     os.makedirs(DATEN, exist_ok=True)
     with open(STROM_DATEI + ".tmp", "w") as f:
