@@ -722,7 +722,41 @@ def duesenwerk_pruefen():
             " and b.maschinen('H2S')==['Bambu Lab H2S 0.4 nozzle'] and b.passend('process','Bambu Lab H2S 0.4 nozzle')==['0.20mm Standard @BBL H2S'])")
     r = subprocess.run([sys.executable, "-c", code, ordner, os.path.join(tmp, "BBL")], capture_output=True, text=True)
     pruefe("Düsenwerk: Profile mit Vererbung und Vorlagen aufgelöst", r.stdout.strip().endswith("True"), r.stdout[-400:] + r.stderr[-800:])
+    farbwerk_pruefen(ordner, tmp)
     shutil.rmtree(tmp, ignore_errors=True)
+
+
+def farbwerk_pruefen(ordner, tmp):
+    """Farbwerk (im Düsenwerk): Oberfläche ohne Syntaxfehler, Bambu-Bemalung richtig kodiert, 3MF lesbar, Farben gefunden."""
+    html = open(os.path.join(ordner, "static", "farbwerk.html"), encoding="utf-8").read()
+    with open(os.path.join(tmp, "fw.mjs"), "w", encoding="utf-8") as f:
+        f.write(html.split('<script type="module">')[1].split("</script>")[0])
+    r = subprocess.run(["node", "--check", os.path.join(tmp, "fw.mjs")], capture_output=True, text=True)
+    pruefe("Farbwerk: Oberfläche ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+    kern = os.path.join(ordner, "static", "farbwerk-kern.js").replace("\\", "/")
+    test = os.path.join(tmp, "fwtest.mjs")
+    with open(test, "w", encoding="utf-8") as f:
+        f.write(f"""import * as K from {json.dumps("file://" + kern)};
+import {{ writeFileSync }} from "fs";
+const b = [0, [1, 2, 3, [4, 5, 6, 7]], 2, 1];
+const codes = [0, 1, 2, 7].map(K.bambuCode).join(",");
+const rund = JSON.stringify(K.bambuLesen(K.bambuCode(b))) === JSON.stringify(b);
+const z = K.kMeans(new Float32Array([0.3,0,0, 0.31,0,0, 0.9,0.1,0, 0.91,0.1,0]), new Float32Array([1,1,1,1]), 2).map(x => Math.round(x[0] * 10)).sort().join(",");
+const pos = new Float32Array([0,0,0, 10,0,0, 0,10,0, 0,0,10]), idx = new Uint32Array([0,2,1, 0,1,3, 1,2,3, 0,3,2]);
+writeFileSync({json.dumps(os.path.join(tmp, "fw.3mf"))}, K.modell3mf({{ pos, idx, baeume: [0, 1, [0, 1, 2, 1], 2], filamente: [{{ hex: "#FF0000" }}] }}));
+console.log(JSON.stringify([codes, rund, z, K.oklabZuHex(K.hexZuOklab("#C0392B"))]));
+""")
+    r = subprocess.run(["node", test], capture_output=True, text=True)
+    erwartet = '["4,8,0C,5C",true,"3,9","#C0392B"]'
+    pruefe("Farbwerk: Bemalung kodiert wie Bambu Studio, Farben gefunden", r.stdout.strip() == erwartet, r.stdout[-300:] + r.stderr[-600:])
+    try:
+        import zipfile
+        with zipfile.ZipFile(os.path.join(tmp, "fw.3mf")) as z3:
+            m = z3.read("3D/3dmodel.model").decode()
+            ok = z3.testzip() is None and m.count('paint_color="') == 4 and 'paint_color="480C83"' in m and "[Content_Types].xml" in z3.namelist()
+    except Exception as e:  # noqa: BLE001
+        ok, m = False, str(e)
+    pruefe("Farbwerk: 3MF lesbar und bemalt", ok, m[-400:])
 
 
 def modelbrowser_nas_suche_pruefen():

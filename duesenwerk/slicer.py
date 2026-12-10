@@ -241,11 +241,13 @@ class Slicer:
         platte = int(r.get("platte") or 0)
         out = os.path.join(f, "aus")
         name = re.sub(r"[^\w.-]+", "_", os.path.splitext(os.path.basename(modell_pfad))[0])[:60] or "druck"
-        ergebnis = os.path.join(out, f"{name}.gcode.3mf")
-        cmd += ["--allow-newer-file", "--slice", str(platte), "--export-3mf", os.path.basename(ergebnis), "--outputdir", out, ziel_modell]
+        nur_projekt = bool(r.get("nur_projekt"))  # Farbwerk: nur Projekt mit Drucker-, Prozess- und Filamentprofilen, ohne Slicen
+        ergebnis = os.path.join(out, f"{name}.3mf" if nur_projekt else f"{name}.gcode.3mf")
+        cmd += ["--allow-newer-file"] + ([] if nur_projekt else ["--slice", str(platte)])
+        cmd += ["--export-3mf", os.path.basename(ergebnis), "--outputdir", out, ziel_modell]
         if shutil.which("nice"):
             cmd = ["nice", "-n", "10"] + cmd
-        a.text = f"{SLICER[sl]['name']} slict"
+        a.text = f"{SLICER[sl]['name']} " + ("baut das Projekt" if nur_projekt else "slict")
         p = subprocess.run(cmd, cwd=f, capture_output=True, text=True, timeout=1800)
         a.log = (p.stdout or "") + (p.stderr or "")
         res = {}
@@ -267,6 +269,10 @@ class Slicer:
             if detail and detail != "Success.":
                 text += f": {detail}"
             raise RuntimeError(text)
+        if nur_projekt:
+            a.datei = ergebnis
+            a.ergebnis = {"projekt": True, "datei": os.path.basename(ergebnis), "slicer": SLICER[sl]["name"], "platten": []}
+            return
         try:
             nachbearbeiten(ergebnis, ziel_modell, bibliothek(sl))
         except Exception as e:  # noqa: BLE001 – Nachbearbeitung ist nur Komfort

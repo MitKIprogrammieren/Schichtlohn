@@ -65,6 +65,63 @@ def profile(slicer: str, modell: str, duese: str, maschine: str | None):
             "filamente": filamente, "filament": std_fil}
 
 
+# ---------- Farbwerk: Textur → Filamentfarben (Oberfläche unter /farbwerk) ----------
+
+def _zahl(v, std=0.0):
+    try:
+        return float(str(v).replace(",", "."))
+    except (TypeError, ValueError):
+        return std
+
+
+def farbwerk_lager() -> dict:
+    """Sorten mit Bestand aus dem SchichtLohn-Lager – Farbe, Material, Bambu-ID und Restgewicht."""
+    import urllib.request
+    if not PARK.sl_url:
+        return {"ok": False, "text": "Keine SchichtLohn-Adresse (SL_URL)", "sorten": []}
+    try:
+        with urllib.request.urlopen(PARK.sl_url + "/api/listen/todo.filament", timeout=10) as r:
+            items = json.loads(r.read()).get("items") or []
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "text": f"SchichtLohn nicht erreichbar: {e}", "sorten": []}
+    aus = []
+    for it in items:
+        if it.get("status") == "completed":
+            continue
+        try:
+            d = json.loads(it.get("description") or "{}")
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("typ") or not re.fullmatch(r"#?[0-9a-fA-F]{6}", str(d.get("hex") or "")):
+            continue
+        gw = _zahl(d.get("gewicht"), 1000) or 1000
+        sp = int(_zahl(d.get("spulen"), 1))
+        reste = [_zahl(x) for x in (d.get("reste") or []) if _zahl(x) > 0][:max(sp, 0)]
+        bestand = int(round((sp - len(reste)) * gw + sum(reste))) if sp > 0 else 0
+        if bestand <= 0:
+            continue
+        hexwert = str(d["hex"]).lower()
+        aus.append({"uid": it.get("uid"), "name": it.get("summary") or "", "hersteller": d.get("hersteller") or "",
+                    "material": d.get("material") or "", "farbe": d.get("farbe") or "", "hex": hexwert if hexwert.startswith("#") else "#" + hexwert,
+                    "besonderheiten": d.get("besonderheiten") or [], "bambu_id": d.get("bambu_id") or "", "bestand_g": bestand})
+    aus.sort(key=lambda x: (x["material"].lower(), x["hersteller"].lower(), x["farbe"].lower()))
+    return {"ok": True, "text": f"{len(aus)} Sorten aus SchichtLohn", "sorten": aus}
+
+
+def farbwerk_filamente(slicer: str, maschine: str) -> list[dict]:
+    """Filamentprofile zum Druckerprofil mit Filament-ID, Typ und Hersteller (zum Zuordnen der Lager-Sorten)."""
+    b = sl.bibliothek(slicer)
+    aus = []
+    for n in b.passend("filament", maschine):
+        try:
+            d = b.aufloesen(n)
+        except (KeyError, ValueError, OSError):
+            continue
+        erst = lambda v: (v[0] if isinstance(v, list) and v else v) or ""  # noqa: E731
+        aus.append({"name": n, "id": d.get("filament_id") or "", "typ": erst(d.get("filament_type")), "hersteller": erst(d.get("filament_vendor"))})
+    return aus
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -112,6 +169,12 @@ class H(BaseHTTPRequestHandler):
         try:
             if p in ("/", "/index.html"):
                 return self.statisch("index.html")
+            if p in ("/farbwerk", "/farbwerk/"):
+                return self.statisch("farbwerk.html")
+            if p == "/api/farbwerk/lager":
+                return self.senden(200, farbwerk_lager())
+            if p == "/api/farbwerk/filamente":
+                return self.senden(200, {"filamente": farbwerk_filamente(q.get("slicer", "bambu"), q.get("maschine", ""))})
             if p.startswith("/static/"):
                 return self.statisch(p[8:])
             if p == "/gesund":

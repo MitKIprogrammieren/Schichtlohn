@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Farbwerk">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1b1a" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="/static/icon.png">
+<title>Farbwerk</title>
+<style>
+:root{--bg:#f6f5f2;--karte:#fff;--text:#1f1f1e;--grau:#6b6a66;--leise:#9a9893;--linie:rgba(0,0,0,.1);--akzent:#00a845;--akzent-bg:#e3f6ea;--warn:#a5650b;--schlecht:#b3261e;--radius:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--karte:#252524;--text:#ececea;--grau:#a7a59f;--leise:#7c7a75;--linie:rgba(255,255,255,.1);--akzent:#19d36b;--akzent-bg:#1d3627;--warn:#e0a54a;--schlecht:#f08a82}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 90px)}
+main{max-width:520px;margin:0 auto;padding:12px 14px}
+@media (min-width:980px){main{max-width:1100px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}#links{position:sticky;top:12px}}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 12px;grid-column:1/-1}
+h1{font-size:21px;font-weight:600;margin:0}
+.chip{font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid var(--linie);color:var(--grau)}
+.chip.gut{color:var(--akzent);border-color:var(--akzent)}.chip.schlecht{color:var(--schlecht);border-color:var(--schlecht)}
+.karte{background:var(--karte);border:1px solid var(--linie);border-radius:var(--radius);padding:12px;margin-bottom:12px}
+.titel{font-size:12px;color:var(--leise);margin:0 0 8px;letter-spacing:.02em;display:flex;justify-content:space-between;align-items:center}
+.ablage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:170px;text-align:center;color:var(--grau);cursor:pointer;border:1.5px dashed var(--linie);border-radius:10px}
+.ablage.drueber{border-color:var(--akzent);color:var(--akzent)}
+.ablage small{color:var(--leise);font-size:12px;margin-top:4px}
+#bühne{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;border-radius:10px;overflow:hidden;background:var(--bg);touch-action:none}
+#bühne canvas{display:block;width:100%!important;height:100%!important}
+#arbeit{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:14px}
+.reihe{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.seg{display:inline-flex;border:1px solid var(--linie);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--grau);padding:7px 11px;font-size:14px}
+.seg button.an{background:var(--akzent-bg);color:var(--akzent);font-weight:600}
+.info{font-size:12px;color:var(--leise);margin-top:6px}
+.fach{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;border:1px solid transparent;margin:0 -8px}
+.fach.aktiv{border-color:var(--akzent);background:var(--akzent-bg)}
+.fach .nr{font-size:12px;color:var(--leise);width:14px;text-align:center}
+.punkt{width:26px;height:26px;border-radius:50%;border:1px solid var(--linie);flex:none}
+.fach .txt{flex:1;min-width:0}
+.fach .n{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fach .d{font-size:12px;color:var(--leise);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fach .d .warn{color:var(--warn)}
+.klein{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--linie);background:transparent;color:var(--text)}
+.klein.an{color:var(--akzent);border-color:var(--akzent)}
+.klein:disabled{opacity:.4}
+label.zeile{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--linie);font-size:14px;color:var(--grau)}
+label.zeile:first-of-type{border-top:0}
+select,input[type=text],input[type=number],input[type=search]{font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:1px solid var(--linie);border-radius:8px;padding:7px 8px;max-width:62%;min-width:0}
+input[type=number]{width:90px}
+input[type=range]{accent-color:var(--akzent)}
+.leiste{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--linie);padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);z-index:5}
+.leiste div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.leiste button{padding:13px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--linie);background:var(--karte);color:var(--text)}
+.leiste button.haupt{background:var(--akzent);color:#fff;border:0}
+.leiste button:disabled{opacity:.4}
+.haupt-knopf{width:100%;padding:11px;border-radius:10px;border:0;background:var(--text);color:var(--bg);font-size:15px;font-weight:600;margin-top:10px}
+.haupt-knopf:disabled{opacity:.4}
+.hinweis{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--bg);margin-top:8px;color:var(--grau)}
+.meldung{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);max-width:500px;margin:0 auto;background:var(--text);color:var(--bg);padding:11px 14px;border-radius:12px;font-size:14px;z-index:20;display:none}
+.blatt{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15;display:none;align-items:flex-end;justify-content:center}
+.blatt.offen{display:flex}
+.blatt>div{background:var(--karte);width:100%;max-width:520px;max-height:82vh;border-radius:16px 16px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:10px}
+#wahl-liste{overflow-y:auto;flex:1;margin:0 -6px}
+#wahl-liste button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 6px;border:0;border-bottom:1px solid var(--linie);background:transparent;color:var(--text)}
+#wahl-liste button small{display:block;font-size:12px;color:var(--leise)}
+.profil-fach{display:flex;align-items:center;gap:8px;padding:5px 0}
+.profil-fach select{max-width:none;flex:1;font-size:13px}
+.profil-fach .punkt{width:18px;height:18px}
+.versteckt{display:none!important}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="meldung" id="meldung"></div>
+<main>
+  <header>
+    <h1>Farbwerk</h1>
+    <span class="chip" id="lager-chip">Lager …</span>
+  </header>
+
+  <div id="links">
+    <div class="karte">
+      <input type="file" id="datei" multiple hidden accept=".glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp">
+      <div class="ablage" id="ablage">
+        <div style="font-size:26px">＋</div>
+        <div>Texturiertes Modell wählen</div>
+        <small>GLB · glTF mit .bin und Bildern · OBJ mit .mtl und Bildern</small>
+      </div>
+      <div id="ansicht" class="versteckt">
+        <div id="bühne"><div id="arbeit"></div></div>
+        <div class="reihe" style="justify-content:space-between">
+          <div class="seg" id="seg-ansicht"><button data-a="original">Original</button><button data-a="bemalt" class="an">Bemalt</button><button data-a="gitter">Gitter</button></div>
+          <div class="seg" id="seg-werkzeug"><button data-w="drehen" class="an">Drehen</button><button data-w="pinsel">Pinsel</button><button data-w="fuellen">Füllen</button></div>
+        </div>
+        <div class="reihe versteckt" id="pinsel-reihe" style="align-items:center">
+          <span style="font-size:13px;color:var(--grau)">Pinselgröße</span>
+          <input type="range" id="pinsel" min="1" max="30" value="6" style="flex:1">
+          <button class="klein" id="rueck" disabled>Rückgängig</button>
+        </div>
+        <div class="info" id="info"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="rechts">
+    <div class="karte">
+      <p class="titel"><span>Filamente</span><span class="seg" id="seg-quelle" style="font-size:12px"><button data-q="lager" class="an">Aus dem Lager</button><button data-q="frei">Frei</button></span></p>
+      <label class="zeile">Anzahl<select id="anzahl"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label class="zeile" id="zeile-material">Material<select id="material"></select></label>
+      <div id="faecher" style="margin-top:6px"></div>
+      <button class="haupt-knopf" id="finden" disabled>Farben finden und malen</button>
+      <p class="hinweis" id="faecher-hinweis">Tipp: Ein Fach antippen wählt es für Pinsel und Füllen. Eine von Hand gewählte Farbe bleibt beim nächsten „Farben finden“ stehen.</p>
+    </div>
+
+    <div class="karte">
+      <p class="titel">Färbung</p>
+      <label class="zeile">Dreieck-Farbe<select id="modus"><option value="mehrheit">Mehrheit aus 4 Proben</option><option value="mittel">Durchschnitt aus 4 Proben</option></select></label>
+      <label class="zeile">Grenzen verfeinern<select id="tiefe"><option value="0">aus</option><option value="1">1 Stufe</option><option value="2" selected>2 Stufen</option><option value="3">3 Stufen</option></select></label>
+      <button class="haupt-knopf" id="malen" disabled style="background:transparent;color:var(--text);border:1px solid var(--linie)">Mit diesen Farben neu malen</button>
+      <p class="hinweis">Verfeinern teilt die Dreiecke nur in der Bemalung (wie der Pinsel in Bambu Studio) – das Modell selbst bleibt unverändert und geschlossen.</p>
+    </div>
+
+    <div class="karte">
+      <p class="titel">3MF</p>
+      <label class="zeile">Längste Seite<span><input type="number" id="groesse" min="5" max="400" value="100"> mm</span></label>
+      <label class="zeile">Art<select id="art"><option value="bemalt">Bemalt (Bambu Studio, Orca)</option><option value="einzeln">Ein Objekt je Farbe</option></select></label>
+      <p class="titel" style="margin-top:12px">Mit Druckerprofil (über Bambu Studio im Düsenwerk)</p>
+      <label class="zeile">Drucker<select id="maschine"></select></label>
+      <label class="zeile">Profil<select id="prozess"></select></label>
+      <div id="profil-faecher"></div>
+      <p class="hinweis">„Mit Profil“ legt Drucker, Prozess und für jedes Fach das passende Filamentprofil samt Farbe direkt in die 3MF – in Bambu Studio musst du nichts mehr zuordnen.</p>
+    </div>
+  </div>
+</main>
+
+<div class="leiste"><div>
+  <button id="laden" disabled>3MF laden</button>
+  <button id="profil" class="haupt" disabled>Mit Profil</button>
+</div></div>
+
+<div class="blatt" id="blatt"><div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><b id="blatt-titel">Farbe wählen</b><button class="klein" id="blatt-zu">Fertig</button></div>
+  <input type="search" id="wahl-suche" placeholder="Rot, Matte, Jayo …" style="max-width:none">
+  <div id="wahl-liste"></div>
+  <div style="display:flex;gap:8px;align-items:center"><input type="color" id="wahl-hex" value="#888888" style="width:44px;height:36px;border:0;background:none"><input type="text" id="wahl-hex-text" placeholder="#RRGGBB" style="max-width:none;flex:1"><button class="klein" id="wahl-hex-ok">Übernehmen</button></div>
+</div></div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
+import * as K from "/static/farbwerk-kern.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const MAX_DREIECKE = 600000;
+const pause = () => new Promise(r => setTimeout(r, 0));
+function melde(t, ms = 3500) { const m = $("meldung"); m.textContent = t; m.style.display = "block"; clearTimeout(melde.t); melde.t = setTimeout(() => m.style.display = "none", ms); }
+function arbeit(t) { const a = $("arbeit"); a.style.display = t ? "flex" : "none"; a.textContent = t || ""; }
+function lade(k, s) { try { return localStorage.getItem("farbwerk_" + k) ?? s; } catch (e) { return s; } }
+function merke(k, v) { try { localStorage.setItem("farbwerk_" + k, v); } catch (e) {} }
+
+// ---------- Zustand ----------
+const Z = {
+  lager: [], lagerOk: false, quelle: lade("quelle", "lager"),
+  faecher: [],          // {hex, lab, name, d, lager (Sorte|null), fest, profil}
+  zentren: [],          // OKLab je Fach zum Einteilen
+  aktiv: 0, werkzeug: "drehen", ansicht: "bemalt",
+  netz: null,           // {pos (Welt, Float32Array), idx, n, tri (Material je Dreieck), uv, mats, flaeche}
+  baeume: null, verlauf: [], profile: { maschine: "", filamente: [] },
+};
+
+// ---------- Lager ----------
+async function lagerLaden() {
+  try {
+    const r = await (await fetch("/api/farbwerk/lager")).json();
+    Z.lager = (r.sorten || []).map(s => ({ ...s, lab: K.hexZuOklab(s.hex) }));
+    Z.lagerOk = r.ok;
+    $("lager-chip").textContent = r.ok ? `${Z.lager.length} Sorten im Lager` : "Lager nicht erreichbar";
+    $("lager-chip").className = "chip " + (r.ok ? "gut" : "schlecht");
+    if (!r.ok) melde(r.text, 6000);
+  } catch (e) { $("lager-chip").textContent = "Lager nicht erreichbar"; $("lager-chip").className = "chip schlecht"; }
+  const mats = {};
+  Z.lager.forEach(s => mats[s.material || "?"] = (mats[s.material || "?"] || 0) + s.bestand_g);
+  const liste = Object.keys(mats).sort((a, b) => mats[b] - mats[a]);
+  const gemerkt = lade("material", "");
+  $("material").innerHTML = `<option value="">alle</option>` + liste.map(m => `<option ${m === (gemerkt || liste[0]) ? "selected" : ""}>${esc(m)}</option>`).join("");
+  if (!Z.lagerOk && Z.quelle === "lager") quelleSetzen("frei");
+  zeichneFaecher();
+}
+function kandidaten() {
+  const m = $("material").value;
+  return Z.lager.filter(s => !m || (s.material || "?") === m);
+}
+function sorteName(s) { return s.farbe || s.name; }
+function sorteDetail(s) { return [s.hersteller, s.material, ...(s.besonderheiten || [])].filter(Boolean).join(" ") + ` · ${s.bestand_g} g`; }
+
+// ---------- Fächer ----------
+const STANDARD = ["#E8E8E8", "#1A1A1A", "#C0392B", "#2E86DE", "#27AE60", "#F1C40F", "#8E44AD", "#E67E22"];
+function faecherAnpassen() {
+  const k = +$("anzahl").value;
+  while (Z.faecher.length < k) { const hex = STANDARD[Z.faecher.length]; Z.faecher.push({ hex, lab: K.hexZuOklab(hex), name: hex, d: "", lager: null, fest: false }); }
+  Z.faecher.length = k;
+  if (Z.zentren.length > k) Z.zentren.length = k;
+  if (Z.aktiv >= k) Z.aktiv = 0;
+  zeichneFaecher();
+}
+function fachSetzen(i, { hex, lager = null, fest = true }) {
+  const f = Z.faecher[i];
+  f.hex = (lager ? lager.hex : hex).toUpperCase();
+  f.lab = K.hexZuOklab(f.hex);
+  f.lager = lager;
+  f.name = lager ? sorteName(lager) : f.hex;
+  f.d = lager ? sorteDetail(lager) : "eigene Farbe";
+  f.fest = fest;
+}
+function zeichneFaecher() {
+  $("zeile-material").classList.toggle("versteckt", Z.quelle !== "lager");
+  [...$("seg-quelle").children].forEach(b => b.classList.toggle("an", b.dataset.q === Z.quelle));
+  $("faecher").innerHTML = Z.faecher.map((f, i) => `
+    <div class="fach ${i === Z.aktiv ? "aktiv" : ""}" data-i="${i}">
+      <span class="nr">${i + 1}</span><span class="punkt" style="background:${f.hex}"></span>
+      <div class="txt"><div class="n">${esc(f.name)}</div><div class="d">${esc(f.d || (f.fest ? "" : "wird gesucht"))}</div></div>
+      <button class="klein ${f.fest ? "an" : ""}" data-fest="${i}" aria-label="Farbe festhalten">${f.fest ? "fest" : "frei"}</button>
+      <button class="klein" data-wahl="${i}">Ändern</button>
+    </div>`).join("");
+  zeichneProfilFaecher();
+  farbenAnzeigen();
+}
+$("faecher").addEventListener("click", e => {
+  const fe = e.target.closest("[data-fest]"), wa = e.target.closest("[data-wahl]"), fa = e.target.closest(".fach");
+  if (fe) { const f = Z.faecher[+fe.dataset.fest]; f.fest = !f.fest; return zeichneFaecher(); }
+  if (wa) return waehlerOeffnen(+wa.dataset.wahl);
+  if (fa) { Z.aktiv = +fa.dataset.i; zeichneFaecher(); }
+});
+$("anzahl").onchange = () => { merke("anzahl", $("anzahl").value); faecherAnpassen(); };
+$("material").onchange = () => { merke("material", $("material").value); };
+function quelleSetzen(q) { Z.quelle = q; merke("quelle", q); zeichneFaecher(); }
+$("seg-quelle").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.q === "lager" && !Z.lagerOk) return melde("Das SchichtLohn-Lager ist gerade nicht erreichbar"); quelleSetzen(b.dataset.q); };
+
+// Farbwähler (Lager oder eigene Farbe)
+let waehlerFach = 0;
+function waehlerOeffnen(i) {
+  waehlerFach = i;
+  $("blatt-titel").textContent = `Fach ${i + 1}: Farbe wählen`;
+  $("wahl-suche").value = "";
+  $("wahl-hex").value = Z.faecher[i].hex.toLowerCase(); $("wahl-hex-text").value = Z.faecher[i].hex;
+  zeichneWahl();
+  $("blatt").classList.add("offen");
+}
+function zeichneWahl() {
+  const q = $("wahl-suche").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const ziel = Z.zentren[waehlerFach] || Z.faecher[waehlerFach].lab;
+  const liste = (q.length ? Z.lager : kandidaten()).filter(s => { const t = (s.name + " " + s.farbe + " " + s.hersteller + " " + s.material + " " + (s.besonderheiten || []).join(" ")).toLowerCase(); return q.every(w => t.includes(w)); })
+    .map(s => [K.abstand(s.lab, ziel), s]).sort((a, b) => a[0] - b[0]).slice(0, 120);
+  $("wahl-liste").innerHTML = liste.length ? liste.map(([, s]) => `<button data-uid="${esc(s.uid)}"><span class="punkt" style="background:${esc(s.hex)}"></span><span>${esc(sorteName(s))}<small>${esc(sorteDetail(s))}</small></span></button>`).join("")
+    : `<p class="hinweis">${Z.lagerOk ? "Keine passende Sorte im Lager." : "Lager nicht erreichbar – unten eine eigene Farbe eingeben."}</p>`;
+}
+$("wahl-suche").oninput = zeichneWahl;
+$("wahl-liste").onclick = e => {
+  const b = e.target.closest("button[data-uid]"); if (!b) return;
+  const sorte = Z.lager.find(s => s.uid === b.dataset.uid); if (!sorte) return;
+  fachSetzen(waehlerFach, { lager: sorte });
+  $("blatt").classList.remove("offen"); zeichneFaecher();
+};
+$("wahl-hex").oninput = () => $("wahl-hex-text").value = $("wahl-hex").value.toUpperCase();
+$("wahl-hex-ok").onclick = () => {
+  const h = $("wahl-hex-text").value.trim(); const hex = h.startsWith("#") ? h : "#" + h;
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return melde("Farbe als #RRGGBB eingeben");
+  fachSetzen(waehlerFach, { hex }); $("blatt").classList.remove("offen"); zeichneFaecher();
+};
+$("blatt-zu").onclick = () => $("blatt").classList.remove("offen");
+$("blatt").onclick = e => { if (e.target === $("blatt")) $("blatt").classList.remove("offen"); };
+
+// ---------- 3D-Ansicht ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+$("bühne").prepend(renderer.domElement);
+const szene = new THREE.Scene();
+const kamera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+szene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
+const sonne = new THREE.DirectionalLight(0xffffff, 1.6); sonne.position.set(1, 2, 1.5); szene.add(sonne);
+const steuerung = new OrbitControls(kamera, renderer.domElement);
+steuerung.enableDamping = true;
+let original = null, bemalt = null, gitter = null, ausgabeZuGrund = null, ausgabeFach = null;
+function groesseAnpassen() {
+  const b = $("bühne"), w = b.clientWidth, h = b.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false); kamera.aspect = w / h; kamera.updateProjectionMatrix();
+}
+new ResizeObserver(groesseAnpassen).observe($("bühne"));
+(function schleife() { requestAnimationFrame(schleife); steuerung.update(); renderer.render(szene, kamera); })();
+
+function ansichtSetzen(a) {
+  Z.ansicht = a;
+  [...$("seg-ansicht").children].forEach(b => b.classList.toggle("an", b.dataset.a === a));
+  if (original) original.visible = a === "original" || (a !== "original" && !bemalt);
+  if (bemalt) bemalt.visible = a !== "original";
+  if (gitter) gitter.visible = a === "gitter";
+}
+$("seg-ansicht").onclick = e => { const b = e.target.closest("button"); if (b) ansichtSetzen(b.dataset.a); };
+$("seg-werkzeug").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  Z.werkzeug = b.dataset.w;
+  [...$("seg-werkzeug").children].forEach(x => x.classList.toggle("an", x === b));
+  steuerung.enabled = Z.werkzeug === "drehen";
+  $("pinsel-reihe").classList.toggle("versteckt", Z.werkzeug === "drehen");
+  if (Z.werkzeug !== "drehen" && Z.ansicht === "original") ansichtSetzen("bemalt");
+};
+
+// ---------- Modell laden ----------
+$("ablage").onclick = () => $("datei").click();
+$("datei").onchange = () => { if ($("datei").files.length) dateienLaden([...$("datei").files]); $("datei").value = ""; };
+["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $("ablage").classList.add("drueber"); }));
+["dragleave", "drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $("ablage").classList.remove("drueber"); }));
+document.addEventListener("drop", e => { if (e.dataTransfer?.files?.length) dateienLaden([...e.dataTransfer.files]); });
+
+let modellName = "Farbwerk";
+async function dateienLaden(dateien) {
+  const haupt = dateien.find(f => /\.(glb|gltf)$/i.test(f.name)) || dateien.find(f => /\.obj$/i.test(f.name));
+  if (!haupt) return melde("Bitte eine GLB-, glTF- oder OBJ-Datei wählen (bei glTF und OBJ die Begleitdateien mit auswählen)", 6000);
+  if (dateien.reduce((s, f) => s + f.size, 0) > 150 * 1024 * 1024) return melde("Zu groß – höchstens 150 MB");
+  modellName = haupt.name.replace(/\.[^.]+$/, "");
+  const urls = {};
+  dateien.forEach(f => urls[f.name.toLowerCase()] = URL.createObjectURL(f));
+  const manager = new THREE.LoadingManager();
+  const eigene = new Set(Object.values(urls));
+  manager.setURLModifier(u => { if (eigene.has(u) || u.startsWith("data:")) return u; const n = decodeURIComponent(u).split(/[\\/]/).pop().toLowerCase(); return urls[n] || u; });
+  $("ablage").classList.add("versteckt"); $("ansicht").classList.remove("versteckt"); groesseAnpassen();
+  arbeit("Modell wird geladen …");
+  try {
+    let wurzel;
+    if (/\.obj$/i.test(haupt.name)) {
+      const obj = new OBJLoader(manager);
+      const mtl = dateien.find(f => /\.mtl$/i.test(f.name));
+      if (mtl) { const m = await new MTLLoader(manager).loadAsync(urls[mtl.name.toLowerCase()]); m.preload(); obj.setMaterials(m); }
+      wurzel = await obj.loadAsync(urls[haupt.name.toLowerCase()]);
+    } else {
+      const g = new GLTFLoader(manager);
+      g.setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"));
+      g.setMeshoptDecoder(MeshoptDecoder);
+      wurzel = (await g.loadAsync(urls[haupt.name.toLowerCase()])).scene;
+    }
+    await texturenAbwarten(wurzel);
+    await netzBauen(wurzel);
+  } catch (e) {
+    console.error(e); arbeit(""); melde("Modell ließ sich nicht laden: " + (e.message || e), 7000);
+    $("ablage").classList.remove("versteckt"); $("ansicht").classList.add("versteckt");
+  }
+}
+async function texturenAbwarten(wurzel) {
+  // Texturen laden nach dem Modell nach (bei OBJ hängt das Bild erst danach am Material) – bis 20 s warten
+  const karten = [];
+  wurzel.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => m?.map && karten.push(m.map)); });
+  const fertig = t => { const i = t.image; return i && (i.width || i.videoWidth) && i.complete !== false; };
+  for (let i = 0; i < 200 && !karten.every(fertig); i++) await new Promise(r => setTimeout(r, 100));
+}
+// Textur auslesen (sRGB-Werte, höchstens 4096 Pixel Seitenlänge)
+function texturLesen(tex) {
+  const img = tex?.image;
+  if (!img || !(img.width || img.videoWidth)) return null;
+  const f = Math.min(1, 4096 / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * f)), h = Math.max(1, Math.round(img.height * f));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  try { ctx.drawImage(img, 0, 0, w, h); return { d: ctx.getImageData(0, 0, w, h).data, w, h, flipY: tex.flipY }; } catch (e) { return null; }
+}
+const LIN = new Float32Array(256).map((_, i) => K.srgbZuLinear(i / 255));
+
+async function netzBauen(wurzel) {
+  wurzel.updateMatrixWorld(true);
+  const mats = [], matIndex = new Map(), schluessel = new Map(), pos = [], idx = [], triMat = [], uv = [];
+  const box = new THREE.Box3().setFromObject(wurzel), raster = Math.max(...box.getSize(new THREE.Vector3()).toArray()) * 1e-6 || 1e-6;
+  const v = new THREE.Vector3();
+  let gesamt = 0;
+  wurzel.traverse(o => { if (o.isMesh && o.visible) gesamt += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  if (gesamt > MAX_DREIECKE) throw new Error(`${Math.round(gesamt / 1000)}k Dreiecke – höchstens ${MAX_DREIECKE / 1000}k`);
+  const matHolen = m => {
+    if (!matIndex.has(m)) { matIndex.set(m, mats.length); const c = m?.color || new THREE.Color(1, 1, 1); mats.push({ karte: texturLesen(m?.map), farbe: [c.r, c.g, c.b] }); }
+    return matIndex.get(m);
+  };
+  wurzel.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    const g = o.geometry, p = g.attributes.position, t = g.attributes.uv, ix = g.index;
+    const anzahl = ix ? ix.count : p.count;
+    const gruppen = g.groups.length ? g.groups : [{ start: 0, count: anzahl, materialIndex: 0 }];
+    const lokal = new Int32Array(p.count).fill(-1);
+    const punkt = i => {
+      if (lokal[i] >= 0) return lokal[i];
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      const k = Math.round(v.x / raster) + "," + Math.round(v.y / raster) + "," + Math.round(v.z / raster);
+      let n = schluessel.get(k);
+      if (n === undefined) { n = pos.length / 3; schluessel.set(k, n); pos.push(v.x, v.y, v.z); }
+      return lokal[i] = n;
+    };
+    for (const gr of gruppen) {
+      const m = matHolen(Array.isArray(o.material) ? o.material[gr.materialIndex] : o.material);
+      for (let j = gr.start; j + 2 < Math.min(gr.start + gr.count, anzahl) + 0; j += 3) {
+        const a = ix ? ix.getX(j) : j, b = ix ? ix.getX(j + 1) : j + 1, c = ix ? ix.getX(j + 2) : j + 2;
+        const A = punkt(a), B = punkt(b), C = punkt(c);
+        if (A === B || B === C || A === C) continue;
+        idx.push(A, B, C); triMat.push(m);
+        if (t) uv.push(t.getX(a), t.getY(a), t.getX(b), t.getY(b), t.getX(c), t.getY(c)); else uv.push(0, 0, 0, 0, 0, 0);
+      }
+    }
+  });
+  if (!idx.length) throw new Error("Keine Dreiecke gefunden");
+  const P = new Float32Array(pos), I = new Uint32Array(idx), n = I.length / 3, fl = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = I[i * 3] * 3, b = I[i * 3 + 1] * 3, c = I[i * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
+    fl[i] = 0.5 * Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx);
+  }
+  Z.netz = { pos: P, idx: I, n, triMat: new Uint16Array(triMat), uv: new Float32Array(uv), mats, flaeche: fl, nachbarn: null };
+  Z.baeume = null; Z.verlauf = []; $("rueck").disabled = true;
+  // Ansicht
+  [original, bemalt, gitter].forEach(x => x && szene.remove(x));
+  bemalt = gitter = null;
+  original = wurzel; szene.add(original);
+  const kugel = box.getBoundingSphere(new THREE.Sphere());
+  steuerung.target.copy(kugel.center);
+  kamera.position.copy(kugel.center).add(new THREE.Vector3(0.9, 0.6, 1.4).multiplyScalar(kugel.radius * 1.7));
+  kamera.near = kugel.radius / 100; kamera.far = kugel.radius * 100; kamera.updateProjectionMatrix();
+  Z.kugel = kugel;
+  const gb = new THREE.BufferGeometry(); gb.setAttribute("position", new THREE.BufferAttribute(P, 3)); gb.setIndex(new THREE.BufferAttribute(I, 1));
+  gitter = new THREE.LineSegments(new THREE.WireframeGeometry(gb), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 }));
+  gitter.visible = false; szene.add(gitter);
+  const mitKarte = mats.filter(m => m.karte).length;
+  $("info").textContent = `${modellName} · ${n.toLocaleString("de-DE")} Dreiecke · ${mitKarte ? mitKarte + " Textur" + (mitKarte > 1 ? "en" : "") : "keine Textur – es zählen die Materialfarben"}`;
+  ["finden", "malen", "laden", "profil"].forEach(k => $(k).disabled = false);
+  arbeit("");
+  ansichtSetzen("original");
+  await findenUndMalen();
+}
+
+// Farbe an einer Stelle des Dreiecks t (Schwerpunktkoordinaten w) in OKLab
+function probe(t, w) {
+  const N = Z.netz, m = N.mats[N.triMat[t]], u = N.uv;
+  let r = 1, g = 1, b = 1;
+  const k = m.karte;
+  if (k) {
+    let x = u[t * 6] * w[0] + u[t * 6 + 2] * w[1] + u[t * 6 + 4] * w[2];
+    let y = u[t * 6 + 1] * w[0] + u[t * 6 + 3] * w[1] + u[t * 6 + 5] * w[2];
+    x -= Math.floor(x); y -= Math.floor(y);
+    if (k.flipY) y = 1 - y;
+    const px = x * k.w - 0.5, py = y * k.h - 0.5;
+    const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
+    const X = i => ((i % k.w) + k.w) % k.w, Y = i => ((i % k.h) + k.h) % k.h;
+    const o00 = (Y(y0) * k.w + X(x0)) * 4, o10 = (Y(y0) * k.w + X(x0 + 1)) * 4, o01 = (Y(y0 + 1) * k.w + X(x0)) * 4, o11 = (Y(y0 + 1) * k.w + X(x0 + 1)) * 4;
+    const kanal = c => (LIN[k.d[o00 + c]] * (1 - fx) + LIN[k.d[o10 + c]] * fx) * (1 - fy) + (LIN[k.d[o01 + c]] * (1 - fx) + LIN[k.d[o11 + c]] * fx) * fy;
+    r = kanal(0); g = kanal(1); b = kanal(2);
+  }
+  return K.linearZuOklab(r * m.farbe[0], g * m.farbe[1], b * m.farbe[2]);
+}
+
+// ---------- Farben finden und malen ----------
+const PROBEN_W = [[2 / 3, 1 / 6, 1 / 6], [1 / 6, 2 / 3, 1 / 6], [1 / 6, 1 / 6, 2 / 3], [1 / 3, 1 / 3, 1 / 3]];
+async function findenUndMalen() {
+  const N = Z.netz; if (!N) return;
+  arbeit("Farben werden gesucht …"); await pause();
+  const p = Math.min(1, 60000 / N.n), proben = [], gew = [];
+  for (let t = 0; t < N.n; t++) {
+    if (p < 1 && Math.random() > p) continue;
+    for (const w of PROBEN_W) { proben.push(...probe(t, w)); gew.push(N.flaeche[t] / 4 / p); }
+  }
+  const k = Z.faecher.length, fest = Z.faecher.map(f => f.fest ? f.lab : null);
+  const zentren = K.kMeans(new Float32Array(proben), new Float32Array(gew), k, fest);
+  Z.zentren = zentren;
+  if (Z.quelle === "lager") {
+    const kand = kandidaten();
+    if (!kand.length) melde("Im Lager ist für dieses Material nichts da – nehme freie Farben");
+    const festIdx = Z.faecher.map(f => f.fest && f.lager ? kand.indexOf(f.lager) : -1);
+    const zu = K.lagerZuordnen(zentren, kand.map(s => s.lab), festIdx);
+    zu.forEach((j, i) => { if (!Z.faecher[i].fest) { if (j >= 0) fachSetzen(i, { lager: kand[j], fest: false }); else fachSetzen(i, { hex: K.oklabZuHex(zentren[i]), fest: false }); } });
+  } else Z.faecher.forEach((f, i) => { if (!f.fest) fachSetzen(i, { hex: K.oklabZuHex(zentren[i]), fest: false }); });
+  // Fächer nach Helligkeit sortieren? Nein – Reihenfolge bleibt, damit feste Fächer ihren Platz behalten.
+  zeichneFaecher();
+  await malen();
+}
+async function malen() {
+  const N = Z.netz; if (!N) return;
+  if (Z.zentren.length !== Z.faecher.length) Z.zentren = Z.faecher.map(f => f.lab);
+  const zentren = Z.zentren.map((z, i) => Z.faecher[i].fest ? Z.faecher[i].lab : z);
+  const modus = $("modus").value, tiefe = +$("tiefe").value;
+  merke("modus", modus); merke("tiefe", String(tiefe));
+  const baeume = new Array(N.n);
+  for (let t = 0; t < N.n; t++) {
+    baeume[t] = K.zusammenfassen(K.dreieckFaerben(t, probe, zentren, modus, tiefe));
+    if (t % 20000 === 19999) { arbeit(`Malen … ${Math.round(t / N.n * 100)} %`); await pause(); }
+  }
+  if (Z.baeume) verlaufMerken();
+  Z.baeume = baeume;
+  bemaltBauen();
+  arbeit("");
+  ansichtSetzen(Z.ansicht === "original" ? "bemalt" : Z.ansicht);
+}
+$("finden").onclick = () => findenUndMalen();
+$("malen").onclick = () => malen();
+
+// ---------- bemalte Vorschau ----------
+function bemaltBauen() {
+  const N = Z.netz, P = N.pos, I = N.idx;
+  let m = 0; for (const b of Z.baeume) m += K.zaehleBlaetter(b);
+  const pos = new Float32Array(m * 9), zuG = new Uint32Array(m), fach = new Uint8Array(m);
+  let o = 0;
+  for (let t = 0; t < N.n; t++) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    K.blaetter(Z.baeume[t], (f, e) => {
+      for (let j = 0; j < 3; j++) for (let x = 0; x < 3; x++) pos[o * 9 + j * 3 + x] = P[a + x] * e[j][0] + P[b + x] * e[j][1] + P[c + x] * e[j][2];
+      zuG[o] = t; fach[o] = f; o++;
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(m * 9), 3));
+  g.computeVertexNormals();
+  if (bemalt) { szene.remove(bemalt); bemalt.geometry.dispose(); }
+  bemalt = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .85, side: THREE.DoubleSide }));
+  szene.add(bemalt);
+  ausgabeZuGrund = zuG; ausgabeFach = fach;
+  farbenAnzeigen();
+  const anteile = new Array(Z.faecher.length).fill(0);
+  for (let t = 0; t < N.n; t++) K.blaetter(Z.baeume[t], (f, e) => anteile[f] += N.flaeche[t] * Math.abs((e[1][0] - e[0][0]) * (e[2][1] - e[0][1]) - (e[1][1] - e[0][1]) * (e[2][0] - e[0][0])));
+  const s = anteile.reduce((x, y) => x + y, 0) || 1;
+  Z.anteile = anteile.map(a => a / s);
+  document.querySelectorAll("#faecher .fach").forEach((el, i) => { const d = el.querySelector(".d"); if (d && Z.anteile[i] !== undefined) d.textContent = (Z.faecher[i].d || "") + ` · ${Math.round(Z.anteile[i] * 100)} % der Fläche`; });
+}
+function farbenAnzeigen() {
+  if (!bemalt || !ausgabeFach) return;
+  const c = bemalt.geometry.attributes.color.array, farben = Z.faecher.map(f => new THREE.Color(f.hex));
+  for (let i = 0; i < ausgabeFach.length; i++) { const f = farben[ausgabeFach[i]] || farben[0]; for (let j = 0; j < 3; j++) { c[i * 9 + j * 3] = f.r; c[i * 9 + j * 3 + 1] = f.g; c[i * 9 + j * 3 + 2] = f.b; } }
+  bemalt.geometry.attributes.color.needsUpdate = true;
+}
+
+// ---------- Pinsel und Füllen ----------
+function verlaufMerken() { Z.verlauf.push(Z.baeume.slice()); if (Z.verlauf.length > 25) Z.verlauf.shift(); $("rueck").disabled = false; }
+$("rueck").onclick = () => { if (!Z.verlauf.length) return; Z.baeume = Z.verlauf.pop(); $("rueck").disabled = !Z.verlauf.length; bemaltBauen(); };
+const strahl = new THREE.Raycaster(), maus = new THREE.Vector2();
+function treffer(e) {
+  if (!bemalt) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  maus.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  strahl.setFromCamera(maus, kamera);
+  return strahl.intersectObject(bemalt, false)[0] || null;
+}
+function pinseln(h) {
+  const N = Z.netz, P = N.pos, I = N.idx, rad = (+$("pinsel").value / 100) * Z.kugel.radius, r2 = rad * rad, f = Z.aktiv;
+  let geaendert = false;
+  for (let t = 0; t < N.n; t++) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const x = (P[a] + P[b] + P[c]) / 3 - h.point.x, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3 - h.point.y, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3 - h.point.z;
+    if (x * x + y * y + z * z <= r2 && Z.baeume[t] !== f) { Z.baeume[t] = f; geaendert = true; }
+  }
+  if (!geaendert && Z.baeume[ausgabeZuGrund[h.faceIndex]] !== f) { Z.baeume[ausgabeZuGrund[h.faceIndex]] = f; geaendert = true; }
+  return geaendert;
+}
+function nachbarn() {
+  const N = Z.netz;
+  if (N.nachbarn) return N.nachbarn;
+  const kanten = new Map(), nb = Array.from({ length: N.n }, () => []);
+  for (let t = 0; t < N.n; t++) for (let j = 0; j < 3; j++) {
+    const a = N.idx[t * 3 + j], b = N.idx[t * 3 + (j + 1) % 3], k = a < b ? a + "_" + b : b + "_" + a;
+    const alt = kanten.get(k);
+    if (alt === undefined) kanten.set(k, t); else { nb[t].push(alt); nb[alt].push(t); }
+  }
+  return N.nachbarn = nb;
+}
+function fuellen(h) {
+  const start = ausgabeZuGrund[h.faceIndex], alt = ausgabeFach[h.faceIndex], neu = Z.aktiv;
+  if (alt === neu) return false;
+  const nb = nachbarn(), gesehen = new Uint8Array(Z.netz.n), stapel = [start];
+  gesehen[start] = 1;
+  while (stapel.length) {
+    const t = stapel.pop();
+    Z.baeume[t] = K.fachErsetzen(Z.baeume[t], alt, neu);
+    for (const n of nb[t]) if (!gesehen[n] && K.enthaelt(Z.baeume[n], alt)) { gesehen[n] = 1; stapel.push(n); }
+  }
+  return true;
+}
+let malt = false, zuletzt = 0;
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (Z.werkzeug === "drehen" || !Z.baeume) return;
+  const h = treffer(e); if (!h) return;
+  verlaufMerken();
+  if (Z.werkzeug === "fuellen") { if (fuellen(h)) bemaltBauen(); else Z.verlauf.pop(); return; }
+  malt = true; renderer.domElement.setPointerCapture(e.pointerId);
+  if (pinseln(h)) bemaltBauen();
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!malt || Date.now() - zuletzt < 90) return;
+  zuletzt = Date.now();
+  const h = treffer(e); if (h && pinseln(h)) bemaltBauen();
+});
+["pointerup", "pointercancel"].forEach(t => renderer.domElement.addEventListener(t, () => { malt = false; }));
+
+// ---------- Ausgabe ----------
+function ausgabeNetz() {
+  // Welt (Y oben) → 3MF (Z oben), längste Seite auf die gewünschte Größe, mittig bei 90/90 mm auf der Platte
+  const N = Z.netz, P = N.pos, out = new Float32Array(P.length);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) {
+    const v = [P[i], -P[i + 2], P[i + 1]];
+    for (let j = 0; j < 3; j++) { out[i + j] = v[j]; min[j] = Math.min(min[j], v[j]); max[j] = Math.max(max[j], v[j]); }
+  }
+  const s = (+$("groesse").value || 100) / Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+  const ziel = [90, 90, 0], mitte = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
+  for (let i = 0; i < out.length; i += 3) for (let j = 0; j < 3; j++) out[i + j] = (out[i + j] - mitte[j]) * s + ziel[j];
+  return out;
+}
+function datei3mf() {
+  merke("groesse", $("groesse").value); merke("art", $("art").value);
+  return K.modell3mf({ pos: ausgabeNetz(), idx: Z.netz.idx, baeume: Z.baeume, name: modellName, einzeln: $("art").value === "einzeln",
+    filamente: Z.faecher.map(f => ({ hex: f.hex, name: f.lager ? `${f.lager.hersteller} ${f.lager.material} ${sorteName(f.lager)}` : "" })) });
+}
+function speichern(daten, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(daten instanceof Blob ? daten : new Blob([daten], { type: "application/vnd.ms-package.3dmanufacturing-3dmodel+xml" }));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+$("laden").onclick = () => {
+  if (!Z.baeume) return melde("Erst malen");
+  speichern(datei3mf(), `${modellName} farbig.3mf`);
+  melde("3MF geladen – in Bambu Studio die Fächer 1–" + Z.faecher.length + " wie in der Liste belegen", 6000);
+};
+
+// Druckerprofil
+async function profileLaden() {
+  try {
+    const r = await (await fetch("/api/profile?slicer=bambu" + (Z.profile.maschine ? "&maschine=" + encodeURIComponent(Z.profile.maschine) : ""))).json();
+    const gemerkt = lade("maschine", "");
+    if (!Z.profile.maschine) {
+      Z.profile.maschine = (r.maschinen || []).includes(gemerkt) ? gemerkt : (r.maschinen || []).find(m => /H2C 0\.4/.test(m)) || r.maschine || "";
+      if (Z.profile.maschine !== r.maschine) return profileLaden();
+    }
+    $("maschine").innerHTML = (r.maschinen || []).map(m => `<option ${m === Z.profile.maschine ? "selected" : ""}>${esc(m)}</option>`).join("");
+    const gp = lade("prozess", "");
+    $("prozess").innerHTML = (r.prozesse || []).map(p => `<option ${p === ((r.prozesse || []).includes(gp) ? gp : r.prozess) ? "selected" : ""}>${esc(p)}</option>`).join("");
+    const f = await (await fetch(`/api/farbwerk/filamente?slicer=bambu&maschine=${encodeURIComponent(Z.profile.maschine)}`)).json();
+    Z.profile.filamente = f.filamente || [];
+    Z.faecher.forEach(x => x.profil = null);
+    zeichneProfilFaecher();
+  } catch (e) { $("maschine").innerHTML = `<option>Düsenwerk-Profile nicht erreichbar</option>`; }
+}
+$("maschine").onchange = () => { Z.profile.maschine = $("maschine").value; merke("maschine", Z.profile.maschine); profileLaden(); };
+$("prozess").onchange = () => merke("prozess", $("prozess").value);
+function profilFuer(f) {
+  const L = Z.profile.filamente; if (!L.length) return "";
+  const s = f.lager, low = x => String(x || "").toLowerCase();
+  if (s?.bambu_id) { const t = L.find(p => low(p.id) === low(s.bambu_id)); if (t) return t.name; }
+  const mat = low(s?.material || "PLA"), her = low(s?.hersteller);
+  const typ = L.filter(p => low(p.typ) === mat || low(p.name).includes(mat + " "));
+  const besond = (s?.besonderheiten || []).map(low);
+  const passt = p => besond.filter(b => low(p.name).includes(b)).length;
+  if (her) { const t = typ.filter(p => low(p.hersteller) === her || low(p.name).startsWith(her)).sort((a, b) => passt(b) - passt(a))[0]; if (t) return t.name; }
+  const gen = typ.find(p => low(p.name).startsWith("generic " + mat + " ")) || typ.find(p => low(p.name).startsWith("generic"));
+  return (gen || typ[0] || L.find(p => p.name.startsWith("Bambu PLA Basic")) || L[0]).name;
+}
+function zeichneProfilFaecher() {
+  const L = Z.profile.filamente;
+  $("profil-faecher").innerHTML = !L.length ? "" : Z.faecher.map((f, i) => {
+    f.profil = f.profil && L.some(p => p.name === f.profil) ? f.profil : profilFuer(f);
+    return `<div class="profil-fach"><span class="nr" style="font-size:12px;color:var(--leise);width:14px">${i + 1}</span><span class="punkt" style="background:${f.hex}"></span>
+      <select data-p="${i}">${L.map(p => `<option ${p.name === f.profil ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>`;
+  }).join("");
+}
+$("profil-faecher").onchange = e => { const s = e.target.closest("select[data-p]"); if (s) Z.faecher[+s.dataset.p].profil = s.value; };
+$("profil").onclick = async () => {
+  if (!Z.baeume) return melde("Erst malen");
+  if (!$("prozess").value || !Z.profile.filamente.length) return melde("Druckerprofile fehlen – ist das Düsenwerk bereit?");
+  const knopf = $("profil"); knopf.disabled = true;
+  try {
+    knopf.textContent = "Lade hoch …";
+    const name = modellName.replace(/[^\w .()+-]+/g, "_").slice(0, 80) + " farbig.3mf";
+    const up = await (await fetch("/api/modell?name=" + encodeURIComponent(name), { method: "POST", body: datei3mf() })).json();
+    if (!up.ok) throw new Error(up.text || "Hochladen fehlgeschlagen");
+    const a = await (await fetch("/api/slicen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      modell_id: up.id, slicer: "bambu", nur_projekt: true, anordnen: true, maschine: $("maschine").value, prozess: $("prozess").value,
+      filamente: Z.faecher.map(f => ({ name: f.profil || profilFuer(f), farbe: f.hex })) }) })).json();
+    if (!a.id) throw new Error(a.text || "Bambu Studio ließ sich nicht starten");
+    let z = a;
+    while (z.status === "wartet" || z.status === "laeuft") {
+      knopf.textContent = z.text || "Bambu Studio arbeitet …";
+      await new Promise(r => setTimeout(r, 1500));
+      z = await (await fetch("/api/auftrag/" + a.id)).json();
+    }
+    if (z.status !== "fertig") throw new Error(z.text || "Bambu Studio meldet einen Fehler");
+    const blob = await (await fetch(`/api/auftrag/${a.id}/datei`)).blob();
+    speichern(blob, name);
+    melde("Projekt mit Drucker, Profil und Filamenten geladen");
+  } catch (e) {
+    melde(e.message + " – „3MF laden“ geht immer, dann die Fächer in Bambu Studio von Hand belegen.", 8000);
+  } finally { knopf.disabled = false; knopf.textContent = "Mit Profil"; }
+};
+
+// ---------- Start ----------
+$("anzahl").value = lade("anzahl", "4"); $("modus").value = lade("modus", "mehrheit"); $("tiefe").value = lade("tiefe", "2");
+$("groesse").value = lade("groesse", "100"); $("art").value = lade("art", "bemalt");
+faecherAnpassen();
+lagerLaden();
+profileLaden();
+</script>
+</body>
+</html>

@@ -140,6 +140,7 @@ Object.assign(FORMEN, {
   "Hauswerk": ['<path stroke-width="0" d="M24 5 43 21v18a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V21z"/><path fill="#000" stroke-width="0" d="M19 42V31a5 5 0 0 1 10 0v11z"/>', '<circle cx="24" cy="20" r="2.8" fill="#19d36b"/>'],
   "Bauwerk": ['<g stroke-width="0"><rect x="5" y="31" width="18" height="10" rx="2"/><rect x="25" y="31" width="18" height="10" rx="2"/><rect x="14" y="19" width="20" height="10" rx="2"/><rect x="18" y="7" width="12" height="10" rx="2"/></g>', ''],
   "Fräswerk": ['<rect stroke-width="0" x="16" y="4" width="16" height="13" rx="2"/><path stroke-width="0" d="M19 17h10v17l-5 10-5-10z"/><g fill="#000" stroke-width="0"><path d="M19 21l10 4v2.4l-10-4zM19 28l10 4v2.4l-10-4z"/></g>', ''],
+  "Farbwerk": ['<path stroke-width="0" d="M24 5C13.5 5 5 13 5 23c0 9.4 7.6 17 17 17 2.6 0 4-1.6 4-3.6 0-1-.4-1.8-1-2.5-.6-.6-1-1.4-1-2.4 0-2 1.6-3.5 3.6-3.5H32c6 0 11-4.9 11-11C43 11.6 34.5 5 24 5z"/><g fill="#000" stroke-width="0"><circle cx="15" cy="21" r="3"/><circle cx="21" cy="13" r="3"/><circle cx="31" cy="14" r="3"/></g>', '<circle cx="15" cy="21" r="2.2" fill="#19d36b"/>'],
   "Düsenwerk": ['<rect stroke-width="0" x="11" y="5" width="26" height="17" rx="3"/><path stroke-width="0" d="M16 24h16l-5 11h-6z"/><path stroke-width="0" d="M21.5 37h5l-1.5 6h-2z"/>', '<circle cx="31" cy="11" r="2.2" fill="#19d36b"/>'],
   "Schnittwerk": ['<path stroke-width="0" d="M7 14h19l-4 28H7z"/><path stroke-width="0" d="M30 14h11v28H26z"/>', '<path d="M29.5 7 24.5 46" stroke="#19d36b" stroke-width="2.4" stroke-linecap="round"/>'],
   "Tracefinity": ['<path fill="none" stroke-width="4" stroke-linejoin="round" d="M10 37c-3-8 2-12 6-14s4-10 10-12 13 3 12 10-6 6-6 12 4 8-2 9-17 3-20-5z"/>', ''],
@@ -180,6 +181,7 @@ const WERKE = [
   {g:"Werke", n:"Piwerk", d:"Raspberry Pis: Status & Updates", intern:"pi", lan:"/", ts:"/"},
   {g:"Werke", n:"Tracefinity", d:"Werkzeugumrisse aus Foto (Original)", lan:"http://192.168.1.43:8087/", ts:"http://nuc-werke.tail293912.ts.net:8087/"},
   {g:"Werke", n:"Düsenwerk", d:"Slicen und Drucken vom Handy", lan:"http://192.168.1.43:8102/", ts:"http://nuc-werke.tail293912.ts.net:8102/"},
+  {g:"Werke", n:"Farbwerk", d:"Textur zu Filamentfarben", lan:"http://192.168.1.43:8102/farbwerk", ts:"http://nuc-werke.tail293912.ts.net:8102/farbwerk"},
   {g:"Werke", n:"Schnittwerk", d:"Schnitte durch 3D-Modelle", lan:"http://192.168.1.43:8062/", ts:"http://nuc-werke.tail293912.ts.net:8062/"},
   {g:"Werke", n:"Bauwerk", d:"Schlankes CAD", lan:"http://192.168.1.43:8061/", ts:"http://nuc-werke.tail293912.ts.net:8061/"},
   {g:"Werke", n:"Fräswerk", d:"Fräsen mit der Carvera", lan:"http://192.168.1.43:8071/", ts:"http://nuc-werke.tail293912.ts.net:8071/"},
@@ -195,7 +197,7 @@ const WERKE = [
 // Gruppen: mehrere Werke unter einer Kachel, darin Reiter (Stacks generatorwerk, druckwerk, zeichenwerk, hauswerk)
 const GRUPPEN = [
   {n:"Generatorwerk", d:"Gridfinity, Etiketten, Lampen, Lithos", w:["Gridwerk","Etikettwerk","Lichtwerk","Lithowerk","Konturwerk","Tracefinity"]},
-  {n:"Druckwerk", d:"Druckvorbereitung, Slicen, Schnitte", w:["Formwerk","Düsenwerk","Schnittwerk"]},
+  {n:"Druckwerk", d:"Druckvorbereitung, Slicen, Farben, Schnitte", w:["Formwerk","Düsenwerk","Farbwerk","Schnittwerk"]},
   {n:"Zeichenwerk", d:"CAD, Kräfte, Fräsen, Nachzeichnen", w:["Bauwerk","Kraftwerk","Fräswerk","ZeichneMichNach","Skizze → Zeichnung"]},
   {n:"Hauswerk", d:"Netz, Pis, NUC, Fernbedienung, Pakete", w:["Netzwerk","Piwerk","Pulswerk","Fernwerk","Paketwerk"]},
 ];
