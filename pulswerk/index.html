@@ -381,7 +381,7 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 </div>
 <div class="karte">
  <h2>Messsteckdosen</h2>
- <div class="erkl" style="margin:-8px 0 10px">Direkt von Zigbee2MQTT – ohne Home Assistant.</div>
+ <div class="erkl" style="margin:-8px 0 10px">Direkt von Zigbee2MQTT, Shelly (WLAN) und FRITZ!DECT – ohne Home Assistant. Neue Zigbee-Messdosen kommen von selbst dazu.</div>
  <div class="quelle" style="border:0;padding-top:0"><i id="sMqI" style="--c:#7c7c84"></i><div id="sMqT">MQTT</div><small id="sMqN"></small></div>
  <div class="zweier"><input class="feld" id="sMqH" placeholder="Broker, z. B. 192.168.1.66"><input class="feld" id="sMqP" type="number" placeholder="1883"></div>
  <div class="zweier"><input class="feld" id="sMqU" placeholder="MQTT-Benutzer" autocomplete="off"><input class="feld" id="sMqW" type="password" placeholder="Passwort" autocomplete="new-password"></div>
@@ -756,7 +756,8 @@ function stromZeigen(){
  const zk=(d.heute||{}).zinto_kwh;$('sHeute').textContent=zk?`Heute bisher ${kwh(zk)} über die Zinto · ≈ ${z(zk*k.preis_ct/100,2)} €`:'Verbrauch sammelt sich – alle 5 Minuten ein Punkt.';
  // Dosen
  const bel={};G.forEach(g=>bel[g.ort]=g);
- const hat=g=>W[g.id]!=null||g.sensor||g.z2m;
+ const hat=g=>W[g.id]!=null||g.sensor||g.z2m||g.shelly||g.fritz,AN=l.an||{},DF=(l.fehler||{}).dosen||{};
+ const QN={mqtt:'Zigbee',shelly:'Shelly',fritz:'FRITZ!DECT',ha:'über HA'};
  const mess=g=>W[g.id]!=null?wf(W[g.id]):hat(g)?'keine Daten':'ohne Messung';
  const dose=(u,n)=>{const g=bel[u.id+':'+n],ak=n<=u.akku,col=g?(ak?'#00ae42':'#f2b84b'):'#4c4c53';
   return `<div class="dose${g&&g.id===sSel?' sel':''}" style="--f:${col}" data-ort="${u.id}:${n}"${g?` data-g="${esc(g.id)}"`:''}><b${g?'':' class="frei"'}>${g?esc(g.name):'frei'}</b><span>Dose ${n}${g?' · '+mess(g):''}</span></div>`};
@@ -765,8 +766,8 @@ function stromZeigen(){
   +(u.dosen>u.akku?`<div class="dkopf">🛡️ Nur Überspannungsschutz – kein Akku</div><div class="dosen">${bereich(u.akku+1,u.dosen).map(n=>dose(u,n)).join('')}</div>`:'')).join('');
  // Listen
  const zeile=g=>`<div class="zeile2 sz${g.id===sSel?' sel':''}" data-g="${esc(g.id)}"><div class="av" style="--c:${g.fuehler?'#6aa9ff':g.gruppe==='drucker'?'#c58bff':'#19d36b'}">${esc(anfang(g.name))}</div>`
-  +`<div class="zn">${esc(g.name)}${g.fuehler?' <span class="chip" style="--c:#6aa9ff">Fühler</span>':''}</div><div class="zw">${hat(g)?wf(W[g.id]):'–'}</div>`
-  +`<div class="zu">${esc(ortName(g.ort,k))}${hat(g)?' · heute '+kwh(H[g.id])+((l.quelle||{})[g.id]==='ha'?' · über HA':''):' · ohne Messung'}</div><div class="zr"></div></div>`;
+  +`<div class="zn">${esc(g.name)}${g.fuehler?' <span class="chip" style="--c:#6aa9ff">Fühler</span>':''}${AN[g.id]===false?' <span class="chip" style="--c:#7c7c84">aus</span>':''}</div><div class="zw">${hat(g)?(W[g.id]!=null?wf(W[g.id]):'–'):'–'}</div>`
+  +`<div class="zu">${esc(ortName(g.ort,k))}${!hat(g)?' · ohne Messung':(H[g.id]?' · heute '+kwh(H[g.id]):'')+' · '+(QN[(l.quelle||{})[g.id]]||(g.shelly?QN.shelly:g.fritz?QN.fritz:g.z2m?QN.mqtt:QN.ha))+(DF[g.id]?' · ⚠️ '+esc(DF[g.id]):W[g.id]==null?' · offline':'')}</div><div class="zr"></div></div>`;
  const dr=G.filter(g=>g.gruppe==='drucker'),sum=dr.reduce((a,g)=>a+(W[g.id]||0),0);
  $('sDruck').innerHTML=dr.length?dr.map(zeile).join(''):'<div class="leer">Keine Drucker eingetragen.</div>';
  $('sDruckSum').textContent=dr.length?'zusammen '+wf(sum):'';
@@ -795,7 +796,7 @@ function stromZeigen(){
  const mq=l.mqtt||{},nm=mq.namen||[];
  $('sMqI').style.setProperty('--c',mq.verbunden?F.gut:k.mqtt_host?F.hoch:'#7c7c84');
  $('sMqT').textContent=mq.verbunden?'Mit MQTT verbunden':k.mqtt_host?'Nicht verbunden'+(mq.fehler?' – '+mq.fehler:''):'MQTT nicht eingerichtet';
- $('sMqN').textContent=mq.verbunden?nm.length+' Stecker gesehen':'';
+ $('sMqN').textContent=mq.verbunden?nm.length+' Zigbee-Stecker':'';
  $('sZ2m').innerHTML=nm.map(n=>`<option value="${esc(n)}">`).join('');
  [['sMqH','mqtt_host'],['sMqP','mqtt_port'],['sMqU','mqtt_user'],['sMqB','mqtt_basis']].forEach(([i,f])=>{if(document.activeElement!==$(i))$(i).value=k[f]??''});
  $('sMqW').placeholder=k.mqtt_pass_da?'Passwort gespeichert':'Passwort';
@@ -803,7 +804,7 @@ function stromZeigen(){
  if(document.activeElement!==$('sHaUrl'))$('sHaUrl').value=k.ha_url||'';
  $('sHaTok').placeholder=k.ha_token_da?'Token gespeichert – leer lassen zum Behalten':'Langlebiger Zugangstoken';
  if(document.activeElement!==$('sPreis'))$('sPreis').value=k.preis_ct;
- const sg=sGeraet(sSel);$('sLg2').textContent=sg?sg.name+(sg.sensor?'':' (ohne Messung)'):'Gerät antippen';
+ const sg=sGeraet(sSel);$('sLg2').textContent=sg?sg.name+(hat(sg)?'':' (ohne Messung)'):'Gerät antippen';
 }
 function stromKurve(){const c=$('sKurve'),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;
  c.width=w*dpr;c.height=h*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);x.font='11px sans-serif';x.fillStyle='#7c7c84';
@@ -826,16 +827,17 @@ function sEditZeigen(){const k=STROMD.konfig,orte=[['wand','Wandsteckdose (ohne 
   <input class="feld" data-f="name" value="${esc(g.name)}" placeholder="Name, z. B. NUC">
   <select class="feld" data-f="ort">${orte.map(([v,t])=>`<option value="${v}"${v===g.ort?' selected':''}>${esc(t)}</option>`).join('')}</select>
   <input class="feld" data-f="z2m" list="sZ2m" value="${esc(g.z2m||'')}" placeholder="Zigbee2MQTT-Stecker (leer = gleicher Name)">
+  <div class="zweier"><input class="feld" data-f="shelly" value="${esc(g.shelly||'')}" placeholder="oder Shelly-IP, z. B. 192.168.1.20" inputmode="decimal"><input class="feld" data-f="fritz" value="${esc(g.fritz||'')}" placeholder="oder FRITZ!-AIN (auf der Dose)"></div>
   <input class="feld" data-f="sensor" value="${esc(g.sensor||'')}" placeholder="oder Home-Assistant-Sensor, z. B. sensor.nuc_power">
   <label><input type="checkbox" data-f="gruppe"${g.gruppe==='drucker'?' checked':''}> Drucker</label><label><input type="checkbox" data-f="fuehler"${g.fuehler?' checked':''}> Fühler</label></div>`).join('')}
 function sEditLesen(){document.querySelectorAll('#sEditL .ezeile').forEach(e=>{const g=sEdit[+e.dataset.i];
  e.querySelectorAll('[data-f]').forEach(f=>{const n=f.dataset.f;if(n==='gruppe')g.gruppe=f.checked?'drucker':'';else if(n==='fuehler')g.fuehler=f.checked;else g[n]=f.value.trim()})})}
 function sEditAuf(neuOrt){if(!STROMD)return;sEdit=JSON.parse(JSON.stringify(STROMD.konfig.geraete||[]));
- if(neuOrt)sEdit.push({name:'',ort:neuOrt,sensor:'',z2m:'',gruppe:'',fuehler:false});
+ if(neuOrt)sEdit.push({name:'',ort:neuOrt,sensor:'',z2m:'',shelly:'',fritz:'',gruppe:'',fuehler:false});
  $('sEdit').hidden=false;$('sEditAuf').hidden=true;$('sEditMsg').textContent='';sEditZeigen();
  if(neuOrt){const l=document.querySelectorAll('#sEditL .ezeile');const e=l[l.length-1];e.scrollIntoView({block:'center'});e.querySelector('[data-f=name]').focus()}}
 $('sEditAuf').onclick=()=>sEditAuf();
-$('sNeu').onclick=()=>{sEditLesen();sEdit.push({name:'',ort:'wand',sensor:'',z2m:'',gruppe:'',fuehler:false});sEditZeigen()};
+$('sNeu').onclick=()=>{sEditLesen();sEdit.push({name:'',ort:'wand',sensor:'',z2m:'',shelly:'',fritz:'',gruppe:'',fuehler:false});sEditZeigen()};
 $('sEditL').onclick=e=>{const b=e.target.closest('[data-weg]');if(!b)return;sEditLesen();sEdit.splice(+b.dataset.weg,1);sEditZeigen()};
 async function stromSenden(url,daten,msg){$(msg).textContent='Speichere …';
  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(daten)}),j=await r.json();

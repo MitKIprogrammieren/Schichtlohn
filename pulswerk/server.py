@@ -481,12 +481,30 @@ STROM_LIVE = {"zeit": 0, "zinto": None, "waechter": None, "watt": {}, "fehler": 
 SENSOR_STROM = SENSOR.rsplit("/", 1)[0] + "/strom"
 
 
+# Steckdosen, die nicht über Zigbee laufen – direkt abgefragt, ohne Home Assistant.
+# Kommen von selbst dazu, solange sie nicht im Pulswerk entfernt wurden.
+STROM_FEST = [
+    {"id": "h2c-ams", "name": "H2C AMS", "ort": "wand", "sensor": "", "z2m": "", "shelly": "192.168.1.20", "gruppe": "drucker"},
+    {"id": "x1c-fritz", "name": "X1C 2", "ort": "wand", "sensor": "", "z2m": "", "fritz": "116300133385", "gruppe": "drucker"}]
+
 DRUCKER_NAME = re.compile(r"^(h2[cds]|x1c?e?|x2d|p1[ps]|p2s|a1( ?mini)?|k2( ?plus)?)(\b.*)?$", re.I)
 
 
 def _strom_auto(k):
     """Jede Messsteckdose, die Zigbee2MQTT meldet, kommt von selbst dazu (iMacWin, Fenster, neue Dosen …).
-    Druckernamen (H2C, X1C, A1 …) landen in der Gruppe „drucker“. Im Pulswerk entfernte Dosen bleiben weg."""
+    Druckernamen (H2C, X1C, A1 …) landen in der Gruppe „drucker“. Im Pulswerk entfernte Dosen bleiben weg.
+    Dazu die festen WLAN-/DECT-Dosen aus STROM_FEST (Shelly, FRITZ!)."""
+    weg = {str(n).lower() for n in k.get("ausgeblendet", [])}
+    da = {(g.get("shelly") or g.get("fritz") or "").lower() for g in k["geraete"]} - {""}
+    namen_da = {str(g.get("name", "")).lower() for g in k["geraete"]}
+    for f in STROM_FEST:
+        schl = (f.get("shelly") or f.get("fritz")).lower()
+        if schl in da or f["name"].lower() in weg or f["name"].lower() in namen_da:
+            continue
+        g = dict(f, fuehler=False, auto=True)
+        while g["id"] in {x["id"] for x in k["geraete"]}:
+            g["id"] += "x"
+        k["geraete"].append(g)
     try:
         with SPERRE:
             namen = sorted(MQTT["geraete"])
@@ -570,13 +588,20 @@ def strom_speichern(neu):
             z2m = str(g.get("z2m") or "").strip()[:60]
             if z2m and ("#" in z2m or "+" in z2m):
                 raise ValueError("Zigbee2MQTT-Name darf kein # oder + enthalten")
-            liste.append({"id": gid, "name": name, "ort": ort, "sensor": sensor, "z2m": z2m, "fuehler": bool(g.get("fuehler")),
-                          "gruppe": "drucker" if g.get("gruppe") == "drucker" else ""})
+            shelly = str(g.get("shelly") or "").strip()
+            if shelly and not re.fullmatch(r"[A-Za-z0-9.\-]{3,64}(:\d{1,5})?", shelly):
+                raise ValueError("Shelly-Adresse sieht falsch aus: " + shelly)
+            ain = re.sub(r"\s+", "", str(g.get("fritz") or ""))
+            if ain and not re.fullmatch(r"[0-9A-Fa-f:\-]{5,20}", ain):
+                raise ValueError("FRITZ!-AIN sieht falsch aus (steht auf der Steckdose, z. B. 11630 0133385)")
+            liste.append({"id": gid, "name": name, "ort": ort, "sensor": sensor, "z2m": z2m, "shelly": shelly, "fritz": ain,
+                          "fuehler": bool(g.get("fuehler")), "gruppe": "drucker" if g.get("gruppe") == "drucker" else ""})
         # Dosen aus Zigbee2MQTT, die beim Speichern fehlen, wurden bewusst entfernt – nicht wieder automatisch aufnehmen
         drin = {str(g["z2m"] or g["name"]).lower() for g in liste}
         with SPERRE:
             gemeldet = list(MQTT["geraete"])
-        weg = {str(n) for n in k.get("ausgeblendet", [])} | {n for n in gemeldet if n.lower() not in drin}
+        fest = [f["name"] for f in STROM_FEST if not any((g.get("shelly") or g.get("fritz") or "").lower() == (f.get("shelly") or f.get("fritz")).lower() for g in liste)]
+        weg = {str(n) for n in k.get("ausgeblendet", [])} | {n for n in gemeldet + fest if n.lower() not in drin}
         k["ausgeblendet"] = sorted(n for n in weg if n.lower() not in drin)
         k["geraete"] = liste
     os.makedirs(DATEN, exist_ok=True)
@@ -587,7 +612,23 @@ def strom_speichern(neu):
 
 
 # ---------- MQTT direkt (Zigbee2MQTT), ohne Home Assistant – kleines MQTT-3.1.1 nur mit der Standardbibliothek ----------
-MQTT = {"verbunden": False, "fehler": "", "geraete": {}}   # geraete: Name → {"w": Watt, "t": Zeit}
+MQTT = {"verbunden": False, "fehler": "", "geraete": {}}   # geraete: Name → {"w": Watt (None = noch nichts gemeldet), "t": Zeit, "an": bool}
+
+
+def _z2m_messdosen(liste):
+    """Alle Geräte aus zigbee2mqtt/bridge/devices, die eine Leistung (power) melden können."""
+    def hat_power(feat):
+        for f in feat or []:
+            if f.get("property") == "power" or hat_power(f.get("features")):
+                return True
+        return False
+    namen = []
+    for d in liste if isinstance(liste, list) else []:
+        if d.get("type") == "Coordinator" or d.get("disabled"):
+            continue
+        if hat_power((d.get("definition") or {}).get("exposes")) and d.get("friendly_name"):
+            namen.append(d["friendly_name"])
+    return namen
 MQTT_NEU = threading.Event()
 
 
@@ -652,7 +693,8 @@ def mqtt_schleife():
                 if typ >> 4 != 2 or len(d) < 2 or d[1] != 0:
                     code = d[1] if len(d) > 1 else -1
                     raise OSError({4: "Benutzer oder Passwort falsch", 5: "Zugang verweigert – MQTT-Benutzer eintragen"}.get(code, f"Anmeldung abgelehnt ({code})"))
-                s.sendall(_mqtt_paket(0x82, (1).to_bytes(2, "big") + _mqtt_text(basis + "/+") + b"\x00"))
+                s.sendall(_mqtt_paket(0x82, (1).to_bytes(2, "big") + _mqtt_text(basis + "/+") + b"\x00"
+                                      + _mqtt_text(basis + "/bridge/devices") + b"\x00"))
                 # aktuelle Werte der eingetragenen Stecker gleich anfragen (sonst erst beim nächsten Bericht)
                 for g in k.get("geraete", []):
                     name = g.get("z2m") or g.get("name")
@@ -675,15 +717,33 @@ def mqtt_schleife():
                     thema = d[2:2 + tl].decode("utf-8", "replace")
                     rest = d[2 + tl + (2 if (typ >> 1) & 3 else 0):]
                     name = thema[len(basis) + 1:]
-                    if not name or name == "bridge":
+                    if name == "bridge/devices":
+                        # alle Messsteckdosen kennen – auch die, die gerade nichts melden (aus, offline)
+                        try:
+                            dosen = _z2m_messdosen(json.loads(rest))
+                        except ValueError:
+                            continue
+                        with SPERRE:
+                            neu = [n for n in dosen if n not in MQTT["geraete"]]
+                            for n in neu:
+                                MQTT["geraete"][n] = {"w": None, "t": 0}
+                        for n in neu:
+                            s.sendall(_mqtt_paket(0x30, _mqtt_text(f"{basis}/{n}/get") + b'{"power":"","state":""}'))
+                        continue
+                    if not name or name.startswith("bridge"):
                         continue
                     try:
                         j = json.loads(rest)
                     except ValueError:
                         continue
-                    if isinstance(j, dict) and isinstance(j.get("power"), (int, float)):
-                        with SPERRE:
-                            MQTT["geraete"][name] = {"w": round(float(j["power"]), 1), "t": time.time()}
+                    if not isinstance(j, dict):
+                        continue
+                    with SPERRE:
+                        alt = MQTT["geraete"].get(name)
+                        if isinstance(j.get("power"), (int, float)):
+                            MQTT["geraete"][name] = alt = {**(alt or {}), "w": round(float(j["power"]), 1), "t": time.time()}
+                        if alt is not None and j.get("state") in ("ON", "OFF"):
+                            alt["an"] = j["state"] == "ON"
         except Exception as e:
             MQTT.update(verbunden=False, fehler=str(e) or e.__class__.__name__)
         MQTT_NEU.wait(20)
@@ -698,9 +758,137 @@ def mqtt_watt(k):
     for g in k["geraete"]:
         name = g.get("z2m") or klein.get(g["name"].lower())
         v = seen.get(name) if name else None
-        if v and (MQTT["verbunden"] or time.time() - v["t"] < 900):
+        if v and v.get("w") is not None and (MQTT["verbunden"] or time.time() - v["t"] < 900):
             erg[g["id"]] = v["w"]
     return erg
+
+
+def mqtt_schaltzustand(k):
+    with SPERRE:
+        seen = dict(MQTT["geraete"])
+    klein = {n.lower(): n for n in seen}
+    erg = {}
+    for g in k["geraete"]:
+        name = g.get("z2m") or klein.get(g["name"].lower())
+        v = seen.get(name) if name else None
+        if v and "an" in v:
+            erg[g["id"]] = v["an"]
+    return erg
+
+
+# ---------- WLAN- und DECT-Steckdosen direkt: Shelly (Gen1 und Gen2+) und FRITZ!DECT über die FritzBox ----------
+class DoseFehler(Exception):
+    """Fehler mit Klartext für die Anzeige."""
+
+
+SHELLY_GEN = {}   # Adresse → 1 oder 2
+FB_URL = os.environ.get("FB_URL", "http://192.168.1.1").rstrip("/")
+FB_SID = {"sid": "", "zeit": 0}
+
+
+def _json_holen(url, timeout=4):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "pulswerk"}), timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def shelly_lesen(adr):
+    """→ (Watt, an). Probiert die alte Schnittstelle (/status) und die neue (/rpc)."""
+    basis = "http://" + adr
+    if SHELLY_GEN.get(adr) != 2:
+        try:
+            d = _json_holen(basis + "/status")
+            if "meters" in d or "relays" in d:
+                SHELLY_GEN[adr] = 1
+                m, r = (d.get("meters") or [{}])[0], (d.get("relays") or [{}])[0]
+                return (round(float(m["power"]), 1) if "power" in m else None), r.get("ison")
+        except urllib.error.HTTPError:
+            pass
+    d = _json_holen(basis + "/rpc/Switch.GetStatus?id=0")
+    SHELLY_GEN[adr] = 2
+    return (round(float(d["apower"]), 1) if "apower" in d else None), d.get("output")
+
+
+def _fb_anmelden():
+    # nach einer abgelehnten Anmeldung 10 Minuten Ruhe – sonst sperrt die FritzBox die Anmeldung immer länger
+    if time.time() < FB_SID.get("ruhe_bis", 0):
+        raise DoseFehler(FB_SID.get("fehler") or "FritzBox-Anmeldung pausiert")
+    try:
+        return _fb_anmelden_jetzt()
+    except Exception as e:
+        FB_SID.update(ruhe_bis=time.time() + 600, fehler=str(e) if isinstance(e, DoseFehler) else "FritzBox nicht erreichbar")
+        raise
+
+
+def _fb_anmelden_jetzt():
+    import hashlib
+    import xml.etree.ElementTree as ET
+    u, p = fb_zugang()
+    if not u and not p:
+        raise DoseFehler("FritzBox-Zugang fehlt (fritz.env)")
+    x = ET.fromstring(urllib.request.urlopen(FB_URL + "/login_sid.lua?version=2", timeout=6).read())
+    ch = x.findtext("Challenge") or ""
+    if ch.startswith("2$"):
+        _, i1, s1, i2, s2 = ch.split("$")
+        h1 = hashlib.pbkdf2_hmac("sha256", p.encode(), bytes.fromhex(s1), int(i1))
+        antwort = s2 + "$" + hashlib.pbkdf2_hmac("sha256", h1, bytes.fromhex(s2), int(i2)).hex()
+    else:
+        antwort = ch + "-" + hashlib.md5((ch + "-" + p).encode("utf-16-le")).hexdigest()
+    body = urllib.parse.urlencode({"username": u, "response": antwort}).encode()
+    x = ET.fromstring(urllib.request.urlopen(FB_URL + "/login_sid.lua?version=2", data=body, timeout=6).read())
+    sid = x.findtext("SID") or ""
+    if not sid.strip("0"):
+        raise DoseFehler("FritzBox-Anmeldung abgelehnt (Benutzer/Passwort in fritz.env)")
+    rechte = [n.text for n in x.iter("Name")]
+    if "HomeAuto" not in rechte:
+        raise DoseFehler(f"FritzBox-Benutzer „{u}“ braucht das Recht „Smart Home“")
+    FB_SID.update(sid=sid, zeit=time.time())
+    return sid
+
+
+def _fb_befehl(ain, befehl):
+    for versuch in (0, 1):
+        sid = FB_SID["sid"] if FB_SID["sid"] and time.time() - FB_SID["zeit"] < 900 else _fb_anmelden()
+        url = FB_URL + "/webservices/homeautoswitch.lua?" + urllib.parse.urlencode({"ain": ain, "switchcmd": befehl, "sid": sid})
+        try:
+            with urllib.request.urlopen(url, timeout=6) as r:
+                FB_SID["zeit"] = time.time()
+                return r.read().decode().strip()
+        except urllib.error.HTTPError as e:
+            FB_SID["sid"] = ""
+            if e.code != 403 or versuch:
+                raise
+
+
+def fritz_dose_lesen(ain):
+    """→ (Watt, an). None, wenn die Dose gerade nicht mit der FritzBox verbunden ist."""
+    if _fb_befehl(ain, "getswitchpresent") != "1":
+        return None, None
+    mw, st = _fb_befehl(ain, "getswitchpower"), _fb_befehl(ain, "getswitchstate")
+    return (round(int(mw) / 1000, 1) if mw.isdigit() else None), ({"1": True, "0": False}.get(st))
+
+
+def direkt_watt(k):
+    """Shelly- und FRITZ!-Dosen: Watt, Schaltzustand und Fehler je Gerät."""
+    watt, an, fehler = {}, {}, {}
+    for g in k["geraete"]:
+        try:
+            if g.get("shelly"):
+                w, a = shelly_lesen(g["shelly"])
+            elif g.get("fritz"):
+                w, a = fritz_dose_lesen(g["fritz"])
+                if w is None and a is None:
+                    fehler[g["id"]] = "DECT getrennt"
+                    continue
+            else:
+                continue
+        except Exception as e:
+            fehler[g["id"]] = str(e) if isinstance(e, DoseFehler) else "nicht erreichbar"
+            continue
+        if w is not None:
+            watt[g["id"]] = w
+        if a is not None:
+            an[g["id"]] = bool(a)
+    return watt, an, fehler
 
 
 def ha_watt(k):
@@ -756,14 +944,19 @@ def strom_schleife():
             waechter = None
         zinto = (waechter or {}).get("zinto")
         per_mqtt = mqtt_watt(k)
-        fehlen = dict(k, geraete=[g for g in k["geraete"] if g["id"] not in per_mqtt])
+        per_direkt, schalter, direkt_fehler = direkt_watt(k)
+        schalter = mqtt_schaltzustand(k) | schalter
+        fehlen = dict(k, geraete=[g for g in k["geraete"] if g["id"] not in per_mqtt and g["id"] not in per_direkt])
         werte, fehler = ha_watt(fehlen)
         je = {g["id"]: werte[g["sensor"]] for g in fehlen["geraete"] if g.get("sensor") in werte}
-        quelle = {gid: "mqtt" for gid in per_mqtt} | {gid: "ha" for gid in je}
+        quelle = {gid: "mqtt" for gid in per_mqtt} | {gid: "ha" for gid in je} | {
+            g["id"]: ("shelly" if g.get("shelly") else "fritz") for g in k["geraete"] if g["id"] in per_direkt}
         je.update(per_mqtt)
+        je.update(per_direkt)
         jetzt = time.time()
         with SPERRE:
-            STROM_LIVE.update(zeit=round(jetzt), zinto=zinto, waechter=waechter, watt=je, quelle=quelle, fehler={"ha": fehler},
+            STROM_LIVE.update(zeit=round(jetzt), zinto=zinto, waechter=waechter, watt=je, quelle=quelle, an=schalter,
+                              fehler={"ha": fehler, "dosen": direkt_fehler},
                               mqtt={"verbunden": MQTT["verbunden"], "fehler": MQTT["fehler"],
                                     "namen": sorted(MQTT["geraete"])})
             STROM_EIMER.append((jetzt, zinto.get("watt") if zinto and zinto.get("ok") else None, je))
