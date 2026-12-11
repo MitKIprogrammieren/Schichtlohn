@@ -533,6 +533,9 @@ def strom_konfig():
     except (OSError, ValueError):
         k = json.loads(json.dumps(STROM_STANDARD))
     k["geraete"] = list(k["geraete"])
+    # ohne eigenen Eintrag: MQTT-Zugang aus dem Stack (derselbe wie beim Fernwerk)
+    if not k.get("mqtt_user") and os.environ.get("MQTT_USER"):
+        k["mqtt_user"], k["mqtt_pass"] = os.environ["MQTT_USER"], os.environ.get("MQTT_PASS", "")
     return _strom_auto(k)
 
 
