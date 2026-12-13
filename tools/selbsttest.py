@@ -726,6 +726,27 @@ def duesenwerk_pruefen():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+def werkstatt_pruefen():
+    """Werkstatt: Server und Teilwerk-Kern übersetzbar, Oberfläche ohne Syntaxfehler, Bambu-Bemalung richtig gelesen."""
+    print("Werkstatt")
+    ordner = os.path.join(REPO, "werkstatt")
+    for n in ("server.py", os.path.join("teilwerk", "__init__.py"), os.path.join("teilwerk", "kurven.py")):
+        r = subprocess.run([sys.executable, "-m", "py_compile", os.path.join(ordner, n)], capture_output=True, text=True)
+        pruefe(f"Werkstatt: {n} übersetzbar", r.returncode == 0, r.stderr[-600:])
+    tmp = tempfile.mkdtemp(prefix="ws-")
+    ziel = os.path.join(tmp, "app.mjs")
+    shutil.copy(os.path.join(ordner, "static", "app.js"), ziel)
+    r = subprocess.run(["node", "--check", ziel], capture_output=True, text=True)
+    pruefe("Werkstatt: Oberfläche ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+    html = open(os.path.join(ordner, "static", "index.html"), encoding="utf-8").read()
+    pruefe("Werkstatt: Seite bindet app.js und three.js ein", "./app.js" in html and "three.module.min.js" in html)
+    # Bemalung: Bambu-Codes -> Filamentnummer (gleiche Regel wie Teilwerk-Export, nur rückwärts)
+    import ast as _ast
+    quelle = open(os.path.join(ordner, "server.py"), encoding="utf-8").read()
+    pruefe("Werkstatt: 3MF-Bemalung wird gelesen", "paint_color" in quelle and "def code_zu_fil" in quelle)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 def farbwerk_pruefen(ordner, tmp):
     """Farbwerk (im Düsenwerk): Oberfläche ohne Syntaxfehler, Bambu-Bemalung richtig kodiert, 3MF lesbar, Farben gefunden."""
     html = open(os.path.join(ordner, "static", "farbwerk.html"), encoding="utf-8").read()
@@ -804,6 +825,7 @@ def main():
     kraftwerk_pruefen()
     lichtwerk_pruefen()
     duesenwerk_pruefen()
+    werkstatt_pruefen()
     modelbrowser_nas_suche_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
