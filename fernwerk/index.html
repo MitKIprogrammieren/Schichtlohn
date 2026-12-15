@@ -697,12 +697,15 @@ function touchfeld(f, richtung, ok, oklang, mitLive){
   f.addEventListener("pointermove",e=>{ if(!st) return; const p=pos(e); s.style.left=p.x+"px";s.style.top=p.y+"px";
     st.weit=Math.max(st.weit,Math.hypot(p.x-st.x,p.y-st.y));
     if(st.live){ st.nx=p.nx; st.ny=p.ny; if(!live(3,p.nx,p.ny)) st.live=false; if(st.weit>=12) st.bewegt=true; return; }
+    // Eine Geste bleibt auf einer Achse: wer waagerecht wischt (z. B. Spulen in YouTube), schickt kein versehentliches Hoch/Runter mit
     let dx=p.x-st.ax, dy=p.y-st.ay;
-    while(Math.abs(dx)>=SCHRITT||Math.abs(dy)>=SCHRITT){
-      if(Math.abs(dx)>=Math.abs(dy)){ richtung(dx>0?"rechts":"links"); st.ax+=Math.sign(dx)*SCHRITT; }
-      else { richtung(dy>0?"unten":"oben"); st.ay+=Math.sign(dy)*SCHRITT; }
-      dx=p.x-st.ax; dy=p.y-st.ay; st.bewegt=true;
-    } });
+    if(!st.achse && (Math.abs(dx)>=SCHRITT||Math.abs(dy)>=SCHRITT)) st.achse=Math.abs(dx)>=Math.abs(dy)?"x":"y";
+    if(st.achse==="x"){ st.ay=p.y; while(Math.abs(dx)>=SCHRITT){ schritt(dx>0?"rechts":"links"); st.ax+=Math.sign(dx)*SCHRITT; dx=p.x-st.ax; st.bewegt=true; } }
+    else if(st.achse==="y"){ st.ax=p.x; while(Math.abs(dy)>=SCHRITT){ schritt(dy>0?"unten":"oben"); st.ay+=Math.sign(dy)*SCHRITT; dy=p.y-st.ay; st.bewegt=true; } }
+  });
+  // Schritte mit kleinem Abstand nacheinander schicken – zu schnell hintereinander verschluckt YouTube sie oder springt zurück
+  let warte=[], tick=null;
+  const schritt=r=>{ warte.push(r); if(!tick){ const los=()=>{ const n=warte.shift(); if(n===undefined){ tick=null; return; } richtung(n); tick=setTimeout(los,170); }; los(); } };
   const ende=()=>{ if(!st) return; clearTimeout(st.lang); s.classList.remove("an");
     if(st.live) live(4,st.nx,st.ny);
     if(!st.bewegt && !st.fertig && st.weit<12) ok(); st=null; };
