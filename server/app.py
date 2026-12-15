@@ -90,7 +90,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.50.0"
+VERSION = "3.51.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -363,6 +363,92 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(502, "Home Assistant nicht erreichbar: " + str(getattr(e, "reason", e)))
         return self._senden(code, body, typ)
 
+    def _waage_ui(self, methode, q):
+        """Weboberfläche einer Waage durchreichen (/waage-ui/<name>/…), damit sie in der App über https
+        eingebettet werden kann. Nur an Waagen, die sich mit IP gemeldet haben – keine beliebigen Adressen."""
+        import gzip
+        import http.client
+        roh = urlparse(self.path)
+        m = re.fullmatch(r"/waage-ui/([a-z0-9_]{2,30})(/.*)?", roh.path)
+        if not m:
+            raise Fehler(404, "Unbekannte Waage")
+        pre, rest = m.group(1), m.group(2) or "/"
+        # Schlüssel: einmal per ?token=… mitgeben, dann merkt ihn ein Cookie für die Unterseiten der Oberfläche
+        keks = ""
+        tok = token_aktuell()
+        if tok:
+            import hmac
+            from http.cookies import SimpleCookie
+            c = SimpleCookie()
+            try:
+                c.load(self.headers.get("Cookie") or "")
+            except Exception:
+                pass
+            k = c.get("sl_waage")
+            if not self._darf(q) and not (k and hmac.compare_digest(k.value, tok)):
+                raise Fehler(401, "Falscher oder fehlender Schlüssel")
+            if (q.get("token") or [""])[0]:
+                keks = f"sl_waage={tok}; Path=/waage-ui/; HttpOnly; SameSite=Strict"
+        if methode not in ("GET", "POST"):
+            raise Fehler(405, "Nur GET und POST")
+        ip = waage_ip(pre)
+        abfrage = "&".join(x for x in roh.query.split("&") if x and not x.startswith("token="))
+        ziel = rest + ("?" + abfrage if abfrage else "")
+        kopf = {"Accept-Encoding": "identity"}
+        for h in ("Content-Type", "Accept"):
+            if self.headers.get(h):
+                kopf[h] = self.headers.get(h)
+        daten = self._rumpf(MAX_BILD) if methode == "POST" else None
+        sse = rest == "/api/ereignisse"
+        verb = http.client.HTTPConnection(ip, 80, timeout=None if sse else 20)
+        try:
+            verb.request(methode, ziel, body=daten, headers=kopf)
+            antw = verb.getresponse()
+        except OSError as e:
+            verb.close()
+            raise Fehler(502, "Waage nicht erreichbar: " + str(e))
+        typ = antw.getheader("Content-Type") or "application/octet-stream"
+        if sse:
+            # Live-Gewicht: Stück für Stück weiterreichen, bis einer auflegt
+            self.send_response(antw.status)
+            self.send_header("Content-Type", typ)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            self.close_connection = True
+            try:
+                while True:
+                    stueck = antw.read1(4096)
+                    if not stueck:
+                        break
+                    self.wfile.write(stueck)
+                    self.wfile.flush()
+            except OSError:
+                pass
+            finally:
+                verb.close()
+            return
+        try:
+            body = antw.read()
+        finally:
+            verb.close()
+        if (antw.getheader("Content-Encoding") or "").lower() == "gzip":
+            try:
+                body = gzip.decompress(body)
+            except OSError:
+                pass
+        if any(t in typ for t in ("text/html", "javascript", "text/css")):
+            basis = self.headers.get("X-Ingress-Path") or ""  # Home Assistant (Ingress)
+            body = waage_ui_umschreiben(body, pre, basis if re.fullmatch(r"/[A-Za-z0-9_/.-]*", basis) else "")
+        self.send_response(antw.status)
+        self.send_header("Content-Type", typ)
+        self.send_header("Cache-Control", antw.getheader("Cache-Control") or "no-cache")
+        if keks:
+            self.send_header("Set-Cookie", keks)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _json_rumpf(self):
         try:
             return json.loads(self._rumpf(MAX_JSON).decode("utf-8"))
@@ -534,6 +620,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._spoolman(methode, pfad, q)
         if pfad == "/filamentdb.json" and methode == "GET":
             return self._datei(fdb_pfad(), "application/json; charset=utf-8")
+        if pfad == "/waage-ui" or pfad.startswith("/waage-ui/"):
+            return self._waage_ui(methode, q)
         if self._web(methode):
             return
         if pfad == "/api" and methode == "GET":

@@ -354,6 +354,8 @@ def server_pruefen(basis, nas):
     c, d = anfrage(basis, "POST", "/api/leerspulen", {})
     pruefe("Waage bekommt die Bambu-Spulenart", c == 200 and isinstance(d, dict) and d.get("spule_bambu") == "bambu_klar", (c, d))
     anfrage(basis, "PUT", "/api/daten/cfg", {"wert": alt if isinstance(alt, dict) else {}})
+    c, d = anfrage(basis, "GET", "/waage-ui/gibtsnicht/")
+    pruefe("Unbekannte Waage im Durchreichen → 404", c == 404, (c, d))
     # Rundgang: jede Adresse einmal aufrufen – ohne Drucker und Home Assistant darf etwas fehlen (4xx), aber nie abstürzen (5xx)
     rundgang = ["/api/rollen", "/api/zugang", "/api/bambushop", "/api/preise/protokoll", "/api/preise/suche?q=pla",
                 "/api/ha/notify", "/api/drucke", "/api/drucke/verpasst", "/api/drucke/archiv", "/api/platte",
@@ -812,12 +814,29 @@ def modelbrowser_nas_suche_pruefen():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def waage_ui_pruefen():
+    """Weboberfläche der Waage über SchichtLohn: feste Pfade bekommen den Vorsatz, Aufrufe an SchichtLohn selbst nicht."""
+    print("Waage-Oberfläche durchreichen")
+    code = (
+        "import sys; sys.path.insert(0, %r)\n"
+        "import waagen as w\n"
+        "t = b'<link href=\"/static/s.css\">fetch(\"/api/ams\");post(\\'/api/tara\\');i.src=`/api/hersteller_bild?a`;fetch(slBasis() + \"/api/daten/notizen\");url(\"/static/f.ttf\")'\n"
+        "r = w.waage_ui_umschreiben(t, 'filamentwaage')\n"
+        "print(r.count(b'/waage-ui/filamentwaage/') == 5 and b'slBasis() + \"/api/daten' in r and w.waage_ui_umschreiben(b'\"/api/x', 'w', '/i/k') == b'\"/i/k/waage-ui/w/api/x')\n"
+        % os.path.join(REPO, "server"))
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
+    pruefe("Pfade der Waagen-Oberfläche werden umgeschrieben", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
     aufteilung_pruefen()
     signale_pruefen()
     leerspulen_pruefen()
+    waage_ui_pruefen()
     nachtrag_pruefen()
     gewicht_pruefen()
     meldewerk_alexa_pruefen()

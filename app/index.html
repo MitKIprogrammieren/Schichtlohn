@@ -5323,7 +5323,7 @@ function status(){
       <div class="dt"><span class="dn" title="${esc(name)}">${esc(titel)}</span><span class="ds"><i></i>${off?"Offline":"Online"}</span>${m20?`<span class="ds m20${m20.state==="on"?"":" weg"}" title="${m20.state==="on"?"Etikettendrucker verbunden":"Etikettendrucker nicht verbunden – Werte vom letzten Kontakt"}"><i></i>M20 Pro</span>`:""}</div>
       <div class="dvs">${vals2}</div>
       ${pre==="druckbruecke"&&L.link?`<a class="btn icon ghost" href="${esc(L.link)}" target="_blank" rel="noopener" title="Druckbrücke öffnen (nur im Heimnetz)" aria-label="Druckbrücke öffnen">${ICON.link}</a>`:""}
-      ${ist&&!off?(()=>{const ip=((st[`sensor.${pre}_laufzeit`]||{}).attributes||{}).ip;return `<div class="wfuss">${sysH}<div class="wst-k"><button class="btn sm" data-wst="${esc(pre)}" data-wstn="${esc(name)}">Einstellen</button>${ip?`<button type="button" class="btn icon ghost" data-wui="http://${esc(ip)}/" data-wuin="${esc(name)}" title="Weboberfläche der Waage öffnen (Heimnetz oder Tailscale)" aria-label="Weboberfläche der Waage öffnen">${ICON.link}</button>`:""}</div></div>`})():""}</div>`}).join("");
+      ${ist&&!off?(()=>{const ip=((st[`sensor.${pre}_laufzeit`]||{}).attributes||{}).ip;return `<div class="wfuss">${sysH}<div class="wst-k"><button class="btn sm" data-wst="${esc(pre)}" data-wstn="${esc(name)}">Einstellen</button>${ip?`<button type="button" class="btn icon ghost" data-wui="http://${esc(ip)}/" data-wuipre="${esc(pre)}" data-wuin="${esc(name)}" title="Weboberfläche der Waage öffnen (Heimnetz oder Tailscale)" aria-label="Weboberfläche der Waage öffnen">${ICON.link}</button>`:""}</div></div>`})():""}</div>`}).join("");
 }
 /* ===== Waage aus SchichtLohn einstellen: der Server reicht die Aufrufe an die Waage weiter ===== */
 async function waageEinst(pre,name){
@@ -5364,10 +5364,14 @@ async function waageEinst(pre,name){
   modal(esc(name)+" einstellen",body,`<button class="btn ghost" data-wsta="neustart">Neu starten</button><span class="sp"></span><button class="btn ghost" data-act="close">Schließen</button><button class="btn pri" data-wsta="speichern">Speichern</button>`);
   const m=$("#modal");if(m)m.dataset.wstpre=pre}
 /* Weboberfläche der Waage im eigenen Fenster mit Zurück-Knopf (in der iPhone-App und als Web-App gibt es sonst keinen Weg zurück) */
-document.addEventListener("click",ev=>{const k=ev.target.closest&&ev.target.closest("[data-wui]");if(!k)return;ev.preventDefault();const url=k.dataset.wui,name=k.dataset.wuin||"Waage";
-  const alt=document.getElementById("wui");if(alt)alt.remove();const sicher=location.protocol==="https:";const d=document.createElement("div");d.id="wui";
+document.addEventListener("click",ev=>{const k=ev.target.closest&&ev.target.closest("[data-wui]");if(!k)return;ev.preventDefault();const url=k.dataset.wui,name=k.dataset.wuin||"Waage",pre=k.dataset.wuipre||"";
+  const alt=document.getElementById("wui");if(alt)alt.remove();
+  /* über SchichtLohn durchgereicht (/waage-ui/…): kommt von der https-Adresse des Servers und lässt sich so auch unterwegs einbetten */
+  const su=window.SRV&&SRV.url&&SRV.url()||"",tk=window.SRV&&SRV.token&&SRV.token()||"";
+  const durch=pre&&S.srv&&su&&(location.protocol!=="https:"||/^https:/i.test(su))?su+"/waage-ui/"+encodeURIComponent(pre)+"/"+(tk?"?token="+encodeURIComponent(tk):""):"";
+  const quelle=durch||url;const sicher=!durch&&location.protocol==="https:";const d=document.createElement("div");d.id="wui";
   d.innerHTML=`<div class="wui-k"><button type="button" class="btn sm" data-wuizu>‹ Zurück</button><b>${esc(name)}</b><a class="btn sm ghost" href="${esc(url)}" target="_blank" rel="noopener">Im Browser</a></div>`+
-    (sicher?`<div class="wui-h">Die Waage-Oberfläche läuft ohne https und lässt sich hier nicht einbetten. Öffne sie über „Im Browser“ – oder SchichtLohn im Heimnetz (http://${esc(location.hostname)}…).</div>`:`<iframe src="${esc(url)}" title="${esc(name)}"></iframe>`);
+    (sicher?`<div class="wui-h">Die Waage-Oberfläche läuft ohne https und lässt sich hier nicht einbetten. Öffne sie über „Im Browser“ – oder SchichtLohn im Heimnetz (http://${esc(location.hostname)}…).</div>`:`<iframe src="${esc(quelle)}" title="${esc(name)}"></iframe>`);
   document.body.appendChild(d);document.documentElement.classList.add("wui-auf");
   const zu=()=>{d.remove();document.documentElement.classList.remove("wui-auf");document.removeEventListener("keydown",esc_)};const esc_=e=>{if(e.key==="Escape")zu()};
   d.querySelector("[data-wuizu]").onclick=zu;document.addEventListener("keydown",esc_)},true);

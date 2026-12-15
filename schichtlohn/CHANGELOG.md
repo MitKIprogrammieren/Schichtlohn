@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.51.0 – 15.12.2026
+
+- Die Weboberfläche der Filamentwaage öffnet sich jetzt direkt in der App – auch unterwegs über Tailscale. SchichtLohn reicht sie dafür selbst durch, der Umweg über „Im Browser“ entfällt.
+
 ## 3.50.0 – 06.12.2026
 - Rechner: Eine 3MF aus dem ModelBrowser lässt sich mit „In SL berechnen“ direkt übernehmen – Gewicht, Druckzeit und Farben stehen sofort im Rechner.
 

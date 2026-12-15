@@ -41,6 +41,19 @@ def waage_ip(pre):
     return ip
 
 
+# ---------------------------------------------------------------- Weboberfläche der Waage über SchichtLohn
+# Die Waage kann nur http. In der App (https über Tailscale) darf sie deshalb nicht eingebettet werden. SchichtLohn
+# reicht ihre Oberfläche unter /waage-ui/<name>/… durch – dann kommt alles von derselben https-Adresse.
+# Die Oberfläche nutzt feste Pfade (/api/…, /static/…); die werden in HTML, JS und CSS auf den Vorsatz umgeschrieben.
+# Aufrufe an SchichtLohn selbst (slBasis() + "/api/…") bleiben, wie sie sind.
+_WUI_PFAD = re.compile(rb"(?<!\+ )(?<!\+)([\"'`])/(api|static)/")
+
+
+def waage_ui_umschreiben(daten, pre, basis=""):
+    vorsatz = (basis.rstrip("/") + "/waage-ui/" + pre).encode()
+    return _WUI_PFAD.sub(lambda m: m.group(1) + vorsatz + b"/" + m.group(2) + b"/", daten)
+
+
 # ---------------------------------------------------------------- Live-Gewicht der Waagen
 # Solange jemand die App offen hat, hält der Server zu jeder Waage genau eine Live-Verbindung (/api/ereignisse der
 # Waage, Server-Sent Events) und reicht das Gewicht als {"typ": "waage_live"} an die App weiter – so oft, wie die
