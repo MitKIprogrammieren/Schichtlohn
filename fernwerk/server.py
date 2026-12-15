@@ -17,7 +17,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 from aiowebostv import WebOsClient
 from aiowebostv.buttons import BUTTONS
 import pyatv
-from pyatv.const import FeatureName, FeatureState, InputAction, OperatingSystem, PowerState, Protocol
+from pyatv.const import FeatureName, FeatureState, InputAction, TouchAction, OperatingSystem, PowerState, Protocol
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
 LOG = logging.getLogger("fernwerk")
@@ -1529,6 +1529,24 @@ async def start(app):
     asyncio.create_task(KIN.schleife())
 
 
+async def atv_touch(req):
+    """Touchfeld live: Fingerbewegung wie auf dem Touchpad der Siri-Remote (Wischen, Spulen in der Zeitleiste).
+    Nachrichten: [phase, x, y] mit phase 1=Druck, 3=Halten/Bewegen, 4=Loslassen, x/y 0..1000."""
+    ws = web.WebSocketResponse(heartbeat=20)
+    await ws.prepare(req)
+    phasen = {1: TouchAction.Press, 3: TouchAction.Hold, 4: TouchAction.Release}
+    async for m in ws:
+        if m.type != web.WSMsgType.TEXT:
+            continue
+        try:
+            ph, x, y = json.loads(m.data)
+            if APPLE.atv is not None and int(ph) in phasen:
+                await APPLE.atv.touch.action(int(x), int(y), phasen[int(ph)])
+        except Exception as e:
+            LOG.info("Touch: %s", e)
+    return ws
+
+
 def main():
     app = web.Application(client_max_size=10 * 1024 * 1024)
     app.on_startup.append(start)
@@ -1538,6 +1556,7 @@ def main():
     app.router.add_get("/gesund", gesund)
     app.router.add_get("/api/zustand", zustand)
     app.router.add_post("/api/einstellung", einstellung)  # vor /api/{g}, sonst fängt das die Anfrage ab
+    app.router.add_get("/api/atv/touch", atv_touch)
     app.router.add_post("/api/{g}/koppeln", koppeln)
     app.router.add_post("/api/{g}/leiste", leiste)
     app.router.add_post("/api/{g}/bild", bild)

@@ -677,16 +677,26 @@ function wledZeigen(d){
     $$("#presets [data-ps]").forEach(b=>b.onclick=()=>los("preset",+b.dataset.ps)); }
 }
 
-// Touchfeld: wie beim Original – beim Wischen geht es Schritt für Schritt weiter, solange der Finger sich bewegt
-function touchfeld(f, richtung, ok, oklang){
+// Touchfeld: wie beim Original – beim Wischen geht es Schritt für Schritt weiter, solange der Finger sich bewegt.
+// Apple TV: wenn die Live-Verbindung steht, gehen echte Fingerbewegungen ans Touchpad (Spulen in der Zeitleiste wie mit der Siri-Remote).
+const LIVE={ws:null,ok:false};
+function liveAuf(){ if(LIVE.ws && LIVE.ws.readyState<2) return;
+  try{ const u=new URL("api/atv/touch",location.href); u.protocol=u.protocol==="https:"?"wss:":"ws:";
+    const w=new WebSocket(u); LIVE.ws=w; w.onopen=()=>{LIVE.ok=true;}; w.onclose=()=>{LIVE.ok=false;}; w.onerror=()=>{LIVE.ok=false;};
+  }catch(e){LIVE.ok=false;} }
+function live(ph,x,y){ if(LIVE.ok && LIVE.ws && LIVE.ws.readyState===1){ LIVE.ws.send(JSON.stringify([ph,Math.round(x),Math.round(y)])); return true; } liveAuf(); return false; }
+liveAuf(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) liveAuf(); });
+function touchfeld(f, richtung, ok, oklang, mitLive){
   const s=f.querySelector(".spur"), h=f.querySelector(".hinweis"); let st=null; const SCHRITT=38;
-  const pos=e=>{const r=f.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
+  const pos=e=>{const r=f.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,nx:Math.min(1000,Math.max(0,(e.clientX-r.left)/r.width*1000)),ny:Math.min(1000,Math.max(0,(e.clientY-r.top)/r.height*1000))};};
   f.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; f.setPointerCapture(e.pointerId);
-    const p=pos(e); st={x:p.x,y:p.y,ax:p.x,ay:p.y,weit:0};
+    const p=pos(e); st={x:p.x,y:p.y,ax:p.x,ay:p.y,weit:0,nx:p.nx,ny:p.ny};
+    st.live = !!mitLive && live(1,p.nx,p.ny);
     s.style.left=p.x+"px";s.style.top=p.y+"px";s.classList.add("an"); h.style.opacity=0;
     st.lang=setTimeout(()=>{ if(st&&st.weit<12&&oklang){ st.fertig=true; oklang(); } },650); });
   f.addEventListener("pointermove",e=>{ if(!st) return; const p=pos(e); s.style.left=p.x+"px";s.style.top=p.y+"px";
     st.weit=Math.max(st.weit,Math.hypot(p.x-st.x,p.y-st.y));
+    if(st.live){ st.nx=p.nx; st.ny=p.ny; if(!live(3,p.nx,p.ny)) st.live=false; if(st.weit>=12) st.bewegt=true; return; }
     let dx=p.x-st.ax, dy=p.y-st.ay;
     while(Math.abs(dx)>=SCHRITT||Math.abs(dy)>=SCHRITT){
       if(Math.abs(dx)>=Math.abs(dy)){ richtung(dx>0?"rechts":"links"); st.ax+=Math.sign(dx)*SCHRITT; }
@@ -694,11 +704,12 @@ function touchfeld(f, richtung, ok, oklang){
       dx=p.x-st.ax; dy=p.y-st.ay; st.bewegt=true;
     } });
   const ende=()=>{ if(!st) return; clearTimeout(st.lang); s.classList.remove("an");
+    if(st.live) live(4,st.nx,st.ny);
     if(!st.bewegt && !st.fertig && st.weit<12) ok(); st=null; };
   f.addEventListener("pointerup",ende); f.addEventListener("pointercancel",ende);
 }
 const LGR={oben:"UP",unten:"DOWN",links:"LEFT",rechts:"RIGHT"};
-touchfeld($("#feld"), r=>schick(r), ()=>schick("ok"), ()=>schick("ok_lang"));
+touchfeld($("#feld"), r=>schick(r), ()=>schick("ok"), ()=>schick("ok_lang"), true);
 touchfeld($("#lgFeld"), r=>schick("taste","lg",LGR[r]), ()=>schick("taste","lg","ENTER"), null);
 knopf($("#lgPlay2"),()=>{spielt=!spielt; schick(spielt?"abspielen":"pause","lg");});
 // Befehle der Reihe nach, ohne auf die Antwort zu warten (schneller wie beim Original)
