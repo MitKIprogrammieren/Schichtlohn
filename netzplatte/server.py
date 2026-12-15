@@ -19,6 +19,7 @@ KORB = os.path.join(DATEN, ".papierkorb")
 PORT = int(os.environ.get("PORT", "8080"))
 WERKE = os.environ.get("WERKE", "http://192.168.1.43:8090")
 PLATTE = os.environ.get("PLATTE", "860")
+ZUGANG = os.environ.get("SMB_PASSWORT", "")
 NETZE = [ipaddress.ip_network(n) for n in ("192.168.1.0/24", "127.0.0.0/8", "172.16.0.0/12")]
 TEIL = ".hochladen-"
 RESERVE = 1 << 30
@@ -195,6 +196,11 @@ class H(BaseHTTPRequestHandler):
             return self.aus(200, {"ok": os.path.isdir(DATEN)})
         if u.path == "/api/kurz":
             return self.aus(200, {**platz(), "temperatur": SSD.get("temperatur")}, kopf={"Access-Control-Allow-Origin": WERKE})
+        if u.path == "/api/zugang":
+            # Passwort nur auf Nachfrage von der eigenen Seite, nie zwischenspeichern
+            if self.headers.get("X-Netzplatte") != "1":
+                return self.aus(403, {"fehler": "Nicht erlaubt"})
+            return self.aus(200, {"passwort": ZUGANG}, kopf={"Cache-Control": "no-store"})
         if u.path == "/api/stand":
             return self.aus(200, {**platz(), **IDX, "ssd": dict(SSD)})
         if u.path == "/api/ordner":
