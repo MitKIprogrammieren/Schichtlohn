@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.52.0 – 15.12.2026
+
+- Schichtfotos: Liefert die Kamera einmal kein Bild, wird es kurz danach nachgeholt statt die Schicht auszulassen.
+- Meldet ein Drucker keine neuen Schichten, macht SchichtLohn trotzdem jede Minute ein Bild – der Zeitraffer bleibt nicht bei einem Bild stehen.
+- Warum Bilder fehlen (Kamera aus, Liveansicht am Drucker aus …), steht jetzt im Fehlerprotokoll.
+
 ## 3.51.0 – 15.12.2026
 
 - Die Weboberfläche der Filamentwaage öffnet sich jetzt direkt in der App – auch unterwegs über Tailscale. SchichtLohn reicht sie dafür selbst durch, der Umweg über „Im Browser“ entfällt.

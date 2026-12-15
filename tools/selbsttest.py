@@ -830,6 +830,14 @@ def waage_ui_pruefen():
     pruefe("Pfade der Waagen-Oberfläche werden umgeschrieben", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
 
 
+def schichtfotos_pruefen():
+    """Schichtfotos: ein ausgefallenes Kamerabild wird nachgeholt, eine hängende Schichtnummer liefert Bilder nach Zeit."""
+    print("Schichtfotos")
+    r = subprocess.run([sys.executable, os.path.join(HIER, "schichtfotos_test.py"), os.path.join(REPO, "server")],
+                       capture_output=True, text=True, timeout=60)
+    pruefe("Schichtfotos: Fehlversuch nachgeholt, Bilder auch ohne Schichtmeldung", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
@@ -837,6 +845,7 @@ def main():
     signale_pruefen()
     leerspulen_pruefen()
     waage_ui_pruefen()
+    schichtfotos_pruefen()
     nachtrag_pruefen()
     gewicht_pruefen()
     meldewerk_alexa_pruefen()

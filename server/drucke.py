@@ -1830,7 +1830,8 @@ _SF_ORDNER = os.environ.get("SCHICHTFOTOS_ORDNER", "").strip()
 SCHICHTFOTOS = schichtfotos_mod.Schichtfotos(_SF_ORDNER or _SF_LOKAL, drucker_kamera,
                                              lambda dr: dr.d.get("praefix") or drucker_mod.praefix(dr.d),
                                              lambda t: print(t, flush=True), ersatz=_SF_LOKAL if _SF_ORDNER else None,
-                                             aufheben=int(os.environ.get("SCHICHTFOTOS_AUFHEBEN") or (0 if _SF_ORDNER else 30)))
+                                             aufheben=int(os.environ.get("SCHICHTFOTOS_AUFHEBEN") or (0 if _SF_ORDNER else 30)),
+                                             fehler=lambda t: fehler_log(t))
 PLATTE_ALLE_S = 180
 
 # Automatische Sicherung: jede Nacht die ganze Datenbank auf die NAS (SICHERUNG_ORDNER), sonst in den Datenordner

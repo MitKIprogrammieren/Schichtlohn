@@ -24,6 +24,8 @@ LAUFEND = ("RUNNING", "PREPARE", "SLICING", "PAUSE")
 AUFHEBEN = 30          # Drucke je Drucker auf dem Server; liegt der Ordner auf der NAS: alle (0 = nie löschen)
 FPS = 24               # Bilder pro Sekunde im Zeitraffer
 MAX_ALTER = 3.0        # Kamerabild höchstens so alt (s), sonst auf ein neues warten
+OHNE_SCHICHT = 60      # meldet der Drucker so lange (s) keine neue Schicht, trotzdem ein Bild (falls layer_num hängt)
+NOCHMAL = 15           # Bild fehlgeschlagen: frühestens nach so vielen Sekunden noch einmal versuchen
 
 
 def _sauber(t, n=60):
@@ -33,11 +35,11 @@ def _sauber(t, n=60):
 
 
 class Schichtfotos:
-    def __init__(self, basis, kamera_von, praefix_von, log=print, ersatz=None, aufheben=AUFHEBEN):
+    def __init__(self, basis, kamera_von, praefix_von, log=print, ersatz=None, aufheben=AUFHEBEN, fehler=None):
         """kamera_von(dr) → Kamera-Objekt (kamera.py) oder None; praefix_von(dr) → „h2c_31b8…“.
         ersatz: Ausweichordner, falls basis (NAS) nicht beschreibbar ist; aufheben: Drucke je Drucker (0 = alle)."""
         self.basis, self.kamera_von, self.praefix_von, self.log = basis, kamera_von, praefix_von, log
-        self.ersatz, self.aufheben = ersatz, aufheben
+        self.ersatz, self.aufheben, self.fehler = ersatz, aufheben, fehler
         self.lock = threading.Lock()
         self.lauf = {}          # serial → {"ordner", "schicht", "bilder", "beschaeftigt"}
 
@@ -75,10 +77,34 @@ class Schichtfotos:
             k = self.kamera_von(dr)
             if k is not None:
                 k.anfrage = time.time()  # Kamera während des Drucks wach halten → Bild sofort da
-            if st != "RUNNING" or schicht <= l["schicht"] or l["beschaeftigt"] or k is None:
+            if st != "RUNNING" or l["beschaeftigt"]:
                 return
-            l["schicht"], l["beschaeftigt"] = schicht, True
-        threading.Thread(target=self._foto, args=(l, k, schicht), daemon=True).start()
+            if k is None:
+                self._melden(l, "keine Kamera (IP-Adresse und Zugangscode des Druckers fehlen)")
+                return
+            jetzt = time.time()
+            if schicht > l["schicht"]:
+                nr, l["nach_zeit"] = schicht, 0
+            elif l.get("fehl") and jetzt - l.get("versuch", 0) >= NOCHMAL:
+                nr = l["schicht"]  # letztes Bild ging schief → für dieselbe Schicht noch einmal
+            elif jetzt - l.get("versuch", 0) >= OHNE_SCHICHT:
+                nr = l["schicht"] + 1  # Drucker meldet keine neuen Schichten – Bild nach Zeit
+                l["nach_zeit"] = l.get("nach_zeit", 0) + 1
+                if l["nach_zeit"] == 5:  # erst melden, wenn es kein einzelner langer Layer ist
+                    self._melden(l, f"Drucker meldet seit {5 * OHNE_SCHICHT} s keine neue Schicht (layer_num {schicht}) – Bilder jetzt nach Zeit")
+            else:
+                return
+            l["schicht"], l["beschaeftigt"], l["versuch"] = nr, True, jetzt
+        threading.Thread(target=self._foto, args=(l, k, nr), daemon=True).start()
+
+    def _melden(self, l, text):
+        """Grund, warum Bilder fehlen – je Druck nur einmal, landet im Fehlerprotokoll von SchichtLohn."""
+        gemeldet = l.setdefault("gemeldet", set())
+        if text in gemeldet:
+            return
+        gemeldet.add(text)
+        l["grund"] = text
+        (self.fehler or self.log)(f"Schichtfotos {l.get('name') or 'Druck'}: {text}")
 
     def _ziel(self):
         """basis, wenn beschreibbar (NAS eingehängt) – sonst der Ausweichordner."""
@@ -114,7 +140,13 @@ class Schichtfotos:
         try:
             bild = k.holen(warten=12.0, max_alter=MAX_ALTER)
             if not bild:
+                l["fehl"] = l.get("fehl", 0) + 1
+                l["fehlversuche"] = l.get("fehlversuche", 0) + 1
+                if l["fehl"] >= 3:
+                    self._melden(l, "Kamera liefert kein Bild" + (f" ({k.fehler})" if getattr(k, "fehler", "") else
+                                 " – am Drucker „LAN-Modus Liveansicht“ an?"))
                 return
+            l["fehl"] = 0
             os.makedirs(l["ordner"], exist_ok=True)
             pfad = os.path.join(l["ordner"], "schicht_%04d.jpg" % schicht)
             with open(pfad + ".tmp", "wb") as f:
@@ -122,7 +154,8 @@ class Schichtfotos:
             os.replace(pfad + ".tmp", pfad)
             l["bilder"] += 1
         except Exception as e:
-            self.log(f"Schichtfotos: Bild für Schicht {schicht} fehlgeschlagen: {e}")
+            l["fehl"] = l.get("fehl", 0) + 1
+            self._melden(l, f"Bild speichern fehlgeschlagen: {e}")
         finally:
             l["beschaeftigt"] = False
 
@@ -134,7 +167,8 @@ class Schichtfotos:
         if not bilder:
             return
         info = {"name": l.get("name") or "", "start": int(l.get("start") or 0), "ende": int(time.time()),
-                "status": "fertig" if st == "FINISH" else "abgebrochen", "bilder": len(bilder), "schichten": l.get("gesamt") or 0}
+                "status": "fertig" if st == "FINISH" else "abgebrochen", "bilder": len(bilder), "schichten": l.get("gesamt") or 0,
+                "fehlversuche": l.get("fehlversuche", 0), "grund": l.get("grund", "")}
         try:
             with open(os.path.join(ordner, "info.json"), "w", encoding="utf-8") as f:
                 json.dump(info, f, ensure_ascii=False)
