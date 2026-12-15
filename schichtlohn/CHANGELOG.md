@@ -5,7 +5,7 @@
 - Abgebrochene Drucke: Kommt ein Druck nie richtig in Gang (z. B. weil das Filament in der Weiche stecken bleibt), wird jetzt nichts mehr abgebucht. Bisher konnte in diesem Fall das volle Gewicht des Drucks abgezogen werden.
 - Claude kann Fehlbuchungen jetzt selbst zurückbuchen – wie „Zurückbuchen“ im Verlauf.
 - Drucker: Die AMS sind jetzt immer ausgeklappt, das Einklappen entfällt.
-- Lager: Die Gruppen (z. B. nach Marke) sind jetzt immer ausgeklappt, „Alle einklappen“ entfällt.
+- Lager: Die Gruppen (z. B. nach Marke) starten jetzt immer eingeklappt (bei einer Suche offen). Aufgeklappte Gruppen klappen beim nächsten Öffnen wieder zu.
 
 ## 3.53.0 – 15.12.2026
 
