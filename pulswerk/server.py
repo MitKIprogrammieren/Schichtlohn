@@ -1097,7 +1097,9 @@ class H(BaseHTTPRequestHandler):
         if pfad.startswith("/api/app/"):
             import urllib.parse
             try:
-                erg = app_get(pfad, urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query))
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                q["_ich"] = [self.client_address[0]]
+                erg = app_get(pfad, q)
             except Exception as e:
                 return self.senden(500, json.dumps({"ok": False, "fehler": str(e)}).encode(), "application/json")
             if erg is None:
@@ -1393,6 +1395,224 @@ def app_regeln():
         if m:
             liste.append({"domain": m.group(2), "art": "frei" if m.group(1) else "block"})
     return {"ok": True, "regeln": liste}
+
+
+# ----- Skripte: NoScript-Ersatz pro Gerät über AdGuard-Client-Regeln -----
+# Regeln stehen in den eigenen AdGuard-Regeln und gelten nur für eine IP:
+#   ||domain^$client=IP        gesperrt      @@||domain^$client=IP   freigegeben
+#   /.*/$client=IP             strenger Modus (alles gesperrt außer Freigaben)
+#   @@/.*/$client=IP,important Sperren ausgesetzt (Rückgängig-Knopf, läuft von selbst ab)
+SK_DATEI = os.path.join(DATEN, "skripte.json")
+SK_LOCK = threading.Lock()
+SK_IP_RE = re.compile(r"192\.168\.\d{1,3}\.\d{1,3}|100\.\d{1,3}\.\d{1,3}\.\d{1,3}")
+SK_REGEL_RE = re.compile(r"(@@)?\|\|([a-z0-9.\-_]+)\^\$client=([0-9.]+)")
+SK_STRENG = "/.*/$client={ip}"
+SK_PAUSE = "@@/.*/$client={ip},important"
+# Damit das Gerät im strengen Modus weiter funktioniert (Apple-Dienste, Heimnetz, Tailscale)
+SK_BASIS = ("apple.com", "icloud.com", "icloud-content.com", "mzstatic.com", "apple-dns.net", "aaplimg.com",
+            "cdn-apple.com", "apple.news", "push.apple.com", "home", "arpa", "ts.net", "tailscale.com", "tailscale.io")
+
+
+def sk_lesen():
+    try:
+        with open(SK_DATEI) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"pausen": {}}
+
+
+def sk_schreiben(d):
+    with open(SK_DATEI + ".tmp", "w") as f:
+        json.dump(d, f)
+    os.replace(SK_DATEI + ".tmp", SK_DATEI)
+
+
+def sk_ip(x):
+    x = str(x or "").strip()
+    if not SK_IP_RE.fullmatch(x):
+        raise ValueError("Ungültige Geräte-IP")
+    return x
+
+
+def sk_domain(x):
+    d = re.sub(r"[^a-z0-9.\-_]", "", str(x or "").lower()).strip(".")
+    if not d or "." not in d and d not in SK_BASIS:
+        raise ValueError("Ungültige Domain")
+    return d
+
+
+def sk_regeln_aendern(fn):
+    """Liest die eigenen AdGuard-Regeln, lässt fn die Liste ändern und speichert sie."""
+    with SK_LOCK:
+        regeln = list(ag("/control/filtering/status").get("user_rules") or [])
+        while regeln and regeln[-1] == "":
+            regeln.pop()
+        neu = fn(regeln)
+        if neu != regeln:
+            ag("/control/filtering/set_rules", {"rules": neu})
+        return neu
+
+
+def sk_auswerten(regeln, ip):
+    eigene, streng, pause = {}, False, False
+    for r in regeln:
+        r = r.strip()
+        m = SK_REGEL_RE.fullmatch(r)
+        if m and m.group(3) == ip:
+            eigene[m.group(2)] = "frei" if m.group(1) else "block"
+        elif r == SK_STRENG.format(ip=ip):
+            streng = True
+        elif r == SK_PAUSE.format(ip=ip):
+            pause = True
+    return eigene, streng, pause
+
+
+def sk_status_fuer(domain, eigene):
+    """Eigene Regel für domain oder eine übergeordnete Domain (||a.b^ gilt auch für x.a.b)."""
+    teile = domain.split(".")
+    for i in range(len(teile)):
+        s = ".".join(teile[i:])
+        if s in eigene:
+            return eigene[s], s
+    return None, ""
+
+
+def sk_geraete():
+    namen = {}
+    try:
+        for g in (plan().get("fritz") or {}).get("geraete", []):
+            if g.get("ip"):
+                namen[g["ip"]] = g.get("fritzname") or g.get("name") or g["ip"]
+    except Exception:
+        pass
+    for g in netz_stand().get("geraete", []):
+        if g.get("ip") and g.get("name") and g["ip"] not in namen:
+            namen[g["ip"]] = g["name"]
+    aktiv = []
+    try:
+        for x in ag("/control/stats").get("top_clients") or []:
+            aktiv += list(x.keys())
+    except Exception:
+        pass
+    ips = [i for i in dict.fromkeys(aktiv + list(namen)) if SK_IP_RE.fullmatch(i)]
+    return [{"ip": i, "name": namen.get(i) or i} for i in ips][:80]
+
+
+def app_skripte(query):
+    ich = (query.get("_ich") or [""])[0]
+    ip = (query.get("ip") or [""])[0] or (ich if SK_IP_RE.fullmatch(ich or "") else "")
+    geraete = sk_geraete()
+    if not ip:
+        return {"ok": True, "ich": ich, "ip": "", "geraete": geraete, "domains": [], "regeln": []}
+    ip = sk_ip(ip)
+    regeln = ag("/control/filtering/status").get("user_rules") or []
+    eigene, streng, pause = sk_auswerten(regeln, ip)
+    try:
+        log = ag("/control/querylog?limit=600&search=" + urllib.parse.quote(ip), timeout=10).get("data") or []
+    except Exception as e:
+        return {"ok": False, "fehler": "AdGuard: " + str(e)}
+    domains = {}
+    for e in log:
+        if e.get("client") != ip:
+            continue
+        dom = ((e.get("question") or {}).get("name") or "").lower().rstrip(".")
+        if not dom:
+            continue
+        grund = e.get("reason", "")
+        d = domains.setdefault(dom, {"domain": dom, "anzahl": 0, "letzte": e.get("time", ""), "blockiert": 0, "regel": ""})
+        d["anzahl"] += 1
+        if grund.startswith("Filtered") and grund != "NotFilteredAllowList":
+            d["blockiert"] += 1
+            if not d["regel"]:
+                d["regel"] = ((e.get("rules") or [{}])[0] or {}).get("text", "")
+    liste = []
+    gesperrt = 0
+    for d in domains.values():
+        art, ueber = sk_status_fuer(d["domain"], eigene)
+        if pause:
+            status = "pause"
+        elif art == "frei":
+            status = "frei"
+        elif art == "block":
+            status = "block"
+        elif streng:
+            status = "block"
+        elif d["blockiert"]:
+            status = "liste"
+        else:
+            status = "offen"
+        if status in ("block", "liste"):
+            gesperrt += d["anzahl"]
+        liste.append({**d, "status": status, "ueber": ueber, "basis": ueber in SK_BASIS})
+    liste.sort(key=lambda x: x["letzte"], reverse=True)
+    p = sk_lesen().get("pausen", {}).get(ip)
+    return {"ok": True, "ich": ich, "ip": ip, "geraete": geraete, "streng": streng, "pause": pause,
+            "pause_bis": p if pause else 0, "gesperrt": gesperrt, "anfragen": sum(d["anzahl"] for d in liste),
+            "domains": liste[:250],
+            "regeln": sorted([{"domain": k, "art": v, "basis": k in SK_BASIS} for k, v in eigene.items()],
+                             key=lambda x: (x["basis"], x["art"], x["domain"]))}
+
+
+def app_skripte_aktion(d):
+    ip = sk_ip(d.get("ip"))
+    a = d.get("aktion")
+    if a in ("sperren", "freigeben", "entfernen"):
+        dom = sk_domain(d.get("domain"))
+
+        def fn(regeln):
+            neu = [r for r in regeln if not ((m := SK_REGEL_RE.fullmatch(r.strip())) and m.group(2) == dom and m.group(3) == ip)]
+            if a == "sperren":
+                neu.append(f"||{dom}^$client={ip}")
+            elif a == "freigeben":
+                neu.append(f"@@||{dom}^$client={ip}")
+            return neu
+        sk_regeln_aendern(fn)
+    elif a == "streng":
+        an = bool(d.get("an"))
+        zeile = SK_STRENG.format(ip=ip)
+        basis = {f"@@||{b}^$client={ip}" for b in SK_BASIS}
+
+        def fn(regeln):
+            neu = [r for r in regeln if r.strip() != zeile and (an or r.strip() not in basis)]
+            if an:
+                vorhanden = {r.strip() for r in neu}
+                neu += [b for b in sorted(basis) if b not in vorhanden] + [zeile]
+            return neu
+        sk_regeln_aendern(fn)
+    elif a in ("pause", "pause_ende"):
+        minuten = max(1, min(120, int(d.get("minuten") or 10)))
+        zeile = SK_PAUSE.format(ip=ip)
+        sk_regeln_aendern(lambda r: [x for x in r if x.strip() != zeile] + ([zeile] if a == "pause" else []))
+        with SK_LOCK:
+            st = sk_lesen()
+            st.setdefault("pausen", {})
+            if a == "pause":
+                st["pausen"][ip] = int(time.time() + minuten * 60)
+            else:
+                st["pausen"].pop(ip, None)
+            sk_schreiben(st)
+    else:
+        raise ValueError("Unbekannte Aktion")
+    return {"ok": True}
+
+
+def sk_pausen_schleife():
+    """Hebt abgelaufene „Sperren aussetzen“-Regeln wieder auf, auch nach einem Neustart."""
+    while True:
+        try:
+            st = sk_lesen()
+            alt = [ip for ip, bis in (st.get("pausen") or {}).items() if bis <= time.time()]
+            if alt:
+                weg = {SK_PAUSE.format(ip=ip) for ip in alt}
+                sk_regeln_aendern(lambda r: [x for x in r if x.strip() not in weg])
+                with SK_LOCK:
+                    st = sk_lesen()
+                    for ip in alt:
+                        st.get("pausen", {}).pop(ip, None)
+                    sk_schreiben(st)
+        except Exception as e:
+            print("Skripte: Pause aufheben fehlgeschlagen:", e, flush=True)
+        time.sleep(30)
 
 
 # ----- AdGuard-Einstellungen -----
@@ -1797,6 +2017,8 @@ def app_get(pfad, query):
         return speed_zustand()
     if pfad == "/api/app/regeln":
         return app_regeln()
+    if pfad == "/api/app/skripte":
+        return app_skripte(query)
     if pfad == "/api/app/fritz/geraet":
         return fb_geraet(query.get("uid", [""])[0])
     if pfad == "/api/app/adguard":
@@ -1812,6 +2034,8 @@ def app_post(pfad, d):
         return app_schutz(d)
     if pfad == "/api/app/regel":
         return app_regel(d)
+    if pfad == "/api/app/skripte":
+        return app_skripte_aktion(d)
     if pfad == "/api/app/adguard":
         return app_ag_aktion(d)
     if pfad == "/api/app/speedtest":
@@ -1877,5 +2101,6 @@ if __name__ == "__main__":
     strom_verlauf_laden()
     threading.Thread(target=mqtt_schleife, daemon=True).start()
     threading.Thread(target=strom_schleife, daemon=True).start()
+    threading.Thread(target=sk_pausen_schleife, daemon=True).start()
     print(f"Pulswerk auf Port {PORT}, Messdienst {SENSOR}, Verlauf: {len(LANG)} Minuten", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()

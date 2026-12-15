@@ -104,6 +104,9 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 .kopfzeile{display:flex;justify-content:space-between;align-items:flex-end}.kopfzeile .etikett{margin-right:0}.kopfzeile button{font-size:15px;margin:0 8px 3px 0;padding:2px 4px}
 .griff{flex:none;width:34px;height:34px;display:grid;place-items:center;color:var(--schrift3);touch-action:none;cursor:grab}
 .zeile.zieht{background:var(--blech);box-shadow:0 8px 24px rgba(0,0,0,.25);position:relative;z-index:2;border-radius:10px;margin-left:-16px;padding-left:16px}
+.skz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.skz>div{background:var(--blech);border-radius:12px;padding:10px 14px}.skz b{display:block;font:600 26px/1.15 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+.zeile button.chip{flex:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -225,10 +228,32 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 <div class="feld"><div id="spVerlauf"><div class="zeile klein">Noch keine Messung</div></div></div>
 </section>
 
+<section class="seite" id="s-skripte">
+<div class="kopf"><h1>Skripte</h1><small id="skStand"></small></div>
+<div class="leuchten"><span class="lampe" id="skLampe" style="--c:var(--gruen)">live</span></div>
+<select id="skGer" onchange="skWechsel()"><option value="">Gerät wählen</option></select>
+<div id="skFehler" class="fehler"></div>
+<div class="etikett">Sperre für dieses Gerät</div>
+<div class="feld">
+ <div class="zeile"><div class="links">Strenger Modus<div class="klein">Alles gesperrt, nur Freigaben laufen (wie NoScript). Apple-Dienste und Heimnetz bleiben frei.</div></div><label class="kipp"><input type="checkbox" id="skStreng" onchange="skStreng(this.checked)"><i></i></label></div>
+ <div class="zeile" id="skPauseZeile"></div>
+</div>
+<div class="skz"><div><span class="klein">Gesperrte Anfragen</span><b id="skGes">–</b></div><div><span class="klein">Eigene Regeln</span><b id="skReg">–</b></div></div>
+<div class="etikett">Was das Gerät gerade lädt</div>
+<div class="wahl" id="skSeg"><button class="an" data-v="">Alle</button><button data-v="block">Gesperrt</button><button data-v="offen">Offen</button><button data-v="frei">Frei</button></div>
+<div class="such"><input id="skSuche" placeholder="Domain suchen" autocapitalize="off" autocorrect="off" oninput="skZeichnen()"></div>
+<div class="feld"><div id="skListe"><div class="zeile klein">Gerät wählen</div></div></div>
+<div class="etikett">Regeln für dieses Gerät</div>
+<div class="feld"><div id="skRegeln"><div class="zeile klein">–</div></div></div>
+<div class="such" style="margin-top:8px"><input id="skNeu" placeholder="domain.de" autocapitalize="off" autocorrect="off"><button class="rot" onclick="skNeu('sperren')">Sperren</button><button onclick="skNeu('freigeben')">Erlauben</button></div>
+<p class="klein" style="margin:10px 4px">Gesperrt wird über AdGuard nach Domain, für alle Apps auf dem Gerät. Skripte, die eine Seite von ihrer eigenen Domain lädt, lassen sich so nicht trennen.</p>
+</section>
+
 <nav class="leiste">
 <button class="an" data-s="uebersicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Übersicht</button>
 <button data-s="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.5-6 4 12 3-8 1.5 2h4"/></svg>Live</button>
 <button data-s="adguard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/></svg>AdGuard</button>
+<button data-s="skripte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/><path d="m10 10-2 2 2 2M14 10l2 2-2 2"/></svg>Skripte</button>
 <button data-s="geraete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h16"/><rect x="18" y="8" width="4.5" height="11" rx="1.2"/></svg>Geräte</button>
 <button data-s="speed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18a8.5 8.5 0 1 1 15 0"/><path d="m12 14 4-4.5"/></svg>Speedtest</button>
 </nav>
@@ -269,7 +294,7 @@ let reiter='uebersicht';
 document.querySelectorAll('.leiste button').forEach(b=>b.onclick=()=>{reiter=b.dataset.s;
  document.querySelectorAll('.leiste button').forEach(x=>x.classList.toggle('an',x===b));
  document.querySelectorAll('.seite').forEach(s=>s.classList.toggle('an',s.id==='s-'+reiter));scrollTo(0,0);
- ({geraete:geraeteLaden,speed:speedLaden,uebersicht:uebersichtLaden,adguard:agLaden}[reiter]||(()=>{}))()});
+ ({geraete:geraeteLaden,speed:speedLaden,uebersicht:uebersichtLaden,adguard:agLaden,skripte:skLaden}[reiter]||(()=>{}))()});
 
 function kurven(svg,punkte,W,H,achse,farbeDown,farbeUp){
  if(punkte.length<2){svg.innerHTML=`<text x="0" y="${H/2}" fill="currentColor" opacity=".5" font-size="13">Daten werden gesammelt</text>`;return}
@@ -518,6 +543,55 @@ function messen(runter,dauer=9000){return new Promise(fertig=>{
   if(t-start>=dauer){aus=true;clearInterval(tick);ctrl.abort();xhrs.forEach(x=>x.abort());fertig(warmT?(bytes-warmB)*8/((t-warmT)/1000):0)}},400)})}
 
 uebersichtLaden();liveHolen();
+// ----- Skripte: Sperren und Freigeben pro Gerät (AdGuard-Client-Regeln) -----
+let sk=null,skIp='',skFilter='';try{skIp=localStorage.getItem('skIp')||''}catch(e){}
+const SK_FARBE={block:'var(--rot)',liste:'var(--rot)',frei:'var(--gruen)',offen:'var(--orange)',pause:'var(--schalterAus)'};
+const SK_TEXT={block:'gesperrt',liste:'Filterliste',frei:'freigegeben',offen:'noch nicht entschieden',pause:'ausgesetzt'};
+wahl('skSeg',v=>{skFilter=v;skZeichnen()});
+function hauptdomain(d){const t=d.split('.');if(t.length<=2)return d;const z=t.slice(-2).join('.');
+ return /^(co|com|org|net|gov|ac|edu)\.[a-z]{2}$/.test(z)?t.slice(-3).join('.'):z}
+async function skLaden(){
+ try{const j=await holen('api/app/skripte'+(skIp?'?ip='+encodeURIComponent(skIp):''));if(j.ok===false)throw new Error(j.fehler);
+  sk=j;if(!skIp&&j.ip)skIp=j.ip;$('skFehler').textContent='';skZeichnen()}
+ catch(e){$('skFehler').textContent=e.message}}
+function skWechsel(){skIp=$('skGer').value;try{localStorage.setItem('skIp',skIp)}catch(e){}sk=null;$('skListe').innerHTML='<div class="zeile klein">Wird geladen …</div>';skLaden()}
+function skZeichnen(){if(!sk)return;
+ const sel=$('skGer'),ger=[...(sk.geraete||[])];if(skIp&&!ger.some(g=>g.ip===skIp))ger.unshift({ip:skIp,name:skIp});
+ const opts='<option value="">Gerät wählen</option>'+ger.map(g=>`<option value="${esc(g.ip)}">${esc(g.ip===sk.ich?'Dieses Gerät · '+g.name:g.name)}${g.name!==g.ip?' ('+esc(g.ip)+')':''}</option>`).join('');
+ if(sel.dataset.o!==opts){sel.innerHTML=opts;sel.dataset.o=opts}sel.value=skIp;
+ $('skStand').textContent=sk.ip?new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+ if(!sk.ip){$('skListe').innerHTML='<div class="zeile klein">Oben ein Gerät wählen</div>';$('skRegeln').innerHTML='<div class="zeile klein">–</div>';return}
+ $('skStreng').checked=!!sk.streng;
+ $('skPauseZeile').innerHTML=sk.pause?`<div class="links">Sperren ausgesetzt<div class="klein">bis ${new Date(sk.pause_bis*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr, alles erlaubt</div></div><button class="chip" onclick="skAktion({aktion:'pause_ende'},'Sperren wieder aktiv')">Wieder an</button>`
+  :`<div class="links">Seite kaputt?<div class="klein">Alle Sperren für dieses Gerät kurz aussetzen</div></div><button class="chip" onclick="skAktion({aktion:'pause',minuten:10},'10 Minuten ausgesetzt')">10 Min.</button>`;
+ $('skLampe').textContent=sk.pause?'ausgesetzt':sk.streng?'strenger Modus':'live';$('skLampe').style.setProperty('--c',sk.pause?'var(--gelb)':sk.streng?'var(--rot)':'var(--gruen)');
+ $('skGes').textContent=`${zahl(sk.gesperrt)} von ${zahl(sk.anfragen)}`;$('skReg').textContent=zahl(sk.regeln.filter(r=>!r.basis).length);
+ const z={'':sk.domains.length,block:0,offen:0,frei:0};sk.domains.forEach(d=>{const k=d.status==='liste'?'block':d.status;if(k in z)z[k]++});
+ [...$('skSeg').children].forEach(b=>b.textContent={'':'Alle',block:'Gesperrt',offen:'Offen',frei:'Frei'}[b.dataset.v]+` (${z[b.dataset.v]??0})`);
+ const q=$('skSuche').value.toLowerCase();
+ const l=sk.domains.map((d,i)=>[d,i]).filter(([d])=>(!skFilter||d.status===skFilter||(skFilter==='block'&&d.status==='liste'))&&(!q||d.domain.includes(q)));
+ $('skListe').innerHTML=l.length?l.slice(0,200).map(([d,i])=>{const gesp=d.status==='block'||d.status==='liste';
+  return `<div class="zeile" role="button" onclick="skDomain(${i})"><span class="punkt" style="--c:${SK_FARBE[d.status]}"></span><div class="links"><div class="name"${gesp?' style="color:var(--rot)"':''}>${esc(d.domain)}</div><div class="klein name">${SK_TEXT[d.status]} · ${zahl(d.anzahl)}× · ${uhr(d.letzte).slice(0,5)}</div></div>${sk.pause?'':`<button class="chip${gesp?'':' rot'}" onclick="event.stopPropagation();skAktion({aktion:'${gesp?'freigeben':'sperren'}',domain:'${d.domain}'},'${d.domain} ${gesp?'freigegeben':'gesperrt'}')">${gesp?'Freigeben':'Sperren'}</button>`}</div>`}).join('')
+  :`<div class="zeile klein">${sk.domains.length?'Nichts Passendes':'Noch keine Anfragen von diesem Gerät'}</div>`;
+ const r=sk.regeln.filter(x=>!x.basis);
+ $('skRegeln').innerHTML=r.length?r.map(x=>`<div class="zeile"><span class="punkt" style="--c:${x.art==='block'?'var(--rot)':'var(--gruen)'}"></span><div class="links"><div class="name">${esc(x.domain)}</div><div class="klein">${x.art==='block'?'gesperrt':'freigegeben'}</div></div><button class="rot" onclick="skAktion({aktion:'entfernen',domain:'${x.domain}'},'Regel entfernt')">Entfernen</button></div>`).join('')
+  :'<div class="zeile klein">Noch keine eigenen Regeln</div>'}
+function skDomain(i){const d=sk.domains[i];if(!d)return;const h=hauptdomain(d.domain),gesp=d.status==='block'||d.status==='liste';
+ const z=[['Status',SK_TEXT[d.status]],['Anfragen',zahl(d.anzahl)+'×'],['Zuletzt',uhr(d.letzte)]];
+ if(d.ueber)z.push(['Eigene Regel',(d.basis?'Grundfreigabe ':'')+d.ueber]);if(d.regel)z.push(['Filterregel',d.regel]);
+ const k=(a,dom,txt,rot)=>`<button${rot?' class="rot"':''} onclick="blattZu();skAktion({aktion:'${a}',domain:'${dom}'},'${txt}')">`;
+ blatt(`<div class="etikett erst" style="word-break:break-all">${esc(d.domain)}</div><div class="feld">`+z.map(([l,r])=>`<div class="zeile"><span>${l}</span><span class="rechts wert">${esc(r)}</span></div>`).join('')+'</div>'+
+  (gesp?k('freigeben',d.domain,d.domain+' freigegeben')+`Nur ${esc(d.domain)} freigeben</button>`+(h!==d.domain?k('freigeben',h,'Alles von '+h+' freigegeben')+`Alles von ${esc(h)} freigeben</button>`:'')
+   :k('sperren',d.domain,d.domain+' gesperrt',1)+`Nur ${esc(d.domain)} sperren</button>`+(h!==d.domain?k('sperren',h,'Alles von '+h+' gesperrt',1)+`Alles von ${esc(h)} sperren</button>`:''))+
+  (d.ueber&&!d.basis?k('entfernen',d.ueber,'Regel entfernt')+`Eigene Regel für ${esc(d.ueber)} entfernen</button>`:'')+
+  `<button onclick="blattZu()" style="font-weight:600">Abbrechen</button><p class="klein">Gilt nur für dieses Gerät.</p>`)}
+async function skAktion(d,meldung){if(!skIp)return toast('Erst ein Gerät wählen');
+ try{await senden('api/app/skripte',{...d,ip:skIp});if(meldung)toast(meldung);skLaden()}catch(e){toast(e.message);skLaden()}}
+function skStreng(an){if(!an)return skAktion({aktion:'streng',an:false},'Strenger Modus aus');
+ $('skStreng').checked=false;
+ blatt(`<div class="etikett erst">Strenger Modus</div><p>Auf diesem Gerät ist dann jede Domain gesperrt, die du nicht freigibst – auch in Apps. Apple-Dienste, iCloud, Heimnetz und Tailscale bleiben frei. Neue Seiten gibst du hier im Reiter frei.</p><button class="haupt" style="background:var(--rot)" onclick="blattZu();skAktion({aktion:'streng',an:true},'Strenger Modus an')">Einschalten</button><button onclick="blattZu()">Abbrechen</button>`)}
+function skNeu(a){const d=$('skNeu').value.trim().toLowerCase();if(!d)return;$('skNeu').value='';skAktion({aktion:a,domain:d},d+(a==='sperren'?' gesperrt':' freigegeben'))}
+setInterval(()=>{if(reiter==='skripte'&&!document.hidden&&!$('blatt').classList.contains('an'))skLaden()},3000);
 setInterval(()=>{if(reiter==='uebersicht'&&!document.hidden)uebersichtLaden()},15000);
 setInterval(liveHolen,2000);
 setInterval(()=>{if(reiter==='geraete'&&!document.hidden)geraeteLaden()},30000);
