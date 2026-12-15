@@ -919,6 +919,32 @@ class PLEX:
             await APPLE.aktion({"playpause": "playpause", "pause": "playpause", "abspielen": "playpause",
                                 "zurueck": "zurueck10", "vor": "vor10"}[a])
             return "ok"
+        # 3b. Springen über das Apple TV: Abstand zur jetzigen Stelle ausrechnen und so weit spulen
+        if APPLE.atv is not None and a == "springen" and s:
+            jetzt = s.get("position", 0) + ((time_now() - s.get("zeit", time_now())) * 1000 if s.get("zustand") == "playing" else 0)
+            sek = (int(w) - jetzt) / 1000
+            if abs(sek) < 3:
+                return "ok"
+            rc = APPLE.atv.remote_control
+            fn = FeatureName.SkipForward if sek > 0 else FeatureName.SkipBackward
+            try:
+                kann = APPLE.atv.features.in_state(FeatureState.Available, fn)
+            except Exception:
+                kann = False
+            if kann:
+                try:
+                    await (rc.skip_forward(sek) if sek > 0 else rc.skip_backward(-sek))
+                    LOG.info("Plex springen per Apple TV SkipBy: %+.0f s", sek)
+                    return "ok"
+                except Exception as e:
+                    LOG.info("SkipBy fehlgeschlagen: %s", e)
+            # Ersatz: 10-s-Schritte mit der Pfeiltaste
+            n = min(90, round(abs(sek) / 10))
+            LOG.info("Plex springen per Pfeiltaste: %d × %s", n, "vor" if sek > 0 else "zurück")
+            for _ in range(n):
+                await (rc.right() if sek > 0 else rc.left())
+                await asyncio.sleep(0.25)
+            return "ok"
         if a == "springen":
             raise RuntimeError("Springen nimmt die Plex-App gerade nicht an – in Plex auf dem Apple TV „Als Player anzeigen“ einschalten")
         raise RuntimeError("Plex-Gerät nimmt keine Befehle an")
