@@ -3195,8 +3195,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-dli]
 /* AMS-Fächer des Druckers (Home Assistant oder SchichtLohn-Server, gleiche Namen): kleine Spulen wie im Lager, aktives Fach hervorgehoben */
 function zustaende(){const h=window.__hass&&window.__hass.states;const z=window.SRV&&SRV.zst;return h&&Object.keys(h).length?h:(z||{})}
 /* Zugeklappte AMS je Drucker (pro Gerät gemerkt) */
-const ZK="sl_ams_zu";const ZU=new Set();try{localStorage.removeItem(ZK)}catch(e){}  /* Einklappen gibt es nicht mehr: AMS immer offen */
-const zuMerken=()=>{try{localStorage.setItem(ZK,JSON.stringify([...ZU]))}catch(e){}};
+const ZK="sl_ams_zu";const AUF=new Set();try{localStorage.removeItem(ZK)}catch(e){}  /* AMS starten immer eingeklappt (3.54); Aufklappen gilt nur bis zum Neuladen */
+
 /* Eingeklappt-Merker am Druckernamen festmachen: die Kennung wechselt je nach Quelle (Home Assistant: Geräte-ID, Server: Sensor-Präfix) */
 const zk=d=>"n:"+String(d.name||d.key||"").trim().toLowerCase();
 const PFEIL='<svg class="dl-pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
@@ -3356,12 +3356,12 @@ function amsGrafik(g,A,lauf,drucker){const t=A.gr[g].typ,G=AMS_GEO[t];if(!G||AMS
   return bild(l.slice(0,4).map((x,i)=>fachBalken(g,x,lauf,drucker,G,Math.min(3,x.fach-1))).join(""))}
 function amsZaehlen(A){const m=new Map();A.namen.forEach(g=>{if(g==="Extern"||A.gr[g].typ<0)return;const t=A.gr[g].typ||1;m.set(t,(m.get(t)||0)+(g==="AMS HT"?A.gr[g].l.length:1))});return [...m]}
 function unten(d,lauf){rollenHolen();const A=amsDaten(d.pre),kam=OFFEN.has(d.key);if(!A.namen.length&&!kam)return "";
-  const zu=false;  /* AMS immer ausgeklappt (3.54) */
+  const zu=!AUF.has(zk(d))&&A.namen.length>0;
   const kamH=kam?`<div class="dl-kam" data-kam="${esc(d.key)}" data-pre="${esc(d.pre)}"><img alt="Kamera ${esc(d.name)}" data-dkv="${esc(d.key)}"><span class="dl-klade">Kamera wird verbunden …</span><span class="dl-live">${modus()==="live"?"Live":"alle "+modus()+" s"}</span><button type="button" class="dl-kvoll" data-dkv="${esc(d.key)}" aria-label="Kamera ${esc(d.name)} im Vollbild" title="Vollbild">${ICON_VOLL}</button></div>`:"";
   const kamW=kam&&S.srv&&window.SRV&&PL[d.pre]?`<div class="dl-kw">${kamH}${plLeiste(d.pre)}</div>`:kamH;
   const einh=A.namen.reduce((s,g)=>s+(g==="AMS HT"?A.gr[g].l.length:1),0)-(A.gr.Extern?1:0);
-  const kopf=A.namen.length?`<div class="dl-auf dl-fest"><b>AMS</b><span class="dl-anz">${zu?amsZaehlen(A).map(([t,c])=>`${c} × ${t===4?"HT":esc(AMS_MOD[t]||"AMS")}`).concat(A.n+" "+(A.n===1?"Spule":"Spulen")).join(" · "):`${einh>0?`${einh} ${einh===1?"Einheit":"Einheiten"} · `:""}${A.n} ${A.n===1?"Spule":"Spulen"}`}</span>${zu?`<span class="dl-mini">${A.namen.map(g=>`<span class="dl-mg" title="${esc(amsTitel(g,A.gr[g].typ))}">${A.gr[g].l.map(x=>{const f=fachInfo(g,x,lauf,d.name);
-      return `<span class="dl-mr${f.leer?" leer":""}${f.an?" an":""}${!f.leer&&f.rb==null?" u":""}" title="${esc(f.title)}">${f.leer?"":`<i style="height:${f.rb!=null?Math.max(4,f.rb):100}%;background:${f.hex}"></i>`}</span>`}).join("")}</span>`).join("")}</span>`:""}</div>`:"";
+  const kopf=A.namen.length?`<button type="button" class="dl-auf" data-dz="${esc(zk(d))}" data-dzalt="${esc(d.key)}" aria-expanded="${!zu}">${PFEIL}<b>AMS</b><span class="dl-anz">${zu?amsZaehlen(A).map(([t,c])=>`${c} × ${t===4?"HT":esc(AMS_MOD[t]||"AMS")}`).concat(A.n+" "+(A.n===1?"Spule":"Spulen")).join(" · "):`${einh>0?`${einh} ${einh===1?"Einheit":"Einheiten"} · `:""}${A.n} ${A.n===1?"Spule":"Spulen"}`}</span>${zu?`<span class="dl-mini">${A.namen.map(g=>`<span class="dl-mg" title="${esc(amsTitel(g,A.gr[g].typ))}">${A.gr[g].l.map(x=>{const f=fachInfo(g,x,lauf,d.name);
+      return `<span class="dl-mr${f.leer?" leer":""}${f.an?" an":""}${!f.leer&&f.rb==null?" u":""}" title="${esc(f.title)}">${f.leer?"":`<i style="height:${f.rb!=null?Math.max(4,f.rb):100}%;background:${f.hex}"></i>`}</span>`}).join("")}</span>`).join("")}</span>`:""}<span class="dl-aufr">${zu?"Aufklappen":"Einklappen"}</span></button>`:"";
   const kacheln=zu?"":`<div class="dl-amsl">${A.namen.map(g=>{const l=A.gr[g].l;return `<div class="dl-amsk"><div class="dl-amsn">${AMS_GEO[A.gr[g].typ]&&!AMS_FEHL.has(String(A.gr[g].typ))?"":amsBild(A.gr[g].typ)}<span class="dl-amst">${esc(amsTitel(g,A.gr[g].typ))}</span>${g==="AMS HT"&&l.length>1?`<span>${l.map(x=>x.fach).join(" · ")}</span>`:A.gr[g].hum?`<span class="dl-hum" title="Luftfeuchte im AMS">${A.gr[g].hum} %</span>`:""}</div>${amsGrafik(g,A,lauf,d.name)||`<div class="dl-sls" style="--n:${Math.min(4,l.length)}">${l.map(x=>fachHtml(g,x,lauf,d.name)).join("")}</div>`}</div>`}).join("")}</div>`;
   return `<div class="dl-unten${zu?" zu":""}">${kopf}<div class="dl-ub${kam&&!zu?" mitkam":""}">${kacheln}${kamW}</div></div>`}
 const ICON_VOLL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
@@ -3413,7 +3413,7 @@ function kVoll(key){const box=document.querySelector(`#dlive .dl-kam[data-kam="$
 function kZu(){if(!voll)return;const v=voll;voll=null;kStop(v.el.querySelector(".dl-kam"));v.el.remove();
   const box=document.querySelector(`#dlive .dl-kam[data-kam="${CSS.escape(v.key)}"]`);if(box)kStart(box)}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-dk],[data-dkm],[data-dkv],[data-dkz],[data-dz]");if(!t)return;
-  if(t.dataset.dz){const k=t.dataset.dz,alt=t.dataset.dzalt;if(ZU.has(k)||(alt&&ZU.has(alt))){ZU.delete(k);if(alt)ZU.delete(alt)}else ZU.add(k);zuMerken();letzt="";neu();return}
+  if(t.dataset.dz){const k=t.dataset.dz;if(AUF.has(k))AUF.delete(k);else AUF.add(k);letzt="";neu();return}
   if(t.dataset.dkz){e.preventDefault();return kZu()}
   if(t.dataset.dkv){e.preventDefault();return kVoll(t.dataset.dkv)}
   if(t.dataset.dkm){try{localStorage.setItem(KM,t.dataset.dkm)}catch(x){}document.querySelectorAll("[data-dkm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.dkm===t.dataset.dkm)));kAlle();return}
@@ -3474,7 +3474,7 @@ window.DLIVE={html,after,liste:()=>{try{return quelle().l}catch(e){return []}},a
 .dl-liste{display:flex;flex-direction:column}
 .dl-unten{padding:0 2px 10px 58px}
 .dl-auf{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:8px 2px 8px;color:var(--fg-2);font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
-.dl-auf:hover .dl-aufr{color:var(--fg)}.dl-auf.dl-fest{cursor:default}.dl-auf b{font-weight:600;color:var(--fg)}
+.dl-auf:hover .dl-aufr{color:var(--fg)}.dl-auf b{font-weight:600;color:var(--fg)}
 .dl-pf{width:14px;height:14px;flex:none;color:var(--fg-3);transition:transform .2s}.dl-auf[aria-expanded="false"] .dl-pf{transform:rotate(-90deg)}
 .dl-dots{display:flex;flex-wrap:wrap;gap:3px;margin-left:4px;min-width:0}.dl-dots i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}.dl-dots i.an{box-shadow:0 0 0 2px var(--good)}
 .dl-aufr{margin-left:auto;color:var(--fg-3);white-space:nowrap}
@@ -10330,6 +10330,7 @@ function wuDrucker(){const L=(window.DLIVE&&DLIVE.liste())||[];if(!L.length)retu
     return `<button type="button" class="wu-d ${F[k]}" data-tab="drucke"><b>${esc(d.name||"Drucker")}</b><span>${esc(zeile)}</span>${lauf&&d.task?`<small>${esc(d.task)}</small>`:""}${lauf?`<i style="--p:${Math.max(0,Math.min(100,Number(d.progress)||0))}%"></i>`:""}</button>`}).join("")}
 /* Info-Spalte ein-/ausklappen (je Gerät gemerkt); eingeklappt zählt die schmale Leiste neue Meldungen */
 const WU_ZU="sl_wu_zu",WU_GES="sl_wu_gesehen";
+try{localStorage.setItem(WU_ZU,"1")}catch(e){}  /* Info-Spalte startet immer eingeklappt (3.54) */
 const wuZu=()=>{try{return localStorage.getItem(WU_ZU)==="1"}catch(e){return false}};
 function wuEinklappen(z){try{localStorage.setItem(WU_ZU,z?"1":"0");localStorage.setItem(WU_GES,String(Date.now()))}catch(e){}
   document.documentElement.classList.toggle("wu-zu",z);wuSeite();try{window.dispatchEvent(new Event("resize"))}catch(e){}}
