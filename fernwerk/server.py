@@ -17,7 +17,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 from aiowebostv import WebOsClient
 from aiowebostv.buttons import BUTTONS
 import pyatv
-from pyatv.const import InputAction, OperatingSystem, PowerState, Protocol
+from pyatv.const import FeatureName, FeatureState, InputAction, OperatingSystem, PowerState, Protocol
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
 LOG = logging.getLogger("fernwerk")
@@ -469,8 +469,21 @@ class ATV:
         elif a == "ok_lang":
             await rc.select(InputAction.Hold)
         elif a in ("vor10", "zurueck10"):
-            # Wie die Siri-Remote: beim Abspielen rechts/links drücken = 10 s spulen.
-            # Klappt in allen Apps (YouTube ignoriert den eigentlichen Spul-Befehl).
+            # Echter Spul-Befehl (SkipBy ±10 s), wenn die laufende App ihn anbietet.
+            # Die Pfeiltaste allein öffnet in vielen Apps (Infuse, TV-App) nur die Zeitleiste,
+            # die ohne Bestätigen wieder an die alte Stelle zurückspringt.
+            fn = FeatureName.SkipForward if a == "vor10" else FeatureName.SkipBackward
+            try:
+                kann = self.atv.features.in_state(FeatureState.Available, fn)
+            except Exception:
+                kann = False
+            if kann:
+                try:
+                    await (rc.skip_forward(10) if a == "vor10" else rc.skip_backward(10))
+                    return "ok"
+                except Exception as e:
+                    LOG.info("Spulen per SkipBy fehlgeschlagen: %s", e)
+            # Ersatz (z. B. YouTube): Pfeiltaste wie bisher
             await (rc.right() if a == "vor10" else rc.left())
         elif a in ("lauter", "leiser"):
             # Ton läuft meist über den LG: dort direkt regeln (zuverlässig, ohne auf Rückmeldung zu warten)
