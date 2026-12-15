@@ -90,7 +90,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.52.0"
+VERSION = "3.53.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1321,6 +1321,13 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 out["_soll"] = {"fehler": str(e)}
             return self._json(200, out)
+        if teile == ["drucker", "code"] and methode == "GET":
+            # Zugangscode eines Druckers im Klartext (Augen-Knopf in den Drucker-Einstellungen)
+            serial = (q.get("serial") or [""])[0].strip().upper()
+            d = next((d for d in einstellungen()["drucker"] if serial and str(d.get("serial") or "").upper() == serial), None)
+            if d is None:
+                raise Fehler(404, "Drucker nicht gefunden")
+            return self._json(200, {"code": d.get("code") or ""})
         if teile == ["drucker", "lan"] and methode == "POST":
             # Heimnetz zusätzlich zur Cloud: Druckerspeicher prüfen oder die IP suchen (für die genaue Abbuchung aus der Druckdatei)
             b = self._json_rumpf()

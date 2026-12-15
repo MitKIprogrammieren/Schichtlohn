@@ -230,6 +230,7 @@ table.list tr.click:hover td{background:var(--glass)}
 .zr-sch{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.zr-r{display:flex;justify-content:space-between;color:var(--fg-2);font-size:12.5px}
 .zr-bild{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}.zr-bild img{width:100%;height:100%;object-fit:contain;display:block}.zr-sl{width:100%;accent-color:var(--accent)}
 .zr-btns{display:flex;gap:8px}.zr-btns>*{flex:1;text-align:center;justify-content:center;text-decoration:none}.zr-weg{color:#ff7a6b;flex:.6}
+.dr-codez{display:flex;gap:8px;align-items:stretch}.dr-codez input{flex:1;min-width:0}.dr-auge{height:auto;min-height:38px;width:42px}.dr-auge .dr-zu{display:none}.dr-auge.an{color:var(--accent)}.dr-auge.an .dr-zu{display:inline}.dr-codez input.klar{font-family:var(--f-mono);letter-spacing:.06em}
 #wui{position:fixed;inset:0;z-index:9000;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 #wui .wui-k{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}#wui .wui-k b{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wui iframe{flex:1;width:100%;border:0;background:#000}#wui .wui-h{padding:24px 18px;color:var(--fg-2)}html.wui-auf,html.wui-auf body{overflow:hidden}
@@ -740,7 +741,7 @@ const SRV=window.SRV=(()=>{
       <div class="drlan${d.modus==="cloud"?" zusatz":""}" id="dr_lokal">
         <div class="drlan-t" id="dr_lan_t">${d.modus==="cloud"?drLanText:""}</div>
         <div class="g2"><label class="field"><span>IP-Adresse</span><input type="text" id="dr_ip" value="${esc(d.ip||"")}" placeholder="${d.modus==="cloud"?"leer = nur Cloud":"192.168.1.50"}" inputmode="decimal"></label>
-        <label class="field"><span>Zugangscode</span><input type="text" id="dr_code" value="${esc(d.code||"")}" placeholder="am Drucker: Netzwerk → Zugangscode" autocomplete="off" spellcheck="false"></label></div>
+        <label class="field"><span>Zugangscode</span><span class="dr-codez"><input type="text" id="dr_code" value="${esc(d.code||"")}" placeholder="am Drucker: Netzwerk → Zugangscode" autocomplete="off" spellcheck="false"><button type="button" class="btn icon dr-auge" data-drauge aria-label="Zugangscode anzeigen" title="Zugangscode anzeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="dr-zu" d="M4 4l16 16"/></svg></button></span></label></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm" data-act="srvDrLanSuchen" type="button">IP suchen</button><button class="btn sm ghost" data-act="srvDrLanPruefen" type="button">Verbindung prüfen</button><span class="hint" id="dr_lan_msg" role="status"></span></div></div>
       <label class="field"><span>Modell</span><select id="dr_modell">${MOD.map(([k,n])=>`<option value="${k}"${(d.modell||"")===k?" selected":""}>${n}</option>`).join("")}</select></label>
       <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="dr_aktiv"${d.aktiv!==false?" checked":""}> <span>Verbindung an</span></label>
@@ -5363,6 +5364,12 @@ async function waageEinst(pre,name){
     <div class="hint" id="wst_msg" role="status"></div></div>`;
   modal(esc(name)+" einstellen",body,`<button class="btn ghost" data-wsta="neustart">Neu starten</button><span class="sp"></span><button class="btn ghost" data-act="close">Schließen</button><button class="btn pri" data-wsta="speichern">Speichern</button>`);
   const m=$("#modal");if(m)m.dataset.wstpre=pre}
+/* Augen-Knopf: gespeicherten Zugangscode vom Server holen und anzeigen (der Server schickt ihn sonst nur verdeckt) */
+document.addEventListener("click",async ev=>{const k=ev.target.closest&&ev.target.closest("[data-drauge]");if(!k)return;ev.preventDefault();
+  const el=document.getElementById("dr_code"),ser=document.getElementById("dr_serial");if(!el)return;
+  if(k.classList.contains("an")){if(k.dataset.alt!==undefined&&el.value===k.dataset.klar)el.value=k.dataset.alt;k.classList.remove("an");el.classList.remove("klar");return}
+  if(el.value==="••••••"){try{const r=await SRV.req("GET","/api/drucker/code?serial="+encodeURIComponent((ser&&ser.value||"").trim().toUpperCase()));k.dataset.alt=el.value;k.dataset.klar=r.code||"";el.value=r.code||""}catch(x){toast(x.message||String(x));return}}
+  k.classList.add("an");el.classList.add("klar")},true);
 /* Weboberfläche der Waage im eigenen Fenster mit Zurück-Knopf (in der iPhone-App und als Web-App gibt es sonst keinen Weg zurück) */
 document.addEventListener("click",ev=>{const k=ev.target.closest&&ev.target.closest("[data-wui]");if(!k)return;ev.preventDefault();const url=k.dataset.wui,name=k.dataset.wuin||"Waage",pre=k.dataset.wuipre||"";
   const alt=document.getElementById("wui");if(alt)alt.remove();

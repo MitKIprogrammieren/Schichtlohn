@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.53.0 – 15.12.2026
+
+- Drucker bearbeiten: Mit dem Augen-Knopf neben dem Zugangscode lässt sich der gespeicherte Code anzeigen und mit dem Drucker vergleichen.
+
 ## 3.52.0 – 15.12.2026
 
 - Schichtfotos: Liefert die Kamera einmal kein Bild, wird es kurz danach nachgeholt statt die Schicht auszulassen.

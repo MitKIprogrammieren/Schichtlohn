@@ -354,6 +354,8 @@ def server_pruefen(basis, nas):
     c, d = anfrage(basis, "POST", "/api/leerspulen", {})
     pruefe("Waage bekommt die Bambu-Spulenart", c == 200 and isinstance(d, dict) and d.get("spule_bambu") == "bambu_klar", (c, d))
     anfrage(basis, "PUT", "/api/daten/cfg", {"wert": alt if isinstance(alt, dict) else {}})
+    c, d = anfrage(basis, "GET", "/api/drucker/code?serial=GIBTSNICHT")
+    pruefe("Zugangscode anzeigen: unbekannter Drucker → 404", c == 404, (c, d))
     c, d = anfrage(basis, "GET", "/waage-ui/gibtsnicht/")
     pruefe("Unbekannte Waage im Durchreichen → 404", c == 404, (c, d))
     # Rundgang: jede Adresse einmal aufrufen – ohne Drucker und Home Assistant darf etwas fehlen (4xx), aber nie abstürzen (5xx)
