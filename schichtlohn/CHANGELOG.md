@@ -6,6 +6,7 @@
 - Claude kann Fehlbuchungen jetzt selbst zurückbuchen – wie „Zurückbuchen“ im Verlauf.
 - Drucker: Die AMS starten jetzt immer eingeklappt. Aufgeklappte AMS klappen beim nächsten Öffnen wieder zu.
 - Die Info-Spalte am Rand (Computer) startet ebenfalls immer eingeklappt.
+- Lager: Logo für Eolas Prints.
 - Lager: Die Gruppen (z. B. nach Marke) starten jetzt immer eingeklappt (bei einer Suche offen). Aufgeklappte Gruppen klappen beim nächsten Öffnen wieder zu.
 
 ## 3.53.0 – 15.12.2026
