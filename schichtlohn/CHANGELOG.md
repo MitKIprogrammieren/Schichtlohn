@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.54.0 – 15.12.2026
+
+- Abgebrochene Drucke: Kommt ein Druck nie richtig in Gang (z. B. weil das Filament in der Weiche stecken bleibt), wird jetzt nichts mehr abgebucht. Bisher konnte in diesem Fall das volle Gewicht des Drucks abgezogen werden.
+- Claude kann Fehlbuchungen jetzt selbst zurückbuchen – wie „Zurückbuchen“ im Verlauf.
+
 ## 3.53.0 – 15.12.2026
 
 - Drucker bearbeiten: Mit dem Augen-Knopf neben dem Zugangscode lässt sich der gespeicherte Code anzeigen und mit dem Drucker vergleichen.

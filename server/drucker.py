@@ -1212,8 +1212,11 @@ class Drucker:
                     threading.Thread(target=self._datei_vorab, daemon=True).start()
             if isinstance(self.p.get("mapping"), list) and self.p["mapping"]:
                 self.auftrag["mapping"] = list(self.p["mapping"])
-            self.auftrag["max"] = max(self.auftrag["max"], _int(self.p.get("mc_percent"), 0))
-            self.auftrag["schicht"] = max(self.auftrag.get("schicht", 0), _int(self.p.get("layer_num"), 0) or 0)
+            # Fortschritt nur aus der neuen Meldung: im gemerkten Zustand steht nach dem letzten Druck noch 100 %
+            if "mc_percent" in p:
+                self.auftrag["max"] = max(self.auftrag["max"], _int(p.get("mc_percent"), 0) or 0)
+            if "layer_num" in p:
+                self.auftrag["schicht"] = max(self.auftrag.get("schicht", 0), _int(p.get("layer_num"), 0) or 0)
             self._skip_merken(self.auftrag)
         ende_st = st
         if self.vorher in LAUFEND and st == "IDLE" and self.auftrag and (self.auftrag.get("max") or self.auftrag.get("schicht")):
@@ -1228,10 +1231,11 @@ class Drucker:
             if ist_wartung(a.get("name")):
                 self.wirt.log(f"Drucker {self.serial}: „{a.get('name')}“ ist eine Kalibrierung/Wartung – keine Abbuchung")
             else:
-                pct = max(a.get("max", 0), _int(self.p.get("mc_percent"), 0))
-                if ende_st == "FINISH" and (_int(self.p.get("print_error"), 0) != 0 or 0 < pct < 98):
+                pct = max(a.get("max", 0), (_int(p.get("mc_percent"), 0) or 0) if "mc_percent" in p else 0)
+                nichts = pct == 0 and not a.get("schicht")  # nie über die Vorbereitung hinaus (z. B. Filament steckt fest)
+                if ende_st == "FINISH" and (_int(self.p.get("print_error"), 0) != 0 or 0 < pct < 98 or nichts):
                     ende_st = "FAILED"  # als „fertig“ gemeldet, aber abgebrochen (Fehlercode oder nicht durchgelaufen)
-                anteil = 1.0 if ende_st == "FINISH" else min(1.0, pct / 100)
+                anteil = 1.0 if ende_st == "FINISH" else (0.0 if nichts else min(1.0, pct / 100))
                 threading.Thread(target=self._abschluss, args=(a, ende_st, anteil, json.loads(json.dumps(self.p))), daemon=True).start()
         if st:
             self.vorher = st

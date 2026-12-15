@@ -1,7 +1,7 @@
 """MCP-Anbindung des SchichtLohn-Servers (Model Context Protocol, „Streamable HTTP“ ohne Ereignisstrom).
 
 Claude (claude.ai, Desktop, Code) spricht JSON-RPC per POST an /mcp/<schlüssel>. Werkzeuge: Lager suchen und lesen,
-Sorten anlegen und ändern, Verbrauch buchen, Drucker, Druckprotokoll und Verbrauchsauswertung.
+Sorten anlegen und ändern, Verbrauch buchen und zurückbuchen, Drucker, Druckprotokoll und Verbrauchsauswertung.
 Löschen gibt es bewusst nicht – das bleibt in der App.
 
 app.py setzt W (Zugriff auf Lager, Listen, Zustände) beim Start."""
@@ -210,6 +210,16 @@ def verbrauch_buchen(a):
     return {"ok": True, "uid": it["uid"], "name": it.get("summary"), "abgebucht_g": round(g, 1), "vorher_g": vorher, "bestand_g": int(round(bestand))}
 
 
+def verbrauch_zurueckbuchen(a):
+    """Fehlbuchung rückgängig machen – wie „Zurückbuchen“ im Verlauf der App."""
+    it, _ = _finde(str(a.get("uid") or ""))
+    try:
+        r = W.zurueckbuchen(it["uid"], a.get("gramm"), a.get("anlass") or "Rückbuchung (Claude)", a.get("buchung_zeit") or "")
+    except Exception as e:
+        raise McpFehler(-32602, str(getattr(e, "args", [""])[-1] or e))
+    return dict(r, uid=it["uid"])
+
+
 def drucker_status(a):
     z = {x["entity_id"]: x for x in W.zustaende_liste()}
     out = []
@@ -319,6 +329,10 @@ WERKZEUGE = [
     ("verbrauch_buchen", "Verbrauchtes Filament von einer Sorte abbuchen und in der Verbrauchsliste vermerken (wie nach einem Druck).",
      {"uid": S_TEXT, "gramm": {"type": "number"}, "drucker": S_TEXT, "anlass": dict(S_TEXT, description="z. B. „Fehldruck“, „Korrektur“")},
      ["uid", "gramm"], False, verbrauch_buchen),
+    ("verbrauch_zurueckbuchen", "Fehlbuchung rückgängig machen: Gramm wieder zum Bestand einer Sorte addieren (wie „Zurückbuchen“ im Verlauf der App). "
+     "buchung_zeit = Zeit der ursprünglichen Abbuchung (aus drucke_auflisten bzw. dem Verlauf), damit sie in der App als zurückgebucht gilt.",
+     {"uid": S_TEXT, "gramm": {"type": "number"}, "anlass": S_TEXT, "buchung_zeit": dict(S_TEXT, description="z. B. 2026-12-15T21:38:52+0100")},
+     ["uid", "gramm"], False, verbrauch_zurueckbuchen),
     ("drucker_status", "Alle Drucker: Status, Fortschritt, Restzeit, Aufgabe und Belegung der AMS-Fächer.", {}, [], True, drucker_status),
     ("drucke_auflisten", "Druckprotokoll: fertige und abgebrochene Drucke mit Gewicht je Filament.",
      {"tage": {"type": "number", "description": "Zeitraum zurück in Tagen (0 = alle, Standard 30)"}, "drucker": S_TEXT, "suche": S_TEXT, "limit": {"type": "integer"}},

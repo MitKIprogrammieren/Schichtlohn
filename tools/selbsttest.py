@@ -558,6 +558,31 @@ def server_pruefen(basis, nas):
     pruefe("App wird ausgeliefert", c == 200 and b"SchichtLohn" in (d if isinstance(d, bytes) else b""), c)
 
 
+def abbruch_pruefen():
+    """Abgebrochene Drucke: hängt der Druck in der Vorbereitung, wird nichts abgebucht; sonst anteilig."""
+    print("Abgebrochene Drucke")
+    r = subprocess.run([sys.executable, os.path.join(HIER, "abbruch_test.py"), os.path.join(REPO, "server")],
+                       capture_output=True, text=True, timeout=60)
+    pruefe("Abbruch ohne Fortschritt bucht 0 g, halber Druck anteilig", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
+
+
+def zurueckbuchen_pruefen(basis):
+    """Zurückbuchen über die App-Schnittstelle und über Claude (MCP) legt die Gramm wieder auf den Bestand."""
+    d = {"v": 2, "hersteller": "eSUN", "material": "PLA", "farbe": "Testrot", "hex": "#8d091e", "gewicht": 1000, "spulen": 1, "reste": [700]}
+    anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": "eSUN PLA · Testrot", "description": json.dumps(d)}})
+    st, l = anfrage(basis, "GET", "/api/listen/todo.filament")
+    eintraege = l.get("items", l) if isinstance(l, dict) else l
+    uid = next((i["uid"] for i in (eintraege or []) if "Testrot" in str(i.get("summary"))), "")
+    st1, r1 = anfrage(basis, "POST", "/api/nachbuchen", {"uid": uid, "g": 100, "grund": "Test"})
+    st, m = anfrage(basis, "GET", "/api/mcp")
+    pfad = m.get("pfad") if isinstance(m, dict) else ""
+    st2, r2 = anfrage(basis, "POST", pfad, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                            "params": {"name": "verbrauch_zurueckbuchen", "arguments": {"uid": uid, "gramm": 50}}})
+    text = json.dumps(r2, ensure_ascii=False) if isinstance(r2, dict) else str(r2)
+    pruefe("Zurückbuchen (App und Claude)", st1 == 200 and isinstance(r1, dict) and r1.get("bestand_g") == 800 and ((r2.get("result") or {}).get("structuredContent") or {}).get("bestand_g") == 850,
+           f"{st1} {r1} {st2} {text[:300]}")
+
+
 def umbuchen_pruefen(pg, basis):
     """Verbrauch anpassen → andere Sorte: alte Sorte bekommt die Gramm zurück, neue wird belastet, der Druck zeigt die neue Sorte."""
     a = {"v": 2, "hersteller": "Extrudr", "material": "PETG", "farbe": "Glow", "hex": "#d9e8a8", "gewicht": 1000, "spulen": 1, "reste": [500]}
@@ -848,6 +873,7 @@ def main():
     leerspulen_pruefen()
     waage_ui_pruefen()
     schichtfotos_pruefen()
+    abbruch_pruefen()
     nachtrag_pruefen()
     gewicht_pruefen()
     meldewerk_alexa_pruefen()
@@ -883,6 +909,7 @@ def main():
             pruefe("Server startet", False, open(log.name).read()[-2000:])
         else:
             server_pruefen(basis, nas)
+            zurueckbuchen_pruefen(basis)
             if not ohne_browser:
                 browser_pruefen(basis)
     finally:
