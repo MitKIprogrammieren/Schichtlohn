@@ -1,0 +1,23 @@
+Spoolmanager (vorher AnyWatch / FilaHub) – MIT-Lizenz
+
+Copyright (c) 2026 die Spoolmanager-Autoren
+
+Hiermit wird jeder Person, die eine Kopie dieser Software und der zugehörigen Dokumentation
+(die „Software“) erhält, kostenlos die Erlaubnis erteilt, die Software ohne Einschränkung zu
+nutzen, zu kopieren, zu ändern, zusammenzuführen, zu veröffentlichen, zu verbreiten, zu
+unterlizenzieren und/oder zu verkaufen, unter der Bedingung, dass der obige Urheberrechts-
+vermerk und dieser Erlaubnisvermerk in allen Kopien oder wesentlichen Teilen der Software
+enthalten sind.
+
+DIE SOFTWARE WIRD OHNE JEDE AUSDRÜCKLICHE ODER STILLSCHWEIGENDE GEWÄHRLEISTUNG BEREITGESTELLT,
+EINSCHLIESSLICH DER GEWÄHRLEISTUNG DER MARKTGÄNGIGKEIT, DER EIGNUNG FÜR EINEN BESTIMMTEN ZWECK
+UND DER NICHTVERLETZUNG VON RECHTEN DRITTER. IN KEINEM FALL HAFTEN DIE AUTOREN ODER
+URHEBERRECHTSINHABER FÜR ANSPRÜCHE, SCHÄDEN ODER SONSTIGE HAFTUNG, OB AUS VERTRAG, UNERLAUBTER
+HANDLUNG ODER ANDERWEITIG, DIE SICH AUS DER SOFTWARE ODER DER NUTZUNG DER SOFTWARE ERGEBEN.
+(Maßgeblich ist der englische Originaltext der MIT-Lizenz: https://opensource.org/license/mit)
+
+Hinweis: Privates Hobby-Projekt, kein offizielles Produkt von Bambu Lab. „Bambu Lab“, „AMS“ und
+Druckernamen sind Marken ihrer Inhaber. Nutzung auf eigene Gefahr.
+
+Enthaltene Fremdbestandteile: SpoolmanDB-Leerspulengewichte (MIT, siehe LICENSE-SpoolmanDB.txt).
+Nicht enthalten: die Bambu-RFID-Dumps (Bambu Research Group, GitHub) und 3D-Dateien für Tag-Halter.

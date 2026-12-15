@@ -1,0 +1,26 @@
+Chip-Brücke für Spoolmanager
+=======================
+
+Läuft auf dem Mac, an dem der Proxmark3 hängt (z. B. ein MacBook, wenn Spoolmanager auf einem anderen Mac läuft).
+Spoolmanager auf dem anderen Mac schickt die Chip-Daten hierher, die Brücke schreibt sie.
+
+Einrichten (einmalig):
+1. Ordner "Chip-Bruecke" z. B. nach Dokumente legen.
+2. Rechtsklick auf "Chip-Brücke starten.command" → Öffnen → Öffnen bestätigen
+   (nur beim ersten Mal nötig, danach reicht ein Doppelklick).
+3. Im Terminalfenster steht die Adresse, z. B. 192.168.178.23:8766.
+   In Spoolmanager → Chips → 📁 bei "Chip-Brücke" eintragen und speichern.
+
+Ohne Fenster (empfohlen):
+- Doppelklick auf "Autostart einrichten.command" (beim ersten Mal Rechtsklick → Öffnen).
+  Die Brücke läuft dann unsichtbar im Hintergrund, auch nach jedem Neustart.
+- Nach einem Update der Brücke einfach nochmal "Autostart einrichten" doppelklicken.
+- Abschalten: "Autostart entfernen.command".
+- Protokoll: ~/Library/Logs/ChipBruecke.log
+
+Benutzen (mit Fenster):
+- Proxmark per USB an diesen Mac, Doppelklick auf "Chip-Brücke starten.command".
+- In Spoolmanager (Mac, iPad oder Handy) Farbe wählen → Chip schreiben.
+- Fenster offen lassen, solange du schreibst. Danach einfach schließen.
+
+Hinweis: Fragt macOS beim Start, ob eingehende Verbindungen erlaubt werden sollen → Erlauben.
