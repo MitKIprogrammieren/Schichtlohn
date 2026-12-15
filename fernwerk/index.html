@@ -709,7 +709,7 @@ function touchfeld(f, richtung, ok, oklang, mitLive){
   f.addEventListener("pointerup",ende); f.addEventListener("pointercancel",ende);
 }
 const LGR={oben:"UP",unten:"DOWN",links:"LEFT",rechts:"RIGHT"};
-touchfeld($("#feld"), r=>schick(r), ()=>schick("ok"), ()=>schick("ok_lang"), true);
+touchfeld($("#feld"), r=>schick(r), ()=>schick("ok"), ()=>schick("ok_lang"), false);
 touchfeld($("#lgFeld"), r=>schick("taste","lg",LGR[r]), ()=>schick("taste","lg","ENTER"), null);
 knopf($("#lgPlay2"),()=>{spielt=!spielt; schick(spielt?"abspielen":"pause","lg");});
 // Befehle der Reihe nach, ohne auf die Antwort zu warten (schneller wie beim Original)
