@@ -5375,7 +5375,8 @@ document.addEventListener("click",ev=>{const k=ev.target.closest&&ev.target.clos
   const alt=document.getElementById("wui");if(alt)alt.remove();
   /* über SchichtLohn durchgereicht (/waage-ui/…): kommt von der https-Adresse des Servers und lässt sich so auch unterwegs einbetten */
   const su=window.SRV&&SRV.url&&SRV.url()||"",tk=window.SRV&&SRV.token&&SRV.token()||"";
-  const durch=pre&&S.srv&&su&&(location.protocol!=="https:"||/^https:/i.test(su))?su+"/waage-ui/"+encodeURIComponent(pre)+"/"+(tk?"?token="+encodeURIComponent(tk):""):"";
+  const vs=String((S.srvInfo||{}).version||"0").split(".").map(Number),kann=vs[0]>3||vs[0]===3&&(vs[1]||0)>=51;/* Durchreichen gibt es erst ab Server 3.51 */
+  const durch=kann&&pre&&S.srv&&su&&(location.protocol!=="https:"||/^https:/i.test(su))?su+"/waage-ui/"+encodeURIComponent(pre)+"/"+(tk?"?token="+encodeURIComponent(tk):""):"";
   const quelle=durch||url;const sicher=!durch&&location.protocol==="https:";const d=document.createElement("div");d.id="wui";
   d.innerHTML=`<div class="wui-k"><button type="button" class="btn sm" data-wuizu>‹ Zurück</button><b>${esc(name)}</b><a class="btn sm ghost" href="${esc(url)}" target="_blank" rel="noopener">Im Browser</a></div>`+
     (sicher?`<div class="wui-h">Die Waage-Oberfläche läuft ohne https und lässt sich hier nicht einbetten. Öffne sie über „Im Browser“ – oder SchichtLohn im Heimnetz (http://${esc(location.hostname)}…).</div>`:`<iframe src="${esc(quelle)}" title="${esc(name)}"></iframe>`);
