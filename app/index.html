@@ -9098,7 +9098,7 @@ function uebersicht(sichtbar){const c=S.cfg||{};const n=v=>new Intl.NumberFormat
   const H=[];
   if(!S.srv)H.push(hin("warn","wn","Kein Server verbunden","Lager und Drucke gibt es nur mit dem SchichtLohn-Server","","sys"));
   if(UPD.laeuft)H.push(hin("","dl","Server wird aktualisiert …",esc(UPD.meldung||"Bitte kurz warten"),""));
-  else if(UPD.neu)H.push(hin("","dl",`Server-Update ${esc(UPD.neu)}`,`du hast ${esc(I.version||"")} · dauert etwa eine Minute`,`<button type="button" class="eb-upd-b" data-act="slUpdate">Installieren</button>`));
+  else if(UPD.neu){const nh=slNeuigkeiten(I.version,UPD.neu);H.push(hin("eb-mitneu","dl",`Server-Update ${esc(UPD.neu)}`,`du hast ${esc(I.version||"")} · dauert etwa eine Minute`,`<button type="button" class="eb-upd-b" data-act="slUpdate">Installieren</button>`).replace(/<\/div>$/,`<div class="eb-neu" id="eb_neu"${nh?"":" hidden"}>${nh}</div></div>`))}
   if(S.srv&&ST.holt)H.push(hin("","dl","App wird geholt …","gleich lädt die Seite neu",""));
   else if(S.srv&&appNeu())H.push(hin("","dl","App-Update da","neue Oberfläche · dauert ein paar Sekunden",`<button type="button" class="eb-upd-b" data-act="ebAppHolen">Holen</button>`));
   if(S.srv){const off=(window.__einDR||[]).filter(d=>d.aktiv!==false&&!d.online).map(d=>d.name||d.serial).filter(Boolean);
@@ -9121,6 +9121,19 @@ function uebersicht(sichtbar){const c=S.cfg||{};const n=v=>new Intl.NumberFormat
       da("kalk")&&z("ka","Kalkulation",`${n(c.kwh)} €/kWh · ${n(c.rate)} €/h`,"kalk")])+`</div>`}
 /* Neue Server-Version? Vergleich mit schichtlohn/config.yaml auf GitHub (einmal pro Stunde) */
 const UPD={neu:"",geprueft:0,laeuft:false,meldung:"",moeglich:null};window.SL_UPD=UPD;
+/* „Was ist neu“ im Update-Hinweis: Einträge aus schichtlohn/CHANGELOG.md zwischen installierter und neuer Server-Version */
+const SL_NEU={key:"",html:"",laeuft:false};
+function slVerKl(a,b){const x=String(a||"0").split(".").map(Number),y=String(b||"0").split(".").map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
+function slNeuigkeiten(von,bis){const key=(von||"")+">"+(bis||"");if(!bis)return"";if(SL_NEU.key===key)return SL_NEU.html;
+  if(!SL_NEU.laeuft){SL_NEU.laeuft=true;const quellen=["https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/schichtlohn/CHANGELOG.md","https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@main/schichtlohn/CHANGELOG.md"];
+    (async()=>{let txt="";for(const u of quellen){try{const r=await fetch(u+"?t="+Date.now(),{cache:"no-store"});if(r.ok){txt=await r.text();break}}catch(e){}}
+      let html="";const teile=txt.split(/^## /m).slice(1);
+      for(const t of teile){const z=t.split("\n"),m=z[0].match(/^(\d+\.\d+\.\d+)\s*[–-]?\s*(.*)$/);if(!m)continue;const v=m[1];
+        if(slVerKl(v,von)<=0||slVerKl(v,bis)>0)continue;const p=z.slice(1).filter(l=>/^\s*[-*] /.test(l)).map(l=>`<li>${esc(l.replace(/^\s*[-*] /,"").replace(/\*\*/g,""))}</li>`).join("");
+        if(p)html+=`<h4>${esc(v)}${m[2]?" · "+esc(m[2].trim()):""}</h4><ul>${p}</ul>`}
+      SL_NEU.key=key;SL_NEU.html=html?`<div class="eb-neu-k">Was ist neu</div>${html}`:"";SL_NEU.laeuft=false;
+      const el=document.getElementById("eb_neu");if(el){el.innerHTML=SL_NEU.html;el.hidden=!SL_NEU.html}})()}
+  return""}
 const vgl=(a,b)=>{const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0};
 async function updPruefen(){if(!S.srv||Date.now()-UPD.geprueft<6e5)return;UPD.geprueft=Date.now();
   try{const t=await fetch("https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@main/schichtlohn/config.yaml?t="+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.text():"");
@@ -9295,6 +9308,7 @@ document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[da
 .eb-ok{display:flex;align-items:center;gap:9px;padding:4px 6px 8px;font-size:14px;color:var(--fg-2)}
 .eb-r .eb-pf{color:var(--fg-2);display:grid;place-items:center}.eb-r .eb-pf svg{width:22px;height:22px;stroke-width:2.2}
 .eb-upd{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.eb-upd.eb-mitneu{flex-wrap:wrap}.eb-neu{flex-basis:100%;margin-left:48px;border-top:1px solid color-mix(in srgb,var(--accent) 30%,transparent);padding-top:9px;font-size:13.5px}.eb-neu[hidden]{display:none}.eb-neu-k{color:var(--accent);font-weight:600;margin-bottom:6px}.eb-neu h4{margin:6px 0 2px;font-size:12px;font-family:inherit;color:color-mix(in srgb,var(--accent) 70%,var(--fg));letter-spacing:.03em}.eb-neu ul{margin:0 0 4px;padding-left:18px;line-height:1.45;color:var(--fg)}@media (max-width:620px){.eb-neu{margin-left:0}}
 .eb-upd-ic{width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--accent-ink,#fff);display:grid;place-items:center;flex:none}.eb-upd-ic svg{width:20px;height:20px}
 .eb-upd-t{flex:1;min-width:0;display:flex;flex-direction:column}.eb-upd-t b{font-size:15px}.eb-upd-t small{font-size:12.5px;color:var(--fg-2)}
 .eb-upd-b{border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink,#fff);font:inherit;font-weight:600;font-size:13.5px;padding:8px 14px;cursor:pointer;white-space:nowrap}
