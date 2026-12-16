@@ -36,6 +36,11 @@ try:
 except ImportError:  # Tests ohne paho
     mqtt = None
 
+# Laufende Aufträge (Start, AMS-Stand, Fortschritt, übersprungene Teile) auf Platte, damit ein Neustart des Servers
+# mitten im Druck nichts verliert. Die Druckdatei selbst wird am Ende einfach neu vom Drucker gelesen.
+AUFTRAG_ORDNER = os.path.join(os.path.dirname(os.path.abspath(os.environ.get("DB", "/daten/schichtlohn.db"))), "auftraege")
+AUFTRAG_FELDER = ("name", "task", "start", "rest", "max", "schicht", "skip", "mapping")
+
 CLOUD_API = {"global": "https://api.bambulab.com", "china": "https://api.bambulab.cn"}
 CLOUD_MQTT = {"global": "us.mqtt.bambulab.com", "china": "cn.mqtt.bambulab.com"}
 # Eigene Kennung statt Slicer-Kennung: Bambu sperrt seit 10.11.2026 alle „bambu_network_agent/01.09.*“ per Cloudflare
@@ -1212,6 +1217,8 @@ class Drucker:
                 self.auftrag = {"name": self.p.get("subtask_name") or "", "task": str(self.p.get("task_id") or ""),
                                 "start": time.time(), "rest": {f["global"]: (f["rest"], f["gewicht"]) for f in faecher(self.p)},
                                 "max": 0, "schicht": 0, "skip": {}, "datei": None, "gcode": None, "objekte": None}
+                self._auftrag_laden(self.auftrag)
+                self._auftrag_speichern(True)
                 if self.d.get("ip") and self.d.get("code"):  # auch bei Cloud-Druckern, wenn die IP eingetragen ist
                     threading.Thread(target=self._datei_vorab, daemon=True).start()
             if isinstance(self.p.get("mapping"), list) and self.p["mapping"]:
@@ -1221,7 +1228,10 @@ class Drucker:
                 self.auftrag["max"] = max(self.auftrag["max"], _int(p.get("mc_percent"), 0) or 0)
             if "layer_num" in p:
                 self.auftrag["schicht"] = max(self.auftrag.get("schicht", 0), _int(p.get("layer_num"), 0) or 0)
-            self._skip_merken(self.auftrag)
+            if self._skip_merken(self.auftrag):
+                self._auftrag_speichern(True)
+            else:
+                self._auftrag_speichern()
         ende_st = st
         if self.vorher in LAUFEND and st == "IDLE" and self.auftrag and (self.auftrag.get("max") or self.auftrag.get("schicht")):
             ende_st = "FAILED"  # manche Drucker (z. B. H2C) springen beim Abbrechen direkt auf IDLE
@@ -1231,6 +1241,7 @@ class Drucker:
                                  "skip": {}, "datei": None, "gcode": None, "objekte": None}
             self._skip_merken(a)
             self.auftrag = None
+            self._auftrag_loeschen()
             self.letzter, self.endzeit = a, time.time()
             if ist_wartung(a.get("name")):
                 self.wirt.log(f"Drucker {self.serial}: „{a.get('name')}“ ist eine Kalibrierung/Wartung – keine Abbuchung")
@@ -1257,16 +1268,72 @@ class Drucker:
             return None
         return {"anzahl": len(a.get("skip") or {}), "gesamt": len(a.get("objekte") or {})}
 
-    def _skip_merken(self, a):
-        """Am Drucker übersprungene Teile (s_obj) mit Schicht und Fortschritt zum Zeitpunkt des Überspringens merken."""
-        liste = self.p.get("s_obj")
-        if not isinstance(liste, list):
+    def _auftrag_pfad(self):
+        return os.path.join(AUFTRAG_ORDNER, re.sub(r"[^A-Za-z0-9_-]", "_", self.serial or "drucker") + ".json")
+
+    def _auftrag_speichern(self, sofort=False):
+        """Laufenden Auftrag auf Platte schreiben – bei Änderungen am Überspringen sofort, sonst höchstens jede Minute."""
+        a = self.auftrag
+        if not a or (not sofort and time.time() - getattr(self, "_auftrag_t", 0) < 60):
             return
+        self._auftrag_t = time.time()
+        try:
+            os.makedirs(AUFTRAG_ORDNER, exist_ok=True)
+            daten = {k: a.get(k) for k in AUFTRAG_FELDER}
+            daten["rest"] = {str(k): v for k, v in (a.get("rest") or {}).items()}
+            daten["skip"] = {str(k): v for k, v in (a.get("skip") or {}).items()}
+            tmp = self._auftrag_pfad() + ".neu"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(daten, f, ensure_ascii=False)
+            os.replace(tmp, self._auftrag_pfad())
+        except Exception as e:
+            self.wirt.log(f"Drucker {self.serial}: Auftrag nicht gespeichert: {e}")
+
+    def _auftrag_laden(self, a):
+        """Nach einem Neustart: gespeicherten Stand übernehmen, wenn es noch derselbe Druck ist."""
+        try:
+            with open(self._auftrag_pfad(), encoding="utf-8") as f:
+                alt = json.load(f)
+        except FileNotFoundError:
+            return
+        except Exception as e:
+            self.wirt.log(f"Drucker {self.serial}: gespeicherter Auftrag nicht lesbar: {e}")
+            return
+        if alt.get("name") != a.get("name") or (alt.get("task") and a.get("task") and alt.get("task") != a.get("task")):
+            self._auftrag_loeschen()
+            return
+        a["start"] = alt.get("start") or a["start"]
+        a["rest"] = {_int(k): tuple(v) if isinstance(v, list) else v for k, v in (alt.get("rest") or {}).items()} or a["rest"]
+        a["max"] = max(a.get("max") or 0, alt.get("max") or 0)
+        a["schicht"] = max(a.get("schicht") or 0, alt.get("schicht") or 0)
+        a["skip"] = {_int(k): v for k, v in (alt.get("skip") or {}).items()}
+        if alt.get("mapping"):
+            a["mapping"] = alt["mapping"]
+        self.wirt.log(f"Drucker {self.serial}: laufenden Druck „{a.get('name')}“ nach Neustart übernommen"
+                      + (f" ({len(a['skip'])} Teile übersprungen)" if a["skip"] else ""))
+
+    def _auftrag_loeschen(self):
+        try:
+            os.remove(self._auftrag_pfad())
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            self.wirt.log(f"Drucker {self.serial}: gespeicherter Auftrag nicht löschbar: {e}")
+
+    def _skip_merken(self, a):
+        """Am Drucker übersprungene Teile (s_obj) mit Schicht und Fortschritt zum Zeitpunkt des Überspringens merken.
+        → True, wenn ein neues Teil dazukam."""
+        liste = self.p.get("s_obj")
+        neu = False
+        if not isinstance(liste, list):
+            return neu
         for i in liste:
             i = _int(i)
             if i is not None and i not in a["skip"]:
                 a["skip"][i] = {"schicht": _int(self.p.get("layer_num"), 0) or 0, "prozent": _int(self.p.get("mc_percent"), 0) or 0}
                 self.wirt.log(f"Drucker {self.serial}: Teil {i} übersprungen (Schicht {a['skip'][i]['schicht']}, {a['skip'][i]['prozent']} %)")
+                neu = True
+        return neu
 
     def _datei_auswerten(self, a, daten, platte):
         a["datei"] = slice_info(daten, platte)
