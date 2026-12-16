@@ -1,5 +1,12 @@
 # Änderungen
 
+## 3.55.0 – 16.12.2026
+
+- Drucker → Drucke aufgeräumt: Suche mit Kachel-/Listen-Umschalter in einer Zeile, Quellen (Alle, Protokoll, Speicher, Cloud) als Chips mit Anzahl, darunter „Nicht abgerechnet“, Drucker und „Alle wählen“ klein in einer Zeile.
+- Druck-Kacheln: Abgebrochen und Prozent stehen oben auf dem Bild, Drucker und Uhrzeit unter dem Namen, Namen zweizeilig. Fehlt das Vorschaubild, erscheint ein Platzhalter statt einer leeren Fläche.
+- Die Anzeige „druckt · bereit“ steht jetzt auf allen Reitern gleich oben rechts, die Reiterleiste ist immer einzeilig.
+- Zeitraffer: Synology-Ordner wie „@eaDir“ werden nicht mehr als Drucke angezeigt. Laufende und fertige Aufnahmen sind getrennt. Die Schichtzahl stimmt jetzt auch, wenn der Drucker sie erst später meldet (vorher z. B. „43/20“).
+
 ## 3.54.0 – 15.12.2026
 
 - Abgebrochene Drucke: Kommt ein Druck nie richtig in Gang (z. B. weil das Filament in der Weiche stecken bleibt), wird jetzt nichts mehr abgebucht. Bisher konnte in diesem Fall das volle Gewicht des Drucks abgezogen werden.

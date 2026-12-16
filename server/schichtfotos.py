@@ -28,6 +28,11 @@ OHNE_SCHICHT = 60      # meldet der Drucker so lange (s) keine neue Schicht, tro
 NOCHMAL = 15           # Bild fehlgeschlagen: frühestens nach so vielen Sekunden noch einmal versuchen
 
 
+def _versteckt(name):
+    """Ordner, die die Synology (@eaDir, #recycle) oder das System anlegen – keine Drucke."""
+    return str(name)[:1] in "@.#"
+
+
 def _sauber(t, n=60):
     t = re.sub(r"\.(gcode\.)?3mf$", "", str(t or ""), flags=re.I)
     t = re.sub(r"[^\w\-. ]+", "", t, flags=re.U).strip().replace(" ", "_")
@@ -74,6 +79,12 @@ class Schichtfotos:
                                          "beschaeftigt": False, "start": time.time(),
                                          "gesamt": int(p.get("total_layer_num") or 0)}
                 self.log(f"Schichtfotos: {name or 'Druck'} → {ordner}")
+            try:  # Gesamtzahl kann am Anfang fehlen oder noch vom letzten Druck stammen → laufend nachziehen
+                ges = int(p.get("total_layer_num") or 0)
+            except (TypeError, ValueError):
+                ges = 0
+            if ges > 0:
+                l["gesamt"] = ges
             k = self.kamera_von(dr)
             if k is not None:
                 k.anfrage = time.time()  # Kamera während des Drucks wach halten → Bild sofort da
@@ -203,7 +214,8 @@ class Schichtfotos:
         if not aufheben:
             return  # NAS: alles bleibt
         try:
-            drucke = sorted(d for d in os.listdir(drucker_ordner) if os.path.isdir(os.path.join(drucker_ordner, d)))
+            drucke = sorted(d for d in os.listdir(drucker_ordner)
+                            if not _versteckt(d) and os.path.isdir(os.path.join(drucker_ordner, d)))
         except OSError:
             return
         laufend = {os.path.basename(l["ordner"]) for l in self.lauf.values()}
@@ -218,10 +230,10 @@ class Schichtfotos:
         laufend = {l["ordner"]: l for l in self.lauf.values()}
         for dp in sorted(glob.glob(os.path.join(self.basis, "*")) + (glob.glob(os.path.join(self.ersatz, "*")) if self.ersatz else [])):
             p = os.path.basename(dp)
-            if pre and p != pre:
+            if _versteckt(p) or (pre and p != pre):
                 continue
             for d in glob.glob(os.path.join(dp, "*")):
-                if not os.path.isdir(d):
+                if _versteckt(os.path.basename(d)) or not os.path.isdir(d):
                     continue
                 n = len(glob.glob(os.path.join(d, "schicht_*.jpg")))
                 info = {}

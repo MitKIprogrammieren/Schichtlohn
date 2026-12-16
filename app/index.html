@@ -217,6 +217,32 @@ table.list tr.click:hover td{background:var(--glass)}
 }
 @media (max-width:400px){.setup,.cols2{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Drucke-Reiter aufgeräumt: Suche mit Ansicht, Quellen als Chips, kleine Filterzeile */
+.jfl{display:flex;flex-direction:column;gap:8px}
+.jsuche{display:flex;align-items:center;gap:8px;background:var(--sunken);border:1px solid var(--line);border-radius:12px;padding:0 6px 0 12px}
+.jsuche>svg{width:17px;height:17px;color:var(--fg-3);flex:none}
+.jsuche input[type=search]{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:10px 0;font:inherit;color:var(--fg);outline:0;max-width:none}
+.jsuche .jseg{border:0;gap:2px;background:none}.jsuche .jseg button{padding:6px 7px;border-radius:8px;display:flex;color:var(--fg-3)}.jsuche .jseg button svg{width:18px;height:18px}
+.jsuche .jseg button[aria-pressed="true"]{background:var(--panel,var(--solid));color:var(--accent)}
+.jfl .jsrc{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px}.jfl .jsrc::-webkit-scrollbar{display:none}
+.jq{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--sunken);color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;line-height:1.2}
+.jq small{font-size:11.5px;font-weight:500;color:var(--fg-3)}.jq.bad{color:var(--bad)}
+.jq.on{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent)}.jq.on small{color:inherit;opacity:.8}
+.jzeile{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.jq.jdr{padding:0 4px 0 0}.jq.jdr select{border:0!important;background:none!important;box-shadow:none!important;color:inherit;font:inherit;font-size:13px;font-weight:600;padding:6px 6px 6px 12px;width:auto;max-width:170px;min-height:0;outline:0}
+.jalle{border:0;background:none;color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;padding:6px 4px;cursor:pointer}.jalle:hover{color:var(--accent)}
+.pvg .pvseg button{white-space:nowrap}
+@media (max-width:520px){.pvg .pvseg{gap:2px;padding:3px}.pvg .pvseg button{font-size:13px;padding:9px 2px}.pvg .pvseg button small{font-size:10.5px;margin-left:1px}
+  .pvh.drk h1{font-size:26px}.pvh.drk .pvh-m>span{padding:4px 10px;font-size:12.5px}}
+.jk .jkb{overflow:hidden}.jk .jkb img{position:absolute;inset:0;background:var(--sunken)}.jkb.ohne .jkz{display:none}
+.jk .jkx{left:6px;top:6px;max-width:calc(100% - 44px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;background:color-mix(in srgb,var(--bad) 18%,var(--panel,#1a1a1a));border-color:transparent}
+.jk .jkx.ok{color:var(--fg-2);background:var(--panel,var(--glass));border-color:var(--line)}
+.jk .jkt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+.jkt>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Zeitraffer: läuft / fertig getrennt */
+.zr-c+.zr-c{margin-top:8px}
+.zr-g{font-size:11.5px;letter-spacing:.1em;color:var(--fg-3);font-weight:700;margin:10px 2px 2px}.zr-g:first-child{margin-top:2px}.zr-g.live{color:var(--accent)}
 .zr-k{font-size:11.5px;letter-spacing:.12em;color:var(--accent);font-weight:700;margin:4px 2px 2px}
 .zr-c{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;color:inherit;font:inherit;cursor:pointer}
 .zr-th{position:relative;width:92px;height:68px;flex:none;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#2a3034,#121517)}.zr-th img{width:100%;height:100%;object-fit:cover;display:block}
@@ -3558,8 +3584,8 @@ window.DLIVE={html,after,liste:()=>{try{return quelle().l}catch(e){return []}},a
   #wuSeite .wu-n:empty{display:none}
 }
 .drjetzt .dlive{background:none;border:0;box-shadow:none;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
-.drjetzt .pvh{flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
-.drjetzt .pvh-m{gap:8px}.drjetzt .pvh-m>span{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--glass,var(--sunken));border:1px solid var(--line)}
+.pvh.drk{flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+.pvh.drk .pvh-m{gap:8px}.pvh.drk .pvh-m>span{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--glass,var(--sunken));border:1px solid var(--line)}
 .pvh-m>span.pd-d:before,.pvh-m>span.pd-b:before,.pvh-m>span.pd-o:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fg-3)}.pvh-m>span.pd-d:before{background:var(--good)}.pvh-m>span.pd-o:before{background:none;border:1.5px solid var(--fg-3);box-sizing:border-box}
 .dl-liste{gap:14px}
 .dc{position:relative;border-radius:18px;background:var(--glass,var(--sunken));border:1px solid var(--line);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -4026,11 +4052,14 @@ function render(m){
   const used=usedMap();const list=all();J_list=list;const vis=visible(list,used);
   for(const k of [...J.sel])if(!list.some(j=>j.key===k))J.sel.delete(k);
   const printers=[...new Set(list.map(j=>j.printer).filter(Boolean))].sort();
-  const sources=`<div class="jsrc">
-    ${isHa?`<span class="chip">${J.haLoading?"Druckprotokoll lädt…":J.haErr?`<span class="bad">Druckprotokoll: ${esc(J.haErr)}</span>`:`Druckprotokoll HA · ${J.ha.length}`}</span>`:(S.srv?"":`<span class="chip" title="Das Druckprotokoll schreibt Home Assistant bei jedem Druckende">Druckprotokoll: nur mit Home Assistant</span>`)}
-    ${S.srv?`<span class="chip" title="Jeder Druck, den der SchichtLohn-Server enden sieht, plus Importe aus Spooly">${J.srvLoading&&!J.srv.length?"Druckprotokoll lädt…":J.srvErr?`<span class="bad">Druckprotokoll: ${esc(J.srvErr)}</span>`:`Druckprotokoll · ${J.srv.length}`}</span>${J.speicher.length?`<span class="chip" title="Druckdateien im Speicher der Drucker">${J.srvLaeuft?"Druckerspeicher wird gelesen…":`Druckerspeicher · ${J.speicher.length}`}</span>`:""}<button type="button" class="btn sm dmk" data-dm="auf" title="Alle gesicherten Druckdateien (.3mf) auf dem Server">${window.DMGR?DMGR.ICON:""} Dateien${J.speicherAnz?` · ${J.speicherAnz}`:""}</button>`:""}
-    ${a?`<span class="chip cl">${J.cloudLoading?"Bambu-Cloud lädt…":J.cloudErr?`<span class="bad">Bambu-Cloud: ${esc(J.cloudErr)}</span>`:`Bambu-Cloud · ${J.cloud.length}`}</span>`:`<button class="btn sm" data-act="bbLogin">${ICON.link} Bambu-Cloud verbinden</button>`}
-    ${window.CRE?CRE.chipHTML():""}
+  const nQ={alle:list.length,ha:list.filter(j=>j.src==="ha"||j.src==="srv").length,speicher:list.filter(j=>j.src==="speicher").length,cloud:list.filter(j=>j.src==="cloud"||j.cloud).length,creality:list.filter(j=>j.src==="creality").length};
+  const qc=(v,t,n,tip,extra)=>`<button type="button" class="jq${(J.src||"alle")===v?" on":""}${extra||""}" data-act="jobSrc" data-v="${v}"${tip?` title="${esc(tip)}"`:""}>${t}${n!=null?` <small>${N0.format(n)}</small>`:""}</button>`;
+  const sources=`<div class="jsrc" role="group" aria-label="Quelle">
+    ${qc("alle","Alle",nQ.alle)}
+    ${isHa?(J.haLoading?`<span class="jq">Protokoll lädt …</span>`:J.haErr?`<span class="jq bad">Protokoll: ${esc(J.haErr)}</span>`:qc("ha","Protokoll",nQ.ha,"Druckprotokoll aus Home Assistant")):""}
+    ${S.srv?(J.srvLoading&&!J.srv.length?`<span class="jq">Protokoll lädt …</span>`:J.srvErr?`<span class="jq bad">Protokoll: ${esc(J.srvErr)}</span>`:qc("ha","Protokoll",nQ.ha,"Jeder Druck, den der SchichtLohn-Server enden sieht, plus Importe aus Spooly"))+(J.speicher.length?(J.srvLaeuft?`<span class="jq">Speicher wird gelesen …</span>`:qc("speicher","Speicher",nQ.speicher,"Druckdateien im Speicher der Drucker")):""):""}
+    ${a?(J.cloudLoading&&!J.cloud.length?`<span class="jq">Cloud lädt …</span>`:J.cloudErr?`<span class="jq bad">Cloud: ${esc(J.cloudErr)}</span>`:qc("cloud","Cloud",nQ.cloud,"Druckhistorie aus der Bambu-Cloud")):`<button type="button" class="jq" data-act="bbLogin">Bambu-Cloud verbinden</button>`}
+    ${cre?qc("creality","Creality",nQ.creality):""}
   </div>`;
   let body;
   if(!isHa&&!S.srv&&!a&&!cre&&!J.cloudErr)body=`<div class="panel empty"><h3>Druckaufträge übernehmen</h3>Hier erscheinen deine fertigen Drucke mit Gewicht je Filament, Druckzeit und Drucker. Du kannst einzelne oder mehrere davon in eine Kalkulation oder einen Auftrag übernehmen.<br><br>
@@ -4042,12 +4071,13 @@ function render(m){
     for(const j of vis.slice(0,400)){const dk=dayKey(j.end||j.start);if(dk!==lastDay){html+=`<div class="jday">${esc(dayLabel(j.end||j.start))}</div>`;lastDay=dk}
       const u=keysOf(j).map(k=>used[k]).find(Boolean);const sel=J.sel.has(j.key);
       /* Kachel: großes Vorschaubild (lädt erst, wenn es ins Bild kommt), darunter Name, Zeit, Gramm */
-      if(kach){html+=`<div class="jk${sel?" sel":""}${u||j.done?" used":""}${j.failed?" bad":""}" data-act="jobToggle" data-key="${esc(j.key)}" tabindex="0" role="checkbox" aria-checked="${sel}">
-        <div class="jkb">${j.cover?`<img src="${esc(j.cover)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:ICON.cube}
-          <span class="jkd">${esc(j.printer||"?")}</span>${j.failed?`<span class="jkx">abgebrochen${j.progress?` ${N0.format(j.progress)} %`:""}</span>`:""}
-          <span class="jks">${j.mats.slice(0,6).map(m=>`<i style="background:${esc(m.color||"#888")}"></i>`).join("")}</span><span class="jkh${sel?" an":""}" aria-hidden="true">${sel?"✓":""}</span>${j.cover?`<button type="button" class="jkz" data-act="jobBild" data-key="${esc(j.key)}" title="Groß anzeigen" aria-label="Bild groß anzeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m20 20-5-5M10.5 8v5M8 10.5h5"/></svg></button>`:""}</div>
-        <div class="jkt"><b title="${esc(j.title)}">${esc(j.title)}</b><div><span>${j.minutes?dur(j.minutes):"–"}</span><span class="num">${j.gramsFull>j.grams?`${N0.format(Math.round(j.grams))} <small>von ${g(j.gramsFull)}</small>`:g(j.grams)}</span></div>
-          ${u?`<small>${esc(u)}</small>`:j.done?`<small>übernommen</small>`:j.src==="srv"&&j.herkunft==="spooly"?`<small>Spooly</small>`:j.src==="speicher"?`<small>Druckerspeicher</small>`:""}</div></div>`;continue}
+      if(kach){const st=j.failed?`<span class="jkx">Abgebrochen${j.progress?` · ${N0.format(j.progress)} %`:""}</span>`:u?`<span class="jkx ok">${esc(u)}</span>`:j.done?`<span class="jkx ok">Übernommen</span>`:"";
+        html+=`<div class="jk${sel?" sel":""}${u||j.done?" used":""}${j.failed?" bad":""}" data-act="jobToggle" data-key="${esc(j.key)}" tabindex="0" role="checkbox" aria-checked="${sel}">
+        <div class="jkb${j.cover?"":" ohne"}">${ICON.cube}${j.cover?`<img src="${esc(j.cover)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('ohne');this.remove()">`:""}
+          ${st}<span class="jks">${j.mats.slice(0,6).map(m=>`<i style="background:${esc(m.color||"#888")}"></i>`).join("")}</span><span class="jkh${sel?" an":""}" aria-hidden="true">${sel?"✓":""}</span>${j.cover?`<button type="button" class="jkz" data-act="jobBild" data-key="${esc(j.key)}" title="Groß anzeigen" aria-label="Bild groß anzeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m20 20-5-5M10.5 8v5M8 10.5h5"/></svg></button>`:""}</div>
+        <div class="jkt"><b title="${esc(j.title)}">${esc(j.title)}</b>
+          <small>${[j.printer,j.end||j.start?hm(j.end||j.start):"",j.src==="srv"&&j.herkunft==="spooly"?"Spooly":j.src==="speicher"?"Speicher":""].filter(Boolean).map(esc).join(" · ")}</small>
+          <div><span>${j.minutes?dur(j.minutes):"–"}</span><span class="num">${j.gramsFull>j.grams?`${N0.format(Math.round(j.grams))} <small>von ${g(j.gramsFull)}</small>`:g(j.grams)}</span></div></div></div>`;continue}
       html+=`<div class="job${sel?" sel":""}${u||j.done?" used":""}" data-act="jobToggle" data-key="${esc(j.key)}" tabindex="0" role="checkbox" aria-checked="${sel}">
         <input type="checkbox" ${sel?"checked":""} aria-label="${esc(j.title)} auswählen" tabindex="-1">
         <div class="thumb${j.cover?" zoom":""}" style="${j.cover?`background-image:url('${esc(j.cover)}')`:""}"${j.cover?` data-act="jobBild" data-key="${esc(j.key)}" role="button" title="Groß anzeigen"`:""}>${j.cover?"":ICON.cube}</div>
@@ -4071,22 +4101,23 @@ function render(m){
   /* Drei Bereiche wie im Preise-Reiter: Drucker (live) · Drucke (Verlauf) · Dateien */
   const SEG=(()=>{try{return localStorage.getItem("sl_dr_seg")||"jetzt"}catch(e){return "jetzt"}})();
   const L=window.DLIVE?DLIVE.liste():[];const nA=k=>L.filter(d=>DLIVE.art(d)===k).length;const nD=L.filter(d=>/druckt|pause/.test(DLIVE.art(d))).length;
-  const seg=`<div class="pvseg ${S.srv?"dr4":"dr3"}" role="tablist">${[["jetzt","Drucker"],["drucke","Drucke"],["dateien","Dateien"],...(S.srv?[["zeitraffer","Zeitraffer"]]:[])].map(([k2,t])=>`<button type="button" role="tab" class="${SEG===k2?"on":""}" aria-selected="${SEG===k2}" data-drseg="${k2}">${t}${k2==="dateien"&&J.speicherAnz?` <small>${N0.format(J.speicherAnz)}</small>`:k2==="drucke"&&vis.length?` <small>${N0.format(vis.length)}</small>`:""}</button>`).join("")}</div>`;
-  const kopf=`<div class="pvh"><h1>Drucker</h1><div class="pvh-m">${L.length?`<span class="pd-d"><b>${nD}</b> ${nD===1?"druckt":"drucken"}</span><span class="pd-b"><b>${nA("bereit")}</b> bereit</span>${nA("aus")?`<span class="pd-o"><b>${nA("aus")}</b> offline</span>`:""}${nA("err")?`<span class="bad"><b>${nA("err")}</b> Fehler</span>`:""}`:"Keine Drucker verbunden"}</div></div>`;
+  const seg=`<div class="pvseg ${S.srv?"dr4":"dr3"}" role="tablist">${[["jetzt","Drucker"],["drucke","Drucke"],["dateien","Dateien"],...(S.srv?[["zeitraffer","Zeitraffer"]]:[])].map(([k2,t])=>`<button type="button" role="tab" class="${SEG===k2?"on":""}" aria-selected="${SEG===k2}" data-drseg="${k2}">${t}${k2==="dateien"&&J.speicherAnz?` <small>${J.speicherAnz}</small>`:k2==="drucke"&&vis.length?` <small>${vis.length}</small>`:""}</button>`).join("")}</div>`;
+  const kopf=`<div class="pvh drk"><h1>Drucker</h1><div class="pvh-m">${L.length?`<span class="pd-d"><b>${nD}</b> druckt</span><span class="pd-b"><b>${nA("bereit")}</b> bereit</span>${nA("aus")?`<span class="pd-o"><b>${nA("aus")}</b> offline</span>`:""}${nA("err")?`<span class="bad"><b>${nA("err")}</b> Fehler</span>`:""}`:"Keine Drucker verbunden"}</div></div>`;
   if(SEG==="zeitraffer"&&S.srv){m.innerHTML=`<div class="stack pvg">${kopf}${seg.replace("pvseg dr3","pvseg dr4")}<div id="drZr"></div></div>`;if(window.ZR)ZR.inline(document.getElementById("drZr"));return}
   if(SEG==="dateien"){m.innerHTML=`<div class="stack pvg">${kopf}${seg}<div id="drDateien"></div></div>`;if(window.DMGR&&DMGR.inline)DMGR.inline(document.getElementById("drDateien"));return}
   if(SEG==="jetzt"){m.innerHTML=`<div class="stack pvg drjetzt">${kopf}${seg}${window.DLIVE?DLIVE.html():""}${window.ABU?ABU.html():""}${window.CRE?CRE.statusHTML():""}</div>`;
     if(window.DLIVE)DLIVE.after();if(window.ABU)ABU.after();return}
   m.innerHTML=`<div class="stack pvg">
     ${kopf}${seg}
-    <div class="drq"><div class="drq-r">${sources}</div>
-      <div class="jseg" role="group" aria-label="Ansicht">${[["liste","Liste"],["kacheln","Kacheln"]].map(([v,t])=>`<button type="button" data-act="jobAnsicht" data-v="${v}" aria-pressed="${ansicht()===v}">${t}</button>`).join("")}</div></div>
-    ${list.length?`<div class="jhead">
-      <input type="search" id="job_q" placeholder="Suchen" value="${esc(J.q)}">
-      <select id="job_src" aria-label="Quelle"><option value="alle">Alle Quellen</option><option value="ha"${J.src==="ha"?" selected":""}>Druckprotokoll</option>${J.speicher.length?`<option value="speicher"${J.src==="speicher"?" selected":""}>Druckerspeicher</option>`:""}<option value="cloud"${J.src==="cloud"?" selected":""}>Bambu-Cloud</option>${cre?`<option value="creality"${J.src==="creality"?" selected":""}>Creality-Cloud</option>`:""}</select>
-      <select id="job_pr" aria-label="Drucker"><option value="">Alle Drucker</option>${printers.map(p=>`<option${p===J.printer?" selected":""}>${esc(p)}</option>`).join("")}</select>
-      <label class="chip" style="cursor:pointer" title="Nur Drucke, die noch nicht in einen Auftrag oder den Rechner übernommen wurden"><input type="checkbox" id="job_open" ${J.open?"checked":""} style="margin:0 4px 0 0;accent-color:var(--accent)">Nur nicht abgerechnete</label>
-      <span class="sp"></span>${vis.length?`<button class="btn ghost sm" data-act="jobAll">Alle sichtbaren wählen</button>`:""}</div>`:""}
+    <div class="jfl">
+      ${list.length?`<div class="jsuche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="job_q" placeholder="Drucke suchen" value="${esc(J.q)}" aria-label="Drucke suchen">
+        <div class="jseg" role="group" aria-label="Ansicht">${[["kacheln","Kacheln",'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],["liste","Liste",'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>']].map(([v,t,ic])=>`<button type="button" data-act="jobAnsicht" data-v="${v}" aria-pressed="${ansicht()===v}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${ic}</svg></button>`).join("")}</div></div>`:""}
+      ${sources}
+      ${list.length?`<div class="jzeile">
+        <label class="jq${J.open?" on":""}" title="Nur Drucke, die noch nicht in einen Auftrag oder den Rechner übernommen wurden"><input type="checkbox" id="job_open" ${J.open?"checked":""} hidden>${J.open?"✓ ":""}Nicht abgerechnet</label>
+        ${printers.length>1?`<label class="jq jdr${J.printer?" on":""}"><select id="job_pr" aria-label="Drucker"><option value="">Alle Drucker</option>${printers.map(p=>`<option${p===J.printer?" selected":""}>${esc(p)}</option>`).join("")}</select></label>`:""}
+        <span class="sp"></span>${vis.length?`<button type="button" class="jalle" data-act="jobAll">Alle wählen</button>`:""}</div>`:""}
+    </div>
     ${body}${bar}
   </div>`;
   if(window.DLIVE)DLIVE.after();if(window.ABU)ABU.after();
@@ -4101,16 +4132,18 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
   const name=x=>String(x.name||String(x.id).replace(/^\d{4}-\d\d-\d\d_\d\d-\d\d_?/,"")).replace(/_/g," ").replace(/\s+/g," ").trim()||"Druck";
   const dauer=n=>{const s=Math.max(1,Math.round(n/24));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
   const daumen=x=>x.bilder?`<img loading="lazy" alt="" src="${esc(url(pf(x,"schicht_"+String(x.bilder).padStart(4,"0")+".jpg")))}" onerror="this.remove()">`:"";
-  function karte(x,i){const lauf=x.status==="läuft",ab=/abgebrochen|fehl|failed|cancel/i.test(x.status||"");const ges=x.schichten||0;
+  function karte(x,i){const lauf=x.status==="läuft",ab=/abgebrochen|fehl|failed|cancel/i.test(x.status||"");const ges=x.schichten>=x.bilder?x.schichten:0;
     return `<button type="button" class="zr-c" data-zr="${i}"><span class="zr-th">${daumen(x)}${!lauf&&x.zeitraffer?`<span class="zr-pl">▶</span>`:""}<b>${lauf&&ges?`${x.bilder}/${ges}`:x.zeitraffer?dauer(x.bilder):x.bilder}</b></span>
-      <span class="zr-m"><span class="zr-n">${esc(name(x))}</span><span class="zr-s">${esc(drName(x.pre))} · ${esc(wann(x.id))}${lauf?"":ab?` · ${x.bilder} Bilder`:` · ${ges||x.bilder} Schichten`}</span>
-      <span class="zr-t ${lauf?"live":ab?"ab":""}">${lauf?`● läuft · Schicht ${x.bilder}`:ab?"abgebrochen":x.zeitraffer?"fertig":"ohne Video"}</span>${lauf&&ges?`<span class="zr-bar"><i style="width:${Math.min(100,Math.round(x.bilder/ges*100))}%"></i></span>`:""}</span></button>`}
+      <span class="zr-m"><span class="zr-n">${esc(name(x))}</span><span class="zr-s">${[drName(x.pre),lauf&&ges?`Schicht ${x.bilder} von ${ges}`:"",wann(x.id),lauf?"":ab?`${x.bilder} Bilder`:`${ges||x.bilder} Schichten`].filter(Boolean).map(esc).join(" · ")}</span>
+      <span class="zr-t ${lauf?"live":ab?"ab":""}">${lauf?`● läuft`:ab?"abgebrochen":x.zeitraffer?"fertig":"ohne Video"}</span>${lauf&&ges?`<span class="zr-bar"><i style="width:${Math.min(100,Math.round(x.bilder/ges*100))}%"></i></span>`:""}</span></button>`}
   function liste(){if(!box)return;
     if(fehler){box.innerHTML=`<div class="hint">${esc(fehler)}</div>`;return}
     if(!L){box.innerHTML=`<div class="hint">Zeitraffer werden geladen …</div>`;return}
-    const kopf=`<div class="zr-k">ZEITRAFFER${L.nas?" · NAS":""}</div>`;
+    const D=(L.drucke||[]).map((x,i)=>[x,i]).filter(([x])=>!/^[@.#]/.test(String(x.id))&&!/^[@.#]/.test(String(x.pre))&&(x.bilder>0||x.status==="läuft"));
+    const lf=D.filter(([x])=>x.status==="läuft"),rest=D.filter(([x])=>x.status!=="läuft");
+    const kopf=L.nas?"":`<div class="hint">Zeitraffer liegen auf dem Server, nicht auf der NAS.</div>`;
     if(!L.an&&!L.drucke.length){box.innerHTML=kopf+`<div class="hint">Schichtfotos sind ausgeschaltet. Einschalten unter Einstellungen → Funktionen → Schichtfotos.</div>`;return}
-    box.innerHTML=kopf+(L.drucke.length?L.drucke.map(karte).join(""):`<div class="hint">Noch keine Zeitraffer. Beim nächsten Druck nimmt SchichtLohn bei jeder Schicht ein Kamerabild auf und macht danach ein Video daraus.</div>`)}
+    box.innerHTML=kopf+(D.length?(lf.length?`<div class="zr-g live">LÄUFT GERADE</div>${lf.map(([x,i])=>karte(x,i)).join("")}`:"")+(rest.length?`<div class="zr-g">AUFNAHMEN</div>${rest.map(([x,i])=>karte(x,i)).join("")}`:""):`<div class="hint">Noch keine Zeitraffer. Beim nächsten Druck nimmt SchichtLohn bei jeder Schicht ein Kamerabild auf und macht danach ein Video daraus.</div>`)}
   async function laden(){try{L=await SRV.req("GET","/api/schichtfotos");fehler=""}catch(e){fehler="Zeitraffer konnten nicht geladen werden: "+(e.message||e)}
     if(auf){const n=L&&L.drucke.find(x=>x.pre===auf.pre&&x.id===auf.id);if(n)auf=n}if(!auf)liste()}
   function bildZeigen(){const i=box&&box.querySelector(".zr-bild img");if(!i||!bilder.length)return;idx=Math.max(0,Math.min(bilder.length-1,idx));i.src=url(pf(auf,bilder[idx]));
@@ -4279,6 +4312,7 @@ document.addEventListener("click",async e=>{
   else if(a==="jobKorrOk"){korrSpeichern(b)}
   else if(a==="jobAnsicht"){try{localStorage.setItem("schichtlohn_drucke_ansicht",b.dataset.v)}catch(e){}redraw()}
   else if(a==="jobToggle"){const k=b.dataset.key;J.sel.has(k)?J.sel.delete(k):J.sel.add(k);redraw()}
+  else if(a==="jobSrc"){J.src=b.dataset.v==="alle"?"alle":b.dataset.v;redraw()}
   else if(a==="jobAll"){visible(J_list,usedMap()).slice(0,400).forEach(j=>J.sel.add(j.key));redraw()}
   else if(a==="jobClear"){J.sel.clear();redraw()}
   else if(a==="jobReload"){loadHa(true);loadCloud(true);if(window.CRE&&CRE.connected())CRE.load(true)}
