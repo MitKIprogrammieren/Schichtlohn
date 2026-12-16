@@ -308,8 +308,9 @@ def ams_einheiten(p):
     return out
 
 
-def zustaende(d, p, online, module=None):
-    """Meldung → HA-ähnliche Zustände {entity_id: (state, attributes)}. module = ams_module_map (für den AMS-Typ je Fach)"""
+def zustaende(d, p, online, module=None, skip=None):
+    """Meldung → HA-ähnliche Zustände {entity_id: (state, attributes)}. module = ams_module_map (für den AMS-Typ je Fach),
+    skip = {"anzahl", "gesamt"} der im laufenden Druck übersprungenen Teile"""
     pre = praefix(d)
     name = d.get("name") or MODELL_NAMEN.get(d.get("modell") or modell_aus_serie(d.get("serial")), "Drucker")
     st = str(p.get("gcode_state") or "unknown").lower() if online else "offline"
@@ -327,6 +328,9 @@ def zustaende(d, p, online, module=None):
         if schichten:
             z[f"sensor.{pre}_aktuelle_schicht"] = (str(schicht or 0), {"friendly_name": f"{name} Aktuelle Schicht"})
             z[f"sensor.{pre}_gesamtzahl_der_schichten"] = (str(schichten), {"friendly_name": f"{name} Schichten gesamt"})
+        sk = skip or {}
+        z[f"sensor.{pre}_uebersprungene_teile"] = (str(sk.get("anzahl") or 0), {"friendly_name": f"{name} Übersprungene Teile",
+                                                                              "teile_gesamt": sk.get("gesamt") or 0})
     tray_now = _int((p.get("ams") or {}).get("tray_now"), 255)
     gesehen = set()
     for f in faecher(p):
@@ -1244,7 +1248,14 @@ class Drucker:
             t = temperaturen(self.p, modell_von(self.d))
             du = t["duesen"] + [{"temp": None}] * 2
             self.verlauf.append((int(self._verlauf_t), t.get("bett"), du[0]["temp"], du[1]["temp"], t.get("kammer")))
-        self.wirt.zustaende(self, zustaende(self.d, self.p, True, self._module_map()))
+        self.wirt.zustaende(self, zustaende(self.d, self.p, True, self._module_map(), self._skip_info()))
+
+    def _skip_info(self):
+        """Übersprungene Teile des laufenden Drucks für die Live-Anzeige."""
+        a = self.auftrag
+        if not a or str(self.p.get("gcode_state") or "") not in LAUFEND:
+            return None
+        return {"anzahl": len(a.get("skip") or {}), "gesamt": len(a.get("objekte") or {})}
 
     def _skip_merken(self, a):
         """Am Drucker übersprungene Teile (s_obj) mit Schicht und Fortschritt zum Zeitpunkt des Überspringens merken."""

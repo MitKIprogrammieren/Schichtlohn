@@ -3168,6 +3168,11 @@ function lichtZustand(Z,pre){const li=Z["light."+pre+"_druckraumbeleuchtung"];if
 const DB_FEHL=new Set();window.druckerBildFehl=(m,img)=>{DB_FEHL.add(m);const b=img&&img.parentNode;if(b){b.classList.remove("foto");b.innerHTML=ICON.cube}};
 function druckerBild(d){const m=String(d.pre||"").split("_")[0].toLowerCase(),f=DRUCKER_BILD[m];if(!f||DB_FEHL.has(m))return "";
   return `<img src="${HABL+f}.webp" alt="" decoding="async" onerror="druckerBildFehl('${m}',this)">`}
+/* Am Drucker übersprungene Teile des laufenden Drucks (vom SchichtLohn-Server gemeldet) */
+const ICON_SKIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l7 6-7 6"/><path d="M13 6l7 6-7 6"/></svg>';
+function skipSchild(Z,pre){const x=Z["sensor."+pre+"_uebersprungene_teile"];const n=num(x&&x.state);if(!(n>0))return "";
+  const g=num(((x.attributes||{}).teile_gesamt));const t=g>0?`${N0.format(n)} von ${N0.format(g)} übersprungen`:`${N0.format(n)} Teil${n>1?"e":""} übersprungen`;
+  return `<span class="dl-skip" title="${esc(t)} – wird beim Abbuchen abgezogen">${ICON_SKIP}${esc(t)}</span>`}
 function zeile(d){const k=art(d),lauf=k==="druckt"||k==="pause",Z=zustaende();
   const f=lauf?fertig(d):null;
   const sch=num((Z["sensor."+d.pre+"_aktuelle_schicht"]||{}).state),schG=num((Z["sensor."+d.pre+"_gesamtzahl_der_schichten"]||{}).state);
@@ -3179,7 +3184,7 @@ function zeile(d){const k=art(d),lauf=k==="druckt"||k==="pause",Z=zustaende();
   return `<section class="dc dl-${k}" data-key="dc:${esc(d.key)}"><div class="dl-z">
     <div class="dl-bw" style="--p:${lauf?Math.max(0,Math.min(100,d.progress)):0}"><div class="dl-bild${druckerBild(d)?" foto":""}" data-lc="${esc(d.key)}">${k==="aus"?ICON_AUS:druckerBild(d)||ICON.cube}</div></div>
     <div class="dl-mitte"><div class="dl-name">${esc(d.name)}${badge}</div>
-      <div class="dl-zl"><span class="dl-st">${TXT[k]}</span>${!lauf&&k!=="aus"?plSchild(d.pre):""}${info?`<span class="dl-info" title="${esc(info)}">${esc(info)}</span>`:""}</div></div>
+      <div class="dl-zl"><span class="dl-st">${TXT[k]}</span>${lauf?skipSchild(Z,d.pre):""}${!lauf&&k!=="aus"?plSchild(d.pre):""}${info?`<span class="dl-info" title="${esc(info)}">${esc(info)}</span>`:""}</div></div>
     <div class="dl-akt">${licht!=null?`<button type="button" class="btn icon dl-lbtn${licht?" an":""}" data-dli="${esc(d.pre)}" data-an="${licht?0:1}" aria-pressed="${licht}" aria-label="Licht ${esc(d.name)} ${licht?"ausschalten":"einschalten"}" title="Licht ${licht?"aus":"an"}">${ICON_LICHT}</button>`:""}
     ${window.SRV&&S.srv?`<button type="button" class="btn icon dl-nabtn${lauf?" lauf":""}" data-na="${esc(d.name)}" aria-label="Notaus ${esc(d.name)}" title="Notaus">${window.NOTAUS?NOTAUS.ICON:""}</button>`:""}
     ${k!=="aus"&&d.pre?`<button type="button" class="btn icon dl-kbtn" data-dk="${esc(d.key)}" aria-pressed="${OFFEN.has(d.key)}" aria-label="Kamera ${esc(d.name)}" title="Kamera">${ICON_KAM}</button>`:""}</div></div>
@@ -3569,6 +3574,7 @@ window.DLIVE={html,after,liste:()=>{try{return quelle().l}catch(e){return []}},a
 .dc .dl-name{font-size:18px;font-weight:700;gap:10px;min-width:0}
 .dl-mod{font-size:11.5px;font-weight:600;color:var(--fg-3);border:1px solid var(--line-2);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .dl-zl{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
+.dl-skip{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}.dl-skip svg{width:13px;height:13px}
 .dl-st{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;color:var(--fg-2);background:color-mix(in srgb,var(--fg-2) 13%,transparent)}
 .dl-st:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .dl-druckt .dl-st{color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}

@@ -231,6 +231,12 @@ def drucker_status(a):
         v = lambda k: (z.get(f"sensor.{pre}_{k}") or {}).get("state")
         dr = {"drucker": (x.get("attributes") or {}).get("drucker_name") or pre.split("_")[0].upper(), "status": x.get("state"),
               "fortschritt_prozent": v("druckfortschritt"), "restzeit_min": v("verbleibende_zeit"), "aufgabe": v("aktuelle_aufgabe") or ""}
+        n_skip = int(v("uebersprungene_teile") or 0)
+        if n_skip:
+            ges = ((z.get(f"sensor.{pre}_uebersprungene_teile") or {}).get("attributes") or {}).get("teile_gesamt") or 0
+            dr["uebersprungene_teile"] = n_skip
+            if ges:
+                dr["teile_gesamt"] = ges
         faecher = []
         for e2, y in sorted(z.items()):
             n = re.match(r"^sensor\." + re.escape(pre) + r"_(?:ams_(\d+)_slot_(\d+)|externalspool(\d*)_externe_spule)$", e2)
