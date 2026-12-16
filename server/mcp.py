@@ -279,7 +279,8 @@ def drucke_auflisten(a):
         if q and q not in str(x.get("titel") or "").lower():
             continue
         out.append({"titel": x.get("titel"), "drucker": x.get("drucker"), "ende": x.get("ende"), "minuten": x.get("minuten"),
-                    "gramm": x.get("gramm"), "abgebrochen": bool(x.get("abgebrochen")), "herkunft": x.get("herkunft") or "server",
+                    "gramm": x.get("gramm"), "abgebrochen": bool(x.get("abgebrochen")), "herkunft": x.get("herkunft") or "server", "quelle": x.get("quelle") or "", "uebersprungen": x.get("uebersprungen") or 0,
+                    "gramm_laut_datei": x.get("gramm_datei"),
                     "filamente": [{"g": f.get("gramm"), "typ": f.get("typ"), "farbe": f.get("farbe"), "name": f.get("name")} for f in x.get("filamente") or []]})
     gr = int(a.get("limit") or 50)
     return {"anzahl": len(out), "summe_g": round(sum(float(x.get("gramm") or 0) for x in out), 1), "drucke": out[:gr], "gekuerzt": len(out) > gr}
