@@ -1065,6 +1065,14 @@ assert sorted(os.listdir(os.path.join(o, 'Daten'))) == d  # zweiter Lauf ändert
 m = s.sammlung_modelle('Matmire Makes')
 assert s.passendes_modell('MMM_Capybara_Magnet.zip', m) == 'Capybara' and s.passendes_modell('MMM_Capybara_Magnet.zip', m, 'Capybara') is None
 assert s.passendes_modell('MMM_Axolotl_BigSmile_magnet.zip', m) is None and s.passendes_modell('Capybara.stl', m) is None
+g = modell('Matmire Makes', 'Frosch'); gd = os.path.join(g, 'Daten')
+open(os.path.join(gd, 'Frosch.stl'), 'wb').write(stl); open(os.path.join(gd, 'Bein.stl'), 'wb').write(stl + b'b'); open(os.path.join(gd, 'Anleitung.pdf'), 'wb').write(b'%PDF')
+t = s.modell_einpacken(g, {}); arch = s.info_lesen(g)['gepackt']
+assert sorted(os.listdir(gd)) == sorted(['Anleitung.pdf', arch]) and 'eingepackt' in t, os.listdir(gd)
+s.entpacken_runde(); assert sorted(os.listdir(gd)) == sorted(['Anleitung.pdf', arch]), 'selbst gepacktes Archiv darf der Hintergrund nicht auspacken'
+s.AUFTRAEGE['p'] = {}; s.pack_auftrag('p', 'Matmire Makes', 'Frosch', 'aus'); assert s.AUFTRAEGE['p']['status'] == 'fertig', s.AUFTRAEGE['p']
+assert sorted(os.listdir(gd)) == ['Anleitung.pdf', 'Bein.stl', 'Frosch.stl'] and open(os.path.join(gd, 'Bein.stl'), 'rb').read() == stl + b'b' and not s.info_lesen(g).get('gepackt')
+s.AUFTRAEGE['q'] = {}; s.pack_auftrag('q', '3D Sets', 'Land Cruiser', 'aus'); assert 'LC.stl' in os.listdir(os.path.join(p3, 'Daten')), 'Knopf packt auch 3D Sets aus'
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

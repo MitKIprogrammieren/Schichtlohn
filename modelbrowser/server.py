@@ -1080,8 +1080,10 @@ def archiv_entpacken(o, name):
     return neu + nb
 
 
-def entpacken_modell(p, o):
-    """Alle noch nicht ausgepackten Archive eines Modells (auch Archive in Archiven) auspacken."""
+def entpacken_modell(p, o, alle=False):
+    """Alle noch nicht ausgepackten Archive eines Modells (auch Archive in Archiven) auspacken.
+    alle=True (Knopf „Auspacken“): jedes Archiv, auch bei 3D Sets und selbst gepackten; ein selbst gepacktes
+    Archiv wird danach gelöscht, weil seine Dateien wieder einzeln da sind."""
     d = os.path.join(o, "Daten")
     try:
         if not any(x.lower().endswith(ARCHIV_ENDUNGEN) and not x.startswith(".") for x in os.listdir(d)):
@@ -1089,31 +1091,40 @@ def entpacken_modell(p, o):
     except OSError:
         return 0
     i = info_lesen(o)
-    if entpacken_ausgenommen(p, i):
+    if entpacken_ausgenommen(p, i) and not alle:
         return 0
     for x in os.listdir(o):  # Reste eines abgebrochenen Laufs
         if x.startswith(".entpacken-"):
             shutil.rmtree(os.path.join(o, x), ignore_errors=True)
-    erledigt, n = set(i.get("entpackt") or []), 0
+    erledigt, n, gepackt = set(i.get("entpackt") or []), 0, i.get("gepackt") or ""
+    schon = set()
     for _ in range(3):
         offen = []
         for x in sorted(os.listdir(d)):
             if x.lower().endswith(ARCHIV_ENDUNGEN) and not x.startswith(".") and os.path.isfile(os.path.join(d, x)):
                 k = f"{x}|{os.path.getsize(os.path.join(d, x))}"
-                if k not in erledigt:
+                if k not in schon and (alle or k not in erledigt):
                     offen.append((x, k))
         if not offen:
             break
         for x, k in offen:
+            schon.add(k)
             try:
                 n += archiv_entpacken(o, x)
                 erledigt.add(k)
+                if alle and x == gepackt:
+                    os.remove(os.path.join(d, x))
+                    erledigt.discard(k)
+                    gepackt = ""
+                    info_setzen(o, gepackt=None)
             except EntpackerFehlt as e:
                 print("Entpacken:", e, flush=True)
+                if alle:
+                    raise ValueError(str(e))
                 continue
             except Exception as e:
                 print("Entpacken:", os.path.basename(o), x, e, flush=True)
-                if "Platz" in str(e):
+                if "Platz" in str(e) or alle:
                     raise
                 erledigt.add(k)  # kaputte Archive nicht immer wieder versuchen
             info_setzen(o, entpackt=sorted(erledigt))
@@ -1154,6 +1165,78 @@ def entpacker_dienst():
         ENTPACK["jetzt"].wait(1800)
         ENTPACK["jetzt"].clear()
         time.sleep(5)
+
+
+# ---- Knöpfe im Modell: selbst ein- und auspacken
+PACK_ENDUNGEN = (".stl", ".3mf", ".step", ".stp", ".obj", ".f3d", ".scad", ".amf", ".ply")
+
+
+def modell_einpacken(o, a):
+    """Alle 3D-Dateien aus „Daten“ in ein Archiv (7z, sonst ZIP) packen, prüfen und die Einzeldateien löschen."""
+    d = os.path.join(o, "Daten")
+    namen = [x["name"] for x in dateien(d) if x["name"].lower().endswith(PACK_ENDUNGEN)]
+    if not namen:
+        raise ValueError("Hier liegen keine 3D-Dateien zum Einpacken.")
+    groesse = sum(os.path.getsize(os.path.join(d, x)) for x in namen)
+    platz_pruefen(d, groesse)
+    prog = entpacker_programm()
+    endung = ".7z" if prog else ".zip"
+    ziel = freier_platz_name(d, os.path.basename(o) + endung, -1)
+    teil = os.path.join(d, "." + uuid.uuid4().hex[:8] + ".teil" + endung)
+    a["schritt"] = f"Packt {len(namen)} Dateien ({groesse / 1e6:.0f} MB) …"
+    try:
+        if prog:
+            r = subprocess.run([prog, "a", "-t7z", "-mx=7", "-mmt=2", "-bd", "-y", teil, "--", *namen], cwd=d,
+                               capture_output=True, text=True, timeout=4 * 3600, stdin=subprocess.DEVNULL)
+            if r.returncode != 0:
+                raise ValueError("7-Zip konnte nicht packen.")
+            a["schritt"] = "Prüft das Archiv …"
+            t = subprocess.run([prog, "t", "-bd", teil], capture_output=True, text=True, timeout=4 * 3600, stdin=subprocess.DEVNULL)
+            if t.returncode != 0:
+                raise ValueError("Das gepackte Archiv ist fehlerhaft – nichts gelöscht.")
+            liste = subprocess.run([prog, "l", "-slt", teil], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL).stdout
+            drin = set(re.findall(r"^Path = (.+)$", liste, re.M))
+        else:
+            with zipfile.ZipFile(teil, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                for n in namen:
+                    z.write(os.path.join(d, n), n)
+            a["schritt"] = "Prüft das Archiv …"
+            with zipfile.ZipFile(teil) as z:
+                if z.testzip() is not None:
+                    raise ValueError("Das gepackte Archiv ist fehlerhaft – nichts gelöscht.")
+                drin = set(z.namelist())
+        if not set(namen) <= drin:
+            raise ValueError("Im Archiv fehlen Dateien – nichts gelöscht.")
+        os.replace(teil, ziel)
+    finally:
+        if os.path.exists(teil):
+            os.remove(teil)
+    for n in namen:
+        os.remove(os.path.join(d, n))
+    neu = os.path.getsize(ziel)
+    i = info_lesen(o)
+    erledigt = set(i.get("entpackt") or []) | {f"{os.path.basename(ziel)}|{neu}"}
+    info_setzen(o, entpackt=sorted(erledigt), gepackt=os.path.basename(ziel))
+    return f"{len(namen)} Dateien eingepackt: {groesse / 1e6:.0f} MB → {neu / 1e6:.0f} MB"
+
+
+def pack_auftrag(aid, p, m, art):
+    a = AUFTRAEGE[aid]
+    try:
+        o = pfad(p, m)
+        if not os.path.isdir(o):
+            raise ValueError("Modell nicht gefunden")
+        with ENTPACK["sperre"]:  # nie gleichzeitig mit dem Entpacker im Hintergrund
+            if art == "ein":
+                text = modell_einpacken(o, a)
+            else:
+                a["schritt"] = "Packt aus …"
+                n = entpacken_modell(p, o, alle=True)
+                text = f"{n} Dateien ausgepackt" if n else "Nichts Neues zum Auspacken"
+        BAUM_ZWISCHEN["veraltet"] = True
+        a.update(status="fertig", schritt=text, plattform=sauber(p), modell=sauber(m))
+    except Exception as e:
+        a.update(status="fehler", schritt=str(e), plattform=sauber(p), modell=sauber(m))
 
 
 # ---- Lose Archive dem passenden Modell einer Sammlung zuordnen
@@ -5989,6 +6072,14 @@ class H(BaseHTTPRequestHandler):
                 aid = uuid.uuid4().hex[:10]
                 AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 threading.Thread(target=profil_auftrag, args=(aid, b.get("p"), b.get("m"), b.get("id")), daemon=True).start()
+                return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/packen":
+                pfad(b.get("p"), b.get("m"))
+                if b.get("art") not in ("ein", "aus"):
+                    return self.senden(400, {"ok": False, "text": "Unbekannte Aktion"})
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
+                threading.Thread(target=pack_auftrag, args=(aid, b.get("p"), b.get("m"), b["art"]), daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/stl":
                 pfad(b.get("p"), b.get("m"))

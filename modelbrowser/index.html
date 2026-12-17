@@ -627,9 +627,19 @@ async function nasUebernehmen(){const n=NASS,d=DETAIL,k=$('nasOk');k.disabled=tr
    if(j.status==='läuft'){k.textContent=j.schritt;continue}toast(j.schritt);if(j.status==='fertig'){if(NASS===n)NASS={};await ladeBaum();if(DETAIL&&nasKey(DETAIL)===n.key)oeffne(d.plattform,d.name,'dateien')}else nasNeu();break}
  }catch(e){toast(e.message);nasNeu()}}
 function dateienTeil(d,i){return lagerPlatz(d,i)+dateienTeil2(d,i)}
+function packKnoepfe(d){const arch=d.dateien.filter(f=>/\.(zip|7z|rar)$/i.test(f.name)),drei=d.dateien.filter(f=>/\.(stl|3mf|step|stp|obj|f3d|scad|amf|ply)$/i.test(f.name));
+ return (arch.length?`<button onclick="packen('aus',this)">Auspacken${arch.length>1?' ('+arch.length+')':''}</button>`:'')+(drei.length?`<button onclick="packen('ein',this,${drei.length},${drei.reduce((a,f)=>a+f.groesse,0)})">Einpacken</button>`:'')}
+async function packen(art,knopf,n,g){
+ if(art==='ein'&&!confirm(`${n} 3D-${n===1?'Datei':'Dateien'} (${groesse(g)}) in ein Archiv packen?\n\nDie einzelnen Dateien werden danach gelöscht – im Archiv bleiben sie erhalten. Mit „Auspacken“ holst du sie zurück.`))return;
+ const alt=knopf.textContent;knopf.disabled=true;knopf.textContent=art==='ein'?'Packt ein …':'Packt aus …';
+ try{const a=await post('/api/packen',{p:AKT.p,m:AKT.m,art});
+  while(true){await new Promise(r=>setTimeout(r,2000));const j=(await api('/api/auftraege')).find(x=>x.id===a.id);
+   if(!j||j.status==='läuft'){if(j&&j.schritt)knopf.textContent=j.schritt;continue}toast(j.schritt);await ladeBaum();oeffne(AKT.p,AKT.m,'dateien');break}
+ }catch(e){toast(e.message);knopf.disabled=false;knopf.textContent=alt}
+}
 function dateienTeil2(d,i){
  const prof=(i.profile||[]).filter(x=>x.id),mw=d.plattform==='MakerWorld';
- const alleZip=d.dateien.length>1?`<a href="/zip/${enc(d.plattform)}/${enc(d.name)}"><button>Alles als ZIP (${d.dateien.length})</button></a>`:'';
+ const alleZip=(d.dateien.length>1?`<a href="/zip/${enc(d.plattform)}/${enc(d.name)}"><button>Alles als ZIP (${d.dateien.length})</button></a>`:'')+packKnoepfe(d);
  if(!mw||!prof.length)return `${alleZip?`<div class="aktionen">${alleZip}</div>`:''}${d.dateien.length?dateiListe(d,d.dateien.map(f=>({f}))):nasSuchTeil(d,i)}`;
  const {gr,rest}=profilGruppen(d,i),da=x=>!!gr[x.id],nGel=prof.filter(da).length,nFehlt=prof.length-nGel;
  if(PFILTER==='geladen'&&!nGel||PFILTER==='fehlt'&&!nFehlt)PFILTER='alle';
