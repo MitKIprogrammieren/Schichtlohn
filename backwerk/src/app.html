@@ -202,7 +202,7 @@ async function rechnen() {
     const fonts = await fontsFuer(K);
     if (nr !== rechenNr) return;
     const t = performance.now();
-    const r = baue(K, fonts);
+    const r = baue(K, fonts, true);
     letztes = { r, K };
     zeigen(r);
     $('#status').textContent = `${Math.round(r.breite)} × ${Math.round(r.hoehe)} × ${r.dicke.toFixed(1)} mm · ${r.teile.length} Farbe${r.teile.length === 1 ? '' : 'n'} · ${Math.round(performance.now() - t)} ms`;
@@ -279,9 +279,15 @@ function formularZeichnen() {
 // ---------- Export ----------
 const dateiname = K => (K.name || 'lebkuchen').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '_') || 'lebkuchen';
 const teilListe = r => r.teile.map(t => ({ name: FARBEN[t.farbe], mesh: meshDaten(t.mesh), extruder: r.K.slots[t.farbe] || 1 }));
+async function exportBau() {
+  const K = akt(); $('#status').textContent = 'rechnet für den Druck …';
+  await new Promise(r => setTimeout(r, 10));
+  const r = baue(K, await fontsFuer(K));
+  rechnen();
+  return { r, K };
+}
 $('#b3mf').onclick = async () => {
-  await rechnen(); if (!letztes) return;
-  const { r, K } = letztes;
+  const { r, K } = await exportBau();
   laden_(bambu3mf([{ name: `Lebkuchen ${K.name}`, x: 0, y: 0, teile: teilListe(r) }], zipSync, strToU8, DRUCKER.mitte, `Backwerk ${K.name}`), dateiname(K) + '.3mf', 'model/3mf');
 };
 $('#bAlle').onclick = async () => {
@@ -297,8 +303,7 @@ $('#bAlle').onclick = async () => {
   rechnen();
 };
 $('#bStl').onclick = async () => {
-  await rechnen(); if (!letztes) return;
-  const { r, K } = letztes, z = {};
+  const { r, K } = await exportBau(), z = {};
   for (const t of r.teile) z[`${dateiname(K)}_${t.farbe}.stl`] = stl([meshDaten(t.mesh)]);
   laden_(zipSync(z), dateiname(K) + '_stl.zip', 'application/zip');
 };

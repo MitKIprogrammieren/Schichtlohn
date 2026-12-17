@@ -278,9 +278,10 @@ export function makeKeks(wasm) {
   }
 
   // ---------- Bauen ----------
-  function baue(Keks, fonts) {
+  function baue(Keks, fonts, vorschau = false) {
     const K = { ...STANDARD, ...Keks, farben: { ...STANDARD.farben, ...(Keks.farben || {}) }, slots: { ...STANDARD.slots, ...(Keks.slots || {}) } };
-    SEG = { hoch: 64, mittel: 40, entwurf: 24 }[K.qualitaet] || 64;
+    SEG = vorschau ? 28 : ({ hoch: 64, mittel: 40, entwurf: 24 }[K.qualitaet] || 64);
+    const STUFE = vorschau ? 0.5 : 0.2;   // Vorschau: gröbere Kantenrundung, Export: fein
     const F = figurMasse(K);
     const warnungen = [];
 
@@ -375,7 +376,7 @@ export function makeKeks(wasm) {
     const lochR = (+K.loch || 4) / 2, ringR = lochR + 2.2;
     let lochPos = null;
     if (K.oese) { lochPos = [top[0], top[1] + lochR + 0.6]; teig = teig.add(C.hull([kreis(lochPos[0], lochPos[1], ringR), kreis(top[0], top[1] - 3, ringR * 0.8)]).intersect(umrissMM.add(kreis(lochPos[0], lochPos[1], ringR + 1)))); }
-    let teigM = rundPlatte(teig, 0, T, kante);
+    let teigM = rundPlatte(teig, 0, T, kante, STUFE);
     if (lochPos) teigM = teigM.subtract(Manifold.cylinder(T * 3, lochR, lochR, SEG).translate([lochPos[0], lochPos[1], -T]));
     // Rillen im Strickmuster
     const ergebnis = { teig: teigM };
@@ -386,7 +387,7 @@ export function makeKeks(wasm) {
       const h = t.hoehe || (t.ebene === 1 ? 0.5 : D);
       const z0 = t.ebene === 1 ? T + (t.auf || D) : T;
       const r = t.dom ? h * 0.9 : Math.min(t.ebene === 1 ? 0.25 : 0.45, h * 0.45);
-      let m = rundPlatte(cs, z0, h, r, 0.15);
+      let m = vorschau && !t.dom ? Manifold.extrude(cs, h).translate([0, 0, z0]) : rundPlatte(cs, z0, h, r, vorschau ? 0.4 : 0.15);
       if (t.farbe === 'rot' && M && M.rillen && t.ebene === 0) m = m.subtract(Manifold.extrude(M.rillen.scale([s, s]), 0.6).translate([0, 0, T + h - 0.45]));
       (nachFarbe[t.farbe] ||= []).push(m);
     }
