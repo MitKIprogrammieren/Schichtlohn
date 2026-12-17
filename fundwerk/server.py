@@ -960,6 +960,49 @@ def anmeldebrowser():
     return BROWSER
 
 
+HOST_QUELLE = (("printables.com", "printables"), ("makerworld.com", "makerworld"), ("bambulab.com", "makerworld"),
+               ("thingiverse.com", "thingiverse"), ("cults3d.com", "cults"), ("thangs.com", "thangs"))
+
+
+def sitzung_empfangen(b):
+    """Vom Kurzbefehl „An Fundwerk senden“: Cookies und Seitenspeicher der Seite, auf der man in Safari angemeldet ist."""
+    url = str(b.get("url", ""))
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    quelle = next((q for h, q in HOST_QUELLE if host == h or host.endswith("." + h)), None)
+    if not quelle:
+        raise ValueError(f"Diese Seite ({host or 'unbekannt'}) kennt Fundwerk nicht")
+    cookies = []
+    for teil in str(b.get("cookies", "")).split(";"):
+        if "=" in teil:
+            n, v = teil.strip().split("=", 1)
+            cookies.append({"name": n, "value": v[:8000], "domain": "." + host.split(".", host.count(".") - 1)[-1],
+                            "path": "/", "expires": -1, "httpOnly": False, "secure": True, "sameSite": "Lax"})
+    speicher = b.get("speicher") or {}
+    if isinstance(speicher, str):
+        try:
+            speicher = json.loads(speicher)
+        except ValueError:
+            speicher = {}
+    eintraege = [{"name": str(k)[:200], "value": str(v)[:20000]} for k, v in list(speicher.items())[:300]]
+    print(f"Sitzung {quelle} empfangen: Cookies {[c['name'] for c in cookies]}, Speicher {[e['name'] for e in eintraege]}", flush=True)
+    if not cookies and not eintraege:
+        raise ValueError("Keine Anmeldedaten gefunden – erst auf der Seite anmelden, dann senden")
+    name = ""
+    if quelle == "makerworld":
+        t = next((c["value"] for c in cookies if c["name"] == "token"), "")
+        if not t:
+            raise ValueError("MakerWorld: kein Anmelde-Token gefunden – bist du auf makerworld.com angemeldet?")
+        name, ok = mw_name(t)
+        if not ok:
+            raise ValueError("MakerWorld lehnt das Token ab – neu anmelden und nochmal senden")
+    os.makedirs(SITZUNGEN, exist_ok=True)
+    json_schreiben(sitzung_pfad(quelle), {"zustand": {"cookies": cookies, "origins": [{"origin": f"https://{host}", "localStorage": eintraege}]},
+                                          "name": name or "angemeldet", "seit": int(time.time()), "geprueft": int(time.time()),
+                                          "gueltig": True, "weg": "kurzbefehl"}, geheim=True)
+    ZWISCHEN.clear()
+    return {"ok": True, "quelle": quelle, "text": f"{PLATTFORMEN[quelle]['name']}: angemeldet" + (f" als {name}" if name else "")}
+
+
 def konto_pruefen(quelle):
     z = sitzung_lesen(quelle)
     if not z:
@@ -1151,6 +1194,11 @@ class H(BaseHTTPRequestHandler):
                     return self.senden(200, anmeldebrowser().start(q))
                 except ImportError:
                     return self.senden(503, {"ok": False, "text": "Der Anmelde-Browser wird auf dem NUC noch eingerichtet – in ein paar Minuten nochmal versuchen"})
+            if p == "/api/sitzung_empfangen":
+                try:
+                    return self.senden(200, sitzung_empfangen(b))
+                except ValueError as e:
+                    return self.senden(200, {"ok": False, "text": str(e)})
             if p == "/api/anmelden/aktion":
                 return self.senden(200, anmeldebrowser().aktion(b))
             if p == "/api/anmelden/fertig":
