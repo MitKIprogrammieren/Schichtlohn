@@ -344,9 +344,9 @@ def makerworld_wettbewerbe():
 # ---------- Thingiverse (App-Schlüssel nötig) ----------
 
 def tv_kopf():
-    t = (einstellungen().get("thingiverse") or {}).get("token", "")
+    t = (einstellungen().get("thingiverse") or {}).get("token", "") or sitzung_token("thingiverse")
     if not t:
-        raise RuntimeError("Schlüssel fehlt – in den Einstellungen eintragen")
+        raise RuntimeError("Nicht angemeldet – unter Konten anmelden")
     return {"Authorization": "Bearer " + t}
 
 
@@ -379,7 +379,7 @@ CU_SORT = {"heute": ["BY_DOWNLOADS"], "neueste": ["BY_PUBLICATION"], "monat": ["
 def cults_abfrage(query):
     z = einstellungen().get("cults") or {}
     if not z.get("user") or not z.get("key"):
-        raise RuntimeError("Konto fehlt – Benutzername und API-Schlüssel in den Einstellungen eintragen")
+        raise RuntimeError("Nicht angemeldet – API-Schlüssel unter Einstellungen eintragen")
     d = holen("https://cults3d.com/graphql", {"query": query},
               {"Authorization": "Basic " + base64.b64encode(f'{z["user"]}:{z["key"]}'.encode()).decode()})
     if d.get("errors"):
@@ -433,7 +433,8 @@ def thangs_versuch(urls):
     letzter = None
     for u in urls:
         try:
-            e = eintraege("thangs", holen(u, kopf=TH_KOPF), th_url)
+            t = sitzung_token("thangs")
+            e = eintraege("thangs", holen(u, kopf=dict(TH_KOPF, **({"Authorization": "Bearer " + t} if t else {}))), th_url)
             if e:
                 return e
         except Exception as ex:
@@ -525,6 +526,17 @@ def drive_lesen(quelle, url):
     return aus
 
 
+def eigene_als_link(qid):
+    """Eigene Quelle ist eine normale Webseite: als Link führen (unter „Website“), nicht im Feed."""
+    with SPERRE:
+        e = einstellungen()
+        i = int(qid[5:]) if qid[5:].isdigit() else -1
+        if 0 <= i < len(e["eigene"]) and e["eigene"][i].get("art") == "rss":
+            e["eigene"][i]["art"] = "link"
+            json_schreiben(EINST, e, geheim=True)
+            print(f"Eigene Quelle {e['eigene'][i].get('name')} ist kein Feed – jetzt als Link", flush=True)
+
+
 def eigene_quelle(qid):
     for i, q in enumerate(einstellungen()["eigene"]):
         if f"eigen{i}" == qid or q.get("id") == qid:
@@ -583,7 +595,13 @@ def feed(quellen, sort, seite, q=""):
             try:
                 erg[x] = f.result(timeout=40)
             except Exception as e:
-                fehler[x] = str(e)
+                t = str(e)
+                if t.startswith("Nicht angemeldet"):
+                    continue  # steht unter Konten, nicht als Fehler im Feed
+                if x.startswith("eigen") and "kein RSS-Feed" in t:
+                    eigene_als_link(x)
+                    continue
+                fehler[x] = t
     # reihum mischen, damit keine Plattform den Anfang belegt
     aus, i = [], 0
     while any(i < len(v) for v in erg.values()):
@@ -715,9 +733,34 @@ def sitzung_cookie(quelle, name):
     return ""
 
 
+def sitzung_speicher(quelle, name):
+    z = sitzung_lesen(quelle) or {}
+    for o in (z.get("zustand") or {}).get("origins") or []:
+        for e in o.get("localStorage") or []:
+            if e.get("name") == name and e.get("value"):
+                v = e["value"]
+                try:
+                    v = json.loads(v) if v.startswith('"') else v
+                except ValueError:
+                    pass
+                return str(v)
+    return ""
+
+
+# Woran Fundwerk eine brauchbare Anmeldung erkennt (Printables und Cults legen sie geschützt ab – da hilft der Kurzbefehl nicht)
+def sitzung_token(quelle):
+    if quelle == "makerworld":
+        return sitzung_cookie(quelle, "token")
+    if quelle == "thingiverse":
+        return sitzung_speicher(quelle, "tv_access_token")
+    if quelle == "thangs":
+        return sitzung_cookie(quelle, "accessToken") or sitzung_speicher(quelle, "accessToken")
+    return ""
+
+
 def sitzung_info(quelle):
     z = sitzung_lesen(quelle)
-    if not z:
+    if not z or not sitzung_token(quelle):
         return {"angemeldet": False}
     jetzt = time.time()
     abl = [c.get("expires", -1) for c in (z.get("zustand") or {}).get("cookies") or [] if c.get("expires", -1) > 0]
@@ -764,6 +807,9 @@ def sitzung_empfangen(b):
     print(f"Sitzung {quelle} empfangen: Cookies {[c['name'] for c in cookies]}, Speicher {[e['name'] for e in eintraege]}", flush=True)
     if not cookies and not eintraege:
         raise ValueError("Keine Anmeldedaten gefunden – erst auf der Seite anmelden, dann senden")
+    if quelle in ("printables", "cults"):
+        raise ValueError(f"{PLATTFORMEN[quelle]['name']} legt die Anmeldung geschützt ab – der Kurzbefehl kommt nicht heran"
+                         + (". Für den Feed ist sie nicht nötig." if quelle == "printables" else ". Cults bitte mit API-Schlüssel verbinden."))
     name = ""
     if quelle == "makerworld":
         t = next((c["value"] for c in cookies if c["name"] == "token"), "")
@@ -777,6 +823,9 @@ def sitzung_empfangen(b):
                                           "name": name or "angemeldet", "seit": int(time.time()), "geprueft": int(time.time()),
                                           "gueltig": True, "weg": "kurzbefehl"}, geheim=True)
     ZWISCHEN.clear()
+    if not sitzung_token(quelle):
+        os.remove(sitzung_pfad(quelle))
+        raise ValueError(f"{PLATTFORMEN[quelle]['name']}: keine Anmeldung gefunden – bist du auf der Seite angemeldet?")
     return {"ok": True, "quelle": quelle, "text": f"{PLATTFORMEN[quelle]['name']}: angemeldet" + (f" als {name}" if name else "")}
 
 
@@ -846,6 +895,11 @@ def konto_pruefen(quelle):
 
 
 def abmelden(quelle):
+    if quelle == "cults":
+        with SPERRE:
+            e = einstellungen()
+            e["cults"] = {}
+            json_schreiben(EINST, e, geheim=True)
     try:
         os.remove(sitzung_pfad(quelle))
     except OSError:
@@ -862,7 +916,7 @@ def einstellungen_oeffentlich():
     for k, p in PLATTFORMEN.items():
         konto = ""
         if k == "thingiverse":
-            konto = "Schlüssel hinterlegt" if (e.get("thingiverse") or {}).get("token") else "Schlüssel fehlt"
+            konto = "angemeldet" if (e.get("thingiverse") or {}).get("token") or sitzung_token(k) else "nicht angemeldet"
         elif k == "cults":
             c = e.get("cults") or {}
             konto = c["user"] if c.get("key") and c.get("user") else "Konto fehlt"

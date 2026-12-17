@@ -486,7 +486,7 @@ const ABMELDEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const PRUEFEN = '<svg viewBox="0 0 24 24" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>';
 function kontenZeigen() {
   $("kontenListe").innerHTML = Object.entries(EINST.plattformen).map(([k, v]) => {
-    const z = v.sitzung || {};
+    const z = k === "cults" ? (/fehlt/.test(v.konto) ? {} : {angemeldet: true, gueltig: true, name: v.konto}) : (v.sitzung || {});
     const marke = !z.angemeldet ? '<span class="marke">Anmeldung erforderlich</span>' : z.gueltig ? '<span class="marke ok">Gültig</span>' : '<span class="marke alt">Abgelaufen</span>';
     const rechts = z.angemeldet
       ? `<div class="kknoepfe"><button data-ab="${k}" aria-label="Abmelden">${ABMELDEN}</button><button data-pr="${k}" aria-label="Prüfen">${PRUEFEN}</button></div>`
@@ -539,6 +539,21 @@ function mwBlatt() {
 }
 function anmeldeBlatt(q) {
   if (q === "makerworld") return mwBlatt();
+  if (q === "printables") return blatt(`<div class="bkopf">${badge(q)}<h2>Printables</h2></div>
+    <p class="hinweis" style="font-size:15px">Printables legt die Anmeldung geschützt ab – weder der Kurzbefehl noch Fundwerk kommen heran. Für den Feed, die Suche und „Ins Archiv“ ist sie nicht nötig, das läuft schon.</p>`, true);
+  if (q === "cults") {
+    blatt(`<div class="bkopf">${badge(q)}<h2>Cults 3D verbinden</h2></div>
+      <p class="hinweis" style="font-size:15px">Cults gibt die Anmeldung nicht frei, dafür einen eigenen API-Schlüssel: auf <a href="https://cults3d.com/de/api/keys" target="_blank" rel="noopener">cults3d.com/de/api/keys</a> anlegen (derselbe wie im ModelBrowser).</p>
+      <div class="feld"><input id="cbUser" placeholder="Cults-Benutzername" autocomplete="off"></div>
+      <div class="feld"><input id="cbKey" placeholder="API-Schlüssel" autocomplete="off"></div>
+      <button class="knopf haupt" id="cbLos">Verbinden</button>`, true);
+    $("cbLos").onclick = async () => {
+      if (!$("cbUser").value.trim() || !$("cbKey").value.trim()) { toast("Name und Schlüssel eintragen"); return; }
+      await einstSenden({cults: {user: $("cbUser").value.trim(), key: $("cbKey").value.trim()}});
+      zu(); toast("Cults verbunden"); kontenZeigen(); startLaden(true);
+    };
+    return;
+  }
   const i = quelleInfo(q);
   blatt(`<div class="bkopf">${badge(q)}<h2>Bei ${esc(i.name)} anmelden</h2></div>
     <ol class="hinweis" style="font-size:15px;line-height:1.6;padding-left:22px">
