@@ -6692,17 +6692,26 @@ ART_WOERTER = {"magnet": "magnet", "keychain": "keychain", "ornament": "ornament
 def patreon_beitraege(kampagne):
     """Alle Beiträge einer Kampagne: [{titel, url, bild}]. Öffentliche Schnittstelle, ohne Anmeldung."""
     url = ("https://www.patreon.com/api/posts?filter[campaign_id]=" + kampagne +
-           "&filter[contains_exclusive_posts]=true&sort=-published_at&fields[post]=title,url,image&page[count]=50")
+           "&filter[contains_exclusive_posts]=true&sort=-published_at&fields[post]=title,url,image&page[count]=50"
+           "&include=images,media&fields[media]=image_urls")
     erg = []
     for _ in range(40):
         req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=40) as r:
             j = json.loads(r.read())
+        medien = {}
+        for x in j.get("included") or []:
+            u = (x.get("attributes") or {}).get("image_urls") or {}
+            if x.get("type") == "media" and (u.get("original") or u.get("default")):
+                medien[str(x.get("id"))] = u.get("original") or u.get("default")
         for p in j.get("data") or []:
             a = p.get("attributes") or {}
             bild = (a.get("image") or {}).get("large_url") or (a.get("image") or {}).get("url") or ""
+            rel = p.get("relationships") or {}
+            ids = [str(x.get("id")) for k in ("images", "media") for x in ((rel.get(k) or {}).get("data") or [])]
+            alle = list(dict.fromkeys(medien[i] for i in ids if i in medien))
             if a.get("title") and a.get("url"):
-                erg.append({"titel": a["title"], "url": a["url"], "bild": bild, "id": str(p.get("id") or "")})
+                erg.append({"titel": a["title"], "url": a["url"], "bild": bild, "bilder": alle, "id": str(p.get("id") or "")})
         url = (j.get("links") or {}).get("next")
         if not url:
             break
@@ -6735,7 +6744,9 @@ def patreon_treffer(titel, beitraege):
 
 
 def patreon_bilder(b):
-    """Fotos eines Beitrags: alle Bilder aus der Beitragsseite, sonst das Titelbild."""
+    """Fotos eines Beitrags: alle Bilder des Beitrags, sonst aus der Beitragsseite, sonst das Titelbild."""
+    if len(b.get("bilder") or []) > 1:
+        return b["bilder"][:10]
     urls = []
     try:
         req = urllib.request.Request(b["url"], headers={"User-Agent": BROWSER_UA})
@@ -6756,6 +6767,9 @@ def patreon_anreichern(o, b):
     bo = os.path.join(o, "Bilder")
     os.makedirs(bo, exist_ok=True)
     n = 0
+    for alt in dateien(bo):  # beim erneuten Holen die alten Patreon-Fotos ersetzen
+        if alt["name"].startswith("0web_") and info_lesen(o).get("quelle_bilder") == "Patreon":
+            os.remove(os.path.join(bo, alt["name"]))
     for u in patreon_bilder(b):
         try:
             req = urllib.request.Request(u, headers={"User-Agent": BROWSER_UA})
@@ -6773,7 +6787,7 @@ def patreon_anreichern(o, b):
         for d in dateien(bo):
             if d["name"].startswith(("vorschau_3d", "bild_zip_")):
                 os.remove(os.path.join(bo, d["name"]))
-    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=True)
+    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=2)
     return n
 
 
@@ -6786,7 +6800,8 @@ def designer_patreon_fotos(nur_gruppe=None):
         offen = []
         for m in sorted(os.listdir(pg)):
             i = info_lesen(os.path.join(pg, m))
-            if i and not i.get("patreon_geprueft") and designer_offen(i):
+            if i and (not i.get("patreon_geprueft") and designer_offen(i) or
+                      i.get("quelle_bilder") == "Patreon" and i.get("patreon_geprueft") != 2):  # früher nur ein Foto
                 offen.append(m)
         if not offen:
             continue
@@ -6798,7 +6813,8 @@ def designer_patreon_fotos(nur_gruppe=None):
         print(f"Patreon: {len(beitraege)} Beiträge von {g}", flush=True)
         for m in offen:
             o = os.path.join(pg, m)
-            b = patreon_treffer(info_lesen(o).get("titel") or m, beitraege)
+            i = info_lesen(o)
+            b = next((x for x in beitraege if x["url"] == i.get("url")), None) or patreon_treffer(i.get("titel") or m, beitraege)
             if b:
                 print(f"{g}: {m} – {patreon_anreichern(o, b)} Fotos von Patreon ({b['titel']})", flush=True)
             else:
