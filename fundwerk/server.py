@@ -456,9 +456,17 @@ def thangs_suche(q, seite):
 
 # ---------- Eigene Quellen (RSS/Atom) ----------
 
-def rss_lesen(quelle, url):
+def rss_lesen(quelle, url, tiefe=0):
     b, _ = holen(url, kopf={"Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}, roh=True)
-    wurzel = ET.fromstring(b)
+    try:
+        wurzel = ET.fromstring(b)
+    except ET.ParseError:
+        # eine normale Webseite: Feed-Adresse aus <link rel="alternate"> suchen
+        m = re.search(rb'<link[^>]+type="application/(?:rss|atom)\+xml"[^>]*>', b[:300000], re.I)
+        h = re.search(rb'href="([^"]+)"', m.group(0)) if m else None
+        if h and tiefe == 0:
+            return rss_lesen(quelle, urllib.parse.urljoin(url, h.group(1).decode("utf-8", "replace").replace("&amp;", "&")), 1)
+        raise RuntimeError("Das ist kein RSS-Feed – die Seite als „Link“ eintragen oder die Feed-Adresse nehmen")
     aus = []
 
     def lokal(t):
