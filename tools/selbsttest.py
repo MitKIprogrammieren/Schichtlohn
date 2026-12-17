@@ -1083,6 +1083,21 @@ assert len(os.listdir(rd)) == 7 and os.listdir(os.path.join(r, 'Bilder')), os.li
 assert s.auspacken_rueckgaengig_modell(r) == 6
 assert sorted(os.listdir(rd)) == ['Eigen.stl', 'Hase.zip'] and os.listdir(os.path.join(r, 'Bilder')) == [], os.listdir(rd)
 i = s.info_lesen(r); assert 'entpackt' not in i and i['beschreibung'] == '<p>Ein Hase aus dem Wald</p>', i
+mm = os.path.join(D, 'Matmire Makes'); s.DESIGNER_CULTS['Matmire Makes'] = 'MatMire_Makes'
+ax = modell('Matmire Makes', 'Axolotl Magnet', 'Axolotl Magnet'); s.info_setzen(ax, url='https://cults3d.com/ax', platzhalter=True)
+ja = modell('Matmire Makes', 'Jackalopes', 'Mini Jackalopes'); ax2 = modell('Matmire Makes', 'Axolotl', 'Axolotl')
+s.cults_designer_liste = lambda nick: [{'name': 'Axolotl Big Smile Magnet', 'url': 'https://cults3d.com/ax'}, {'name': 'Axolotl articulated', 'url': 'https://cults3d.com/ax0'}]
+bu = modell('MatMire Makes', 'MMM_Bonus_Files'); bd = os.path.join(bu, 'Daten')
+for n in ('MMM_Axolotl_BigSmile_magnet.zip', 'MMMini_Jackalopes.zip', 'MMM_HighlandCow_p.zip'):
+    with zipfile.ZipFile(os.path.join(bd, n), 'w') as z:
+        z.writestr('teil.stl', stl + n.encode()); z.writestr('foto.png', bild)
+assert s.sammlung_echt('MatMire Makes') == 'Matmire Makes' and s.sammlung_echt('Neu Hier') == 'Neu Hier'
+t, g = s.archive_zuordnen('MatMire Makes', 'MMM_Bonus_Files', {})
+assert g == 'Matmire Makes' and t.startswith('3 Archive zugeordnet, davon 1'), t
+assert os.listdir(os.path.join(ax, 'Daten')) == ['MMM_Axolotl_BigSmile_magnet.zip'] and not s.info_lesen(ax).get('platzhalter')
+assert os.listdir(os.path.join(ja, 'Daten')) == ['MMMini_Jackalopes.zip'] and os.listdir(os.path.join(ax2, 'Daten')) == []
+hc = os.path.join(mm, 'Highland Cow'); assert os.listdir(os.path.join(hc, 'Daten')) == ['MMM_HighlandCow_p.zip'] and os.listdir(os.path.join(hc, 'Bilder')), 'neues Modell mit Bild'
+assert not os.path.exists(os.path.join(D, 'MatMire Makes')), 'leeres Sammel-Modell und falsche Sammlung weg'
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

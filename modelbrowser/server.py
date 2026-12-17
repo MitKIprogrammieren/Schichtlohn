@@ -896,7 +896,7 @@ def ordner_planer():
 
 
 def ordner_starten(p, rels, nachts=False):
-    p = str(p or "").strip()
+    p = sammlung_echt(str(p or "").strip()) if str(p or "").strip() else ""
     gut = []
     for x in rels if isinstance(rels, list) else []:
         t = x.split("/") if isinstance(x, str) else []
@@ -1355,6 +1355,115 @@ def sammlung_modelle(p):
         if not m.startswith(".") and os.path.isdir(os.path.join(pp, m)):
             erg[m] = info_lesen(os.path.join(pp, m)).get("titel") or m
     return erg
+
+
+def sammlung_echt(p):
+    """Vorhandene Sammlung mit gleichem Namen – Groß-/Kleinschreibung, Leer- und Unterstriche egal
+    („MatMire Makes“ → „Matmire Makes“), sonst der Name selbst."""
+    k = lambda x: re.sub(r"[\s_]+", "", x).lower()
+    p = sauber(p)
+    for g in list(DESIGNER_CULTS) + sorted(os.listdir(DATEN) if os.path.isdir(DATEN) else []):
+        if k(g) == k(p) and (g in DESIGNER_CULTS or os.path.isdir(os.path.join(DATEN, g))):
+            return g
+    return p
+
+
+def archive_zuordnen(p, m, a):
+    """Archive eines Sammel-Modells (z. B. ein ganzer Drive-Ordner) auf die passenden Modelle mit Bildern verteilen:
+    erst das passende Cults-Modell des Designers (auch Einträge „Datei fehlt“), dann ein vorhandenes Modell mit
+    gleichem Namen, sonst ein neues Modell mit Bildern aus dem Archiv bzw. einer 3D-Vorschau."""
+    o = pfad(p, m)
+    d = os.path.join(o, "Daten")
+    g = sammlung_echt(p)
+    archive = [x for x in dateien(d) if x["name"].lower().endswith(ARCHIV_ENDUNGEN)]
+    if not archive:
+        raise ValueError("Hier liegen keine Archive zum Zuordnen.")
+    liste = []
+    if g in DESIGNER_CULTS:
+        a["schritt"] = "Liest die Modelle des Designers bei Cults …"
+        try:
+            liste = cults_designer_liste(DESIGNER_CULTS[g])
+        except Exception as e:
+            print("Zuordnen: Cults nicht lesbar:", e, flush=True)
+    pg = os.path.join(DATEN, g)
+    modelle = sammlung_modelle(g) if os.path.isdir(pg) else {}
+    url_zu = {}
+    for x in modelle:
+        u = info_lesen(os.path.join(pg, x)).get("url")
+        if u:
+            url_zu[u] = x
+    zu = neu = 0
+    for k, f in enumerate(archive, 1):
+        n = f["name"]
+        a["schritt"] = f"{k} von {len(archive)}: {n}"
+        titel = nas_titel(n)
+        ziel = None
+        c = cults_treffer(titel, liste) if liste else None
+        if c:
+            ziel = url_zu.get(c.get("url"))
+            if not ziel:  # Cults-Modell gibt es hier noch nicht: mit Fotos und Text anlegen
+                t = kurz_titel(c.get("nameEn") or c.get("name"))
+                ziel = sauber(t)
+                o2 = os.path.join(pg, ziel)
+                os.makedirs(os.path.join(o2, "Daten"), exist_ok=True)
+                if not info_lesen(o2):
+                    info_setzen(o2, titel=t, autor=g, quelle="Cults", gespeichert=time.strftime("%Y-%m-%d %H:%M"))
+                    try:
+                        cults_anreichern(o2, c)
+                    except Exception as e:
+                        print("Zuordnen: Cults-Bilder:", e, flush=True)
+                    info_setzen(o2, titel=t)
+                url_zu[c.get("url")] = ziel
+                modelle[ziel] = t
+        if not ziel:  # vorhandenes Modell mit gleichem Namen (Magnet bleibt Magnet, Anhänger bleibt Anhänger)
+            kand = [{"name": t, "_m": x} for x, t in modelle.items() if not (g == sauber(p) and x == sauber(m))]
+            treffer = cults_treffer(titel, kand)
+            ziel = treffer["_m"] if treffer else None
+        if not ziel:
+            titel = re.sub(r"\s+p$", "", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", titel)) or titel  # „HighlandCow p“ → „Highland Cow“
+            ziel, neu = sauber(titel), neu + 1
+            o2 = os.path.join(pg, ziel)
+            if not info_lesen(o2):
+                os.makedirs(os.path.join(o2, "Daten"), exist_ok=True)
+                info_setzen(o2, titel=titel, autor=g, quelle=info_lesen(o).get("quelle") or "NAS", gespeichert=time.strftime("%Y-%m-%d %H:%M"))
+            modelle[ziel] = titel
+        o2 = pfad(g, ziel)
+        if o2 == o:
+            continue
+        os.makedirs(os.path.join(o2, "Daten"), exist_ok=True)
+        z = freier_platz_name(os.path.join(o2, "Daten"), n, f["groesse"])
+        if z:
+            shutil.move(os.path.join(d, n), z)
+        else:
+            os.remove(os.path.join(d, n))  # liegt dort schon genau so
+        if info_lesen(o2).get("platzhalter"):
+            info_setzen(o2, platzhalter=None)
+        try:
+            tg_vorschau_bild(o2)  # ohne Fotos: Bilder aus dem Archiv, sonst eine 3D-Vorschau
+        except Exception as e:
+            print("Zuordnen: Vorschau:", ziel, e, flush=True)
+        zu += 1
+        print(f"Zuordnen: {n} → {g}/{ziel}", flush=True)
+    weg = ""
+    if not dateien(d):  # Sammel-Modell ist leer: in den Papierkorb, leere Sammlung entfernen
+        os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
+        shutil.move(o, os.path.join(DATEN, ".papierkorb", f"{sauber(p)} – {sauber(m)} – {int(time.time())}"))
+        weg = " Das leere Sammel-Modell ist im Papierkorb."
+        try:
+            os.rmdir(pfad(p))
+        except OSError:
+            pass
+    BAUM_ZWISCHEN["veraltet"] = True
+    return f"{zu} Archive zugeordnet, davon {neu} als neues Modell.{weg}", g
+
+
+def zuordnen_auftrag(aid, p, m):
+    a = AUFTRAEGE[aid]
+    try:
+        text, g = archive_zuordnen(p, m, a)
+        a.update(status="fertig", schritt=text, plattform=g, modell="")
+    except Exception as e:
+        a.update(status="fehler", schritt=str(e), plattform=sauber(p), modell=sauber(m))
 
 
 def passendes_modell(name, modelle, ausser=""):
@@ -6180,6 +6289,12 @@ class H(BaseHTTPRequestHandler):
                 aid = uuid.uuid4().hex[:10]
                 AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 threading.Thread(target=profil_auftrag, args=(aid, b.get("p"), b.get("m"), b.get("id")), daemon=True).start()
+                return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/zuordnen":
+                pfad(b.get("p"), b.get("m"))
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
+                threading.Thread(target=zuordnen_auftrag, args=(aid, b.get("p"), b.get("m")), daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/packen":
                 pfad(b.get("p"), b.get("m"))
