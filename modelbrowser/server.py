@@ -510,18 +510,182 @@ def dbx_aktion(b):
     return konten_status()
 
 
+# ------------------------------------------------------------------ Google-Drive-Freigaben
+# Öffentlich geteilte Ordner („Jeder mit dem Link“) – ohne Konto und ohne Schlüssel. Die Liste kommt aus der
+# eingebetteten Ordneransicht, geladen wird über drive.usercontent.google.com. Pfade: „gdr:<Name>:<Datei-ID>:<Dateiname>“.
+GDR_ORDNER_IDS = {}  # „Name/Unterordner…“ → Ordner-ID, damit nicht jedes Mal von oben gesucht werden muss
+GDR_ID = re.compile(r"[\w-]{10,80}")
+
+
+def gdr_fehler(e):
+    if isinstance(e, urllib.error.HTTPError):
+        if e.code in (401, 403, 404):
+            return "Google Drive lässt das nicht zu – ist der Ordner für „Jeder mit dem Link“ freigegeben?"
+        if e.code == 429:
+            return "Google Drive bremst gerade – bitte später nochmal."
+        return f"Google Drive meldet Fehler {e.code}."
+    return "Google Drive ist gerade nicht erreichbar."
+
+
+def netz_fehler(e, q=""):
+    """Verständlicher Text für Fehler beim Laden aus Dropbox oder Google Drive."""
+    if not isinstance(e, urllib.error.URLError):
+        return str(e)
+    return gdr_fehler(e) if str(q).startswith(("gdr", "Google")) else dbx_fehler(e)
+
+
+def gdr_links():
+    return (konten_lesen().get("gdrive") or {}).get("links") or []
+
+
+def gdr_link(name):
+    return next((l["id"] for l in gdr_links() if l["name"] == name), None)
+
+
+def gdr_ordner_lesen(fid):
+    """(Titel, [(art, id, name)]) eines öffentlich geteilten Ordners; art ist „ordner“ oder „datei“."""
+    import html as h
+    req = urllib.request.Request("https://drive.google.com/embeddedfolderview?id=" + urllib.parse.quote(fid),
+                                 headers={"User-Agent": UA, "Accept-Language": "de,en;q=0.8"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        if "accounts.google.com" in r.geturl():
+            raise ValueError("Dieser Google-Drive-Ordner ist nicht für „Jeder mit dem Link“ freigegeben.")
+        seite = r.read(20_000_000).decode("utf-8", "replace")
+    titel = re.search(r"<title>([^<]*)</title>", seite)
+    if not titel and "flip-entry" not in seite:
+        raise ValueError("Google Drive zeigt diesen Ordner nicht an.")
+    eintraege = []
+    for t in seite.split('class="flip-entry"')[1:]:
+        href, name = re.search(r'href="([^"]+)"', t), re.search(r'class="flip-entry-title"[^>]*>([^<]*)<', t)
+        if not href or not name:
+            continue
+        href, name = h.unescape(href.group(1)), h.unescape(name.group(1)).strip()
+        m = re.search(r"/folders/([\w-]+)", href)
+        if m:
+            eintraege.append(("ordner", m.group(1), name))
+            continue
+        m = re.search(r"/file/d/([\w-]+)", href) or re.search(r"[?&]id=([\w-]+)", href)
+        if m:
+            eintraege.append(("datei", m.group(1), name))
+    return h.unescape(titel.group(1)).strip() if titel else "", eintraege
+
+
+def gdr_ordner_id(rel):
+    """„Name/Unter/Ordner“ → Ordner-ID; unbekannte Stufen werden von oben her nachgelesen."""
+    name, _, unter = rel.partition("/")
+    fid = gdr_link(name)
+    if not fid:
+        raise ValueError("Diese Google-Drive-Freigabe gibt es hier nicht mehr.")
+    weg = name
+    for teil in [x for x in unter.split("/") if x]:
+        weg += "/" + teil
+        if weg not in GDR_ORDNER_IDS:
+            gdr_liste(weg.rsplit("/", 1)[0])
+        fid = GDR_ORDNER_IDS.get(weg)
+        if not fid:
+            raise ValueError("Diesen Google-Drive-Ordner gibt es nicht mehr.")
+    return fid
+
+
+def gdr_liste(rel, endungen=DBX_ENDUNGEN):
+    """rel '' = alle eingebundenen Freigaben, sonst 'Name/Unterordner…'. Größen kennt Google hier nicht."""
+    if not rel:
+        return {"ordner": [{"t": l["name"], "rel": "gdr/" + l["name"]} for l in gdr_links()], "dateien": []}
+    _, eintraege = gdr_ordner_lesen(gdr_ordner_id(rel))
+    name = rel.split("/")[0]
+    such_anstossen()
+    ordner, fs = [], []
+    for art, i, n in eintraege:
+        if art == "ordner":
+            t = n.replace("/", "-") or "Ohne Namen"
+            GDR_ORDNER_IDS[rel + "/" + t] = i
+            ordner.append({"t": t, "rel": f"gdr/{rel}/{t}", "nas": such_wort(t) in SUCH_INDEX["ordner"]})
+        elif n.lower().endswith(endungen) and "/" not in n and ":" not in n:
+            fs.append({"pfad": f"gdr:{name}:{i}:{n}", "name": n, "groesse": 0, "summe": "",
+                       "nas": bool(SUCH_INDEX["namen"].get(n.lower()))})
+    return {"ordner": sorted(ordner, key=lambda o: o["t"].lower()), "dateien": sorted(fs, key=lambda f: f["name"].lower())}
+
+
+def gdr_teile(q):
+    """„gdr:Name:ID:Datei.stl“ → (Datei-ID, Dateiname) oder None."""
+    t = q.split(":", 3) if isinstance(q, str) and q.startswith("gdr:") else []
+    if len(t) == 4 and gdr_link(t[1]) and GDR_ID.fullmatch(t[2]) and "/" not in t[3] and t[3].lower().endswith(DBX_ENDUNGEN + ORDNER_BILDER):
+        return t[2], t[3]
+    return None
+
+
+def gdr_laden(q, ziel, a):
+    import html as h
+    fid, _ = gdr_teile(q)
+    url = "https://drive.usercontent.google.com/download?" + urllib.parse.urlencode({"id": fid, "export": "download", "confirm": "t"})
+    vor = a.get("schritt", "")
+    for _ in range(3):
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=120) as r:
+            if "text/html" in (r.headers.get("Content-Type") or ""):
+                # Bei großen Dateien kommt erst die Seite „Kann nicht auf Viren geprüft werden“ – deren Formular abschicken
+                seite = r.read(2_000_000).decode("utf-8", "replace")
+                form = re.search(r'<form[^>]*action="([^"]+)"(.*?)</form>', seite, re.S)
+                ziel_url = h.unescape(form.group(1)) if form else ""
+                if not ziel_url.startswith(("https://drive.usercontent.google.com/", "https://drive.google.com/")):
+                    raise ValueError("Google Drive gibt diese Datei gerade nicht heraus (gesperrt oder zu oft geladen).")
+                felder = {k: h.unescape(v) for k, v in re.findall(r'name="([^"]+)"\s+value="([^"]*)"', form.group(2))}
+                url = ziel_url + "?" + urllib.parse.urlencode(felder)
+                continue
+            with open(ziel, "wb") as f:
+                soll, da = int(r.headers.get("Content-Length") or 0), 0
+                while True:
+                    stueck = r.read(1 << 20)
+                    if not stueck:
+                        break
+                    f.write(stueck)
+                    da += len(stueck)
+                    a["schritt"] = f"{vor} {da * 100 // soll} %" if soll else f"{vor} {da // 1_000_000} MB"
+            if soll and da != soll:
+                raise ValueError("Die Verbindung zu Google Drive ist abgebrochen.")
+            return
+    raise ValueError("Google Drive gibt diese Datei gerade nicht heraus.")
+
+
+def gdr_aktion(b):
+    akt, k = b.get("aktion"), konten_lesen()
+    if akt == "liste":
+        return gdr_liste(str(b.get("rel") or "").strip("/"))
+    if akt == "link":
+        url = str(b.get("url") or "").strip()
+        m = re.match(r"https://drive\.google\.com/(?:drive/(?:u/\d+/)?folders/|open\?id=|embeddedfolderview\?id=)([\w-]{10,80})", url)
+        if not m:
+            raise ValueError("Bitte den Link zu einem geteilten Google-Drive-Ordner einfügen.")
+        titel, _ = gdr_ordner_lesen(m.group(1))
+        name = basis = sauber(str(b.get("name") or "").strip() or titel or "Google Drive")
+        n = 2
+        while any(l["name"] == name for l in gdr_links()):
+            name, n = f"{basis} {n}", n + 1
+        k.setdefault("gdrive", {}).setdefault("links", []).append({"name": name, "id": m.group(1)})
+        konten_schreiben(k)
+    elif akt == "weg":
+        g = k.get("gdrive") or {}
+        g["links"] = [l for l in g.get("links") or [] if l["name"] != b.get("name")]
+        k["gdrive"] = g
+        konten_schreiben(k)
+        for x in [x for x in GDR_ORDNER_IDS if x.split("/")[0] == b.get("name")]:
+            GDR_ORDNER_IDS.pop(x, None)
+    else:
+        raise ValueError("Unbekannte Aktion")
+    return konten_status()
+
+
 # ---- Ganze Ordner übernehmen: jeder Ordner (mit Unterordnern) wird ein eigenes Modell
 ORDNER_LAUF = {"laeuft": False, "schritt": "", "nr": 0, "von": 0, "stopp": False, "fehler": [], "plan": None, "aktiv": {}, "grund": "", "pech": 0}
 ORDNER_SPERRE = threading.Lock()
 
 
 def ordner_dateien(rel):
-    """Alle Dateien eines Dropbox- oder NAS-Ordners als (Quelle, Name, Größe)."""
+    """Alle Dateien eines Dropbox-, Google-Drive- oder NAS-Ordners als (Quelle, Name, Größe)."""
     erg = []
-    if rel.startswith("dbx/"):
-        offen = [rel]
+    if rel.startswith(("dbx/", "gdr/")):
+        liste, offen = dbx_liste if rel.startswith("dbx/") else gdr_liste, [rel]
         while offen and len(erg) < 2000:
-            d = dbx_geduld(lambda o=offen.pop(): dbx_liste(o[4:], DBX_ENDUNGEN + ORDNER_BILDER))
+            d = dbx_geduld(lambda o=offen.pop(): liste(o[4:], DBX_ENDUNGEN + ORDNER_BILDER))
             erg += [(f["pfad"], f["name"], f["groesse"], f["summe"]) for f in d["dateien"]]
             if len(offen) < 300:
                 offen += [o["rel"] for o in d["ordner"]]
@@ -539,7 +703,7 @@ def ordner_dateien(rel):
 
 
 def dbx_geduld(tun):
-    """Dropbox-Aufruf; wenn Dropbox bremst oder kurz hakt, warten und nochmal."""
+    """Dropbox- oder Google-Drive-Aufruf; wenn der Dienst bremst oder kurz hakt, warten und nochmal."""
     for v in range(4):
         try:
             return tun()
@@ -569,7 +733,7 @@ def datei_holen(q, name, groesse, ziel, stand):
     """Eine Datei nach ziel kopieren; gibt es sie dort schon in gleicher Größe, passiert nichts."""
     stamm, endung = os.path.splitext(sauber(name))
     z, nr = os.path.join(ziel, stamm + endung), 2
-    while os.path.exists(z) and os.path.getsize(z) != groesse:
+    while os.path.exists(z) and groesse and os.path.getsize(z) != groesse:  # Größe 0 = unbekannt (Google Drive)
         z, nr = os.path.join(ziel, f"{stamm} ({nr}){endung}"), nr + 1
     if os.path.exists(z):
         return False
@@ -578,6 +742,8 @@ def datei_holen(q, name, groesse, ziel, stand):
     try:
         if q.startswith("dbx:"):
             dbx_geduld(lambda: dbx_laden(q, teil, stand))
+        elif q.startswith("gdr:"):
+            dbx_geduld(lambda: gdr_laden(q, teil, stand))
         else:
             shutil.copyfile(q, teil)
         os.replace(teil, z)
@@ -617,7 +783,7 @@ def ordner_modell(p, rel, l):
             von_nas += bool(lokal)
     os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
     if frisch or not info_lesen(o):
-        info_setzen(o, titel=name, autor=sauber(p), quelle="Dropbox" if rel.startswith("dbx/") else "NAS",
+        info_setzen(o, titel=name, autor=sauber(p), quelle={"dbx/": "Dropbox", "gdr/": "Google Drive"}.get(rel[:4], "NAS"),
                     gespeichert=time.strftime("%Y-%m-%d %H:%M"))
     elif info_lesen(o).get("platzhalter"):
         info_setzen(o, platzhalter=None)
@@ -643,7 +809,7 @@ def ordner_lauf(p, rels):
                     summe[k] += e[k]
                 l["pech"] = 0
         except Exception as ex:
-            text = dbx_fehler(ex) if isinstance(ex, urllib.error.URLError) else str(ex)
+            text = netz_fehler(ex, rel)
             print("Ordner übernehmen:", rel, text, flush=True)
             with sperre:
                 l["fehler"].append(f'{rel.rsplit("/", 1)[-1]}: {text}')
@@ -714,7 +880,8 @@ def ordner_starten(p, rels, nachts=False):
         t = x.split("/") if isinstance(x, str) else []
         if any(y in ("", ".", "..") for y in t):
             continue
-        if x.startswith("dbx/") and len(t) >= 3 and dbx_link(t[1]) or not x.startswith("dbx/") and len(t) >= 2 and os.path.isdir(such_pfad(x)):
+        netz = {"dbx": dbx_link, "gdr": gdr_link}.get(t[0]) if "/" in x else None
+        if netz and len(t) >= 3 and netz(t[1]) or not netz and len(t) >= 2 and os.path.isdir(such_pfad(x)):
             gut.append(x)
     if not p or not gut:
         raise ValueError("Bitte Sammlung und mindestens einen Ordner wählen")
@@ -762,15 +929,20 @@ def nas_uebernehmen(aid, p, m, pfade):
         for k, q in enumerate(pfade, 1):
             a["schritt"] = f"Kopiert {k} von {len(pfade)} …"
             stamm, endung = os.path.splitext(sauber(os.path.basename(q)))
-            dropbox = q.startswith("dbx:")
+            netz = q.startswith(("dbx:", "gdr:"))
             z, nr = os.path.join(ziel, stamm + endung), 2
-            while os.path.exists(z) and (dropbox or os.path.getsize(z) != os.path.getsize(q)):
+            while os.path.exists(z) and (netz or os.path.getsize(z) != os.path.getsize(q)):
                 z, nr = os.path.join(ziel, f"{stamm} ({nr}){endung}"), nr + 1
             if os.path.exists(z):
                 continue
             teil = os.path.join(ziel, "." + uuid.uuid4().hex[:8] + ".teil")
             try:
-                dbx_laden(q, teil, a) if dropbox else shutil.copyfile(q, teil)
+                if q.startswith("dbx:"):
+                    dbx_laden(q, teil, a)
+                elif q.startswith("gdr:"):
+                    gdr_laden(q, teil, a)
+                else:
+                    shutil.copyfile(q, teil)
                 os.replace(teil, z)
             finally:
                 if os.path.exists(teil):
@@ -779,7 +951,7 @@ def nas_uebernehmen(aid, p, m, pfade):
         info_setzen(o, platzhalter=None)
         a.update(status="fertig", schritt=f"{n} Datei{'en' if n != 1 else ''} übernommen", plattform=sauber(p), modell=sauber(m))
     except Exception as e:
-        grund = dbx_fehler(e) if isinstance(e, urllib.error.URLError) else str(e)
+        grund = netz_fehler(e, next((x for x in pfade if x.startswith("gdr:")), ""))
         a.update(status="fehler", schritt="Kopieren: " + grund, plattform=sauber(p), modell=sauber(m))
 
 
@@ -2516,6 +2688,7 @@ def konten_status():
     mw = k.get("makerworld") or {}
     return {"makerworld": {"verbunden": bool(mw.get("token")), "name": mw.get("name", ""), "geprueft": mw.get("geprueft", "")},
             "printables": {"bald": True},
+            "gdrive": {"links": [l["name"] for l in (k.get("gdrive") or {}).get("links") or []]},
             "dropbox": {"verbunden": bool((k.get("dropbox") or {}).get("refresh")), "links": [l["name"] for l in (k.get("dropbox") or {}).get("links") or []]},
             "cults": {"verbunden": bool((k.get("cults") or {}).get("key")), "name": (k.get("cults") or {}).get("name", ""),
                       "geprueft": (k.get("cults") or {}).get("geprueft", "")}}
@@ -5487,6 +5660,11 @@ class H(BaseHTTPRequestHandler):
                 elif b.get("jetzt"):
                     ordner_los()
                 return self.senden(200, ordner_stand())
+            if u.path == "/api/gdrive":
+                try:
+                    return self.senden(200, gdr_aktion(b))
+                except urllib.error.URLError as e:
+                    return self.senden(502, {"ok": False, "text": gdr_fehler(e)})
             if u.path == "/api/dropbox":
                 try:
                     return self.senden(200, dbx_aktion(b))
@@ -5514,7 +5692,7 @@ class H(BaseHTTPRequestHandler):
                 except OSError:
                     return self.senden(404, {"ok": False, "text": "Dieser NAS-Ordner ist gerade nicht lesbar."})
             if u.path == "/api/nas_uebernehmen":
-                pfade = [x for x in (b.get("pfade") or []) if such_datei_ok(x) or dbx_teile(x)][:500]
+                pfade = [x for x in (b.get("pfade") or []) if such_datei_ok(x) or dbx_teile(x) or gdr_teile(x)][:500]
                 if not pfade or not os.path.isdir(pfad(b.get("p"), b.get("m"))):
                     return self.senden(400, {"ok": False, "text": "Keine Datei ausgewählt"})
                 aid = uuid.uuid4().hex[:10]

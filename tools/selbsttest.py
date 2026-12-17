@@ -958,6 +958,75 @@ def modelbrowser_nas_suche_pruefen():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+GDRIVE_TEST = r"""
+import io, json, os, urllib.request, server as s
+ORDNER = {
+ 'WURZEL00001': ('Bonus Files', [('folders', 'UNTER0000001', 'MMM_Bonus_Files')]),
+ 'UNTER0000001': ('MMM_Bonus_Files', [('folders', 'KEYS00000001', 'Keychains'), ('file', 'DATEI0000001', 'MMMini_Jackalopes.zip'), ('file', 'DATEI0000002', 'Lies mich.txt')]),
+ 'KEYS00000001': ('Keychains', [('file', 'DATEI0000003', 'Kuh &amp; Co.stl')]),
+}
+def seite(fid):
+    t, e = ORDNER[fid]
+    z = ''.join('<div class="flip-entry" id="entry-%s" tabindex="0"><a href="https://drive.google.com/%s" target="_blank"><div class="flip-entry-info"><div class="flip-entry-title">%s</div></div></a><div class="flip-entry-last-modified"><div>Jul 13</div></div></div>'
+                % (i, ('drive/folders/' + i) if a == 'folders' else ('file/d/%s/view?usp=drive_web' % i), n) for a, i, n in e)
+    return '<html><head><title>%s</title></head><body>%s</body></html>' % (t, z)
+class Antwort(io.BytesIO):
+    def __init__(self, daten, art, url): super().__init__(daten); self.headers = {'Content-Type': art, 'Content-Length': str(len(daten))}; self.url = url
+    def geturl(self): return self.url
+    def __enter__(self): return self
+    def __exit__(self, *a): self.close()
+ABRUFE = []
+def oeffnen(req, timeout=0):
+    u = req.full_url; ABRUFE.append(u)
+    if 'embeddedfolderview' in u:
+        return Antwort(seite(u.split('id=')[1]).encode(), 'text/html', u)
+    if 'uuid=abc' in u:
+        return Antwort(b'ZIPINHALT', 'application/octet-stream', u)
+    if 'DATEI0000001' in u:
+        return Antwort(b'<html><form id="download-form" action="https://drive.usercontent.google.com/download" method="get"><input type="hidden" name="id" value="DATEI0000001"><input type="hidden" name="confirm" value="t"><input type="hidden" name="uuid" value="abc"></form></html>', 'text/html; charset=utf-8', u)
+    return Antwort(b'STL', 'application/octet-stream', u)
+urllib.request.urlopen = oeffnen
+K = {}
+s.konten_lesen = lambda: json.loads(json.dumps(K)); s.konten_schreiben = lambda k: (K.clear(), K.update(k))
+try:
+    s.gdr_aktion({'aktion': 'link', 'url': 'https://example.com/drive/folders/WURZEL00001'}); raise SystemExit('fremder Link angenommen')
+except ValueError:
+    pass
+st = s.gdr_aktion({'aktion': 'link', 'url': 'https://drive.google.com/drive/folders/WURZEL00001?usp=sharing'})
+assert st['gdrive']['links'] == ['Bonus Files'], st
+assert s.gdr_liste('')['ordner'] == [{'t': 'Bonus Files', 'rel': 'gdr/Bonus Files'}]
+l = s.gdr_liste('Bonus Files/MMM_Bonus_Files')            # kalter Zwischenspeicher: von oben her gesucht
+assert [o['t'] for o in l['ordner']] == ['Keychains'] and [f['name'] for f in l['dateien']] == ['MMMini_Jackalopes.zip'], l
+pf = l['dateien'][0]['pfad']; assert s.gdr_teile(pf) == ('DATEI0000001', 'MMMini_Jackalopes.zip')
+assert not s.gdr_teile('gdr:Fremd:DATEI0000001:a.zip') and not s.gdr_teile('gdr:Bonus Files:DATEI0000001:a.exe') and not s.gdr_teile('gdr:Bonus Files:../x:a.zip')
+alle = s.ordner_dateien('gdr/Bonus Files/MMM_Bonus_Files')
+assert sorted(x[1] for x in alle) == ['Kuh & Co.stl', 'MMMini_Jackalopes.zip'], alle
+z = os.path.join(s.DATEN, 'ziel'); a = {}
+assert s.datei_holen(pf, 'MMMini_Jackalopes.zip', 0, z, a) and not s.datei_holen(pf, 'MMMini_Jackalopes.zip', 0, z, a)
+assert open(os.path.join(z, 'MMMini_Jackalopes.zip'), 'rb').read() == b'ZIPINHALT' and os.listdir(z) == ['MMMini_Jackalopes.zip']
+s.ordner_starten('Matmire Makes', ['gdr/Bonus Files/MMM_Bonus_Files/Keychains', 'gdr/Fremd/x'])
+import time
+for _ in range(100):
+    if not s.ORDNER_LAUF['laeuft']: break
+    time.sleep(0.1)
+d = os.path.join(s.DATEN, 'Matmire Makes', 'Keychains')
+assert os.listdir(os.path.join(d, 'Daten')) == ['Kuh & Co.stl'] and s.info_lesen(d)['quelle'] == 'Google Drive', s.ORDNER_LAUF
+st = s.gdr_aktion({'aktion': 'weg', 'name': 'Bonus Files'}); assert st['gdrive']['links'] == [] and not s.gdr_teile(pf)
+print('GDRIVE OK')
+"""
+
+
+def modelbrowser_gdrive_pruefen():
+    """ModelBrowser: geteilte Google-Drive-Ordner einbinden, durchblättern und Dateien (auch große) laden."""
+    tmp = tempfile.mkdtemp()
+    try:
+        e = subprocess.run([sys.executable, "-B", "-c", GDRIVE_TEST], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
+        pruefe("ModelBrowser: Google-Drive-Ordner einbinden und laden", e.stdout.strip().endswith("GDRIVE OK"), e.stdout[-300:] + e.stderr[-800:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def waage_ui_pruefen():
     """Weboberfläche der Waage über SchichtLohn: feste Pfade bekommen den Vorsatz, Aufrufe an SchichtLohn selbst nicht."""
     print("Waage-Oberfläche durchreichen")
@@ -1002,6 +1071,7 @@ def main():
     duesenwerk_pruefen()
     werkstatt_pruefen()
     modelbrowser_nas_suche_pruefen()
+    modelbrowser_gdrive_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
     druckdatei_name_pruefen()
