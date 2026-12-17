@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#15171a">
+<title>Fundwerk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10.5' fill='%231d1f23'/%3E%3Ccircle cx='21' cy='21' r='10' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M28 28l9 9' stroke='%2319d36b' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#15171a;--karte:#1f2227;--karte2:#2a2e35;--rand:#30343c;--text:#ececec;--leise:#9aa0a8;--gruen:#19d36b;--akzent:#6ea8ff;--unten:env(safe-area-inset-bottom,0px);--oben:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,select{font:inherit;color:var(--text);background:var(--karte2);border:1px solid var(--rand);border-radius:12px;padding:10px 12px;width:100%}
+.seite{display:none;padding:calc(var(--oben) + 10px) 12px calc(var(--unten) + 120px)}
+.seite.an{display:block}
+.banner{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -12px;padding:0 12px 4px;scrollbar-width:none}
+.banner::-webkit-scrollbar{display:none}
+.bkarte{color:#fff;text-decoration:none;flex:0 0 88%;scroll-snap-align:center;height:200px;border-radius:22px;position:relative;overflow:hidden;background:var(--karte2) center/cover;border:1px solid var(--rand)}
+.bkarte::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(0,0,0,.78))}
+.bkarte .bt{position:absolute;left:16px;right:16px;bottom:30px;z-index:1;font-weight:700;font-size:19px;line-height:1.2;text-shadow:0 1px 3px #000}
+.bkarte .bq{position:absolute;left:12px;top:12px;z-index:1}
+.bkarte .bo{position:absolute;right:12px;top:12px;z-index:1;background:#1f9e55;color:#fff;border-radius:14px;padding:4px 12px;font-size:13px;font-weight:600}
+.bkarte .bl{position:absolute;left:16px;bottom:16px;width:36px;height:4px;border-radius:2px;background:var(--gruen);z-index:1}
+.punkte{display:flex;justify-content:center;gap:6px;margin:8px 0 2px}
+.punkte i{width:7px;height:7px;border-radius:4px;background:#555}
+.punkte i.an{background:#fff}
+.chips{display:flex;gap:8px;align-items:center;margin:14px 0}
+.chip{border:1px solid var(--rand);border-radius:22px;padding:8px 14px;display:flex;gap:7px;align-items:center;font-weight:600;white-space:nowrap}
+.chip.an{background:var(--karte2);border-color:#555}
+.chip svg{width:18px;height:18px}
+.rund{width:46px;height:46px;border-radius:23px;border:1px solid var(--rand);display:grid;place-items:center;margin-left:auto;flex:none}
+.raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.raster.eins{grid-template-columns:minmax(0,1fr)}
+.karte{background:var(--karte);border:1px solid var(--rand);border-radius:18px;overflow:hidden;text-align:left;display:block;width:100%}
+.kb{position:relative;aspect-ratio:1/0.82;background:var(--karte2) center/cover}
+.raster.eins .kb{aspect-ratio:16/10}
+.kb .q{position:absolute;left:6px;top:6px}
+.kb .zahl{position:absolute;right:0;top:0;background:rgba(20,22,25,.82);border-bottom-left-radius:14px;padding:5px 10px;display:flex;gap:9px;align-items:center;font-weight:600;font-size:13px}
+.kb .zahl svg{width:17px;height:17px}
+.kb .wer{position:absolute;left:0;bottom:0;right:0;display:flex;align-items:center;gap:7px;padding:4px 6px;font-weight:700;font-size:14px;text-shadow:0 0 3px #000,0 0 3px #000}
+.kb .wer span.ava{background-size:cover;background-position:center;width:30px;height:30px;border-radius:8px;object-fit:cover;background:#333;flex:none}
+.kb .archiv{position:absolute;right:6px;bottom:6px;background:var(--gruen);color:#06301a;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px}
+.kt{padding:8px 12px 12px;font-weight:600;min-height:3.4em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.badge{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
+.leer{color:var(--leise);text-align:center;padding:40px 10px}
+.fehler{background:#3a2224;border:1px solid #6b2f33;color:#ffb4b4;border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.laden{display:flex;justify-content:center;padding:18px}
+.laden i{width:26px;height:26px;border-radius:50%;border:3px solid #444;border-top-color:var(--gruen);animation:dreh .8s linear infinite}
+@keyframes dreh{to{transform:rotate(360deg)}}
+.navi{position:fixed;left:10px;right:10px;bottom:calc(var(--unten) + 8px);height:74px;border-radius:30px;background:rgba(32,35,40,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--rand);display:flex;justify-content:space-around;align-items:center;z-index:20;padding:0 6px}
+.navi button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--leise);padding:8px 0;border-radius:22px}
+.navi button svg{width:26px;height:26px}
+.navi button.an{color:var(--akzent);background:#2d3a4f}
+.fab{position:fixed;z-index:21;width:64px;height:64px;border-radius:32px;background:#2a2d33;border:1px solid var(--rand);display:grid;place-items:center;bottom:calc(var(--unten) + 96px)}
+.fab svg{width:28px;height:28px}
+#fabSuche{left:calc(50% - 32px);bottom:calc(var(--unten) + 58px);z-index:22}
+#fabTrend{left:20px}
+#fabQuellen{right:20px;width:auto;padding:0 14px;display:flex;gap:0}
+#fabQuellen .badge{width:32px;height:32px;border-radius:16px;border:2px solid #2a2d33;margin-left:-8px}
+#fabQuellen .badge:first-child{margin-left:0}
+.decke{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.decke.an{display:flex}
+.blatt{background:#24272d;border:1px solid var(--rand);border-radius:26px 26px 0 0;width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:18px 16px calc(var(--unten) + 20px)}
+.blatt.mitte{border-radius:26px;margin:auto 12px;width:auto;max-width:520px;flex:1}
+.bkopf{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.bkopf h2{margin:0;font-size:20px;flex:1}
+.zeile{display:flex;align-items:center;gap:14px;background:var(--karte2);border:1px solid var(--rand);border-radius:18px;padding:12px 14px;margin-bottom:10px;width:100%;text-align:left}
+.zeile .icon{width:48px;height:48px;border-radius:13px;font-size:15px}
+.zeile .zt{flex:1;min-width:0}
+.zeile .zt b{display:block;font-size:17px}
+.zeile .zt small{color:var(--leise);font-weight:600}
+.zeile .zt small.ok{color:var(--gruen)}
+.zeile .zt small.nein{color:#ff8a8a}
+.schalter{width:50px;height:30px;border-radius:15px;background:#444;position:relative;flex:none}
+.schalter::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.schalter.an{background:var(--gruen)}
+.schalter.an::after{left:23px}
+.knopf{color:var(--text);text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--karte2);border:1px solid var(--rand);border-radius:14px;padding:12px;font-weight:700;width:100%}
+.knopf.haupt{background:var(--gruen);color:#06301a;border-color:var(--gruen)}
+.knopf svg{width:20px;height:20px}
+.knoepfe{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.detailbild{width:100%;aspect-ratio:4/3;border-radius:18px;background:var(--karte2) center/cover;margin-bottom:12px}
+h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;font-weight:700}
+.feld{margin-bottom:10px}
+.feld label{display:block;font-size:13px;color:var(--leise);margin:0 0 5px 4px;font-weight:600}
+.hinweis{font-size:13px;color:var(--leise);margin:2px 4px 10px}
+.hinweis a{color:var(--akzent)}
+.webkopf{margin:calc(-10px - var(--oben)) -12px 14px;padding:calc(var(--oben) + 22px) 14px 18px;border-radius:0 0 26px 26px;text-align:center}
+.webkopf h1{margin:0 0 14px;font-size:34px;color:#fff}
+.suchfeld{display:flex;align-items:center;gap:10px;background:#fff;color:#111;border-radius:30px;padding:10px 16px}
+.suchfeld input{background:none;border:0;color:#111;padding:4px 0;font-size:19px;font-weight:600}
+.suchfeld svg{width:26px;height:26px;flex:none}
+.webwahl{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 12px;padding:0 12px;scrollbar-width:none}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--unten) + 170px);background:#2f343c;border:1px solid var(--rand);border-radius:14px;padding:10px 16px;z-index:60;font-weight:600;display:none;max-width:90%}
+.toast.an{display:block}
+.eigenzeile{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<!-- Startseite -->
+<section class="seite an" id="s-start">
+  <div class="banner" id="banner"></div>
+  <div class="punkte" id="punkte"></div>
+  <div class="chips" id="sortchips"></div>
+  <div id="startFehler"></div>
+  <div class="raster" id="startRaster"></div>
+  <div class="laden" id="startLaden"><i></i></div>
+</section>
+
+<!-- Website (eine Plattform) -->
+<section class="seite" id="s-web">
+  <div class="webkopf" id="webkopf">
+    <h1 id="webtitel">Printables</h1>
+    <div class="suchfeld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.7-4.7"/></svg>
+      <input id="websuche" placeholder="Suche" enterkeyhint="search"><button id="webweg" aria-label="Suche leeren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  </div>
+  <div class="webwahl" id="webwahl"></div>
+  <div id="webFehler"></div>
+  <div class="raster" id="webRaster"></div>
+  <div class="laden" id="webLaden"><i></i></div>
+</section>
+
+<!-- Merkliste -->
+<section class="seite" id="s-merk">
+  <div class="bkopf"><h2>Merkliste</h2></div>
+  <div class="raster" id="merkRaster"></div>
+</section>
+
+<!-- Einstellungen -->
+<section class="seite" id="s-einst">
+  <div class="bkopf"><h2>Einstellungen</h2></div>
+  <h3>Plattformen im Feed</h3>
+  <div id="einstPlattformen"></div>
+  <h3>Zugänge</h3>
+  <div class="feld"><label>Thingiverse – App-Schlüssel</label><input id="tvToken" placeholder="Schlüssel einfügen" autocomplete="off"></div>
+  <p class="hinweis">Thingiverse liefert nur mit eigenem Schlüssel: auf <a href="https://www.thingiverse.com/apps/create" target="_blank" rel="noopener">thingiverse.com/apps/create</a> eine „Web App“ anlegen und den „App Token“ hier einfügen.</p>
+  <div class="feld"><label>Cults 3D – Benutzername</label><input id="cuUser" placeholder="dein Cults-Name" autocomplete="off"></div>
+  <div class="feld"><label>Cults 3D – API-Schlüssel</label><input id="cuKey" placeholder="Schlüssel einfügen" autocomplete="off"></div>
+  <p class="hinweis">Den Schlüssel gibt es auf <a href="https://cults3d.com/de/api/keys" target="_blank" rel="noopener">cults3d.com/de/api/keys</a> – derselbe wie im ModelBrowser.</p>
+  <div class="feld"><label>MakerWorld – Token (freiwillig)</label><input id="mwToken" placeholder="nur nötig, wenn MakerWorld ohne nichts liefert" autocomplete="off"></div>
+  <button class="knopf haupt" id="zugangSpeichern">Zugänge speichern</button>
+  <p class="hinweis" id="zugangInfo"></p>
+  <h3>Eigene Quellen</h3>
+  <p class="hinweis">RSS-Feeds (z. B. Designer-Seiten, Patreon, Blogs) erscheinen im Feed. Links erscheinen unter „Website“ als eigene Seite zum Öffnen.</p>
+  <div id="eigeneListe"></div>
+  <div class="feld"><input id="eigenName" placeholder="Name, z. B. ClockSpring3D"></div>
+  <div class="feld"><input id="eigenUrl" placeholder="https://… (Feed oder Seite)" inputmode="url"></div>
+  <div class="eigenzeile"><select id="eigenArt"><option value="rss">RSS-Feed (im Feed anzeigen)</option><option value="link">Link (nur öffnen)</option></select><input id="eigenFarbe" type="color" value="#19d36b" style="width:56px;padding:4px"></div>
+  <button class="knopf" id="eigenDazu">Quelle hinzufügen</button>
+  <h3>Archiv</h3>
+  <a class="zeile" id="mbLink" href="#" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="badge icon" style="background:#19d36b;color:#06301a">MB</span><span class="zt"><b>ModelBrowser öffnen</b><small>Dorthin gehen Modelle mit „Ins Archiv“</small></span></a>
+</section>
+
+<button class="fab" id="fabTrend" aria-label="Nach oben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></button>
+<button class="fab" id="fabQuellen" aria-label="Quellen wählen"></button>
+<button class="fab" id="fabSuche" aria-label="Suchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.7-4.7"/></svg></button>
+
+<nav class="navi">
+  <button data-s="merk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h11v18l-5.5-4L7 21z"/><path d="M4 6v15"/></svg>Merkliste</button>
+  <button data-s="start" class="an"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2.5 11.5H5V21h5v-6h4v6h5v-9.5h2.5z"/></svg>Startseite</button>
+  <button data-s="konten" aria-label="Konten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>&nbsp;</button>
+  <button data-s="web"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="3" width="10" height="18" rx="2"/><path d="M18 6v12M21 8v8"/></svg>Website</button>
+  <button data-s="einst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Einstellungen</button>
+</nav>
+
+<div class="decke" id="decke"><div class="blatt" id="blatt"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = location.pathname.replace(/[^/]*$/, "");
+const SORTEN = [
+  {k: "heute", t: "Heute", i: '<svg viewBox="0 0 24 24" fill="none" stroke="#f08a3c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>'},
+  {k: "neueste", t: "Neueste", i: '<svg viewBox="0 0 24 24"><path fill="#3cc46b" d="M12 2l2.4 2.2 3.2-.5.9 3.1 3 1.3-.9 3.1 1.6 2.8-2.6 1.9-.1 3.2-3.2.4-1.7 2.8L12 20.6l-2.9 1.6-1.7-2.8-3.2-.4-.1-3.2L1.5 14l1.6-2.8-.9-3.1 3-1.3.9-3.1 3.2.5z"/><path fill="#15171a" d="M11 7h2v6h-2zM11 15h2v2h-2z"/></svg>'},
+  {k: "monat", t: "Monat", i: '<svg viewBox="0 0 24 24"><path fill="#e24b4a" d="M14 3c3.5 0 6 1 7 2-1 1-2 3.5-2 7l-4 4-6-6 4-4c-1-1.5 0-3 1-3zM8 12l4 4-2 3-5-5zM5 16c-1.5 1-2 3-2 5 2 0 4-.5 5-2z"/></svg>'}
+];
+let EINST = {plattformen: {}, eigene: []};
+let MERK = [];
+const zust = {
+  start: {sort: "heute", seite: 0, fertig: false, laeuft: false},
+  web: {quelle: "printables", seite: 0, q: "", fertig: false, laeuft: false}
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const bild = u => u ? API + "bild?u=" + encodeURIComponent(u) : "";
+const zahlKurz = n => n == null ? "" : n >= 10000 ? (n / 1000).toFixed(0) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(".", ",") + "k" : String(n);
+
+async function api(pfad, opt) {
+  const r = await fetch(API + pfad, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.text || "Fehler " + r.status);
+  return d;
+}
+function toast(t) {
+  const el = $("toast");
+  el.textContent = t;
+  el.classList.add("an");
+  clearTimeout(toast.z);
+  toast.z = setTimeout(() => el.classList.remove("an"), 2600);
+}
+
+function quelleInfo(q) {
+  if (EINST.plattformen[q]) return EINST.plattformen[q];
+  const e = (EINST.eigene || []).find(x => x.qid === q);
+  return e ? {name: e.name, farbe: e.farbe} : {name: q, farbe: "#666"};
+}
+const KUERZEL = {printables: "P", makerworld: "MW", thingiverse: "T", cults: "C", thangs: "Th"};
+function badge(q, cls = "") {
+  const i = quelleInfo(q);
+  const k = KUERZEL[q] || (i.name || "?").slice(0, 2);
+  const hell = q === "thangs";
+  return `<span class="badge ${cls}" style="background:${esc(i.farbe)};color:${hell ? "#111" : "#fff"}">${esc(k)}</span>`;
+}
+
+const HERZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20s-7.5-4.6-9.3-9.2C1.4 7.4 3.6 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 15.4 12 20 12 20z"/></svg>';
+const MERKZ = an => `<svg viewBox="0 0 24 24" fill="${an ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
+const istGemerkt = e => MERK.some(m => m.url === e.url);
+
+function karteHtml(e) {
+  const ava = e.autor ? `<span class="ava"${e.avatar ? ` style="background-image:url('${esc(bild(e.avatar))}')"` : ""}></span>` : "";
+  return `<button class="karte" data-url="${esc(e.url)}">
+    <div class="kb" style="background-image:url('${esc(bild(e.bild))}')">
+      <span class="q">${badge(e.quelle)}</span>
+      <span class="zahl">${MERKZ(istGemerkt(e))}${e.likes != null ? HERZ + zahlKurz(e.likes) : ""}</span>
+      ${e.autor ? `<span class="wer">${ava}${esc(e.autor)}</span>` : ""}
+      ${e.archiv ? '<span class="archiv">Im Archiv</span>' : ""}
+    </div>
+    <div class="kt">${esc(e.titel)}</div></button>`;
+}
+const EINTRAEGE = new Map();
+function zeigen(raster, liste, neu) {
+  if (neu) raster.innerHTML = "";
+  for (const e of liste) EINTRAEGE.set(e.url, e);
+  raster.insertAdjacentHTML("beforeend", liste.map(karteHtml).join(""));
+}
+function fehlerZeigen(el, fehler) {
+  const t = Object.entries(fehler || {}).map(([q, f]) => `${quelleInfo(q).name}: ${f}`);
+  el.innerHTML = t.length ? `<div class="fehler">${t.map(esc).join("<br>")}</div>` : "";
+}
+
+/* ---------- Startseite ---------- */
+function sortChips() {
+  $("sortchips").innerHTML = SORTEN.map(s => `<button class="chip ${zust.start.sort === s.k ? "an" : ""}" data-sort="${s.k}">${s.i}${s.t}</button>`).join("") +
+    `<button class="rund" id="rasterwahl" aria-label="Ansicht wechseln"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>`;
+}
+$("sortchips").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-sort]");
+  if (b) { zust.start.sort = b.dataset.sort; sortChips(); startLaden(true); return; }
+  if (ev.target.closest("#rasterwahl")) {
+    const eins = !$("startRaster").classList.contains("eins");
+    document.querySelectorAll(".raster").forEach(r => r.classList.toggle("eins", eins));
+    try { localStorage.fw_eins = eins ? "1" : ""; } catch (e) {}
+  }
+});
+async function startLaden(neu) {
+  const z = zust.start;
+  if (neu) { z.seite = 0; z.fertig = false; $("startRaster").innerHTML = ""; }
+  if (z.laeuft || z.fertig) return;
+  z.laeuft = true;
+  $("startLaden").style.display = "flex";
+  try {
+    const d = await api(`api/feed?sort=${z.sort}&seite=${z.seite}`);
+    fehlerZeigen($("startFehler"), z.seite === 0 ? d.fehler : {});
+    zeigen($("startRaster"), d.eintraege, false);
+    if (!d.eintraege.length) {
+      z.fertig = true;
+      if (z.seite === 0) $("startRaster").innerHTML = '<div class="leer">Noch nichts gefunden – unter Einstellungen Plattformen einschalten oder Zugänge eintragen.</div>';
+    }
+    z.seite++;
+  } catch (e) { $("startFehler").innerHTML = `<div class="fehler">${esc(e.message)}</div>`; z.fertig = true; }
+  z.laeuft = false;
+  $("startLaden").style.display = z.fertig ? "none" : "flex";
+}
+async function bannerLaden() {
+  try {
+    const w = await api("api/wettbewerbe");
+    $("banner").innerHTML = w.map(b => `<a class="bkarte" href="${esc(b.url)}" target="_blank" rel="noopener" style="background-image:url('${esc(bild(b.bild))}')">
+      <span class="bq">${badge(b.quelle)}</span><span class="bo">${b.modell ? "Im Trend" : "Öffnen"}</span>
+      <span class="bt">${esc(b.titel)}</span><span class="bl"></span></a>`).join("");
+    $("punkte").innerHTML = w.map((_, i) => `<i class="${i ? "" : "an"}"></i>`).join("");
+  } catch (e) { $("banner").innerHTML = ""; }
+}
+$("banner").addEventListener("scroll", () => {
+  const b = $("banner"), k = b.firstElementChild;
+  if (!k) return;
+  const i = Math.round(b.scrollLeft / (k.offsetWidth + 12));
+  [...$("punkte").children].forEach((p, j) => p.classList.toggle("an", i === j));
+}, {passive: true});
+setInterval(() => {
+  const b = $("banner"), k = b.firstElementChild;
+  if (!k || !$("s-start").classList.contains("an") || document.hidden) return;
+  const n = b.children.length, i = Math.round(b.scrollLeft / (k.offsetWidth + 12));
+  b.scrollTo({left: ((i + 1) % n) * (k.offsetWidth + 12), behavior: "smooth"});
+}, 6000);
+
+/* ---------- Website ---------- */
+function webQuellen() {
+  const p = Object.entries(EINST.plattformen).map(([k, v]) => ({k, name: v.name, farbe: v.farbe, web: v.web}));
+  const e = (EINST.eigene || []).map(x => ({k: x.qid, name: x.name, farbe: x.farbe, web: x.url, art: x.art}));
+  return p.concat(e);
+}
+function webWahl() {
+  $("webwahl").innerHTML = webQuellen().map(q => `<button class="chip ${zust.web.quelle === q.k ? "an" : ""}" data-q="${esc(q.k)}">${badge(q.k)}${esc(q.name)}</button>`).join("");
+  const i = quelleInfo(zust.web.quelle);
+  $("webkopf").style.background = i.farbe;
+  $("webtitel").textContent = i.name;
+  $("webtitel").style.color = zust.web.quelle === "thangs" ? "#111" : "#fff";
+}
+$("webwahl").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-q]");
+  if (!b) return;
+  const q = webQuellen().find(x => x.k === b.dataset.q);
+  if (q && q.art === "link") { window.open(q.web, "_blank", "noopener"); return; }
+  zust.web.quelle = b.dataset.q;
+  zust.web.q = $("websuche").value = "";
+  webWahl();
+  webLaden(true);
+});
+$("websuche").addEventListener("keydown", ev => {
+  if (ev.key === "Enter") { zust.web.q = ev.target.value.trim(); ev.target.blur(); webLaden(true); }
+});
+$("webweg").onclick = () => { $("websuche").value = ""; zust.web.q = ""; webLaden(true); };
+async function webLaden(neu) {
+  const z = zust.web;
+  if (neu) { z.seite = 0; z.fertig = false; $("webRaster").innerHTML = ""; }
+  if (z.laeuft || z.fertig) return;
+  z.laeuft = true;
+  $("webLaden").style.display = "flex";
+  try {
+    const d = await api(`api/feed?quellen=${encodeURIComponent(z.quelle)}&sort=heute&seite=${z.seite}&q=${encodeURIComponent(z.q)}`);
+    fehlerZeigen($("webFehler"), d.fehler);
+    zeigen($("webRaster"), d.eintraege, false);
+    if (!d.eintraege.length) {
+      z.fertig = true;
+      if (z.seite === 0 && !Object.keys(d.fehler || {}).length) $("webRaster").innerHTML = '<div class="leer">Nichts gefunden.</div>';
+    }
+    z.seite++;
+  } catch (e) { $("webFehler").innerHTML = `<div class="fehler">${esc(e.message)}</div>`; z.fertig = true; }
+  z.laeuft = false;
+  $("webLaden").style.display = z.fertig ? "none" : "flex";
+}
+
+/* ---------- Nachladen beim Scrollen ---------- */
+new IntersectionObserver(es => es.forEach(e => e.isIntersecting && startLaden(false)), {rootMargin: "600px"}).observe($("startLaden"));
+new IntersectionObserver(es => es.forEach(e => e.isIntersecting && $("s-web").classList.contains("an") && webLaden(false)), {rootMargin: "600px"}).observe($("webLaden"));
+
+/* ---------- Seiten ---------- */
+function seite(n) {
+  if (n === "konten") { kontenBlatt(); return; }
+  document.querySelectorAll(".seite").forEach(s => s.classList.toggle("an", s.id === "s-" + n));
+  document.querySelectorAll(".navi button").forEach(b => b.classList.toggle("an", b.dataset.s === n));
+  $("fabQuellen").style.display = $("fabTrend").style.display = n === "start" ? "" : "none";
+  if (n === "web" && !$("webRaster").children.length) { webWahl(); webLaden(true); }
+  if (n === "merk") merkZeigen();
+  if (n === "einst") einstZeigen();
+  scrollTo(0, 0);
+}
+document.querySelector(".navi").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-s]");
+  if (b) seite(b.dataset.s);
+});
+$("fabTrend").onclick = () => { scrollTo({top: 0, behavior: "smooth"}); };
+$("fabSuche").onclick = () => {
+  seite("web");
+  webWahl();
+  setTimeout(() => $("websuche").focus(), 50);
+};
+
+/* ---------- Blätter (Detail, Quellen, Konten) ---------- */
+function blatt(html, mitte) {
+  $("blatt").onclick = null;
+  $("blatt").className = "blatt" + (mitte ? " mitte" : "");
+  $("blatt").innerHTML = html;
+  $("decke").classList.add("an");
+}
+const zu = () => $("decke").classList.remove("an");
+$("decke").addEventListener("click", ev => { if (ev.target === $("decke")) zu(); });
+
+document.addEventListener("click", ev => {
+  const k = ev.target.closest(".karte");
+  if (!k) return;
+  const e = EINTRAEGE.get(k.dataset.url) || MERK.find(m => m.url === k.dataset.url);
+  if (e) detail(e);
+});
+function detail(e) {
+  const i = quelleInfo(e.quelle);
+  blatt(`<div class="detailbild" style="background-image:url('${esc(bild(e.bild))}')"></div>
+    <div class="bkopf">${badge(e.quelle)}<h2>${esc(e.titel)}</h2></div>
+    <p class="hinweis">${esc(i.name)}${e.autor ? " · von " + esc(e.autor) : ""}${e.likes != null ? " · " + zahlKurz(e.likes) + " Likes" : ""}${e.downloads != null ? " · " + zahlKurz(e.downloads) + " Downloads" : ""}</p>
+    <a class="knopf" href="${esc(e.url)}" target="_blank" rel="noopener" style="text-decoration:none">Bei ${esc(i.name)} öffnen</a>
+    <div class="knoepfe">
+      <button class="knopf haupt" id="dArchiv">${e.archiv ? "Nochmal ins Archiv" : "Ins Archiv"}</button>
+      <button class="knopf" id="dMerk">${MERKZ(istGemerkt(e))}${istGemerkt(e) ? "Gemerkt" : "Merken"}</button>
+    </div>`);
+  $("dArchiv").onclick = async () => {
+    $("dArchiv").textContent = "Wird übergeben …";
+    try {
+      await api("api/archiv", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url: e.url})});
+      e.archiv = true;
+      toast("ModelBrowser lädt das Modell");
+      zu();
+      document.querySelectorAll(`.karte[data-url="${CSS.escape(e.url)}"] .kb`).forEach(kb => kb.querySelector(".archiv") || kb.insertAdjacentHTML("beforeend", '<span class="archiv">Im Archiv</span>'));
+    } catch (x) { toast(x.message); $("dArchiv").textContent = "Ins Archiv"; }
+  };
+  $("dMerk").onclick = async () => {
+    if (istGemerkt(e)) MERK = MERK.filter(m => m.url !== e.url);
+    else MERK.unshift({...e, gemerkt: Date.now()});
+    await merkSpeichern();
+    detail(e);
+    document.querySelectorAll(`.karte[data-url="${CSS.escape(e.url)}"] .zahl svg:first-child`).forEach(s => s.outerHTML = MERKZ(istGemerkt(e)));
+  };
+}
+
+function quellenBlatt() {
+  const p = EINST.plattformen;
+  blatt(`<div class="bkopf"><h2>Quellen im Feed</h2></div>` +
+    Object.entries(p).map(([k, v]) => `<button class="zeile" data-akt="${k}">${badge(k, "icon")}<span class="zt"><b>${esc(v.name)}</b><small>${esc(v.konto)}</small></span><span class="schalter ${v.aktiv ? "an" : ""}"></span></button>`).join("") +
+    (EINST.eigene || []).filter(x => x.art === "rss").map(x => `<button class="zeile" data-eigen="${esc(x.qid)}">${badge(x.qid, "icon")}<span class="zt"><b>${esc(x.name)}</b><small>Eigener Feed</small></span><span class="schalter ${x.aktiv ? "an" : ""}"></span></button>`).join(""), true);
+  $("blatt").onclick = async ev => {
+    const b = ev.target.closest("[data-akt],[data-eigen]");
+    if (!b) return;
+    if (b.dataset.akt) {
+      const k = b.dataset.akt;
+      await einstSenden({aktiv: {[k]: !p[k].aktiv}});
+    } else {
+      const eig = EINST.eigene.map(x => ({...x, aktiv: x.qid === b.dataset.eigen ? !x.aktiv : x.aktiv}));
+      await einstSenden({eigene: eig});
+    }
+    quellenBlatt();
+    startLaden(true);
+    bannerLaden();
+  };
+}
+$("fabQuellen").onclick = quellenBlatt;
+function fabQuellen() {
+  const an = Object.entries(EINST.plattformen).filter(([, v]) => v.aktiv).map(([k]) => k).slice(0, 4);
+  $("fabQuellen").innerHTML = an.map(k => badge(k)).join("") || '<span class="hinweis">keine</span>';
+}
+
+function kontenBlatt() {
+  const p = EINST.plattformen;
+  blatt(`<div class="bkopf"><h2>Anmeldestatus</h2><button id="kNeu" aria-label="Neu prüfen"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg></button></div>` +
+    Object.entries(p).map(([k, v]) => {
+      const z = v.zustand;
+      const fehlt = /fehlt/.test(v.konto);
+      const cls = fehlt || (z && !z.ok) ? "nein" : z && z.ok ? "ok" : "";
+      const text = z && !z.ok ? z.text : v.konto + (z && z.ok ? " · liefert" : "");
+      return `<button class="zeile" data-ziel="einst">${badge(k, "icon")}<span class="zt"><b>${esc(v.name)}</b><small class="${cls}">${esc(text)}</small></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>`;
+    }).join(""), true);
+  $("kNeu").onclick = async () => {
+    await api("api/neu_laden", {method: "POST", body: "{}"});
+    await startLaden(true);
+    await einstLaden();
+    kontenBlatt();
+  };
+  $("blatt").onclick = ev => { if (ev.target.closest("[data-ziel]")) { zu(); seite("einst"); } };
+}
+
+/* ---------- Merkliste ---------- */
+async function merkSpeichern() {
+  try { await api("api/merkliste", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(MERK)}); }
+  catch (e) { toast("Merkliste nicht gespeichert"); }
+}
+function merkZeigen() {
+  $("merkRaster").innerHTML = "";
+  if (!MERK.length) { $("merkRaster").innerHTML = '<div class="leer">Noch nichts gemerkt – auf einem Modell „Merken“ tippen.</div>'; return; }
+  zeigen($("merkRaster"), MERK, true);
+}
+
+/* ---------- Einstellungen ---------- */
+async function einstLaden() {
+  EINST = await api("api/einstellungen");
+  fabQuellen();
+  $("mbLink").href = EINST.modelbrowser;
+}
+async function einstSenden(b) {
+  try { EINST = await api("api/einstellungen", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)}); fabQuellen(); }
+  catch (e) { toast(e.message); }
+}
+function einstZeigen() {
+  const p = EINST.plattformen;
+  $("einstPlattformen").innerHTML = Object.entries(p).map(([k, v]) => `<button class="zeile" data-akt="${k}">${badge(k, "icon")}<span class="zt"><b>${esc(v.name)}</b><small>${esc(v.konto)}</small></span><span class="schalter ${v.aktiv ? "an" : ""}"></span></button>`).join("");
+  $("eigeneListe").innerHTML = (EINST.eigene || []).map((x, i) => `<div class="zeile">${badge(x.qid, "icon")}<span class="zt"><b>${esc(x.name)}</b><small>${x.art === "rss" ? "Feed" : "Link"} · ${esc(x.url)}</small></span><button data-weg="${i}" aria-label="Entfernen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff8a8a" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join("");
+}
+$("einstPlattformen").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-akt]");
+  if (!b) return;
+  await einstSenden({aktiv: {[b.dataset.akt]: !EINST.plattformen[b.dataset.akt].aktiv}});
+  einstZeigen();
+  startLaden(true);
+});
+$("zugangSpeichern").onclick = async () => {
+  const b = {};
+  if ($("tvToken").value.trim()) b.thingiverse = {token: $("tvToken").value.trim()};
+  if ($("cuKey").value.trim()) b.cults = {user: $("cuUser").value.trim(), key: $("cuKey").value.trim()};
+  if ($("mwToken").value.trim()) b.makerworld = {token: $("mwToken").value.trim()};
+  if (!Object.keys(b).length) { toast("Nichts eingetragen"); return; }
+  await einstSenden(b);
+  ["tvToken", "cuKey", "mwToken"].forEach(id => $(id).value = "");
+  toast("Gespeichert");
+  einstZeigen();
+  startLaden(true);
+};
+$("eigeneListe").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-weg]");
+  if (!b) return;
+  const eig = EINST.eigene.filter((_, i) => i !== +b.dataset.weg);
+  await einstSenden({eigene: eig});
+  einstZeigen();
+});
+$("eigenDazu").onclick = async () => {
+  const url = $("eigenUrl").value.trim();
+  if (!/^https?:\/\//.test(url)) { toast("Bitte einen Link mit https:// eintragen"); return; }
+  const eig = EINST.eigene.concat([{name: $("eigenName").value.trim(), url, art: $("eigenArt").value, farbe: $("eigenFarbe").value, aktiv: true}]);
+  await einstSenden({eigene: eig});
+  $("eigenName").value = $("eigenUrl").value = "";
+  einstZeigen();
+  if ($("eigenArt").value === "rss") startLaden(true);
+};
+
+/* ---------- Start ---------- */
+(async () => {
+  try { if (localStorage.fw_eins) document.querySelectorAll(".raster").forEach(r => r.classList.add("eins")); } catch (e) {}
+  sortChips();
+  try { await einstLaden(); } catch (e) { toast("Server nicht erreichbar"); }
+  try { MERK = await api("api/merkliste"); } catch (e) {}
+  bannerLaden();
+  startLaden(true);
+})();
+</script>
+</body>
+</html>

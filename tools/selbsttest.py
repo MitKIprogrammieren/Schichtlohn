@@ -854,6 +854,47 @@ def werkstatt_pruefen():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+def fundwerk_pruefen():
+    """Fundwerk: Server übersetzbar und im Stack identisch, Oberfläche ohne Syntaxfehler, Einträge aus Beispiel-JSON."""
+    print("Fundwerk")
+    ordner = os.path.join(REPO, "fundwerk")
+    r = subprocess.run([sys.executable, "-m", "py_compile", os.path.join(ordner, "server.py")], capture_output=True, text=True)
+    pruefe("Fundwerk: server.py übersetzbar", r.returncode == 0, r.stderr[-600:])
+    quelle = open(os.path.join(ordner, "server.py"), encoding="utf-8").read()
+    try:
+        import yaml
+        stack = yaml.safe_load(open(os.path.join(REPO, "nuc", "stacks", "fundwerk", "compose.yaml"), encoding="utf-8"))
+        eingebettet = stack["configs"]["server"]["content"].replace("$$", "$")
+        pruefe("Fundwerk: Stack enthält den aktuellen server.py", eingebettet.strip() == quelle.strip(), "Stack-compose.yaml neu aus server.py erzeugen")
+    except ImportError:
+        pass
+    html = open(os.path.join(ordner, "index.html"), encoding="utf-8").read()
+    tmp = tempfile.mkdtemp(prefix="fw-")
+    with open(os.path.join(tmp, "fw.js"), "w", encoding="utf-8") as f:
+        f.write(html.split("<script>")[1].split("</script>")[0])
+    r = subprocess.run(["node", "--check", os.path.join(tmp, "fw.js")], capture_output=True, text=True)
+    pruefe("Fundwerk: Oberfläche ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+    pruefe("Fundwerk: Seite trägt den Namen (Server prüft das beim Laden)", "Fundwerk" in html)
+    os.environ.setdefault("DATEN", tmp)
+    sys.path.insert(0, ordner)
+    try:
+        import importlib
+        fw = importlib.import_module("server")
+        pr = {"data": {"morePrints": {"items": [{"id": 5, "name": "Clip", "slug": "clip", "likesCount": 9, "image": {"filePath": "m/a.jpg"},
+                                                  "user": {"publicUsername": "T"}}]}}}
+        e = fw.eintraege("printables", pr, fw.pr_url, fw.PR_MEDIEN)
+        pruefe("Fundwerk: Printables-Eintrag gelesen", e and e[0]["url"] == "https://www.printables.com/model/5-clip"
+               and e[0]["bild"] == "https://media.printables.com/m/a.jpg" and e[0]["likes"] == 9, str(e))
+        mw = {"hits": [{"id": 7, "title": "Snowman", "cover": "https://x/c.jpg", "likeCount": 3, "designCreator": {"name": "c"}}]}
+        e = fw.eintraege("makerworld", mw, fw.mw_url)
+        pruefe("Fundwerk: MakerWorld-Eintrag gelesen", e and e[0]["url"].endswith("/models/7") and e[0]["autor"] == "c", str(e))
+        pruefe("Fundwerk: keine Bilder aus dem Heimnetz durchreichen", not fw.adresse_erlaubt("http://192.168.1.1/x.png"))
+    finally:
+        sys.path.remove(ordner)
+        sys.modules.pop("server", None)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 def farbwerk_pruefen(ordner, tmp):
     """Farbwerk (im Düsenwerk): Oberfläche ohne Syntaxfehler, Bambu-Bemalung richtig kodiert, 3MF lesbar, Farben gefunden."""
     html = open(os.path.join(ordner, "static", "farbwerk.html"), encoding="utf-8").read()
@@ -959,6 +1000,7 @@ def main():
     kraftwerk_pruefen()
     lichtwerk_pruefen()
     backwerk_pruefen()
+    fundwerk_pruefen()
     duesenwerk_pruefen()
     werkstatt_pruefen()
     modelbrowser_nas_suche_pruefen()
