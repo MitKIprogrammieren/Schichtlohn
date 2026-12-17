@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.57.2 – 17.12.2026
+
+- Zeitraffer: Der Schalter „Ohne Druckkopf / Original“ steht jetzt direkt unter dem Video und wechselt auch das Video im Player – so siehst du den Unterschied sofort. Speichern und Teilen nehmen die gewählte Fassung.
+- Zeitraffer: Gleichmäßige Abstände zwischen Video, Knöpfen, Angaben und Schichtbildern.
+- Zeitraffer: Die Schichtzahl stimmt jetzt auch bei älteren Aufnahmen (vorher z. B. „Schicht 527 / 40“).
+
 ## 3.57.1 – 17.12.2026
 
 - Zeitraffer: „Fassung ohne Druckkopf erstellen“ läuft jetzt im Hintergrund. Vorher kam nach kurzer Zeit „Server antwortet nicht“, weil das Erstellen einige Minuten dauert. Die App meldet sich, sobald die Fassung fertig ist – auch wenn du zwischendurch woanders hinschaust.

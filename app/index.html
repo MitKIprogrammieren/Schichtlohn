@@ -274,6 +274,8 @@ table.list tr.click:hover td{background:var(--glass)}
 .zr-sch{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.zr-r{display:flex;justify-content:space-between;color:var(--fg-2);font-size:12.5px}
 .zr-bild{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}.zr-bild img{width:100%;height:100%;object-fit:contain;display:block}.zr-sl{width:100%;accent-color:var(--accent)}
 .zr-fass{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--sunken);border:1px solid var(--line)}.zr-fass button{flex:1;border:0;background:none;color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;padding:8px;border-radius:9px;cursor:pointer}.zr-fass button[aria-pressed="true"]{background:var(--solid);color:var(--fg)}.zr-fass button:disabled{opacity:.6}
+.zr-det{display:flex;flex-direction:column;gap:10px}.zr-det .zr-fass{margin:0}
+.zr-fass button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;color:var(--accent)!important}.zr-fass [data-zrok]{color:var(--accent)!important}
 .zr-btns{display:flex;gap:8px}.zr-btns>*{flex:1;text-align:center;justify-content:center;text-decoration:none}.zr-weg{color:#ff7a6b;flex:.6}
 .dr-codez{display:flex;gap:8px;align-items:stretch}.dr-codez input{flex:1;min-width:0}.dr-auge{height:auto;min-height:38px;width:42px}.dr-auge .dr-zu{display:none}.dr-auge.an{color:var(--accent)}.dr-auge.an .dr-zu{display:inline}.dr-codez input.klar{font-family:var(--f-mono);letter-spacing:.06em}
 #wui{position:fixed;inset:0;z-index:9000;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -4172,14 +4174,16 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
   async function laden(){try{L=await SRV.req("GET","/api/schichtfotos");fehler=""}catch(e){fehler="Zeitraffer konnten nicht geladen werden: "+(e.message||e)}
     if(auf){const n=L&&L.drucke.find(x=>x.pre===auf.pre&&x.id===auf.id);if(n)auf=n}if(!auf)liste()}
   function bildZeigen(){const i=box&&box.querySelector(".zr-bild img");if(!i||!bilder.length)return;idx=Math.max(0,Math.min(bilder.length-1,idx));i.src=url(pf(auf,bilder[idx]));
-    const t=box.querySelector(".zr-nr");if(t)t.textContent=`Schicht ${idx+1} / ${auf.schichten||bilder.length}`;const r=box.querySelector(".zr-sl");if(r&&+r.value!==idx)r.value=idx}
+    const t=box.querySelector(".zr-nr");if(t)t.textContent=`Schicht ${idx+1} / ${Math.max(auf.schichten||0,bilder.length)}`;const r=box.querySelector(".zr-sl");if(r&&+r.value!==idx)r.value=idx}
   async function oeffnen(x){auf=x;bilder=[];idx=0;const lauf=x.status==="läuft";
-    box.innerHTML=`<div class="zr-top"><button type="button" class="btn sm" data-zrzu>‹ Zurück</button><b>${esc(name(x))}</b></div>
-      ${x.zeitraffer&&!lauf?`<video class="zr-vid" controls playsinline preload="metadata" src="${esc(url(pf(x,"zeitraffer.mp4")))}"></video>`:`<div class="zr-vid zr-leer">${lauf?"Das Video entsteht, sobald der Druck fertig ist.":`<span>Noch kein Video.</span><button type="button" class="btn sm" data-zrbau>Video jetzt bauen</button>`}</div>`}
-      <div class="zr-info"><div><small>Drucker</small><b>${esc(drName(x.pre))}</b></div><div><small>Schichten</small><b>${x.schichten||x.bilder}</b></div><div><small>Gestartet</small><b>${esc(wann(x.id).replace(/^(heute|gestern) /,""))}</b></div></div>
-      <div class="zr-sch"><div class="zr-r"><span>Schichtbilder</span><span class="zr-nr">…</span></div><div class="zr-bild"><img alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''"></div><input type="range" class="zr-sl" min="0" max="0" value="0" aria-label="Schicht wählen"></div>
-      ${x.zeitraffer&&!lauf?`<div class="zr-fass" role="group" aria-label="Fassung zum Speichern und Teilen">${x.ohnekopf?[["ohnekopf","Ohne Druckkopf"],["original","Original"]].map(([v,t])=>`<button type="button" data-zrfass="${v}" aria-pressed="${fass(x)===v}">${t}</button>`).join(""):x.ohnekopf_laeuft?`<button type="button" disabled>Wird erstellt … (einige Minuten)</button>`:`<button type="button" data-zrok>Fassung ohne Druckkopf erstellen</button>`}</div>`:""}
-      <div class="zr-btns">${x.zeitraffer&&!lauf?`<a class="btn pri" data-zrlade href="${esc(url(pf(x,vid(x))))}" download="${esc(name(x))}.mp4">Speichern</a><button type="button" class="btn" data-zrteilen>Teilen</button>`:""}${lauf?"":`<button type="button" class="btn zr-weg" data-zrweg>Löschen</button>`}</div>`;
+    const ges=x.schichten>=x.bilder?x.schichten:x.bilder;
+    const fassung=x.zeitraffer&&!lauf?`<div class="zr-fass" role="group" aria-label="Fassung">${x.ohnekopf?[["ohnekopf","Ohne Druckkopf"],["original","Original"]].map(([v,t])=>`<button type="button" data-zrfass="${v}" aria-pressed="${fass(x)===v}">${t}</button>`).join(""):x.ohnekopf_laeuft?`<button type="button" disabled>Ohne Druckkopf wird erstellt … (einige Minuten)</button>`:`<button type="button" data-zrok>Fassung ohne Druckkopf erstellen</button>`}</div>`:"";
+    box.innerHTML=`<div class="zr-det"><div class="zr-top"><button type="button" class="btn sm" data-zrzu>‹ Zurück</button><b>${esc(name(x))}</b></div>
+      ${x.zeitraffer&&!lauf?`<video class="zr-vid" controls playsinline preload="metadata" src="${esc(url(pf(x,vid(x))))}"></video>`:`<div class="zr-vid zr-leer">${lauf?"Das Video entsteht, sobald der Druck fertig ist.":`<span>Noch kein Video.</span><button type="button" class="btn sm" data-zrbau>Video jetzt bauen</button>`}</div>`}
+      ${fassung}
+      <div class="zr-btns">${x.zeitraffer&&!lauf?`<a class="btn pri" data-zrlade href="${esc(url(pf(x,vid(x))))}" download="${esc(name(x))}.mp4">Speichern</a><button type="button" class="btn" data-zrteilen>Teilen</button>`:""}${lauf?"":`<button type="button" class="btn zr-weg" data-zrweg>Löschen</button>`}</div>
+      <div class="zr-info"><div><small>Drucker</small><b>${esc(drName(x.pre))}</b></div><div><small>Schichten</small><b>${ges}</b></div><div><small>Gestartet</small><b>${esc(wann(x.id).replace(/^(heute|gestern) /,""))}</b></div></div>
+      <div class="zr-sch"><div class="zr-r"><span>Schichtbilder</span><span class="zr-nr">…</span></div><div class="zr-bild"><img alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''"></div><input type="range" class="zr-sl" min="0" max="0" value="0" aria-label="Schicht wählen"></div></div>`;
     window.scrollTo({top:0});if(x.ohnekopf_laeuft)okWarten(x);
     try{bilder=(await SRV.req("GET","/api/schichtfotos/"+pf(x))).bilder||[]}catch(e){bilder=[]}
     if(auf!==x)return;const r=box.querySelector(".zr-sl");if(!bilder.length){box.querySelector(".zr-sch").innerHTML=`<div class="hint">Keine Schichtbilder vorhanden.</div>`;return}
@@ -4195,7 +4199,8 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
     if(t.hasAttribute("data-zrzu")){auf=null;liste();laden();return}
     const x=auf;if(!x)return;
     if(t.dataset.zrfass){try{localStorage.setItem("sl_zr_fass",t.dataset.zrfass)}catch(err){}
-      box.querySelectorAll("[data-zrfass]").forEach(b=>b.setAttribute("aria-pressed",b===t));const a=box.querySelector("[data-zrlade]");if(a)a.href=url(pf(x,vid(x)));return}
+      box.querySelectorAll("[data-zrfass]").forEach(b=>b.setAttribute("aria-pressed",b===t));const a=box.querySelector("[data-zrlade]");if(a)a.href=url(pf(x,vid(x)));
+      const v=box.querySelector("video.zr-vid");if(v){const zeit=v.currentTime||0,lief=!v.paused;v.src=url(pf(x,vid(x)));v.addEventListener("loadedmetadata",()=>{try{v.currentTime=zeit;if(lief)v.play()}catch(e){}},{once:true})}return}
     if(t.hasAttribute("data-zrok")){t.disabled=true;t.textContent="Wird erstellt … (einige Minuten)";
       try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"ohnekopf"));x.ohnekopf_laeuft=true;okWarten(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Fassung ohne Druckkopf erstellen"}return}
     if(t.hasAttribute("data-zrbau")){t.disabled=true;t.textContent="Wird gebaut …";try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"zeitraffer"));x.zeitraffer=true;toast("Video fertig");oeffnen(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Video jetzt bauen"}return}

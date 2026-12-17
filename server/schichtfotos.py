@@ -335,7 +335,7 @@ class Schichtfotos:
                     pass
                 l = laufend.get(d)
                 aus.append({"pre": p, "id": os.path.basename(d), "name": info.get("name") or (l or {}).get("name") or "",
-                            "bilder": n, "schichten": info.get("schichten") or (l or {}).get("gesamt") or 0,
+                            "bilder": n, "schichten": max(info.get("schichten") or (l or {}).get("gesamt") or 0, n if not l else 0),
                             "status": "läuft" if l else info.get("status", ""), "start": info.get("start") or (l or {}).get("start"),
                             "zeitraffer": os.path.exists(os.path.join(d, "zeitraffer.mp4")),
                             "ohnekopf": os.path.exists(os.path.join(d, "zeitraffer_ohnekopf.mp4")),
