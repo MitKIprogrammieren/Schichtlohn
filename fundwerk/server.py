@@ -551,8 +551,8 @@ def drive_lesen(quelle, url):
 
 
 def patreon_name(url):
-    m = re.search(r"patreon\.com/(?:c/)?([A-Za-z0-9_.-]+)/?(?:posts)?/?(?:[?#]|$)", url)
-    if not m or m.group(1).lower() in ("home", "login", "posts", "explore", "messages", "settings", "notifications"):
+    m = re.search(r"patreon\.com/(?:cw?/)?([A-Za-z0-9_.-]+)/?(?:posts)?/?(?:[?#]|$)", url)
+    if not m or m.group(1).lower() in ("home", "login", "posts", "explore", "messages", "settings", "notifications", "c", "cw"):
         return ""
     return m.group(1)
 
