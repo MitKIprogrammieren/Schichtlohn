@@ -1114,6 +1114,13 @@ assert tr('Raccoon Keychain') is None and tr('Capybara Magnet') is None
 bt.append({'titel': 'Bonus Model: Zombeardie Fridge Magnet!', 'url': 'z', 'id': '99'}); assert tr('Beardie magnet 10x2') is None and tr('BonusFiles') is None
 assert s.anzeige_titel('MMM Sloth R (1)') == 'Sloth' and s.anzeige_titel('MMMini Jackalopes v01 @Print3DWorld') == 'Mini Jackalopes' and s.anzeige_titel('SeaTurtle p') == 'Sea Turtle'
 bt += [{'titel': 'Raccoon - Early Release!', 'url': 'r', 'id': '98'}]; assert tr('Raccoon') == 'Raccoon - Early Release!' and tr('MMM Raccoon R') == 'Raccoon - Early Release!'
+sp1 = modell('Matmire Makes', 'MMMini Spider'); sp2 = modell('Matmire Makes', 'MMMini Spider (1)')
+open(os.path.join(sp1, 'Daten', 'Spider.stl'), 'wb').write(stl); open(os.path.join(sp2, 'Daten', 'Spider.stl'), 'wb').write(stl)
+open(os.path.join(sp2, 'Daten', 'Spider_v2.stl'), 'wb').write(stl + b'2'); os.makedirs(os.path.join(sp2, 'Bilder')); open(os.path.join(sp2, 'Bilder', '0web_01.jpg'), 'wb').write(bild)
+s.info_setzen(sp1, status='gedruckt')
+assert s.doppelte_zusammenfuehren('Matmire Makes') >= 1
+assert not os.path.exists(sp1) and sorted(os.listdir(os.path.join(sp2, 'Daten'))) == ['Spider.stl', 'Spider_v2.stl'], 'mit Fotos bleibt, Dateien nicht doppelt'
+assert s.info_lesen(sp2)['status'] == 'gedruckt' and any('doppelt' in x for x in os.listdir(os.path.join(D, '.papierkorb')))
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

@@ -6670,6 +6670,11 @@ def designer_abgleich():
         designer_patreon_fotos()
     except Exception as ex:
         print("Patreon-Fotos:", ex, flush=True)
+    for g in DESIGNER_CULTS:
+        try:
+            doppelte_zusammenfuehren(g)
+        except Exception as ex:
+            print("Doppelte:", g, ex, flush=True)
     try:
         web_bilder_pruefen()
     except Exception as ex:
@@ -6849,6 +6854,73 @@ def designer_patreon_fotos(nur_gruppe=None):
             else:
                 info_setzen(o, patreon_geprueft=4)
         BAUM_ZWISCHEN["veraltet"] = True
+
+
+def doppelte_zusammenfuehren(g):
+    """Modelle einer Designer-Sammlung mit gleichem Namen („MMMini Spider“ / „MMMini Spider (1)“) zu einem zusammenlegen.
+    Gleiche Dateien (Name und Größe) werden nicht doppelt behalten; das leere Doppel kommt in den Papierkorb."""
+    pg = os.path.join(DATEN, g)
+    if not os.path.isdir(pg):
+        return 0
+    gruppen = {}
+    for m in sorted(os.listdir(pg)):
+        o = os.path.join(pg, m)
+        if m.startswith(".") or not os.path.isdir(o):
+            continue
+        k = anzeige_titel(m).lower()
+        if k:
+            gruppen.setdefault(k, []).append(m)
+    n = 0
+    for k, liste in gruppen.items():
+        if len(liste) < 2:
+            continue
+        def rang(m):
+            i, b = info_lesen(os.path.join(pg, m)), dateien(os.path.join(pg, m, "Bilder"))
+            return (not any(x["name"].startswith(("0web_", "eigen_")) for x in b), not i.get("url"), len(m), m)
+        liste.sort(key=rang)
+        haupt = os.path.join(pg, liste[0])
+        hi = info_lesen(haupt)
+        for m in liste[1:]:
+            o = os.path.join(pg, m)
+            for unter in ("Daten", "Bilder"):
+                q = os.path.join(o, unter)
+                if not os.path.isdir(q):
+                    continue
+                if unter == "Bilder" and any(x["name"].startswith(("0web_", "eigen_")) for x in dateien(os.path.join(haupt, "Bilder"))):
+                    if not any(x["name"].startswith("eigen_") for x in dateien(q)):
+                        continue  # Hauptmodell hat schon Fotos; eigene Fotos vom Doppel aber mitnehmen
+                os.makedirs(os.path.join(haupt, unter), exist_ok=True)
+                for x in dateien(q):
+                    if unter == "Bilder" and not x["name"].startswith("eigen_") and \
+                            any(y["name"].startswith(("0web_", "eigen_")) for y in dateien(os.path.join(haupt, "Bilder"))):
+                        continue
+                    z = freier_platz_name(os.path.join(haupt, unter), x["name"], x["groesse"])
+                    if z:
+                        shutil.move(os.path.join(q, x["name"]), z)
+            i = info_lesen(o)
+            werte = {}
+            for f in ("status", "notiz", "bewertung", "filament", "url"):
+                if i.get(f) and not hi.get(f):
+                    werte[f] = i[f]
+            for f in ("tagebuch", "sammlungen", "nas"):
+                if i.get(f):
+                    werte[f] = (hi.get(f) or []) + [x for x in i[f] if x not in (hi.get(f) or [])]
+            if hi.get("platzhalter") and dateien(os.path.join(haupt, "Daten")):
+                werte["platzhalter"] = None
+            if werte:
+                info_setzen(haupt, **werte)
+                hi = info_lesen(haupt)
+            zd = os.path.join(DATEN, ".zuordnung.json")  # feste NAS-Zuordnungen umbiegen, sonst entsteht das Doppel neu
+            zu = json_lesen(zd)
+            if isinstance(zu, dict) and any(v == [g, m] for v in zu.values()):
+                json_schreiben(zd, {a: [g, liste[0]] if v == [g, m] else v for a, v in zu.items()})
+            os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
+            shutil.move(o, os.path.join(DATEN, ".papierkorb", f"{g} – {m} – doppelt – {int(time.time())}"))
+            n += 1
+            print(f"{g}: „{m}“ mit „{liste[0]}“ zusammengelegt", flush=True)
+    if n:
+        BAUM_ZWISCHEN["veraltet"] = True
+    return n
 
 
 def designer_patreon():
