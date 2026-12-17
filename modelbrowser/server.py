@@ -6616,7 +6616,7 @@ if __name__ == "__main__":
     threading.Thread(target=tg_hintergrund, daemon=True).start()
     threading.Thread(target=meld_schleife, daemon=True).start()
     threading.Thread(target=ordner_planer, daemon=True).start()
-    threading.Thread(target=entpacker_dienst, daemon=True, name="entpacker").start()
+    # Automatisches Auspacken ist aus (Wunsch des Nutzers) – ausgepackt wird nur noch über den Knopf im Modell.
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
