@@ -455,6 +455,8 @@ function plattformZeigen(n){TGSEITE=NASSEITE=false;if(ANSICHT!==n)PLF='alle';ANS
 function karteHtml(m,mitPlattform,mitStand){const st=m.status==='gedruckt'?['dr','Gedruckt']:m.dateien?['ja','Vorhanden']:['','Fehlt'];return `<div class="karte${mitStand&&!m.dateien&&m.status!=='gedruckt'?' fehlt':''}" data-p="${esc(m.p)}" data-m="${esc(m.name)}" onclick="oeffne(this.dataset.p,this.dataset.m)"><div class="b">${m.titelbild?`<img loading="lazy" src="${durl(m.p,m.name,'Bilder',m.titelbild)}?klein=1" alt="">`:'Kein Bild'}${mitStand?`<em class="${st[0]}">${st[1]}</em>`:''}</div><div class="t"><div>${esc(m.name)}</div><div>${mitPlattform?esc(m.p)+' · ':''}${m.dateien} Dateien${marken(m)}</div></div></div>`}
 function klapp(n){AUF[n]=!AUF[n];localStorageSet('mbAuf',JSON.stringify(AUF));zeichneBaum()}
 
+async function sammlungUmbenennen(p){const np=(prompt(`Neuer Name für „${p}“:\n(Gibt es die Sammlung schon, kommen die Modelle dorthin.)`,p)||'').trim();if(!np||np===p)return;
+ try{const d=await post('/api/sammlung_umbenennen',{p,np});toast('Umbenannt');await ladeBaum();plattformZeigen(d.plattform)}catch(e){toast(e.message)}}
 function zurueck(){ANSICHT?plattformZeigen(ANSICHT):start()}
 function start(){TGSEITE=NASSEITE=false;ANSICHT=null;AKT=null;DETAIL=null;$('app').classList.remove('detail');history.replaceState(null,'','#');zeichneBaum()}
 function setzePlf(f){PLF=f;zeichneBaum()}
@@ -466,7 +468,7 @@ function zeichneStart(passt=()=>true,sortiere=l=>l){
  const s=$('suche').value.trim(),pl=ANSICHT&&BAUM.find(p=>p.name===ANSICHT);
  if(pl){const hat=m=>PLF==='alle'||(PLF==='habe'?m.dateien>0:PLF==='fehlt'?!m.dateien:m.status==='gedruckt');
   const mods=sortiere(pl.modelle.filter(m=>passt(m)&&hat(m))).map(m=>({...m,p:pl.name}));
-  $('haupt').innerHTML=`<div class="kopf"><button class="zurueck klein" onclick="start()" aria-label="Übersicht">‹<span class="zt"> Übersicht</span></button><div class="ktitel"><h1>${esc(pl.name)}</h1><div class="unter">${mods.length}${mods.length!==pl.modelle.length?' von '+pl.modelle.length:''} Modelle</div></div></div>
+  $('haupt').innerHTML=`<div class="kopf"><button class="zurueck klein" onclick="start()" aria-label="Übersicht">‹<span class="zt"> Übersicht</span></button><div class="ktitel"><h1>${esc(pl.name)}</h1><div class="unter">${mods.length}${mods.length!==pl.modelle.length?' von '+pl.modelle.length:''} Modelle</div></div><button class="klein" style="order:9;margin-left:auto;align-self:center" data-p="${esc(pl.name)}" onclick="sammlungUmbenennen(this.dataset.p)">Umbenennen</button></div>
    <div class="plf">${[['alle','Alle'],['habe','Habe ich'],['fehlt','Fehlt'],['gedruckt','Gedruckt']].map(([k,t])=>`<button class="${PLF===k?'an':''}" onclick="setzePlf('${k}')">${t}</button>`).join('')}${FILTER?`<button onclick="setzeFilter(FILTER)">Filter aus ✕</button>`:''}</div>`+
    (mods.length?`<div class="raster klein">${mods.map(m=>karteHtml(m,false,true)).join('')}</div>`:'<div class="leerseite">Nichts gefunden.</div>');return}
  ANSICHT=null;

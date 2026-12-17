@@ -1098,6 +1098,14 @@ assert os.listdir(os.path.join(ax, 'Daten')) == ['MMM_Axolotl_BigSmile_magnet.zi
 assert os.listdir(os.path.join(ja, 'Daten')) == ['MMMini_Jackalopes.zip'] and os.listdir(os.path.join(ax2, 'Daten')) == []
 hc = os.path.join(mm, 'Highland Cow'); assert os.listdir(os.path.join(hc, 'Daten')) == ['MMM_HighlandCow_p.zip'] and os.listdir(os.path.join(hc, 'Bilder')), 'neues Modell mit Bild'
 assert not os.path.exists(os.path.join(D, 'MatMire Makes')), 'leeres Sammel-Modell und falsche Sammlung weg'
+modell('Matmire Neu', 'Jackalopes'); modell('Matmire Neu', 'Hai')
+assert s.sammlung_umbenennen('Matmire Neu', 'matmire makes') == 'Matmire Makes' and not os.path.exists(os.path.join(D, 'Matmire Neu'))
+assert os.path.isdir(os.path.join(mm, 'Hai')) and os.path.isdir(os.path.join(mm, 'Jackalopes (2)'))
+modell('Alt', 'X'); assert s.sammlung_umbenennen('Alt', 'Ganz Neu') == 'Ganz Neu' and os.path.isdir(os.path.join(D, 'Ganz Neu', 'X'))
+try:
+    s.sammlung_umbenennen('Matmire Makes', 'Irgendwas'); raise SystemExit('feste Sammlung umbenannt')
+except ValueError:
+    pass
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

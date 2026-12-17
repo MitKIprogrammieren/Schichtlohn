@@ -1457,6 +1457,37 @@ def archive_zuordnen(p, m, a):
     return f"{zu} Archive zugeordnet, davon {neu} als neues Modell.{weg}", g
 
 
+def sammlung_umbenennen(p, np):
+    """Sammlung umbenennen. Gibt es den neuen Namen schon (auch anders geschrieben), wandern die Modelle dorthin."""
+    alt, ziel = sauber(p), sammlung_echt(np) if str(np or "").strip() else ""
+    if not ziel or alt == ziel:
+        raise ValueError("Bitte einen neuen Namen eingeben.")
+    fest = {"3D Sets", TG_PLATTFORM, "RC-Modelle"} | set(DESIGNER_CULTS) | SAMMLUNG_DIREKT
+    if alt in fest:
+        raise ValueError(f"„{alt}“ ist eine feste Sammlung und kann nicht umbenannt werden.")
+    q = pfad(alt)
+    if not os.path.isdir(q):
+        raise ValueError("Diese Sammlung gibt es nicht.")
+    z = pfad(ziel)
+    if not os.path.exists(z):
+        shutil.move(q, z)
+    else:
+        for m in sorted(os.listdir(q)):
+            if m.startswith("."):
+                continue
+            n, nr = m, 2
+            while os.path.exists(os.path.join(z, n)):
+                n, nr = f"{m} ({nr})", nr + 1
+            shutil.move(os.path.join(q, m), os.path.join(z, n))
+        shutil.rmtree(q, ignore_errors=True)
+    zd = os.path.join(DATEN, ".zuordnung.json")  # feste NAS-Zuordnungen mitnehmen
+    zu = json_lesen(zd)
+    if isinstance(zu, dict) and any(isinstance(v, list) and v and v[0] == alt for v in zu.values()):
+        json_schreiben(zd, {k: [ziel] + v[1:] if isinstance(v, list) and v and v[0] == alt else v for k, v in zu.items()})
+    BAUM_ZWISCHEN["veraltet"] = True
+    return ziel
+
+
 def zuordnen_auftrag(aid, p, m):
     a = AUFTRAEGE[aid]
     try:
@@ -6290,6 +6321,8 @@ class H(BaseHTTPRequestHandler):
                 AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 threading.Thread(target=profil_auftrag, args=(aid, b.get("p"), b.get("m"), b.get("id")), daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/sammlung_umbenennen":
+                return self.senden(200, {"ok": True, "plattform": sammlung_umbenennen(b.get("p"), b.get("np"))})
             if u.path == "/api/zuordnen":
                 pfad(b.get("p"), b.get("m"))
                 aid = uuid.uuid4().hex[:10]
