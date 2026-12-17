@@ -1073,6 +1073,16 @@ s.entpacken_runde(); assert sorted(os.listdir(gd)) == sorted(['Anleitung.pdf', a
 s.AUFTRAEGE['p'] = {}; s.pack_auftrag('p', 'Matmire Makes', 'Frosch', 'aus'); assert s.AUFTRAEGE['p']['status'] == 'fertig', s.AUFTRAEGE['p']
 assert sorted(os.listdir(gd)) == ['Anleitung.pdf', 'Bein.stl', 'Frosch.stl'] and open(os.path.join(gd, 'Bein.stl'), 'rb').read() == stl + b'b' and not s.info_lesen(g).get('gepackt')
 s.AUFTRAEGE['q'] = {}; s.pack_auftrag('q', '3D Sets', 'Land Cruiser', 'aus'); assert 'LC.stl' in os.listdir(os.path.join(p3, 'Daten')), 'Knopf packt auch 3D Sets aus'
+import time
+r = modell('ZOU3D', 'Hase'); rd = os.path.join(r, 'Daten'); open(os.path.join(rd, 'Eigen.stl'), 'wb').write(stl); s.info_setzen(r, beschreibung='<p>Ein Hase aus dem Wald</p>')
+with zipfile.ZipFile(os.path.join(rd, 'Hase.zip'), 'w') as z:
+    z.writestr('a/Ohr.stl', stl); z.writestr('b/Ohr.stl', stl + b'x'); z.writestr('Eigen.stl', stl + b'neu'); z.writestr('Mehr.zip', innen.getvalue()); z.writestr('bild.png', bild); z.writestr('info.txt', 'Viel Spass')
+s.RUECK_AB = time.time() + 0.5; time.sleep(1.2)
+s.entpacken_modell('ZOU3D', r)
+assert len(os.listdir(rd)) == 7 and os.listdir(os.path.join(r, 'Bilder')), os.listdir(rd)
+assert s.auspacken_rueckgaengig_modell(r) == 6
+assert sorted(os.listdir(rd)) == ['Eigen.stl', 'Hase.zip'] and os.listdir(os.path.join(r, 'Bilder')) == [], os.listdir(rd)
+i = s.info_lesen(r); assert 'entpackt' not in i and i['beschreibung'] == '<p>Ein Hase aus dem Wald</p>', i
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

@@ -1239,6 +1239,114 @@ def pack_auftrag(aid, p, m, art):
         a.update(status="fehler", schritt=str(e), plattform=sauber(p), modell=sauber(m))
 
 
+# ---- Einmalig: das automatische Auspacken vom 17.12.2026 rückgängig machen
+RUECK_AB = 1797542820  # 17.12.2026 22:27 Uhr – Start des automatischen Auspackens
+RUECK_MARKE = os.path.join(DATEN, ".auspacken-rueckgaengig-1")
+
+
+def archiv_mitglieder(archiv):
+    """[(Name, Größe, Text oder None)] der Dateien im Archiv (Text für kleine .txt/.md in ZIPs)."""
+    erg = []
+    if archiv.lower().endswith(".zip"):
+        with zipfile.ZipFile(archiv) as z:
+            for i in z.infolist():
+                if i.is_dir():
+                    continue
+                n = sauber(re.split(r"[\\/]", i.filename)[-1])
+                t = None
+                if n.lower().endswith((".txt", ".md")) and i.file_size < 20000 and "__macosx" not in i.filename.lower():
+                    t = z.read(i).decode("utf-8", "replace").strip()
+                erg.append((n, i.file_size, t))
+        return erg
+    prog = entpacker_programm()
+    if not prog:
+        return erg
+    out = subprocess.run([prog, "l", "-slt", "-p-", "--", archiv], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL).stdout
+    for block in out.split("\n\n"):
+        p, g = re.search(r"^Path = (.+)$", block, re.M), re.search(r"^Size = (\d+)$", block, re.M)
+        if p and g and not re.search(r"^Folder = \+$", block, re.M):
+            erg.append((sauber(re.split(r"[\\/]", p.group(1))[-1]), int(g.group(1)), None))
+    return erg
+
+
+def auspacken_rueckgaengig_modell(o):
+    """Ausgepackte Dateien eines Modells entfernen: gleicher Name (auch „Ordner - Name“ / „Name (2)“), gleiche Größe,
+    seit dem Auspacken angelegt. Archive bleiben. Gibt die Zahl gelöschter Dateien zurück."""
+    i = info_lesen(o)
+    if not i.get("entpackt"):
+        return 0
+    d, b = os.path.join(o, "Daten"), os.path.join(o, "Bilder")
+    neu = lambda f: os.stat(f).st_ctime >= RUECK_AB
+    vorhanden = {x: os.path.getsize(os.path.join(d, x)) for x in os.listdir(d) if os.path.isfile(os.path.join(d, x))} if os.path.isdir(d) else {}
+    offen = [k.rsplit("|", 1)[0] for k in i["entpackt"]]
+    weg, texte, gesehen = set(), [], set()
+    while offen:
+        a = offen.pop()
+        if a in gesehen or a not in vorhanden or a == i.get("gepackt"):
+            continue
+        gesehen.add(a)
+        try:
+            mitglieder = archiv_mitglieder(os.path.join(d, a))
+        except Exception as e:
+            print("Rückgängig:", os.path.basename(o), a, e, flush=True)
+            continue
+        for n, g, t in mitglieder:
+            if t:
+                texte.append(t)
+            stamm, endung = os.path.splitext(n)
+            muster = re.compile(r"^(?:.+ - )?" + re.escape(stamm) + r"(?: \(\d+\))?" + re.escape(endung) + "$")
+            for x, gx in vorhanden.items():
+                if x != a and x not in weg and gx == g and muster.match(x) and neu(os.path.join(d, x)):
+                    weg.add(x)
+                    if x.lower().endswith(ARCHIV_ENDUNGEN):
+                        offen.append(x)  # Archiv im Archiv: dessen Inhalt auch entfernen
+    n = 0
+    for x in weg:
+        os.remove(os.path.join(d, x))
+        n += 1
+    staemme = {re.sub(r"[^\w-]+", "_", os.path.splitext(a)[0])[:40] for a in gesehen}
+    for x in os.listdir(b) if os.path.isdir(b) else []:
+        if any(x.startswith(f"bild_{s}_") for s in staemme) and neu(os.path.join(b, x)):
+            os.remove(os.path.join(b, x))
+            n += 1
+    besch = i.get("beschreibung") or ""
+    for t in texte:
+        h = tg_text_html(t)
+        if h and h in besch:
+            besch = besch.replace(h, "")
+    info_setzen(o, entpackt=None, beschreibung=besch if besch != (i.get("beschreibung") or "") else i.get("beschreibung"))
+    return n
+
+
+def auspacken_rueckgaengig():
+    """Einmal nach dem Start: alle Modelle durchgehen. Eine Marke verhindert eine Wiederholung."""
+    if os.path.exists(RUECK_MARKE):
+        return
+    time.sleep(20)
+    modelle = n = 0
+    with ENTPACK["sperre"]:
+        for p in sorted(os.listdir(DATEN), key=str.lower):
+            pp = os.path.join(DATEN, p)
+            if p.startswith(".") or not os.path.isdir(pp):
+                continue
+            for m in sorted(os.listdir(pp), key=str.lower):
+                o = os.path.join(pp, m)
+                if m.startswith(".") or not os.path.isdir(o):
+                    continue
+                try:
+                    e = auspacken_rueckgaengig_modell(o)
+                except Exception as ex:
+                    print("Rückgängig:", p, m, ex, flush=True)
+                    continue
+                if e:
+                    modelle, n = modelle + 1, n + e
+                    print(f"Rückgängig: {p}/{m}: {e} Dateien entfernt", flush=True)
+    BAUM_ZWISCHEN["veraltet"] = True
+    with open(RUECK_MARKE, "w") as f:
+        f.write(f"{n} Dateien in {modelle} Modellen entfernt\n")
+    print(f"Rückgängig fertig: {n} ausgepackte Dateien in {modelle} Modellen entfernt", flush=True)
+
+
 # ---- Lose Archive dem passenden Modell einer Sammlung zuordnen
 def sammlung_modelle(p):
     """{Ordner: Titel} aller Modelle einer Sammlung."""
@@ -6616,6 +6724,7 @@ if __name__ == "__main__":
     threading.Thread(target=tg_hintergrund, daemon=True).start()
     threading.Thread(target=meld_schleife, daemon=True).start()
     threading.Thread(target=ordner_planer, daemon=True).start()
+    threading.Thread(target=auspacken_rueckgaengig, daemon=True, name="rueckgaengig").start()
     # Automatisches Auspacken ist aus (Wunsch des Nutzers) – ausgepackt wird nur noch über den Knopf im Modell.
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
