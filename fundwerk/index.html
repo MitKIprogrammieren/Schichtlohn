@@ -97,6 +97,34 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
 .webwahl{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 12px;padding:0 12px;scrollbar-width:none}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--unten) + 170px);background:#2f343c;border:1px solid var(--rand);border-radius:14px;padding:10px 16px;z-index:60;font-weight:600;display:none;max-width:90%}
 .toast.an{display:block}
+.kkarte{background:var(--karte);border:1px solid var(--rand);border-radius:22px;padding:14px;margin-bottom:12px}
+.kkarte .oben{display:flex;align-items:center;gap:14px}
+.kkarte .icon{width:56px;height:56px;border-radius:15px;font-size:16px;position:relative;flex:none}
+.kkarte .punkt{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:8px;border:3px solid var(--karte);background:#888}
+.kkarte .punkt.an{background:var(--gruen)}
+.kkarte .zt{flex:1;min-width:0}
+.kkarte .zt b{display:block;font-size:17px;margin-bottom:4px}
+.marke{display:inline-block;white-space:nowrap;font-size:12px;font-weight:700;border-radius:10px;padding:2px 9px;border:1px solid #555;color:#bbb}
+.marke.ok{background:#1d3b27;border-color:#2c5a3a;color:#5fd38a}
+.marke.alt{background:#3a2224;border-color:#6b2f33;color:#ffb4b4}
+.kname{color:var(--leise);font-weight:600;margin-top:4px;font-size:14px}
+.kknoepfe{display:flex;gap:8px;flex:none}
+.kknoepfe button{width:44px;height:44px;border-radius:22px;border:1px solid #555;display:grid;place-items:center}
+.kknoepfe button svg{width:22px;height:22px}
+.anmelden{background:#2d3a4f;border-radius:20px;padding:10px 16px;font-weight:700;flex:none}
+.hinweiskasten{background:#22304a;border:1px solid #2f4570;border-radius:16px;padding:12px 14px;font-size:13px;color:#c9d6ee;margin-bottom:14px}
+#lb{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column;padding:calc(var(--oben) + 8px) 10px calc(var(--unten) + 10px)}
+#lb.an{display:flex}
+#lb .lkopf{display:flex;align-items:center;gap:8px}
+#lb .lkopf h2{flex:1;text-align:center;margin:0;font-size:17px;background:var(--karte2);border-radius:20px;padding:8px}
+#lb .lkopf button{width:42px;height:42px;border-radius:21px;background:var(--karte2);display:grid;place-items:center}
+#lb .lhin{font-size:12px;color:var(--leise);text-align:center;margin:6px 0}
+#lbFlaeche{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;border-radius:12px;background:#000;touch-action:none}
+#lbBild{max-width:100%;max-height:100%;aspect-ratio:390/720;object-fit:contain;user-select:none;-webkit-user-select:none}
+#lb .lzeile{display:flex;gap:6px;margin-top:8px}
+#lb .lzeile input{flex:1}
+#lb .lzeile button{min-width:44px;height:44px;border-radius:12px;background:var(--karte2);border:1px solid var(--rand);display:grid;place-items:center;font-weight:700}
+#lbText.geheim{-webkit-text-security:disc}
 .eigenzeile{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}
 </style>
 </head>
@@ -131,6 +159,13 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
   <div class="raster" id="merkRaster"></div>
 </section>
 
+<!-- Konten -->
+<section class="seite" id="s-konten">
+  <div class="bkopf"><h2>Konten</h2><button id="kAlle" class="rund" style="width:42px;height:42px" aria-label="Alle prüfen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg></button></div>
+  <div class="hinweiskasten">Die Anmeldung läuft in einem Browser auf deinem NUC. Gespeichert wird nur die Sitzung, nie das Passwort. Damit gleicht Fundwerk Likes, Favoriten und gekaufte Modelle ab.</div>
+  <div id="kontenListe"></div>
+</section>
+
 <!-- Einstellungen -->
 <section class="seite" id="s-einst">
   <div class="bkopf"><h2>Einstellungen</h2></div>
@@ -163,12 +198,22 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
 <nav class="navi">
   <button data-s="merk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h11v18l-5.5-4L7 21z"/><path d="M4 6v15"/></svg>Merkliste</button>
   <button data-s="start" class="an"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2.5 11.5H5V21h5v-6h4v6h5v-9.5h2.5z"/></svg>Startseite</button>
-  <button data-s="konten" aria-label="Konten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>&nbsp;</button>
+  <button data-s="konten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Konten</button>
   <button data-s="web"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="3" width="10" height="18" rx="2"/><path d="M18 6v12M21 8v8"/></svg>Website</button>
   <button data-s="einst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Einstellungen</button>
 </nav>
 
 <div class="decke" id="decke"><div class="blatt" id="blatt"></div></div>
+<div id="lb">
+  <div class="lkopf"><button id="lbZu" aria-label="Schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="lbTitel">Anmelden</h2>
+    <button id="lbNeu" aria-label="Neu laden"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+  <div class="lhin" id="lbHin">Tippe auf die Seite wie gewohnt. Text unten eingeben und senden.</div>
+  <div id="lbFlaeche"><img id="lbBild" alt="Anmeldeseite"></div>
+  <div class="lzeile"><button id="lbZurueck" aria-label="Zurück">‹</button><input id="lbText" placeholder="Text für das ausgewählte Feld" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><button id="lbAuge" aria-label="Text verbergen">••</button><button id="lbSenden" aria-label="Senden">↑</button></div>
+  <div class="lzeile"><button id="lbLoeschen" style="flex:1">⌫ Löschen</button><button id="lbTab" style="flex:1">Weiter ⇥</button><button id="lbEnter" style="flex:1">Enter ↵</button></div>
+  <button class="knopf haupt" id="lbFertig" style="margin-top:8px">Fertig angemeldet</button>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -350,13 +395,13 @@ new IntersectionObserver(es => es.forEach(e => e.isIntersecting && $("s-web").cl
 
 /* ---------- Seiten ---------- */
 function seite(n) {
-  if (n === "konten") { kontenBlatt(); return; }
   document.querySelectorAll(".seite").forEach(s => s.classList.toggle("an", s.id === "s-" + n));
   document.querySelectorAll(".navi button").forEach(b => b.classList.toggle("an", b.dataset.s === n));
   $("fabQuellen").style.display = $("fabTrend").style.display = n === "start" ? "" : "none";
   if (n === "web" && !$("webRaster").children.length) { webWahl(); webLaden(true); }
   if (n === "merk") merkZeigen();
   if (n === "einst") einstZeigen();
+  if (n === "konten") kontenZeigen();
   scrollTo(0, 0);
 }
 document.querySelector(".navi").addEventListener("click", ev => {
@@ -441,24 +486,120 @@ function fabQuellen() {
   $("fabQuellen").innerHTML = an.map(k => badge(k)).join("") || '<span class="hinweis">keine</span>';
 }
 
-function kontenBlatt() {
-  const p = EINST.plattformen;
-  blatt(`<div class="bkopf"><h2>Anmeldestatus</h2><button id="kNeu" aria-label="Neu prüfen"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg></button></div>` +
-    Object.entries(p).map(([k, v]) => {
-      const z = v.zustand;
-      const fehlt = /fehlt/.test(v.konto);
-      const cls = fehlt || (z && !z.ok) ? "nein" : z && z.ok ? "ok" : "";
-      const text = z && !z.ok ? z.text : v.konto + (z && z.ok ? " · liefert" : "");
-      return `<button class="zeile" data-ziel="einst">${badge(k, "icon")}<span class="zt"><b>${esc(v.name)}</b><small class="${cls}">${esc(text)}</small></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>`;
-    }).join(""), true);
-  $("kNeu").onclick = async () => {
-    await api("api/neu_laden", {method: "POST", body: "{}"});
-    await startLaden(true);
-    await einstLaden();
-    kontenBlatt();
-  };
-  $("blatt").onclick = ev => { if (ev.target.closest("[data-ziel]")) { zu(); seite("einst"); } };
+const ABMELDEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>';
+const PRUEFEN = '<svg viewBox="0 0 24 24" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>';
+function kontenZeigen() {
+  $("kontenListe").innerHTML = Object.entries(EINST.plattformen).map(([k, v]) => {
+    const z = v.sitzung || {};
+    const marke = !z.angemeldet ? '<span class="marke">Anmeldung erforderlich</span>' : z.gueltig ? '<span class="marke ok">Gültig</span>' : '<span class="marke alt">Abgelaufen</span>';
+    const rechts = z.angemeldet
+      ? `<div class="kknoepfe"><button data-ab="${k}" aria-label="Abmelden">${ABMELDEN}</button><button data-pr="${k}" aria-label="Prüfen">${PRUEFEN}</button></div>`
+      : `<button class="anmelden" data-an="${k}">Anmelden</button>`;
+    return `<div class="kkarte"><div class="oben"><span class="badge icon" style="background:${esc(v.farbe)};color:${k === "thangs" ? "#111" : "#fff"}">${esc(KUERZEL[k])}<span class="punkt ${z.angemeldet && z.gueltig ? "an" : ""}"></span></span>
+      <div class="zt"><b>${esc(v.name)}</b>${marke}${z.angemeldet ? `<div class="kname">${esc(z.name || "")}</div>` : ""}</div>${rechts}</div>
+      ${z.angemeldet && !z.gueltig ? `<button class="knopf" data-an="${k}" style="margin-top:10px">Erneut anmelden</button>` : ""}</div>`;
+  }).join("");
 }
+$("kontenListe").addEventListener("click", async ev => {
+  const an = ev.target.closest("[data-an]"), ab = ev.target.closest("[data-ab]"), pr = ev.target.closest("[data-pr]");
+  if (an) return anmeldenOeffnen(an.dataset.an);
+  try {
+    if (ab) { if (!confirm(quelleInfo(ab.dataset.ab).name + " abmelden?")) return; await api("api/abmelden", {method: "POST", body: JSON.stringify({quelle: ab.dataset.ab})}); }
+    if (pr) { pr.disabled = true; await api("api/konto_pruefen", {method: "POST", body: JSON.stringify({quelle: pr.dataset.pr})}); toast("Geprüft"); }
+  } catch (e) { toast(e.message); }
+  await einstLaden();
+  kontenZeigen();
+});
+$("kAlle").onclick = async () => {
+  for (const [k, v] of Object.entries(EINST.plattformen)) if (v.sitzung && v.sitzung.angemeldet) await api("api/konto_pruefen", {method: "POST", body: JSON.stringify({quelle: k})}).catch(() => {});
+  await einstLaden();
+  kontenZeigen();
+  toast("Alle geprüft");
+};
+
+/* ---------- Anmeldefenster (Browser auf dem NUC) ---------- */
+const LB = {quelle: null, takt: null, laden: false, start: null};
+async function anmeldenOeffnen(q) {
+  LB.quelle = q;
+  $("lbTitel").textContent = "Bei " + quelleInfo(q).name + " anmelden";
+  $("lbHin").textContent = "Seite wird auf dem NUC geöffnet …";
+  $("lbBild").removeAttribute("src");
+  $("lb").classList.add("an");
+  try {
+    await api("api/anmelden/start", {method: "POST", body: JSON.stringify({quelle: q})});
+  } catch (e) { $("lbHin").textContent = e.message; return; }
+  $("lbHin").textContent = "Tippe auf die Seite wie gewohnt. Text unten eingeben und senden.";
+  LB.start = Date.now();
+  clearInterval(LB.takt);
+  LB.takt = setInterval(lbTakt, 700);
+  lbBild();
+}
+function lbBild() {
+  if (LB.laden || !$("lb").classList.contains("an")) return;
+  LB.laden = true;
+  const img = new Image();
+  img.onload = () => { $("lbBild").src = img.src; LB.laden = false; };
+  img.onerror = () => { LB.laden = false; };
+  img.src = API + "api/anmelden/bild?t=" + Date.now();
+}
+async function lbTakt() {
+  lbBild();
+  try {
+    const s = await api("api/anmelden/status");
+    if (!s.offen) return;
+    if (s.host) $("lbHin").textContent = s.host + " · Text unten eingeben und senden";
+    if (s.fertig) await lbFertig();
+  } catch (e) {}
+}
+async function lbAktion(b) {
+  try { await api("api/anmelden/aktion", {method: "POST", body: JSON.stringify(b)}); } catch (e) { toast(e.message); }
+  setTimeout(lbBild, 250);
+  setTimeout(lbBild, 900);
+}
+async function lbFertig() {
+  clearInterval(LB.takt);
+  try {
+    const i = await api("api/anmelden/fertig", {method: "POST", body: "{}"});
+    toast(quelleInfo(LB.quelle).name + ": angemeldet" + (i.name && i.name !== "angemeldet" ? " als " + i.name : ""));
+  } catch (e) { toast(e.message); }
+  $("lb").classList.remove("an");
+  $("lbText").value = "";
+  await einstLaden();
+  kontenZeigen();
+}
+$("lbFertig").onclick = lbFertig;
+$("lbZu").onclick = async () => {
+  clearInterval(LB.takt);
+  $("lb").classList.remove("an");
+  $("lbText").value = "";
+  api("api/anmelden/abbrechen", {method: "POST", body: "{}"}).catch(() => {});
+};
+$("lbNeu").onclick = () => lbAktion({art: "neu"});
+$("lbZurueck").onclick = () => lbAktion({art: "zurueck"});
+$("lbLoeschen").onclick = () => lbAktion({art: "taste", taste: "Backspace"});
+$("lbTab").onclick = () => lbAktion({art: "taste", taste: "Tab"});
+$("lbEnter").onclick = () => lbAktion({art: "taste", taste: "Enter"});
+$("lbAuge").onclick = () => $("lbText").classList.toggle("geheim");
+function lbSenden() {
+  const t = $("lbText").value;
+  if (!t) return;
+  $("lbText").value = "";
+  lbAktion({art: "text", text: t});
+}
+$("lbSenden").onclick = lbSenden;
+$("lbText").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); lbSenden(); } });
+(() => {
+  const el = $("lbBild");
+  let start = null;
+  el.addEventListener("pointerdown", ev => { start = {x: ev.clientX, y: ev.clientY}; });
+  el.addEventListener("pointerup", ev => {
+    if (!start) return;
+    const r = el.getBoundingClientRect(), dy = start.y - ev.clientY;
+    if (Math.abs(dy) > 12) lbAktion({art: "scroll", dy: dy * (720 / r.height) * 1.5});
+    else lbAktion({art: "tippen", x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height});
+    start = null;
+  });
+})();
 
 /* ---------- Merkliste ---------- */
 async function merkSpeichern() {

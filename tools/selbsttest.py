@@ -884,6 +884,9 @@ def fundwerk_pruefen():
         e = fw.eintraege("makerworld", mw, fw.mw_url)
         pruefe("Fundwerk: MakerWorld-Eintrag gelesen", e and e[0]["url"].endswith("/models/7") and e[0]["autor"] == "c", str(e))
         pruefe("Fundwerk: keine Bilder aus dem Heimnetz durchreichen", not fw.adresse_erlaubt("http://192.168.1.1/x.png"))
+        pruefe("Fundwerk: Anmeldung für alle Plattformen", set(fw.ANMELDE_URL) == set(fw.PLATTFORMEN) and 'id="lbBild"' in html
+               and "api/anmelden/start" in html, "ANMELDE_URL und Anmeldefenster prüfen")
+        pruefe("Fundwerk: ohne Anmeldung keine Sitzung", fw.sitzung_info("makerworld") == {"angemeldet": False})
     finally:
         sys.path.remove(ordner)
         sys.modules.pop("server", None)

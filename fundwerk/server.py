@@ -5,7 +5,7 @@ Holt die Oberfläche aus dem Schichtlohn-Repo (fundwerk/index.html über jsDeliv
 Ein Modell lässt sich mit einem Knopf an den ModelBrowser übergeben (dessen /api/import).
 Daten: /daten/einstellungen.json (Schlüssel, nur lesbar für den Server), merkliste.json, archiviert.json, bilder/.
 """
-import base64, concurrent.futures, hashlib, ipaddress, json, os, re, socket, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, collections, concurrent.futures, hashlib, ipaddress, json, os, queue, re, socket, threading, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -19,6 +19,7 @@ EINST = os.path.join(DATEN, "einstellungen.json")
 MERK = os.path.join(DATEN, "merkliste.json")
 ARCHIV = os.path.join(DATEN, "archiviert.json")
 BILDER = os.path.join(DATEN, "bilder")
+SITZUNGEN = os.path.join(DATEN, "sitzungen")   # Browser-Zustand je Plattform nach der Anmeldung (nur für den Server lesbar)
 STAND = {"html": None, "sha": ""}
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
       "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
@@ -288,7 +289,7 @@ MW_NAV = {"heute": ["Trending", "Hot"], "neueste": ["New", "Newest"], "monat": [
 
 
 def mw_kopf():
-    t = (einstellungen().get("makerworld") or {}).get("token", "")
+    t = (einstellungen().get("makerworld") or {}).get("token", "") or sitzung_cookie("makerworld", "token")
     k = {"Referer": "https://makerworld.com/", "Origin": "https://makerworld.com", "x-bbl-client-type": "web"}
     if t:
         k.update({"Authorization": "Bearer " + t, "Cookie": "token=" + t})
@@ -663,6 +664,273 @@ def schleife():
         time.sleep(600)
 
 
+# ---------- Anmelde-Browser auf dem NUC (wie die Anmeldung in 3Drop) ----------
+# Die echte Anmeldeseite läuft in Chromium auf dem NUC; die Oberfläche zeigt Bilder davon und schickt Tipper und Text.
+# Nach der Anmeldung wird der Browser-Zustand (Cookies, Speicher) je Plattform gespeichert – Passwörter nie.
+
+ANMELDE_URL = {
+    "printables": "https://www.printables.com/login",
+    "makerworld": "https://bambulab.com/de/sign-in?redirect=https%3A%2F%2Fmakerworld.com%2Fde",
+    "thingiverse": "https://www.thingiverse.com/login",
+    "cults": "https://cults3d.com/de/benutzer/anmelden",
+    "thangs": "https://thangs.com/?signin=true",
+}
+# Cookie, an dem die Anmeldung sicher zu erkennen ist (sonst Knopf „Fertig angemeldet“)
+ANMELDE_COOKIE = {"makerworld": "token"}
+API_HOSTS = ("api.printables.com", "makerworld.com/api", "api.bambulab.com", "thingiverse.com/api", "api.thingiverse.com",
+             "cults3d.com/graphql", "thangs.com/api")
+BREITE, HOEHE = 390, 720
+UA_HANDY = UA
+
+
+def sitzung_pfad(quelle):
+    return os.path.join(SITZUNGEN, quelle + ".json")
+
+
+def sitzung_lesen(quelle):
+    return json_lesen(sitzung_pfad(quelle), None)
+
+
+def sitzung_cookie(quelle, name):
+    z = sitzung_lesen(quelle) or {}
+    for c in (z.get("zustand") or {}).get("cookies") or []:
+        if c.get("name") == name and c.get("value"):
+            return c["value"]
+    return ""
+
+
+def sitzung_info(quelle):
+    z = sitzung_lesen(quelle)
+    if not z:
+        return {"angemeldet": False}
+    jetzt = time.time()
+    abl = [c.get("expires", -1) for c in (z.get("zustand") or {}).get("cookies") or [] if c.get("expires", -1) > 0]
+    gueltig = z.get("gueltig", True) and (not abl or max(abl) > jetzt)
+    return {"angemeldet": True, "name": z.get("name", ""), "seit": z.get("seit", 0), "gueltig": bool(gueltig),
+            "geprueft": z.get("geprueft", 0)}
+
+
+def mw_name(token):
+    try:
+        d = holen("https://api.bambulab.com/v1/user-service/my/profile",
+                  kopf={"Authorization": "Bearer " + token, "Cookie": "token=" + token}, timeout=15)
+        return d.get("name") or d.get("handle") or d.get("nickname") or "angemeldet", True
+    except urllib.error.HTTPError as e:
+        return "", e.code not in (401, 403)
+    except Exception:
+        return "", True
+
+
+class Anmeldebrowser:
+    def __init__(self):
+        self.auftraege = queue.Queue()
+        self.pw = self.browser = self.ctx = self.page = None
+        self.quelle = None
+        self.zuletzt = 0
+        self.netz = collections.deque(maxlen=400)
+        threading.Thread(target=self._schleife, daemon=True).start()
+
+    def _schleife(self):
+        while True:
+            try:
+                f, args, ergebnis = self.auftraege.get(timeout=30)
+            except queue.Empty:
+                if self.ctx and time.time() - self.zuletzt > 600:
+                    self._schliessen()
+                if self.browser and not self.ctx and time.time() - self.zuletzt > 900:
+                    try:
+                        self.browser.close()
+                        self.pw.stop()
+                    except Exception:
+                        pass
+                    self.browser = self.pw = None
+                continue
+            try:
+                ergebnis.put((True, f(*args)))
+            except Exception as e:
+                ergebnis.put((False, e))
+
+    def rufen(self, f, *args, timeout=60):
+        r = queue.Queue()
+        self.auftraege.put((f, args, r))
+        ok, wert = r.get(timeout=timeout)
+        if not ok:
+            raise wert
+        return wert
+
+    def _browser(self):
+        if self.browser:
+            return
+        from playwright.sync_api import sync_playwright
+        self.pw = sync_playwright().start()
+        self.browser = self.pw.chromium.launch(headless=True, args=[
+            "--disable-blink-features=AutomationControlled", "--no-sandbox", "--disable-dev-shm-usage", "--lang=de-DE"])
+
+    def _schliessen(self):
+        try:
+            if self.ctx:
+                self.ctx.close()
+        except Exception:
+            pass
+        self.ctx = self.page = self.quelle = None
+
+    def _netz(self, req):
+        try:
+            if req.resource_type in ("xhr", "fetch") and any(h in req.url for h in API_HOSTS):
+                u = urllib.parse.urlparse(req.url)
+                eintrag = f"{req.method} {u.netloc}{u.path}" + ("?" + "&".join(sorted(urllib.parse.parse_qs(u.query))) if u.query else "")
+                if not self.netz or self.netz[-1] != eintrag:
+                    self.netz.append(eintrag)
+                    print(f"NETZ {self.quelle}: {eintrag}", flush=True)
+        except Exception:
+            pass
+
+    def _start(self, quelle, url=None):
+        self._browser()
+        self._schliessen()
+        alt = sitzung_lesen(quelle) if url else None
+        self.ctx = self.browser.new_context(
+            viewport={"width": BREITE, "height": HOEHE}, device_scale_factor=2, is_mobile=True, has_touch=True,
+            user_agent=UA_HANDY, locale="de-DE", timezone_id="Europe/Berlin",
+            storage_state=(alt or {}).get("zustand"))
+        self.ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+        self.page = self.ctx.new_page()
+        self.page.on("request", self._netz)
+        self.ctx.on("page", self._neue_seite)
+        self.quelle = quelle
+        self.zuletzt = time.time()
+        try:
+            self.page.goto(url or ANMELDE_URL[quelle], wait_until="domcontentloaded", timeout=45000)
+        except Exception as e:
+            print("Anmeldeseite:", e, flush=True)
+        return {"ok": True}
+
+    def _neue_seite(self, p):
+        # Fenster wie „Mit Google anmelden“ öffnen sich als neue Seite – die zeigen wir dann an
+        self.page = p
+        p.on("request", self._netz)
+        p.on("close", lambda *_: self._zurueck_zur_ersten())
+
+    def _zurueck_zur_ersten(self):
+        try:
+            offen = [x for x in self.ctx.pages if not x.is_closed()]
+            if offen:
+                self.page = offen[0]
+        except Exception:
+            pass
+
+    def _bild(self):
+        if not self.page:
+            return None
+        self.zuletzt = time.time()
+        try:
+            return self.page.screenshot(type="jpeg", quality=60, timeout=10000)
+        except Exception:
+            self._zurueck_zur_ersten()
+            return self.page.screenshot(type="jpeg", quality=60, timeout=10000)
+
+    def _aktion(self, b):
+        if not self.page:
+            raise RuntimeError("Kein Anmeldefenster offen")
+        self.zuletzt = time.time()
+        art = b.get("art")
+        p = self.page
+        if art == "tippen":
+            x, y = float(b.get("x", 0)) * BREITE, float(b.get("y", 0)) * HOEHE
+            try:
+                p.touchscreen.tap(x, y)
+            except Exception:
+                p.mouse.click(x, y)
+        elif art == "text":
+            p.keyboard.type(str(b.get("text", ""))[:500], delay=25)
+        elif art == "taste":
+            t = str(b.get("taste", ""))
+            if t in ("Enter", "Backspace", "Tab", "Escape", "ArrowDown", "ArrowUp"):
+                p.keyboard.press(t)
+        elif art == "scroll":
+            p.mouse.wheel(0, max(-2000, min(2000, float(b.get("dy", 0)))))
+        elif art == "zurueck":
+            p.go_back(timeout=15000)
+        elif art == "neu":
+            p.reload(timeout=30000)
+        return {"ok": True}
+
+    def _status(self):
+        if not self.ctx:
+            return {"offen": False}
+        name = ANMELDE_COOKIE.get(self.quelle)
+        fertig = False
+        if name:
+            fertig = any(c["name"] == name and c.get("value") for c in self.ctx.cookies())
+        try:
+            url = urllib.parse.urlparse(self.page.url).netloc
+        except Exception:
+            url = ""
+        return {"offen": True, "quelle": self.quelle, "host": url, "fertig": fertig, "auto": bool(name)}
+
+    def _fertig(self):
+        if not self.ctx:
+            raise RuntimeError("Kein Anmeldefenster offen")
+        quelle = self.quelle
+        zustand = self.ctx.storage_state()
+        name = ""
+        if quelle == "makerworld":
+            t = next((c["value"] for c in zustand["cookies"] if c["name"] == "token"), "")
+            name = mw_name(t)[0] if t else ""
+        os.makedirs(SITZUNGEN, exist_ok=True)
+        json_schreiben(sitzung_pfad(quelle), {"zustand": zustand, "name": name or "angemeldet", "seit": int(time.time()),
+                                              "geprueft": int(time.time()), "gueltig": True}, geheim=True)
+        self._schliessen()
+        ZWISCHEN.clear()
+        print(f"Anmeldung {quelle} gespeichert", flush=True)
+        return sitzung_info(quelle)
+
+    def _abbrechen(self):
+        self._schliessen()
+        return {"ok": True}
+
+    start = lambda self, q, url=None: self.rufen(self._start, q, url, timeout=90)
+    bild = lambda self: self.rufen(self._bild, timeout=30)
+    aktion = lambda self, b: self.rufen(self._aktion, b, timeout=45)
+    status = lambda self: self.rufen(self._status, timeout=20)
+    fertig = lambda self: self.rufen(self._fertig, timeout=40)
+    abbrechen = lambda self: self.rufen(self._abbrechen, timeout=20)
+
+
+BROWSER = None
+
+
+def anmeldebrowser():
+    global BROWSER
+    if BROWSER is None:
+        BROWSER = Anmeldebrowser()
+    return BROWSER
+
+
+def konto_pruefen(quelle):
+    z = sitzung_lesen(quelle)
+    if not z:
+        return sitzung_info(quelle)
+    if quelle == "makerworld":
+        t = sitzung_cookie(quelle, "token")
+        name, ok = mw_name(t) if t else ("", False)
+        z["gueltig"] = ok
+        if name:
+            z["name"] = name
+    z["geprueft"] = int(time.time())
+    json_schreiben(sitzung_pfad(quelle), z, geheim=True)
+    return sitzung_info(quelle)
+
+
+def abmelden(quelle):
+    try:
+        os.remove(sitzung_pfad(quelle))
+    except OSError:
+        pass
+    ZWISCHEN.clear()
+    return sitzung_info(quelle)
+
+
 # ---------- Einstellungen nach außen (ohne Geheimnisse) ----------
 
 def einstellungen_oeffentlich():
@@ -679,7 +947,7 @@ def einstellungen_oeffentlich():
             konto = "Token hinterlegt" if (e.get("makerworld") or {}).get("token") else "ohne Anmeldung"
         else:
             konto = "ohne Anmeldung"
-        status[k] = dict(p, aktiv=e["aktiv"].get(k, True), konto=konto, zustand=ZUSTAND.get(k))
+        status[k] = dict(p, aktiv=e["aktiv"].get(k, True), konto=konto, zustand=ZUSTAND.get(k), sitzung=sitzung_info(k))
     eigene = [dict(x, qid=f"eigen{i}", zustand=ZUSTAND.get(f"eigen{i}")) for i, x in enumerate(e["eigene"])]
     return {"plattformen": status, "eigene": eigene, "modelbrowser": MODELBROWSER}
 
@@ -776,6 +1044,13 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, einstellungen_oeffentlich())
             if p == "/api/merkliste":
                 return self.senden(200, json_lesen(MERK, []))
+            if p == "/api/anmelden/bild":
+                b = anmeldebrowser().bild()
+                if not b:
+                    return self.senden(404, "kein Fenster", "text/plain; charset=utf-8")
+                return self.senden(200, b, "image/jpeg")
+            if p == "/api/anmelden/status":
+                return self.senden(200, anmeldebrowser().status() if BROWSER else {"offen": False})
             if p == "/bild":
                 url = q.get("u", "")
                 try:
@@ -815,6 +1090,25 @@ class H(BaseHTTPRequestHandler):
                 except (urllib.error.URLError, socket.timeout):
                     return self.senden(502, {"ok": False, "text": "ModelBrowser ist nicht erreichbar"})
                 return self.senden(200, {"ok": True, "auftrag": d})
+            if p == "/api/anmelden/start":
+                q = str(b.get("quelle", ""))
+                if q not in ANMELDE_URL:
+                    return self.senden(400, {"ok": False, "text": "Unbekannte Plattform"})
+                try:
+                    return self.senden(200, anmeldebrowser().start(q))
+                except ImportError:
+                    return self.senden(500, {"ok": False, "text": "Anmelde-Browser fehlt im Stack (neu bauen)"})
+            if p == "/api/anmelden/aktion":
+                return self.senden(200, anmeldebrowser().aktion(b))
+            if p == "/api/anmelden/fertig":
+                return self.senden(200, anmeldebrowser().fertig())
+            if p == "/api/anmelden/abbrechen":
+                return self.senden(200, anmeldebrowser().abbrechen() if BROWSER else {"ok": True})
+            if p == "/api/abmelden":
+                return self.senden(200, abmelden(str(b.get("quelle", ""))) if b.get("quelle") in PLATTFORMEN else {"ok": False})
+            if p == "/api/konto_pruefen":
+                q = str(b.get("quelle", ""))
+                return self.senden(200, konto_pruefen(q) if q in PLATTFORMEN else {"ok": False})
             if p == "/api/neu_laden":
                 ZWISCHEN.clear()
                 CURSOR.clear()
