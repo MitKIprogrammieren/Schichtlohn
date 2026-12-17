@@ -275,6 +275,34 @@ def lichtwerk_pruefen():
     pruefe("Lichtwerk baut Lampen mit freien Lichtwegen", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-1200:])
 
 
+def backwerk_pruefen():
+    """Backwerk: index.html passt zu src/, Lebkuchen werden in vielen Varianten sauber gebaut."""
+    print("Backwerk")
+    ordner = os.path.join(REPO, "backwerk")
+    vorher = open(os.path.join(ordner, "index.html"), encoding="utf-8").read()
+    subprocess.run([sys.executable, os.path.join(ordner, "build.py")], capture_output=True)
+    nachher = open(os.path.join(ordner, "index.html"), encoding="utf-8").read()
+    pruefe("Backwerk: index.html ist aus src/ gebaut", vorher == nachher, "python3 backwerk/build.py ausführen und index.html mitcommitten")
+    import re as _re
+    skript = _re.findall(r'<script type="module">(.*?)</script>', nachher, _re.S)
+    tmp = os.path.join(tempfile.gettempdir(), "backwerk_check.mjs")
+    open(tmp, "w", encoding="utf-8").write(skript[0] if skript else "")
+    r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+    pruefe("Backwerk: Seite ist gültiges JavaScript", bool(skript) and r.returncode == 0, r.stderr[-600:])
+    schrift = None
+    for wurzel in (os.path.join(REPO, "tools", "node_modules"), os.environ.get("NODE_PATH", "")):
+        k = os.path.join(wurzel, "@fontsource", "nunito", "files", "nunito-latin-900-normal.woff") if wurzel else ""
+        if k and os.path.exists(k) and os.path.exists(os.path.join(wurzel, "manifold-3d")):
+            schrift, nm = k, wurzel
+            break
+    if not schrift:
+        print("  (Geometrie-Test übersprungen – für ihn: cd tools && npm i manifold-3d@3.5.5 opentype.js@1.3.4 @fontsource/nunito@5.3.0)")
+        return
+    r = subprocess.run(["node", os.path.join(REPO, "tools", "backwerk_test.mjs"), os.path.join(ordner, "src", "keks.js"), schrift, nm],
+                       capture_output=True, text=True, cwd=os.path.join(REPO, "tools"))
+    pruefe("Backwerk baut Lebkuchen ohne Fehler", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-1200:])
+
+
 def pulswerk_strom_pruefen():
     """Strom-Wächter (Messdienst): Ausfall nur bei Zinto auf Batterie oder Fühler weg + Router da, Herunterfahren
     nur scharf; Pulswerk-Server: Steckdosen-Belegung wird geprüft, Token nie ausgeliefert."""
@@ -930,6 +958,7 @@ def main():
     pulswerk_strom_pruefen()
     kraftwerk_pruefen()
     lichtwerk_pruefen()
+    backwerk_pruefen()
     duesenwerk_pruefen()
     werkstatt_pruefen()
     modelbrowser_nas_suche_pruefen()
