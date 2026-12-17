@@ -665,7 +665,29 @@ def aktualisieren():
         print("Aktualisieren fehlgeschlagen:", e, flush=True)
 
 
+def browser_bereit():
+    try:
+        with open(os.path.join(DATEN, "einrichten.log"), encoding="utf-8", errors="replace") as f:
+            return "Anmelde-Browser bereit" in f.read()
+    except OSError:
+        return True  # ohne Einrichtungs-Protokoll (z. B. lokal) als bereit annehmen
+
+
+def einrichtung_melden():
+    for _ in range(180):
+        if browser_bereit():
+            print("Anmelde-Browser bereit", flush=True)
+            return
+        time.sleep(10)
+    try:
+        with open(os.path.join(DATEN, "einrichten.log"), encoding="utf-8", errors="replace") as f:
+            print("Anmelde-Browser nicht fertig eingerichtet:", f.read()[-1500:], flush=True)
+    except OSError:
+        pass
+
+
 def schleife():
+    threading.Thread(target=einrichtung_melden, daemon=True).start()
     while True:
         aktualisieren()
         bilder_aufraeumen()
@@ -957,7 +979,7 @@ def einstellungen_oeffentlich():
             konto = "ohne Anmeldung"
         status[k] = dict(p, aktiv=e["aktiv"].get(k, True), konto=konto, zustand=ZUSTAND.get(k), sitzung=sitzung_info(k))
     eigene = [dict(x, qid=f"eigen{i}", zustand=ZUSTAND.get(f"eigen{i}")) for i, x in enumerate(e["eigene"])]
-    return {"plattformen": status, "eigene": eigene, "modelbrowser": MODELBROWSER}
+    return {"plattformen": status, "eigene": eigene, "modelbrowser": MODELBROWSER, "browser_bereit": browser_bereit()}
 
 
 def einstellungen_aendern(b):

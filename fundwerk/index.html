@@ -489,7 +489,7 @@ function fabQuellen() {
 const ABMELDEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>';
 const PRUEFEN = '<svg viewBox="0 0 24 24" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>';
 function kontenZeigen() {
-  $("kontenListe").innerHTML = Object.entries(EINST.plattformen).map(([k, v]) => {
+  $("kontenListe").innerHTML = (EINST.browser_bereit === false ? '<div class="fehler">Der Anmelde-Browser wird auf dem NUC gerade eingerichtet – das dauert beim ersten Start ein paar Minuten.</div>' : "") + Object.entries(EINST.plattformen).map(([k, v]) => {
     const z = v.sitzung || {};
     const marke = !z.angemeldet ? '<span class="marke">Anmeldung erforderlich</span>' : z.gueltig ? '<span class="marke ok">Gültig</span>' : '<span class="marke alt">Abgelaufen</span>';
     const rechts = z.angemeldet
