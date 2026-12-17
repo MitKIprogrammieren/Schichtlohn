@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.55.1 – 17.12.2026
+
+- Abbuchung: Die Druckdatei wird jetzt auch gefunden, wenn ihr Dateiname länger ist als der Name des Drucks (z. B. „Woven Planter“ und „Woven_Planter_-_Drain_Hole_and_Tray…“). Bisher wurde dann auf die Bambu-Cloud ausgewichen, die teils nur einen Bruchteil und das falsche Fach meldet.
+
 ## 3.55.0 – 16.12.2026
 
 - Drucker → Drucke aufgeräumt: Suche mit Kachel-/Listen-Umschalter in einer Zeile, Quellen (Alle, Protokoll, Speicher, Cloud) als Chips mit Anzahl, darunter „Nicht abgerechnet“, Drucker und „Alle wählen“ klein in einer Zeile.

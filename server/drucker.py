@@ -628,6 +628,19 @@ class _FTPS(ftplib.FTP_TLS):
         return conn, size
 
 
+def _namenskern(t):
+    t = re.sub(r"(\.gcode)?\.3mf$", "", os.path.basename(str(t)).lower())
+    return re.sub(r"[^a-z0-9äöüß]+", "", t)
+
+
+def datei_passt(name, datei):
+    """Passt eine .3mf-Datei auf dem Drucker zum Namen des Drucks? Groß/klein, _ - Leerzeichen egal, Datei darf länger sein."""
+    if not str(datei).lower().endswith(".3mf"):
+        return False
+    n, d = _namenskern(name), _namenskern(datei)
+    return len(n) >= 4 and (d.startswith(n) or n.startswith(d) and len(d) >= 4)
+
+
 def druckdatei_laden(ip, code, p, timeout=25):
     """Druckdatei (.3mf) vom Drucker holen. → (bytes, pfad) oder (None, grund)"""
     ctx = ssl.create_default_context()
@@ -656,6 +669,25 @@ def druckdatei_laden(ip, code, p, timeout=25):
                 continue
             if puffer.tell() > 0:
                 return puffer.getvalue(), k
+        # Name des Drucks und Dateiname weichen oft ab („Woven Planter“ ↔ „Woven_Planter_-_Drain_Hole…gcode.3mf“):
+        # Ordner durchsehen und die passende Datei nehmen
+        if name:
+            for ordner in ("/cache/", "/", "/model/", "/sdcard/"):
+                try:
+                    dateien = ftp.nlst(ordner)
+                except ftplib.all_errors:
+                    continue
+                passend = [d for d in dateien if datei_passt(name, d)]
+                passend.sort(key=lambda d: len(os.path.basename(d)))  # kürzester Name = nächster Treffer
+                for d in passend:
+                    k = d if d.startswith("/") else ordner + os.path.basename(d)
+                    puffer = io.BytesIO()
+                    try:
+                        ftp.retrbinary("RETR " + k, puffer.write)
+                    except ftplib.all_errors:
+                        continue
+                    if puffer.tell() > 0:
+                        return puffer.getvalue(), k
         return None, "Druckdatei nicht auf dem Drucker gefunden (in Bambu Studio „Gesendete Dateien auf externem Speicher speichern“ einschalten)"
     except ftplib.all_errors as e:
         return None, f"FTP: {e}"

@@ -678,6 +678,17 @@ def browser_pruefen(basis):
     pruefe("Keine JavaScript-Fehler in der App", not fehler, "; ".join(fehler[:5]))
 
 
+def druckdatei_name_pruefen():
+    """Druckdatei auch finden, wenn ihr Name länger ist als der Name des Drucks."""
+    print("Druckdatei-Namen")
+    sys.path.insert(0, os.path.join(REPO, "server"))
+    import drucker as dm
+    pruefe("Druckdatei passt trotz abweichendem Namen",
+           dm.datei_passt("Woven Planter", "/cache/Woven_Planter_-_Drain_Hole_and_Tray_Plate.gcode.3mf")
+           and not dm.datei_passt("Woven Planter", "/cache/Poinsettia_Pot.gcode.3mf")
+           and not dm.datei_passt("Woven Planter", "/cache/Woven_Planter.gcode"), "")
+
+
 def studio_profile_pruefen():
     """Eigene Studio-Profile: je filament_id genau ein Eintrag, Name ohne „@Drucker“, Listenfelder entpackt."""
     print("Studio-Profile")
@@ -885,6 +896,7 @@ def main():
     modelbrowser_nas_suche_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
+    druckdatei_name_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))
