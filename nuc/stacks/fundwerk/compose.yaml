@@ -1,16 +1,23 @@
 name: fundwerk
 services:
   fundwerk:
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM python:3.12-slim
-        RUN pip install --no-cache-dir playwright==1.49.1 \
-         && playwright install --with-deps chromium \
-         && rm -rf /var/lib/apt/lists/*
-    image: fundwerk:lokal1
-    # Server beim Start frisch aus dem Repo holen (letzter Stand bleibt in /daten, falls GitHub nicht erreichbar ist)
-    command: ["python", "-c", "import urllib.request,os,runpy\ntry:\n d=urllib.request.urlopen('https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/fundwerk/server.py',timeout=30).read()\n assert b'Fundwerk' in d\n open('/daten/server.py','wb').write(d)\nexcept Exception as e:\n print('Server-Stand nicht geladen:',e,flush=True)\nrunpy.run_path('/daten/server.py',run_name='__main__')"]
+    image: python:3.12-slim
+    # Beim Start: server.py frisch aus dem Repo holen und starten. Den Anmelde-Browser (Playwright + Chromium) richtet der
+    # Container nebenher selbst ein – einmalig in /daten, Systembibliotheken bei jedem neuen Container (dauert ein paar Minuten).
+    command:
+      - sh
+      - -c
+      - |
+        ( [ -d /daten/py/playwright ] || pip install -q --target /daten/py playwright==1.49.1
+          python -m playwright install --with-deps chromium && echo "Anmelde-Browser bereit" ) > /daten/einrichten.log 2>&1 &
+        exec python -c "import urllib.request,runpy
+        try:
+            d=urllib.request.urlopen('https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/fundwerk/server.py',timeout=30).read()
+            assert b'Fundwerk' in d
+            open('/daten/server.py','wb').write(d)
+        except Exception as e:
+            print('Server-Stand nicht geladen:',e,flush=True)
+        runpy.run_path('/daten/server.py',run_name='__main__')"
     ports:
       - "8107:8107"
     volumes:
@@ -20,6 +27,8 @@ services:
       - PORT=8107
       - MODELBROWSER=http://192.168.1.43:8091
       - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/daten/py
+      - PLAYWRIGHT_BROWSERS_PATH=/daten/pw
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8107/gesund',timeout=3)"]
       interval: 60s

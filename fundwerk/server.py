@@ -1105,7 +1105,7 @@ class H(BaseHTTPRequestHandler):
                 try:
                     return self.senden(200, anmeldebrowser().start(q))
                 except ImportError:
-                    return self.senden(500, {"ok": False, "text": "Anmelde-Browser fehlt im Stack (neu bauen)"})
+                    return self.senden(503, {"ok": False, "text": "Der Anmelde-Browser wird auf dem NUC noch eingerichtet – in ein paar Minuten nochmal versuchen"})
             if p == "/api/anmelden/aktion":
                 return self.senden(200, anmeldebrowser().aktion(b))
             if p == "/api/anmelden/fertig":
