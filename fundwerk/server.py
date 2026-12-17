@@ -64,6 +64,19 @@ def einstellungen():
 
 
 def holen(url, data=None, kopf=None, timeout=20, roh=False):
+    try:
+        return _holen(url, data, kopf, timeout, roh)
+    except urllib.error.HTTPError as e:
+        try:
+            koerper = e.read()[:300].decode("utf-8", "replace").replace("\n", " ")
+        except Exception:
+            koerper = ""
+        u = urllib.parse.urlparse(url)
+        print(f"  Antwort {e.code} von {u.netloc}{u.path}: {koerper}", flush=True)
+        raise
+
+
+def _holen(url, data=None, kopf=None, timeout=20, roh=False):
     h = {"User-Agent": UA, "Accept": "application/json, text/plain, */*", "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"}
     h.update(kopf or {})
     if data is not None and not isinstance(data, bytes):
@@ -345,6 +358,9 @@ def makerworld_wettbewerbe():
 
 def tv_kopf():
     t = (einstellungen().get("thingiverse") or {}).get("token", "") or sitzung_token("thingiverse")
+    if t and not getattr(tv_kopf, "gemeldet", False):
+        tv_kopf.gemeldet = True
+        print(f"  Thingiverse-Zugang: {len(t)} Zeichen, Anfang {'{' if t.startswith('{') else ('Anführung' if t[:1] in chr(34) + chr(39) else 'Text')}", flush=True)
     if not t:
         raise RuntimeError("Nicht angemeldet – unter Konten anmelden")
     return {"Authorization": "Bearer " + t}
@@ -596,7 +612,7 @@ def feed(quellen, sort, seite, q=""):
                 erg[x] = f.result(timeout=40)
             except Exception as e:
                 t = str(e)
-                if t.startswith("Nicht angemeldet"):
+                if t.startswith("Nicht angemeldet") and len(quellen) > 1:
                     continue  # steht unter Konten, nicht als Fehler im Feed
                 if x.startswith("eigen") and "kein RSS-Feed" in t:
                     eigene_als_link(x)

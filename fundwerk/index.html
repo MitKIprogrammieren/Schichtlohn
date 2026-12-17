@@ -355,7 +355,6 @@ $("webwahl").addEventListener("click", ev => {
   const b = ev.target.closest("[data-q]");
   if (!b) return;
   const q = webQuellen().find(x => x.k === b.dataset.q);
-  if (q && q.art === "link") { window.open(q.web, "_blank", "noopener"); return; }
   zust.web.quelle = b.dataset.q;
   zust.web.q = $("websuche").value = "";
   webWahl();
@@ -367,6 +366,11 @@ $("websuche").addEventListener("keydown", ev => {
 $("webweg").onclick = () => { $("websuche").value = ""; zust.web.q = ""; webLaden(true); };
 async function webLaden(neu) {
   const z = zust.web;
+  const lq = webQuellen().find(x => x.k === z.quelle);
+  if (lq && lq.art === "link") {
+    $("webRaster").innerHTML = `<div class="leer">${esc(lq.name)} ist eine Webseite ohne Feed.<br><br><a class="knopf haupt" href="${esc(lq.web)}" target="_blank" rel="noopener" style="text-decoration:none;color:#06301a;display:inline-flex;padding:12px 22px">${esc(lq.name)} öffnen</a></div>`;
+    $("webFehler").innerHTML = ""; $("webLaden").style.display = "none"; z.fertig = true; return;
+  }
   if (neu) { z.seite = 0; z.fertig = false; $("webRaster").innerHTML = ""; }
   if (z.laeuft || z.fertig) return;
   z.laeuft = true;
