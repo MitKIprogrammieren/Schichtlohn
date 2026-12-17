@@ -161,7 +161,7 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
     <ol>
       <li>Kurzbefehle-App → <b>+</b> → Name „An Fundwerk senden“. Unten auf ⓘ: <b>Im Share-Sheet anzeigen</b> an, Eingabe nur <b>Safari-Webseiten</b>.</li>
       <li>Aktion <b>JavaScript auf Webseite ausführen</b> (Eingabe: Kurzbefehleingabe) und den ganzen Code ersetzen durch:
-        <code id="kurzJs">var s={};try{for(var i=0;i&lt;localStorage.length;i++){var k=localStorage.key(i);s[k]=localStorage.getItem(k);}}catch(e){}completion(JSON.stringify({url:location.href,cookies:document.cookie,speicher:s}));</code>
+        <code id="kurzJs">(async()=&gt;{var s={};try{for(var i=0;i&lt;localStorage.length;i++){var k=localStorage.key(i);s[k]=localStorage.getItem(k);}}catch(e){}var r={url:location.href,cookies:document.cookie,speicher:s};try{if(/patreon\.com$/.test(location.hostname)){var n=location.pathname.split('/').filter(Boolean);var v=n[0]=='c'?n[1]:n[0];var c=await(await fetch('/api/campaigns?filter[vanity]='+encodeURIComponent(v))).json();var p=await(await fetch('/api/posts?filter[campaign_id]='+c.data[0].id+'&amp;filter[contains_exclusive_posts]=true&amp;filter[is_draft]=false&amp;sort=-published_at&amp;page[count]=50&amp;fields[post]=title,url,image,thumbnail,published_at,current_user_can_view,like_count')).json();r.patreon={name:v,posts:p.data};}}catch(e){r.fehler=String(e);}completion(JSON.stringify(r));})();</code>
         <button data-kopie="kurzJs">Code kopieren</button></li>
       <li>Aktion <b>Inhalte von URL abrufen</b>: URL
         <code id="kurzUrl"></code><button data-kopie="kurzUrl">Adresse kopieren</button><br>
@@ -187,7 +187,7 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
   <button class="knopf haupt" id="zugangSpeichern">Zugänge speichern</button>
   <p class="hinweis" id="zugangInfo"></p>
   <h3>Eigene Quellen</h3>
-  <p class="hinweis">RSS-Feeds, Patreon-Designer (patreon.com/name) und freigegebene Google-Drive-Ordner erscheinen im Feed. Links erscheinen unter „Website“ als eigene Seite zum Öffnen.</p>
+  <p class="hinweis">RSS-Feeds und freigegebene Google-Drive-Ordner erscheinen im Feed. Patreon-Designer: in Safari ihre Patreon-Seite öffnen und „An Fundwerk senden“ – dann kommen ihre Beiträge in den Feed. Links erscheinen unter „Website“ als eigene Seite zum Öffnen.</p>
   <div id="eigeneListe"></div>
   <div class="feld"><input id="eigenName" placeholder="Name, z. B. ClockSpring3D"></div>
   <div class="feld"><input id="eigenUrl" placeholder="https://… (Feed oder Seite)" inputmode="url"></div>

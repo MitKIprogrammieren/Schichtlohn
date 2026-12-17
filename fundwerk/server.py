@@ -341,6 +341,7 @@ def makerworld_suche(q, seite):
 
 
 def makerworld_wettbewerbe():
+    return []
     for pfad in ("contest-service/contests?offset=0&limit=8&status=1", "contest-service/contest/list?offset=0&limit=8"):
         try:
             d = holen("https://makerworld.com/api/v1/" + pfad, kopf=mw_kopf())
@@ -465,14 +466,16 @@ def thangs_versuch(urls):
 
 def thangs_feed(sort, seite):
     art = {"neueste": "newest", "monat": "popular"}.get(sort, "trending")
-    return thangs_versuch([f"https://thangs.com/api/models/{art}?page={seite}&pageSize={SEITE}",
+    return thangs_versuch([f"https://thangs.com/api/models/{art}?page={seite}&pageSize={SEITE}&period=week&timeRange=week",
+                           f"https://thangs.com/api/models/v3/search-by-text?searchTerm=*&page={seite}&pageSize={SEITE}&scope=all&sortBy=popular",
                            f"https://thangs.com/api/search/v5/{art}?page={seite}&pageSize={SEITE}",
                            f"https://thangs.com/api/models/v3/search-by-text?searchTerm=&page={seite}&pageSize={SEITE}&sortBy={art}"])
 
 
 def thangs_suche(q, seite):
     q = urllib.parse.quote(q)
-    return thangs_versuch([f"https://thangs.com/api/models/v3/search-by-text?searchTerm={q}&page={seite}&pageSize={SEITE}&scope=all",
+    return thangs_versuch([f"https://thangs.com/api/models/v3/search-by-text?searchTerm={q}&page={seite}&pageSize={SEITE}&scope=all&sortBy=relevance&freeOnly=false",
+                           f"https://thangs.com/api/models/v3/search-by-text?searchTerm={q}&page={seite}&pageSize={SEITE}&scope=all",
                            f"https://thangs.com/api/search/v5/search-by-text?searchTerm={q}&page={seite}&pageSize={SEITE}"])
 
 
@@ -574,13 +577,28 @@ def patreon_kampagne(name):
 def patreon_lesen(quelle, url):
     """Öffentliche Liste der Beiträge eines Patreon-Designers – gesperrte Beiträge mit Schloss, Inhalt dann in Safari."""
     name = patreon_name(url)
-    cid = gemerkt(("patreon-id", name), 86400 * 7, lambda: patreon_kampagne(name))
+    ablage = json_lesen(os.path.join(PATREON_ABLAGE, name.lower() + ".json"), None)
+    try:
+        cid = gemerkt(("patreon-id", name), 86400 * 7, lambda: patreon_kampagne(name))
+    except Exception:
+        if ablage:
+            return patreon_eintraege(quelle, name, ablage.get("data") or [])
+        raise RuntimeError("Patreon sperrt Abrufe vom NUC – auf der Patreon-Seite in Safari „An Fundwerk senden“ tippen")
     q = {"filter[campaign_id]": cid, "filter[contains_exclusive_posts]": "true", "filter[is_draft]": "false",
          "sort": "-published_at", "page[count]": "40",
          "fields[post]": "title,url,image,thumbnail,published_at,current_user_can_view,like_count"}
-    d = holen("https://www.patreon.com/api/posts?" + urllib.parse.urlencode(q), kopf=PATREON_KOPF)
+    try:
+        d = holen("https://www.patreon.com/api/posts?" + urllib.parse.urlencode(q), kopf=PATREON_KOPF)
+    except Exception:
+        if ablage:
+            return patreon_eintraege(quelle, name, ablage.get("data") or [])
+        raise
+    return patreon_eintraege(quelle, name, d.get("data") or [])
+
+
+def patreon_eintraege(quelle, name, daten):
     aus = []
-    for p in d.get("data") or []:
+    for p in daten:
         a = p.get("attributes") or {}
         titel = (a.get("title") or "").strip()
         link = a.get("url") or ""
@@ -820,7 +838,19 @@ def sitzung_token(quelle):
     if quelle == "makerworld":
         return sitzung_cookie(quelle, "token")
     if quelle == "thingiverse":
-        return sitzung_speicher(quelle, "tv_access_token")
+        t = sitzung_speicher(quelle, "tv_access_token")
+        if t.startswith("{"):
+            try:
+                d = json.loads(t)
+                kand = [v for k, v in d.items() if isinstance(v, str) and "token" in k.lower()] or \
+                       [v for v in d.values() if isinstance(v, str) and len(v) > 20]
+                t = max(kand, key=len) if kand else ""
+                if not getattr(sitzung_token, "tv_gemeldet", False):
+                    sitzung_token.tv_gemeldet = True
+                    print(f"  Thingiverse-Zugang ist verpackt, Felder: {sorted(d.keys())}", flush=True)
+            except ValueError:
+                t = ""
+        return t
     if quelle == "thangs":
         return sitzung_cookie(quelle, "accessToken") or sitzung_speicher(quelle, "accessToken")
     return ""
@@ -852,10 +882,35 @@ HOST_QUELLE = (("printables.com", "printables"), ("makerworld.com", "makerworld"
                ("thingiverse.com", "thingiverse"), ("cults3d.com", "cults"), ("thangs.com", "thangs"))
 
 
+PATREON_ABLAGE = os.path.join(DATEN, "patreon")
+
+
+def patreon_empfangen(b):
+    """Der Kurzbefehl hat auf einer Patreon-Seite in Safari die Beitragsliste geholt (dort ist man angemeldet)."""
+    p = b.get("patreon") or {}
+    name = str(p.get("name", "")).strip()
+    if not name or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", name):
+        raise ValueError("Patreon: bitte auf der Seite eines Designers senden (patreon.com/name)" +
+                         (f" – {b.get('fehler')}" if b.get("fehler") else ""))
+    beitraege = p.get("posts") or []
+    os.makedirs(PATREON_ABLAGE, exist_ok=True)
+    json_schreiben(os.path.join(PATREON_ABLAGE, name.lower() + ".json"), {"zeit": int(time.time()), "data": beitraege[:200]})
+    with SPERRE:
+        e = einstellungen()
+        if not any(patreon_name(x.get("url", "")).lower() == name.lower() for x in e["eigene"]):
+            e["eigene"].append({"name": name, "url": f"https://www.patreon.com/{name}", "art": "patreon", "farbe": "#f96854", "aktiv": True})
+            json_schreiben(EINST, e, geheim=True)
+    ZWISCHEN.clear()
+    print(f"Patreon {name}: {len(beitraege)} Beiträge übernommen", flush=True)
+    return {"ok": True, "text": f"Patreon {name}: {len(beitraege)} Beiträge übernommen"}
+
+
 def sitzung_empfangen(b):
     """Vom Kurzbefehl „An Fundwerk senden“: Cookies und Seitenspeicher der Seite, auf der man in Safari angemeldet ist."""
     url = str(b.get("url", ""))
     host = (urllib.parse.urlparse(url).hostname or "").lower()
+    if host == "patreon.com" or host.endswith(".patreon.com"):
+        return patreon_empfangen(b)
     quelle = next((q for h, q in HOST_QUELLE if host == h or host.endswith("." + h)), None)
     if not quelle:
         raise ValueError(f"Diese Seite ({host or 'unbekannt'}) kennt Fundwerk nicht")
