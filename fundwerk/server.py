@@ -60,6 +60,11 @@ def einstellungen():
     e = json_lesen(EINST, {})
     e.setdefault("aktiv", {k: True for k in PLATTFORMEN})
     e.setdefault("eigene", [])
+    for x in e["eigene"]:  # ältere Einträge: Patreon- und Drive-Adressen erkennen
+        if x.get("art") in ("link", "rss") and patreon_name(x.get("url", "")):
+            x["art"] = "patreon"
+        elif x.get("art") in ("link", "rss") and drive_ordner_id(x.get("url", "")):
+            x["art"] = "drive"
     return e
 
 
@@ -542,6 +547,53 @@ def drive_lesen(quelle, url):
     return aus
 
 
+def patreon_name(url):
+    m = re.search(r"patreon\.com/(?:c/)?([A-Za-z0-9_.-]+)/?(?:posts)?/?(?:[?#]|$)", url)
+    if not m or m.group(1).lower() in ("home", "login", "posts", "explore", "messages", "settings", "notifications"):
+        return ""
+    return m.group(1)
+
+
+PATREON_KOPF = {"Referer": "https://www.patreon.com/", "Accept": "application/vnd.api+json"}
+
+
+def patreon_kampagne(name):
+    try:
+        d = holen("https://www.patreon.com/api/campaigns?" + urllib.parse.urlencode({"filter[vanity]": name}), kopf=PATREON_KOPF)
+        if d.get("data"):
+            return str(d["data"][0]["id"])
+    except Exception:
+        pass
+    b, _ = holen(f"https://www.patreon.com/{urllib.parse.quote(name)}", kopf={"Accept": "text/html"}, roh=True)
+    m = re.search(rb'"campaign":\{"data":\{"id":"(\d+)"', b) or re.search(rb'campaign/(\d+)', b)
+    if not m:
+        raise RuntimeError("Patreon-Seite gefunden, aber keine Kampagne darin")
+    return m.group(1).decode()
+
+
+def patreon_lesen(quelle, url):
+    """Öffentliche Liste der Beiträge eines Patreon-Designers – gesperrte Beiträge mit Schloss, Inhalt dann in Safari."""
+    name = patreon_name(url)
+    cid = gemerkt(("patreon-id", name), 86400 * 7, lambda: patreon_kampagne(name))
+    q = {"filter[campaign_id]": cid, "filter[contains_exclusive_posts]": "true", "filter[is_draft]": "false",
+         "sort": "-published_at", "page[count]": "40",
+         "fields[post]": "title,url,image,thumbnail,published_at,current_user_can_view,like_count"}
+    d = holen("https://www.patreon.com/api/posts?" + urllib.parse.urlencode(q), kopf=PATREON_KOPF)
+    aus = []
+    for p in d.get("data") or []:
+        a = p.get("attributes") or {}
+        titel = (a.get("title") or "").strip()
+        link = a.get("url") or ""
+        if not titel or not link:
+            continue
+        bild = bild_aus((a.get("image") or {}).get("large_url") or (a.get("image") or {}).get("url") or (a.get("thumbnail") or {}).get("url") or "")
+        offen = a.get("current_user_can_view", True)
+        aus.append({"quelle": quelle, "id": f"{quelle}:{p.get('id')}", "titel": ("🔒 " if not offen else "") + titel[:160],
+                    "bild": bild, "url": link if link.startswith("http") else "https://www.patreon.com" + link,
+                    "autor": name, "avatar": "", "likes": a.get("like_count"), "downloads": None})
+    return aus
+
+
 def eigene_als_link(qid):
     """Eigene Quelle ist eine normale Webseite: als Link führen (unter „Website“), nicht im Feed."""
     with SPERRE:
@@ -576,9 +628,9 @@ def eine_quelle(quelle, sort, seite, q):
     try:
         if quelle.startswith("eigen"):
             eq = eigene_quelle(quelle)
-            if not eq or eq.get("art") not in ("rss", "drive"):
+            if not eq or eq.get("art") not in ("rss", "drive", "patreon"):
                 return []
-            leser = drive_lesen if eq.get("art") == "drive" else rss_lesen
+            leser = {"drive": drive_lesen, "patreon": patreon_lesen}.get(eq.get("art"), rss_lesen)
             alle = gemerkt((eq["art"], eq["url"]), 900, lambda: leser(quelle, eq["url"]))
             if q:
                 alle = [x for x in alle if q.lower() in x["titel"].lower()]
@@ -599,7 +651,7 @@ def eine_quelle(quelle, sort, seite, q):
 def aktive_quellen():
     e = einstellungen()
     q = [k for k in PLATTFORMEN if e["aktiv"].get(k, True)]
-    q += [f"eigen{i}" for i, x in enumerate(e["eigene"]) if x.get("art") in ("rss", "drive") and x.get("aktiv", True)]
+    q += [f"eigen{i}" for i, x in enumerate(e["eigene"]) if x.get("art") in ("rss", "drive", "patreon") and x.get("aktiv", True)]
     return q
 
 
@@ -968,7 +1020,7 @@ def einstellungen_aendern(b):
                 if not re.match(r"^https?://", url):
                     continue
                 neu.append({"name": str(x.get("name", "")).strip()[:40] or urllib.parse.urlparse(url).hostname,
-                            "url": url, "art": "drive" if drive_ordner_id(url) else ("rss" if x.get("art") == "rss" else "link"),
+                            "url": url, "art": "drive" if drive_ordner_id(url) else "patreon" if patreon_name(url) else ("rss" if x.get("art") == "rss" else "link"),
                             "farbe": x.get("farbe") if re.fullmatch(r"#[0-9a-fA-F]{6}", str(x.get("farbe", ""))) else "#19d36b",
                             "aktiv": bool(x.get("aktiv", True))})
             e["eigene"] = neu

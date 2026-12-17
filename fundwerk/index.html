@@ -187,7 +187,7 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
   <button class="knopf haupt" id="zugangSpeichern">Zugänge speichern</button>
   <p class="hinweis" id="zugangInfo"></p>
   <h3>Eigene Quellen</h3>
-  <p class="hinweis">RSS-Feeds (z. B. Designer-Seiten, Blogs) und freigegebene Google-Drive-Ordner erscheinen im Feed. Links erscheinen unter „Website“ als eigene Seite zum Öffnen.</p>
+  <p class="hinweis">RSS-Feeds, Patreon-Designer (patreon.com/name) und freigegebene Google-Drive-Ordner erscheinen im Feed. Links erscheinen unter „Website“ als eigene Seite zum Öffnen.</p>
   <div id="eigeneListe"></div>
   <div class="feld"><input id="eigenName" placeholder="Name, z. B. ClockSpring3D"></div>
   <div class="feld"><input id="eigenUrl" placeholder="https://… (Feed oder Seite)" inputmode="url"></div>
@@ -464,7 +464,7 @@ function quellenBlatt() {
   const p = EINST.plattformen;
   blatt(`<div class="bkopf"><h2>Quellen im Feed</h2></div>` +
     Object.entries(p).map(([k, v]) => `<button class="zeile" data-akt="${k}">${badge(k, "icon")}<span class="zt"><b>${esc(v.name)}</b><small>${esc(v.konto)}</small></span><span class="schalter ${v.aktiv ? "an" : ""}"></span></button>`).join("") +
-    (EINST.eigene || []).filter(x => x.art === "rss" || x.art === "drive").map(x => `<button class="zeile" data-eigen="${esc(x.qid)}">${badge(x.qid, "icon")}<span class="zt"><b>${esc(x.name)}</b><small>${x.art === "drive" ? "Google-Drive-Ordner" : "Eigener Feed"}</small></span><span class="schalter ${x.aktiv ? "an" : ""}"></span></button>`).join(""), true);
+    (EINST.eigene || []).filter(x => ["rss", "drive", "patreon"].includes(x.art)).map(x => `<button class="zeile" data-eigen="${esc(x.qid)}">${badge(x.qid, "icon")}<span class="zt"><b>${esc(x.name)}</b><small>${x.art === "drive" ? "Google-Drive-Ordner" : x.art === "patreon" ? "Patreon" : "Eigener Feed"}</small></span><span class="schalter ${x.aktiv ? "an" : ""}"></span></button>`).join(""), true);
   $("blatt").onclick = async ev => {
     const b = ev.target.closest("[data-akt],[data-eigen]");
     if (!b) return;
@@ -612,7 +612,7 @@ async function einstSenden(b) {
 function einstZeigen() {
   const p = EINST.plattformen;
   $("einstPlattformen").innerHTML = Object.entries(p).map(([k, v]) => `<button class="zeile" data-akt="${k}">${badge(k, "icon")}<span class="zt"><b>${esc(v.name)}</b><small>${esc(v.konto)}</small></span><span class="schalter ${v.aktiv ? "an" : ""}"></span></button>`).join("");
-  $("eigeneListe").innerHTML = (EINST.eigene || []).map((x, i) => `<div class="zeile">${badge(x.qid, "icon")}<span class="zt"><b>${esc(x.name)}</b><small>${x.art === "drive" ? "Drive-Ordner" : x.art === "rss" ? "Feed" : "Link"} · ${esc(x.url)}</small></span><button data-weg="${i}" aria-label="Entfernen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff8a8a" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join("");
+  $("eigeneListe").innerHTML = (EINST.eigene || []).map((x, i) => `<div class="zeile">${badge(x.qid, "icon")}<span class="zt"><b>${esc(x.name)}</b><small>${x.art === "drive" ? "Drive-Ordner" : x.art === "patreon" ? "Patreon" : x.art === "rss" ? "Feed" : "Link"} · ${esc(x.url)}</small></span><button data-weg="${i}" aria-label="Entfernen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff8a8a" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join("");
 }
 $("einstPlattformen").addEventListener("click", async ev => {
   const b = ev.target.closest("[data-akt]");
