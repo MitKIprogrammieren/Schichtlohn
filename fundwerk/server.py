@@ -824,6 +824,15 @@ class H(BaseHTTPRequestHandler):
             self.senden(400, {"ok": False, "text": str(e)[:300]})
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import sys
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
+
+
 if __name__ == "__main__":
     os.makedirs(DATEN, exist_ok=True)
     try:
@@ -833,4 +842,4 @@ if __name__ == "__main__":
         pass
     threading.Thread(target=schleife, daemon=True).start()
     print(f"Fundwerk läuft auf Port {PORT}", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+    Server(("0.0.0.0", PORT), H).serve_forever()

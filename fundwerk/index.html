@@ -43,7 +43,7 @@ input,select{font:inherit;color:var(--text);background:var(--karte2);border:1px 
 .kb .wer{position:absolute;left:0;bottom:0;right:0;display:flex;align-items:center;gap:7px;padding:4px 6px;font-weight:700;font-size:14px;text-shadow:0 0 3px #000,0 0 3px #000}
 .kb .wer span.ava{background-size:cover;background-position:center;width:30px;height:30px;border-radius:8px;object-fit:cover;background:#333;flex:none}
 .kb .archiv{position:absolute;right:6px;bottom:6px;background:var(--gruen);color:#06301a;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px}
-.kt{padding:8px 12px 12px;font-weight:600;min-height:3.4em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kt{margin:8px 12px 12px;font-weight:600;height:2.8em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .badge{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
 .leer{color:var(--leise);text-align:center;padding:40px 10px}
 .fehler{background:#3a2224;border:1px solid #6b2f33;color:#ffb4b4;border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:10px}
@@ -51,12 +51,13 @@ input,select{font:inherit;color:var(--text);background:var(--karte2);border:1px 
 .laden i{width:26px;height:26px;border-radius:50%;border:3px solid #444;border-top-color:var(--gruen);animation:dreh .8s linear infinite}
 @keyframes dreh{to{transform:rotate(360deg)}}
 .navi{position:fixed;left:10px;right:10px;bottom:calc(var(--unten) + 8px);height:74px;border-radius:30px;background:rgba(32,35,40,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--rand);display:flex;justify-content:space-around;align-items:center;z-index:20;padding:0 6px}
-.navi button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--leise);padding:8px 0;border-radius:22px}
+.navi button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--leise);padding:8px 0;border-radius:22px}
 .navi button svg{width:26px;height:26px}
 .navi button.an{color:var(--akzent);background:#2d3a4f}
 .fab{position:fixed;z-index:21;width:64px;height:64px;border-radius:32px;background:#2a2d33;border:1px solid var(--rand);display:grid;place-items:center;bottom:calc(var(--unten) + 96px)}
 .fab svg{width:28px;height:28px}
-#fabSuche{left:calc(50% - 32px);bottom:calc(var(--unten) + 58px);z-index:22}
+#fabSuche{left:calc(50% - 27px);width:54px;height:54px;border-radius:27px;bottom:calc(var(--unten) + 92px);z-index:22}
+#fabSuche svg{width:24px;height:24px}
 #fabTrend{left:20px}
 #fabQuellen{right:20px;width:auto;padding:0 14px;display:flex;gap:0}
 #fabQuellen .badge{width:32px;height:32px;border-radius:16px;border:2px solid #2a2d33;margin-left:-8px}
