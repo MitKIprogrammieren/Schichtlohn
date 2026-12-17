@@ -1145,6 +1145,7 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, {"ok": True})
             self.senden(404, {"ok": False})
         except Exception as e:
+            print(f"Fehler bei {p}: {type(e).__name__}: {e}"[:600], flush=True)
             self.senden(400, {"ok": False, "text": str(e)[:300]})
 
 
