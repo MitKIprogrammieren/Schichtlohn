@@ -818,7 +818,7 @@ class Anmeldebrowser:
         from playwright.sync_api import sync_playwright
         self.pw = sync_playwright().start()
         self.browser = self.pw.chromium.launch(headless=True, args=[
-            "--disable-blink-features=AutomationControlled", "--no-sandbox", "--disable-dev-shm-usage", "--lang=de-DE"])
+            "--no-sandbox", "--disable-dev-shm-usage", "--lang=de-DE"])
 
     def _schliessen(self):
         try:
@@ -847,7 +847,6 @@ class Anmeldebrowser:
             viewport={"width": BREITE, "height": HOEHE}, device_scale_factor=2, is_mobile=True, has_touch=True,
             user_agent=UA_HANDY, locale="de-DE", timezone_id="Europe/Berlin",
             storage_state=(alt or {}).get("zustand"))
-        self.ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
         self.page = self.ctx.new_page()
         self.page.on("request", self._netz)
         self.ctx.on("page", self._neue_seite)
