@@ -1493,6 +1493,8 @@ def zuordnen_auftrag(aid, p, m):
     try:
         text, g = archive_zuordnen(p, m, a)
         a.update(status="fertig", schritt=text, plattform=g, modell="")
+        if g in PATREON_KAMPAGNE:  # Originalfotos der neuen Modelle im Hintergrund holen
+            threading.Thread(target=designer_patreon_fotos, args=(g,), daemon=True).start()
     except Exception as e:
         a.update(status="fehler", schritt=str(e), plattform=sauber(p), modell=sauber(m))
 
@@ -6665,6 +6667,10 @@ def designer_abgleich():
     except Exception as ex:
         print("Patreon-Links:", ex, flush=True)
     try:
+        designer_patreon_fotos()
+    except Exception as ex:
+        print("Patreon-Fotos:", ex, flush=True)
+    try:
         web_bilder_pruefen()
     except Exception as ex:
         print("Web-Bilder prüfen:", ex, flush=True)
@@ -6675,6 +6681,129 @@ def designer_abgleich():
 DESIGNER_CULTS = {"Matmire Makes": "MatMire_Makes", "Flexi Factory": "FlexiFactory", "PA1 Maker": "PA1_MAKER", "Koza Design": "KOZA"}
 # Designer mit Patreon-Seite: Link steht am Ende der Beschreibung jedes Modells.
 DESIGNER_PATREON = {"Koza Design": "https://www.patreon.com/KozaDesign"}
+
+
+# Patreon-Kampagnen, deren Bonus-Beiträge (Magnete, Anhänger …) die Originalfotos liefern
+PATREON_KAMPAGNE = {"Matmire Makes": "8698472"}
+BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
+ART_WOERTER = {"magnet": "magnet", "keychain": "keychain", "ornament": "ornament"}
+
+
+def patreon_beitraege(kampagne):
+    """Alle Beiträge einer Kampagne: [{titel, url, bild}]. Öffentliche Schnittstelle, ohne Anmeldung."""
+    url = ("https://www.patreon.com/api/posts?filter[campaign_id]=" + kampagne +
+           "&filter[contains_exclusive_posts]=true&sort=-published_at&fields[post]=title,url,image&page[count]=50")
+    erg = []
+    for _ in range(40):
+        req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            j = json.loads(r.read())
+        for p in j.get("data") or []:
+            a = p.get("attributes") or {}
+            bild = (a.get("image") or {}).get("large_url") or (a.get("image") or {}).get("url") or ""
+            if a.get("title") and a.get("url"):
+                erg.append({"titel": a["title"], "url": a["url"], "bild": bild, "id": str(p.get("id") or "")})
+        url = (j.get("links") or {}).get("next")
+        if not url:
+            break
+    return erg
+
+
+def art_woerter(t):
+    w = set(re.findall(r"[a-z0-9]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t or "").lower().replace("key chain", "keychain")))
+    return {k for k, v in ART_WOERTER.items() if any(x.startswith(v) for x in w)}
+
+
+def patreon_treffer(titel, beitraege):
+    """Bonus-Beitrag zu einem Modell: alle Namenswörter (Tippfehler erlaubt) und die Art (Magnet/Anhänger) passen."""
+    import difflib
+    kern = wort_set(titel) - {"magnet", "magnets", "keychain", "key", "chain", "and", "ornament", "bonu", "model", "10x2", "p"}
+    kern = {w for w in kern if not re.fullmatch(r"\d+(x\d+)?", w)}
+    art = art_woerter(titel)
+    if not kern:
+        return None
+    beste = None
+    for b in beitraege:
+        bw = wort_set(b["titel"])
+        if art and not art <= art_woerter(b["titel"]):
+            continue
+        if all(any(w == x or len(w) >= 3 and x.startswith(w) or difflib.SequenceMatcher(None, w, x).ratio() >= 0.8 for x in bw) or
+               any(w == x + y for x in bw for y in bw) for w in kern):
+            if beste is None or len(b["titel"]) < len(beste["titel"]):
+                beste = b
+    return beste
+
+
+def patreon_bilder(b):
+    """Fotos eines Beitrags: alle Bilder aus der Beitragsseite, sonst das Titelbild."""
+    urls = []
+    try:
+        req = urllib.request.Request(b["url"], headers={"User-Agent": BROWSER_UA})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            h = r.read().decode("utf-8", "replace").replace("\\u0026", "&").replace("\\/", "/").replace("&amp;", "&")
+        for u in re.findall(r'https://c\d+\.patreonusercontent\.com/[^"\'\s\\]+/p/post/' + re.escape(b["id"]) + r'/[^"\'\s\\]+', h):
+            schluessel = re.search(r"/p/post/\d+/([0-9a-f]+)/", u)
+            if schluessel and all(schluessel.group(1) not in x for x in urls):
+                urls.append(u)
+    except Exception as e:
+        print("Patreon-Seite:", b["url"], e, flush=True)
+    if not urls and b.get("bild"):
+        urls = [b["bild"]]
+    return urls[:10]
+
+
+def patreon_anreichern(o, b):
+    bo = os.path.join(o, "Bilder")
+    os.makedirs(bo, exist_ok=True)
+    n = 0
+    for u in patreon_bilder(b):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": BROWSER_UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                daten = r.read(15 * 1024 ** 2)
+            art = bild_art(daten[:16])
+            if len(daten) < 5000 or not art:
+                continue
+            n += 1
+            with open(os.path.join(bo, f"0web_{n:02d}{art}"), "wb") as f:
+                f.write(daten)
+        except Exception as ex:
+            print("Patreon-Bild nicht geladen:", ex, flush=True)
+    if n:  # 3D-Vorschau und Plattenbilder aus dem Archiv weichen den echten Fotos
+        for d in dateien(bo):
+            if d["name"].startswith(("vorschau_3d", "bild_zip_")):
+                os.remove(os.path.join(bo, d["name"]))
+    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=True)
+    return n
+
+
+def designer_patreon_fotos(nur_gruppe=None):
+    """Modelle ohne Modellseite (z. B. Bonus-Magnete aus dem Drive-Ordner) bekommen die Fotos ihres Patreon-Beitrags."""
+    for g, kampagne in PATREON_KAMPAGNE.items():
+        pg = os.path.join(DATEN, g)
+        if nur_gruppe and g != nur_gruppe or not os.path.isdir(pg):
+            continue
+        offen = []
+        for m in sorted(os.listdir(pg)):
+            i = info_lesen(os.path.join(pg, m))
+            if i and not i.get("patreon_geprueft") and designer_offen(i):
+                offen.append(m)
+        if not offen:
+            continue
+        try:
+            beitraege = patreon_beitraege(kampagne)
+        except Exception as ex:
+            print(f"Patreon ({g}):", ex, flush=True)
+            continue
+        print(f"Patreon: {len(beitraege)} Beiträge von {g}", flush=True)
+        for m in offen:
+            o = os.path.join(pg, m)
+            b = patreon_treffer(info_lesen(o).get("titel") or m, beitraege)
+            if b:
+                print(f"{g}: {m} – {patreon_anreichern(o, b)} Fotos von Patreon ({b['titel']})", flush=True)
+            else:
+                info_setzen(o, patreon_geprueft=True)
+        BAUM_ZWISCHEN["veraltet"] = True
 
 
 def designer_patreon():

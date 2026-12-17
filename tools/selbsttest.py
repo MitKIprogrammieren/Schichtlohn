@@ -1106,6 +1106,11 @@ try:
     s.sammlung_umbenennen('Matmire Makes', 'Irgendwas'); raise SystemExit('feste Sammlung umbenannt')
 except ValueError:
     pass
+bt = [{'titel': t, 'url': 'https://www.patreon.com/posts/' + str(k), 'id': str(k)} for k, t in enumerate(['Bonus: Raccoon Fridge Magnet!', 'Bonus: Triceratops & Platypus Fridge Magnets!', 'Bonus Model: Leopard Gecko Fridge Magnets!', 'Raccoon - Articulated Figure', 'Bonus: Tiger Magnets & Tail Keychain!!'])]
+tr = lambda t: (s.patreon_treffer(t, bt) or {}).get('titel')
+assert tr('Raccoon Magnet') == 'Bonus: Raccoon Fridge Magnet!' and tr('Playtpus Magnets') == 'Bonus: Triceratops & Platypus Fridge Magnets!'
+assert tr('Leo Gecko magnet 10x2') == 'Bonus Model: Leopard Gecko Fridge Magnets!' and tr('Tiger Magnets Keychain') == 'Bonus: Tiger Magnets & Tail Keychain!!'
+assert tr('Raccoon Keychain') is None and tr('Capybara Magnet') is None
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 
