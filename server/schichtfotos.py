@@ -28,6 +28,48 @@ OHNE_SCHICHT = 60      # meldet der Drucker so lange (s) keine neue Schicht, tro
 NOCHMAL = 15           # Bild fehlgeschlagen: frühestens nach so vielen Sekunden noch einmal versuchen
 
 
+def ohne_kopf_bilder(pfade, fenster=5, schwelle=12):
+    """Druckkopf herausrechnen: Der Kopf steht auf jedem Bild woanders, Platte und Modell fast gleich.
+    Je Bild der Median aus den Nachbarbildern (±fenster) – nur dort eingesetzt, wo das Bild deutlich davon abweicht
+    (der Kopf), sonst bleibt das Originalbild scharf. Liefert die Bilder der Reihe nach (BGR, uint8)."""
+    import cv2
+    import numpy as np
+    cache = {}
+
+    def lesen(i):
+        if i not in cache:
+            cache[i] = cv2.imread(pfade[i])
+        return cache[i]
+
+    n = len(pfade)
+    kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    for i in range(n):
+        a, b = max(0, i - fenster), min(n, i + fenster + 1)
+        if b - a < 2 * fenster + 1:  # am Anfang und Ende trotzdem volles Fenster
+            a, b = (0, min(n, 2 * fenster + 1)) if a == 0 else (max(0, n - 2 * fenster - 1), n)
+        for k in [k for k in cache if k < a]:
+            cache.pop(k)
+        bild = lesen(i)
+        stapel = [lesen(k) for k in range(a, b)]
+        stapel = [x for x in stapel if x is not None and x.shape == bild.shape]
+        if bild is None or len(stapel) < 3:
+            if bild is not None:
+                yield bild
+            continue
+        st = np.stack(stapel)
+        m = len(stapel) // 2
+        median = np.partition(st, m, axis=0)[m]
+        diff = cv2.absdiff(bild, median).max(axis=2)  # stärkste Abweichung über alle Farben, auch dunkler Kopf auf dunklem Grund
+        maske = cv2.threshold(cv2.GaussianBlur(diff, (5, 5), 0), schwelle, 255, cv2.THRESH_BINARY)[1]
+        maske = cv2.morphologyEx(maske, cv2.MORPH_OPEN, kern)
+        r = max(9, bild.shape[1] // 80)
+        maske = cv2.morphologyEx(maske, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (4 * r + 1, 4 * r + 1)))
+        maske = cv2.dilate(maske, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)))
+        maske = cv2.GaussianBlur(maske, (0, 0), r / 3)
+        w = (maske.astype(np.float32) / 255.0)[..., None]
+        yield (bild * (1 - w) + median * w).astype(np.uint8)
+
+
 def _versteckt(name):
     """Ordner, die die Synology (@eaDir, #recycle) oder das System anlegen – keine Drucke."""
     return str(name)[:1] in "@.#"
@@ -101,7 +143,7 @@ class Schichtfotos:
             elif jetzt - l.get("versuch", 0) >= OHNE_SCHICHT:
                 nr = l["schicht"] + 1  # Drucker meldet keine neuen Schichten – Bild nach Zeit
                 l["nach_zeit"] = l.get("nach_zeit", 0) + 1
-                if l["nach_zeit"] == 5:  # erst melden, wenn es kein einzelner langer Layer ist
+                if l["nach_zeit"] == 5 and schicht > 0:  # erst melden, wenn es kein einzelner langer Layer ist; Schicht 0 = Drucker bereitet noch vor
                     self._melden(l, f"Drucker meldet seit {5 * OHNE_SCHICHT} s keine neue Schicht (layer_num {schicht}) – Bilder jetzt nach Zeit")
             else:
                 return
@@ -187,6 +229,7 @@ class Schichtfotos:
             pass
         if len(bilder) >= 2:
             self.zeitraffer(ordner)
+            self.ohne_kopf(ordner)
         self.aufraeumen(os.path.dirname(ordner))
         self.umziehen()
 
@@ -208,6 +251,35 @@ class Schichtfotos:
             fehler = getattr(e, "stderr", b"") or b""
             self.log(f"Schichtfotos: Zeitraffer fehlgeschlagen: {e} {fehler[-300:].decode('utf-8', 'replace')}")
             return None
+
+    def ohne_kopf(self, ordner):
+        """Zweite Fassung des Zeitraffers ohne Druckkopf (zeitraffer_ohnekopf.mp4) – die Schichtbilder bleiben unverändert."""
+        ffmpeg = shutil.which("ffmpeg")
+        bilder = sorted(glob.glob(os.path.join(ordner, "schicht_*.jpg")))
+        if not ffmpeg or len(bilder) < 5:
+            return None
+        tmp = os.path.join(ordner, ".ohnekopf")
+        ziel = os.path.join(ordner, "zeitraffer_ohnekopf.mp4")
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+            os.makedirs(tmp)
+            n = 0
+            for n, bild in enumerate(ohne_kopf_bilder(bilder)):
+                import cv2
+                cv2.imwrite(os.path.join(tmp, "b_%05d.jpg" % n), bild, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS),
+                            "-pattern_type", "glob", "-i", os.path.join(tmp, "b_*.jpg"),
+                            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast",
+                            "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", ziel + ".tmp.mp4"],
+                           check=True, timeout=1800, stdin=subprocess.DEVNULL, capture_output=True)
+            os.replace(ziel + ".tmp.mp4", ziel)
+            self.log(f"Schichtfotos: Zeitraffer ohne Druckkopf fertig ({ziel})")
+            return ziel
+        except Exception as e:
+            self.log(f"Schichtfotos: Zeitraffer ohne Druckkopf fehlgeschlagen: {e}")
+            return None
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def aufraeumen(self, drucker_ordner):
         aufheben = AUFHEBEN if self.ersatz and drucker_ordner.startswith(self.ersatz) else self.aufheben
@@ -246,7 +318,8 @@ class Schichtfotos:
                 aus.append({"pre": p, "id": os.path.basename(d), "name": info.get("name") or (l or {}).get("name") or "",
                             "bilder": n, "schichten": info.get("schichten") or (l or {}).get("gesamt") or 0,
                             "status": "läuft" if l else info.get("status", ""), "start": info.get("start") or (l or {}).get("start"),
-                            "zeitraffer": os.path.exists(os.path.join(d, "zeitraffer.mp4"))})
+                            "zeitraffer": os.path.exists(os.path.join(d, "zeitraffer.mp4")),
+                            "ohnekopf": os.path.exists(os.path.join(d, "zeitraffer_ohnekopf.mp4"))})
         aus.sort(key=lambda x: x["id"], reverse=True)
         return aus
 
@@ -266,7 +339,7 @@ class Schichtfotos:
 
     def datei(self, pre, druck, name):
         d = self.ordner(pre, druck)
-        if not d or not re.fullmatch(r"schicht_\d{4,}\.jpg|zeitraffer\.mp4", str(name)):
+        if not d or not re.fullmatch(r"schicht_\d{4,}\.jpg|zeitraffer(_ohnekopf)?\.mp4", str(name)):
             return None
         pfad = os.path.join(d, name)
         return pfad if os.path.isfile(pfad) else None

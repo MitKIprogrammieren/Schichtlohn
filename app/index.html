@@ -255,6 +255,7 @@ table.list tr.click:hover td{background:var(--glass)}
 .zr-info{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.zr-info div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.zr-info small{display:block;color:var(--fg-3);font-size:11px}.zr-info b{font-size:15px}
 .zr-sch{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.zr-r{display:flex;justify-content:space-between;color:var(--fg-2);font-size:12.5px}
 .zr-bild{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}.zr-bild img{width:100%;height:100%;object-fit:contain;display:block}.zr-sl{width:100%;accent-color:var(--accent)}
+.zr-fass{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--sunken);border:1px solid var(--line)}.zr-fass button{flex:1;border:0;background:none;color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;padding:8px;border-radius:9px;cursor:pointer}.zr-fass button[aria-pressed="true"]{background:var(--solid);color:var(--fg)}.zr-fass button:disabled{opacity:.6}
 .zr-btns{display:flex;gap:8px}.zr-btns>*{flex:1;text-align:center;justify-content:center;text-decoration:none}.zr-weg{color:#ff7a6b;flex:.6}
 .dr-codez{display:flex;gap:8px;align-items:stretch}.dr-codez input{flex:1;min-width:0}.dr-auge{height:auto;min-height:38px;width:42px}.dr-auge .dr-zu{display:none}.dr-auge.an{color:var(--accent)}.dr-auge.an .dr-zu{display:inline}.dr-codez input.klar{font-family:var(--f-mono);letter-spacing:.06em}
 #wui{position:fixed;inset:0;z-index:9000;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -4130,6 +4131,8 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
   const wann=id=>{const m=String(id).match(/^(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/);if(!m)return "";const d=new Date(+m[1],m[2]-1,+m[3]),h=new Date();h.setHours(0,0,0,0);
     const t=Math.round((h-d)/864e5);return (t===0?"heute":t===1?"gestern":`${m[3]}.${m[2]}.`)+` ${m[4]}:${m[5]}`};
   const name=x=>String(x.name||String(x.id).replace(/^\d{4}-\d\d-\d\d_\d\d-\d\d_?/,"")).replace(/_/g," ").replace(/\s+/g," ").trim()||"Druck";
+  const fass=x=>{let v="ohnekopf";try{v=localStorage.getItem("sl_zr_fass")||v}catch(e){}return x.ohnekopf?v:"original"};
+  const vid=x=>fass(x)==="ohnekopf"?"zeitraffer_ohnekopf.mp4":"zeitraffer.mp4";
   const dauer=n=>{const s=Math.max(1,Math.round(n/24));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
   const daumen=x=>x.bilder?`<img loading="lazy" alt="" src="${esc(url(pf(x,"schicht_"+String(x.bilder).padStart(4,"0")+".jpg")))}" onerror="this.remove()">`:"";
   function karte(x,i){const lauf=x.status==="läuft",ab=/abgebrochen|fehl|failed|cancel/i.test(x.status||"");const ges=x.schichten>=x.bilder?x.schichten:0;
@@ -4153,18 +4156,22 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
       ${x.zeitraffer&&!lauf?`<video class="zr-vid" controls playsinline preload="metadata" src="${esc(url(pf(x,"zeitraffer.mp4")))}"></video>`:`<div class="zr-vid zr-leer">${lauf?"Das Video entsteht, sobald der Druck fertig ist.":`<span>Noch kein Video.</span><button type="button" class="btn sm" data-zrbau>Video jetzt bauen</button>`}</div>`}
       <div class="zr-info"><div><small>Drucker</small><b>${esc(drName(x.pre))}</b></div><div><small>Schichten</small><b>${x.schichten||x.bilder}</b></div><div><small>Gestartet</small><b>${esc(wann(x.id).replace(/^(heute|gestern) /,""))}</b></div></div>
       <div class="zr-sch"><div class="zr-r"><span>Schichtbilder</span><span class="zr-nr">…</span></div><div class="zr-bild"><img alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''"></div><input type="range" class="zr-sl" min="0" max="0" value="0" aria-label="Schicht wählen"></div>
-      <div class="zr-btns">${x.zeitraffer&&!lauf?`<a class="btn pri" href="${esc(url(pf(x,"zeitraffer.mp4")))}" download="${esc(name(x))}.mp4">Speichern</a><button type="button" class="btn" data-zrteilen>Teilen</button>`:""}${lauf?"":`<button type="button" class="btn zr-weg" data-zrweg>Löschen</button>`}</div>`;
+      ${x.zeitraffer&&!lauf?`<div class="zr-fass" role="group" aria-label="Fassung zum Speichern und Teilen">${x.ohnekopf?[["ohnekopf","Ohne Druckkopf"],["original","Original"]].map(([v,t])=>`<button type="button" data-zrfass="${v}" aria-pressed="${fass(x)===v}">${t}</button>`).join(""):`<button type="button" data-zrok>Fassung ohne Druckkopf erstellen</button>`}</div>`:""}
+      <div class="zr-btns">${x.zeitraffer&&!lauf?`<a class="btn pri" data-zrlade href="${esc(url(pf(x,vid(x))))}" download="${esc(name(x))}.mp4">Speichern</a><button type="button" class="btn" data-zrteilen>Teilen</button>`:""}${lauf?"":`<button type="button" class="btn zr-weg" data-zrweg>Löschen</button>`}</div>`;
     window.scrollTo({top:0});
     try{bilder=(await SRV.req("GET","/api/schichtfotos/"+pf(x))).bilder||[]}catch(e){bilder=[]}
     if(auf!==x)return;const r=box.querySelector(".zr-sl");if(!bilder.length){box.querySelector(".zr-sch").innerHTML=`<div class="hint">Keine Schichtbilder vorhanden.</div>`;return}
     r.max=bilder.length-1;idx=bilder.length-1;bildZeigen()}
   function inline(el){box=el;auf=null;liste();laden();clearInterval(tim);tim=setInterval(()=>{if(!box||!document.body.contains(box)){clearInterval(tim);return}if(!auf)laden()},20000)}
-  document.addEventListener("click",async e=>{if(!box||!box.contains(e.target))return;const t=e.target.closest("[data-zr],[data-zrzu],[data-zrweg],[data-zrteilen],[data-zrbau]");if(!t)return;
+  document.addEventListener("click",async e=>{if(!box||!box.contains(e.target))return;const t=e.target.closest("[data-zr],[data-zrzu],[data-zrweg],[data-zrteilen],[data-zrbau],[data-zrfass],[data-zrok]");if(!t)return;
     if(t.dataset.zr!==undefined){const x=L&&L.drucke[+t.dataset.zr];if(x)oeffnen(x);return}
     if(t.hasAttribute("data-zrzu")){auf=null;liste();laden();return}
     const x=auf;if(!x)return;
+    if(t.dataset.zrfass){try{localStorage.setItem("sl_zr_fass",t.dataset.zrfass)}catch(err){}
+      box.querySelectorAll("[data-zrfass]").forEach(b=>b.setAttribute("aria-pressed",b===t));const a=box.querySelector("[data-zrlade]");if(a)a.href=url(pf(x,vid(x)));return}
+    if(t.hasAttribute("data-zrok")){t.disabled=true;t.textContent="Wird erstellt … (einige Minuten)";try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"ohnekopf"));x.ohnekopf=true;toast("Fassung ohne Druckkopf fertig");oeffnen(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Fassung ohne Druckkopf erstellen"}return}
     if(t.hasAttribute("data-zrbau")){t.disabled=true;t.textContent="Wird gebaut …";try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"zeitraffer"));x.zeitraffer=true;toast("Video fertig");oeffnen(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Video jetzt bauen"}return}
-    if(t.hasAttribute("data-zrteilen")){const u=url(pf(x,"zeitraffer.mp4"));
+    if(t.hasAttribute("data-zrteilen")){const u=url(pf(x,vid(x)));
       try{if(navigator.canShare){const b=await (await fetch(u)).blob();const f=new File([b],name(x)+".mp4",{type:"video/mp4"});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name(x)});return}}
         if(navigator.share){await navigator.share({title:name(x),url:u});return}await navigator.clipboard.writeText(u);toast("Link kopiert")}catch(err){if(err&&err.name!=="AbortError")toast("Teilen ging nicht")}return}
     if(t.hasAttribute("data-zrweg"))confirmBox(`„${name(x)}“ mit allen Schichtbildern und dem Video von der NAS löschen?`,"Löschen",async()=>{

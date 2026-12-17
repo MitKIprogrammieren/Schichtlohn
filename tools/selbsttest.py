@@ -678,6 +678,31 @@ def browser_pruefen(basis):
     pruefe("Keine JavaScript-Fehler in der App", not fehler, "; ".join(fehler[:5]))
 
 
+def ohne_kopf_pruefen():
+    """Zeitraffer ohne Druckkopf: ein dunkler Block, der von Bild zu Bild springt, verschwindet."""
+    print("Zeitraffer ohne Druckkopf")
+    sys.path.insert(0, os.path.join(REPO, "server"))
+    try:
+        import cv2
+        import numpy as np
+        from schichtfotos import ohne_kopf_bilder
+    except Exception as e:
+        return pruefe("OpenCV lädt", False, e)
+    d = tempfile.mkdtemp(prefix="sl-ok-")
+    pfade = []
+    for i in range(15):
+        im = np.full((120, 200, 3), (200, 170, 120), np.uint8)
+        x = (i * 53) % 160
+        im[20:60, x:x + 30] = (30, 30, 30)
+        pfade.append(os.path.join(d, "schicht_%04d.jpg" % i))
+        cv2.imwrite(pfade[-1], im)
+    aus = list(ohne_kopf_bilder(pfade))
+    x = (7 * 53) % 160
+    rest = int(aus[7][20:60, x:x + 30].mean())
+    shutil.rmtree(d, ignore_errors=True)
+    pruefe("Zeitraffer ohne Druckkopf: Kopf verschwindet", len(aus) == 15 and rest > 140, rest)
+
+
 def druckdatei_name_pruefen():
     """Druckdatei auch finden, wenn ihr Name länger ist als der Name des Drucks."""
     print("Druckdatei-Namen")
@@ -897,6 +922,7 @@ def main():
     werke_fern_pruefen()
     studio_profile_pruefen()
     druckdatei_name_pruefen()
+    ohne_kopf_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))

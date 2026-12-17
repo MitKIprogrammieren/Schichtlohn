@@ -90,7 +90,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.55.1"
+VERSION = "3.56.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1182,6 +1182,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not d or not SCHICHTFOTOS.zeitraffer(d):
                     raise Fehler(409, "Zeitraffer ließ sich nicht bauen – zu wenige Bilder?")
                 return self._json(200, {"zeitraffer": True})
+            if len(teile) == 4 and teile[3] == "ohnekopf" and methode == "POST":
+                d = SCHICHTFOTOS.ordner(teile[1], teile[2])
+                if not d or not SCHICHTFOTOS.ohne_kopf(d):
+                    raise Fehler(409, "Video ohne Druckkopf ließ sich nicht bauen – zu wenige Bilder?")
+                return self._json(200, {"ohnekopf": True})
             if len(teile) == 4 and methode == "GET":
                 pfad = SCHICHTFOTOS.datei(teile[1], teile[2], teile[3])
                 if not pfad:
@@ -1541,6 +1546,8 @@ class Handler(BaseHTTPRequestHandler):
             self._route(methode)
         except Fehler as e:
             self._json(e.code, {"fehler": str(e)})
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return  # Gegenseite hat abgebrochen (z. B. Video vorgespult, Seite geschlossen) – kein Fehler des Servers
         except Exception as e:
             fehler_log("Anfrage " + methode + " " + urlparse(self.path).path, e, stapel=True)
             self._json(500, {"fehler": "Serverfehler: " + str(e)})

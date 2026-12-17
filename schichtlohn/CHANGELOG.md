@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.56.0 – 17.12.2026
+
+- Zeitraffer ohne Druckkopf: Nach jedem Druck entsteht zusätzlich eine Fassung, in der der Druckkopf herausgerechnet ist. Beim Speichern und Teilen wählst du „Ohne Druckkopf“ oder „Original“. In der App und auf der NAS bleibt alles unverändert, die Schichtbilder werden nicht angefasst.
+- Für ältere Zeitraffer lässt sich die Fassung ohne Druckkopf mit einem Knopf nachträglich erstellen (dauert einige Minuten).
+- Fehlerprotokoll aufgeräumt: Abgebrochene Downloads (z. B. Video vorgespult oder geschlossen) und „keine neue Schicht (layer_num 0)“ während der Druckvorbereitung werden nicht mehr als Fehler gemeldet.
+
 ## 3.55.1 – 17.12.2026
 
 - Abbuchung: Die Druckdatei wird jetzt auch gefunden, wenn ihr Dateiname länger ist als der Name des Drucks (z. B. „Woven Planter“ und „Woven_Planter_-_Drain_Hole_and_Tray…“). Bisher wurde dann auf die Bambu-Cloud ausgewichen, die teils nur einen Bruchteil und das falsche Fach meldet.
