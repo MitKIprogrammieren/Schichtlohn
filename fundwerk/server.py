@@ -889,6 +889,8 @@ def patreon_empfangen(b):
     """Der Kurzbefehl hat auf einer Patreon-Seite in Safari die Beitragsliste geholt (dort ist man angemeldet)."""
     p = b.get("patreon") or {}
     name = str(p.get("name", "")).strip()
+    if not b.get("v") and not b.get("patreon"):
+        raise ValueError("Im Kurzbefehl steckt noch der alte Code – in Fundwerk unter Konten den Code neu kopieren und im JavaScript-Schritt ersetzen")
     if not name or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", name):
         raise ValueError("Patreon: bitte auf der Seite eines Designers senden (patreon.com/name)" +
                          (f" – {b.get('fehler')}" if b.get("fehler") else ""))
