@@ -5,18 +5,28 @@ services:
       context: .
       dockerfile_inline: |
         FROM python:3.12-alpine
-        RUN apk add --no-cache chromium nodejs npm font-noto font-noto-emoji ttf-dejavu \
+        RUN apk add --no-cache chromium nodejs npm font-noto font-noto-emoji ttf-dejavu 7zip libarchive-tools \
          && npm install -g single-file-cli \
          && ln -sf "$$(command -v chromium || command -v chromium-browser)" /usr/local/bin/chrome \
          && pip install --no-cache-dir pillow telethon
-    image: modelbrowser:lokal3
+    image: modelbrowser:lokal4
     command: ["python", "-u", "/srv/start.py"]
     ports:
       - "8091:8091"
     volumes:
       - /mnt/rc/ModelBrowser:/daten
+      # Sammlungen, die nichts mit RC zu tun haben, liegen direkt in 3DModelle (siehe SAMMLUNG_DIREKT)
+      - /mnt/3dmodelle/ClockSpring3D:/daten/ClockSpring3D
+      - "/mnt/3dmodelle/PA1 Maker:/daten/PA1 Maker"
+      - "/mnt/3dmodelle/Koza Design:/daten/Koza Design"
       - /mnt/rc/RC-Modelle:/nas:ro
       - /mnt/3dmodelle:/sammlungen:ro
+      # „Auf NAS suchen“: Freigaben beider NAS, nur lesend
+      - /mnt/ds2-cloud:/suche/DS1819-Cloud:ro
+      - /mnt/ds2-downloads:/suche/DS1819-Downloads:ro
+      - /mnt/dscloud-downloads:/suche/DsCLoud-Downloads:ro
+      - /mnt/3dmodelle:/suche/DsCLoud-3DModelle:ro
+      - /mnt/rc:/suche/DsCLoud-RC:ro
     environment:
       - TZ=Europe/Berlin
       - PORT=8091
@@ -25,6 +35,7 @@ services:
       - SCHNITTWERK=http://192.168.1.43:8062
       - MELDEWERK_URL=http://192.168.1.43:8077
       - MELDEWERK_SCHLUESSEL=${MELDEWERK_SCHLUESSEL:-}
+      - SAMMLUNG_DIREKT=ClockSpring3D,PA1 Maker,Koza Design
     configs:
       - source: start
         target: /srv/start.py
@@ -87,3 +98,4 @@ configs:
           sys.exit("Noch kein Code vorhanden – Internet prüfen.")
       os.environ["HTML"] = os.path.join(ZIEL, "index.html")
       os.execv(sys.executable, [sys.executable, "-u", server])
+

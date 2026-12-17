@@ -763,9 +763,26 @@ def ordner_modell(p, rel, l):
     liste = ordner_dateien(rel)
     daten = [x for x in liste if not x[1].lower().endswith(ORDNER_BILDER)]
     bilder = [x for x in liste if x[1].lower().endswith(ORDNER_BILDER) and 8000 < x[2] < 20_000_000][:12]
+    # Archive, die zu einem schon vorhandenen Modell der Sammlung gehören, kommen dorthin statt in ein neues Modell
+    vorhanden = l.get("modelle") or {}
+    zu, rest = [], []
+    for x in daten:
+        ziel = passendes_modell(x[1], vorhanden, name) if not entpacken_ausgenommen(p, {}) else None
+        (zu if ziel else rest).append((x, ziel))
+    neu, von_nas = 0, 0
+    for (q, n, g, summe), ziel in zu:
+        if l["stopp"]:
+            return 0, neu, von_nas
+        stand["schritt"] = f"{name} → {ziel}"
+        lokal = nas_gleich(n, g, summe) if q.startswith("dbx:") else None
+        if datei_holen(lokal or q, n, g, os.path.join(pfad(p, ziel), "Daten"), stand):
+            neu += 1
+            von_nas += bool(lokal)
+            print(f"Ordner übernehmen: {n} → {p}/{ziel}", flush=True)
+    daten = [x for x, _ in rest]
     if not daten:
-        return 0, 0, 0
-    o, neu, von_nas = pfad(p, name), 0, 0
+        return 0, neu, von_nas
+    o = pfad(p, name)
     frisch = not os.path.isdir(o)
     for unter in ("Daten", "Bilder"):  # Reste eines abgebrochenen Laufs
         d = os.path.join(o, unter)
@@ -794,6 +811,10 @@ def ordner_lauf(p, rels):
     from concurrent.futures import ThreadPoolExecutor
     l, summe, sperre = ORDNER_LAUF, [0, 0, 0], threading.Lock()
     l.update(grund="", pech=0, aktiv={})
+    try:
+        l["modelle"] = sammlung_modelle(p)
+    except (OSError, ValueError):
+        l["modelle"] = {}
 
     def einer(rel):
         if l["stopp"] or l["grund"]:
@@ -833,6 +854,7 @@ def ordner_lauf(p, rels):
             list(ex.map(einer, rels))
     finally:
         BAUM_ZWISCHEN["veraltet"] = True
+        ENTPACK["jetzt"].set()
         fehl, grund = len(l["fehler"]), "Angehalten. " if l["stopp"] else l["grund"]
         text = f"{grund}{summe[0]} Modelle übernommen, {summe[1]} neue Dateien" + \
             (f" (davon {summe[2]} von der NAS)" if summe[2] else "") + (f", {fehl} mit Fehler" if fehl else "")
@@ -918,6 +940,240 @@ def ordner_stand():
             "wartet": time.strftime("%H:%M", time.localtime(j["ab"])) if j.get("ab") and not l["laeuft"] else "", "p": j.get("p", "")}
 
 
+# ---- Archive (ZIP, 7z, RAR) in den Modellen auspacken
+# 3D-Dateien und PDFs landen in „Daten“, Bilder in „Bilder“ (nur wenn das Modell noch keine echten hat),
+# ein Text wird zur Beschreibung. Das Archiv bleibt liegen. 3D-Sets-Modelle werden nie ausgepackt.
+ARCHIV_ENDUNGEN = (".zip", ".7z", ".rar")
+ENTPACK_DATEN = (".stl", ".3mf", ".step", ".stp", ".obj", ".pdf", ".f3d", ".scad", ".amf", ".ply", ".gcode")
+ENTPACK_GRENZE = 30_000_000_000  # ausgepackt höchstens 30 GB je Archiv
+ENTPACK = {"jetzt": threading.Event(), "sperre": threading.Lock()}
+
+
+class EntpackerFehlt(Exception):
+    pass
+
+
+def entpacker_programm():
+    return next((shutil.which(x) for x in ("7zz", "7z", "7za") if shutil.which(x)), None)
+
+
+def entpacken_ausgenommen(p, i):
+    return sauber(p) == "3D Sets" or "3dsets.com" in str(i.get("url") or "")
+
+
+def entpack_gewollt(n):
+    n = n.lower()
+    return n.endswith(ENTPACK_DATEN + ARCHIV_ENDUNGEN + ORDNER_BILDER + (".txt", ".md")) and not n.startswith(".")
+
+
+def platz_pruefen(ort, groesse):
+    if shutil.disk_usage(ort).free < groesse + 5_000_000_000:
+        raise ValueError("Zu wenig Platz auf der NAS zum Auspacken.")
+
+
+def archiv_auspacken(archiv, tmp):
+    """Gewollte Dateien eines Archivs nach tmp. Ergebnis: [(Unterordner im Archiv, Name, voller Pfad)]."""
+    erg = []
+    if archiv.lower().endswith(".zip"):
+        with zipfile.ZipFile(archiv) as z:
+            infos = [i for i in z.infolist() if not i.is_dir() and entpack_gewollt(re.split(r"[\\/]", i.filename)[-1])]
+            summe = sum(i.file_size for i in infos)
+            if summe > ENTPACK_GRENZE:
+                raise ValueError("Archiv ist ausgepackt zu groß.")
+            platz_pruefen(tmp, summe)
+            for k, i in enumerate(infos):
+                teile = [x for x in re.split(r"[\\/]+", i.filename) if x not in ("", ".", "..")]
+                if not teile or i.flag_bits & 1:  # verschlüsselte Einträge auslassen
+                    continue
+                ziel = os.path.join(tmp, f"{k:05d}")
+                os.makedirs(ziel)
+                voll = os.path.join(ziel, sauber(teile[-1]))
+                with z.open(i) as q, open(voll, "wb") as f:
+                    shutil.copyfileobj(q, f, 1 << 20)
+                erg.append(("/".join(teile[:-1]), sauber(teile[-1]), voll))
+        return erg
+    prog = entpacker_programm()
+    bsdtar = shutil.which("bsdtar")
+    if not prog and not bsdtar:
+        raise EntpackerFehlt("Zum Auspacken von 7z/RAR fehlt 7-Zip im Container.")
+    if prog:
+        l = subprocess.run([prog, "l", "-slt", "-p-", "--", archiv], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
+        summe = sum(int(x) for x in re.findall(r"^Size = (\d+)", l.stdout, re.M))
+        if summe > ENTPACK_GRENZE:
+            raise ValueError("Archiv ist ausgepackt zu groß.")
+        platz_pruefen(tmp, summe)
+        r = subprocess.run([prog, "x", "-y", "-bd", "-p-", "-o" + tmp, "--", archiv], capture_output=True, text=True,
+                           timeout=7200, stdin=subprocess.DEVNULL)
+        ok = r.returncode == 0
+    else:
+        ok = False
+    if not ok and bsdtar:  # z. B. neuere RAR-Archive
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        ok = subprocess.run([bsdtar, "-xf", archiv, "-C", tmp], capture_output=True, timeout=7200, stdin=subprocess.DEVNULL).returncode == 0
+    if not ok:
+        raise ValueError("Archiv ließ sich nicht auspacken (beschädigt oder mit Passwort).")
+    for d, ds, fs in os.walk(tmp):
+        ds[:] = [x for x in ds if not x.startswith(".") and x.lower() != "__macosx"]
+        for f in fs:
+            voll = os.path.join(d, f)
+            if entpack_gewollt(f) and not os.path.islink(voll) and os.path.isfile(voll):
+                rel = os.path.relpath(d, tmp)
+                erg.append(("" if rel == "." else rel.replace(os.sep, "/"), f, voll))
+    return erg
+
+
+def freier_platz_name(ordner, name, groesse, unter=""):
+    """Zielpfad in ordner; None, wenn die Datei dort schon gleich groß liegt."""
+    name = sauber(name)
+    z = os.path.join(ordner, name)
+    if not os.path.exists(z):
+        return z
+    if os.path.getsize(z) == groesse:
+        return None
+    stamm, endung = os.path.splitext(name)
+    vor = sauber(unter.rsplit("/", 1)[-1]) + " - " if unter else ""
+    for nr in range(1, 500):
+        z = os.path.join(ordner, f"{vor}{stamm}{f' ({nr})' if nr > 1 else ''}{endung}")
+        if not os.path.exists(z):
+            return z
+        if os.path.getsize(z) == groesse:
+            return None
+    raise ValueError("Zu viele gleichnamige Dateien.")
+
+
+def archiv_entpacken(o, name):
+    """Ein Archiv aus „Daten“ eines Modells auspacken. Gibt die Zahl neuer Dateien zurück."""
+    daten, bilder = os.path.join(o, "Daten"), os.path.join(o, "Bilder")
+    tmp = os.path.join(o, ".entpacken-" + uuid.uuid4().hex[:8])
+    neu = nb = 0
+    text = ""
+    try:
+        os.makedirs(tmp)
+        liste = archiv_auspacken(os.path.join(daten, name), tmp)
+        echte_bilder = any(not b["name"].startswith("vorschau_3d") for b in dateien(bilder))
+        stamm = re.sub(r"[^\w-]+", "_", os.path.splitext(name)[0])[:40]
+        for unter, n, voll in sorted(liste):
+            g, low = os.path.getsize(voll), n.lower()
+            if low.endswith(ENTPACK_DATEN + ARCHIV_ENDUNGEN):
+                ziel = freier_platz_name(daten, n, g, unter)
+                if ziel:
+                    os.replace(voll, ziel)
+                    neu += 1
+            elif low.endswith(ORDNER_BILDER) and not echte_bilder and nb < 20 and 15000 < g < 30_000_000:
+                nb += 1
+                os.makedirs(bilder, exist_ok=True)
+                os.replace(voll, os.path.join(bilder, f"bild_{stamm}_{nb:02d}{os.path.splitext(low)[1].replace('.jpeg', '.jpg')}"))
+            elif low.endswith((".txt", ".md")) and g < 20000 and not text:
+                with open(voll, encoding="utf-8", errors="replace") as f:
+                    text = f.read().strip()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if nb:
+        for b in dateien(bilder):
+            if b["name"].startswith("vorschau_3d"):
+                os.remove(os.path.join(bilder, b["name"]))
+    if text:
+        i = info_lesen(o)
+        if len(re.sub(r"<[^>]+>", " ", i.get("beschreibung") or "").strip()) < 40:
+            info_setzen(o, beschreibung=(i.get("beschreibung") or "") + tg_text_html(text))
+    return neu + nb
+
+
+def entpacken_modell(p, o):
+    """Alle noch nicht ausgepackten Archive eines Modells (auch Archive in Archiven) auspacken."""
+    d = os.path.join(o, "Daten")
+    try:
+        if not any(x.lower().endswith(ARCHIV_ENDUNGEN) and not x.startswith(".") for x in os.listdir(d)):
+            return 0
+    except OSError:
+        return 0
+    i = info_lesen(o)
+    if entpacken_ausgenommen(p, i):
+        return 0
+    for x in os.listdir(o):  # Reste eines abgebrochenen Laufs
+        if x.startswith(".entpacken-"):
+            shutil.rmtree(os.path.join(o, x), ignore_errors=True)
+    erledigt, n = set(i.get("entpackt") or []), 0
+    for _ in range(3):
+        offen = []
+        for x in sorted(os.listdir(d)):
+            if x.lower().endswith(ARCHIV_ENDUNGEN) and not x.startswith(".") and os.path.isfile(os.path.join(d, x)):
+                k = f"{x}|{os.path.getsize(os.path.join(d, x))}"
+                if k not in erledigt:
+                    offen.append((x, k))
+        if not offen:
+            break
+        for x, k in offen:
+            try:
+                n += archiv_entpacken(o, x)
+                erledigt.add(k)
+            except EntpackerFehlt as e:
+                print("Entpacken:", e, flush=True)
+                continue
+            except Exception as e:
+                print("Entpacken:", os.path.basename(o), x, e, flush=True)
+                if "Platz" in str(e):
+                    raise
+                erledigt.add(k)  # kaputte Archive nicht immer wieder versuchen
+            info_setzen(o, entpackt=sorted(erledigt))
+    return n
+
+
+def entpacken_runde():
+    with ENTPACK["sperre"]:
+        modelle = n = 0
+        for p in sorted(os.listdir(DATEN), key=str.lower):
+            pp = os.path.join(DATEN, p)
+            if p.startswith(".") or not os.path.isdir(pp) or sauber(p) == "3D Sets":
+                continue
+            for m in sorted(os.listdir(pp), key=str.lower):
+                o = os.path.join(pp, m)
+                if m.startswith(".") or not os.path.isdir(o):
+                    continue
+                try:
+                    e = entpacken_modell(p, o)
+                except Exception as ex:
+                    print("Entpacken angehalten:", ex, flush=True)
+                    return
+                if e:
+                    modelle, n = modelle + 1, n + e
+                    print(f"Entpacken: {p}/{m}: {e} Dateien", flush=True)
+        if n:
+            BAUM_ZWISCHEN["veraltet"] = True
+            print(f"Entpacken: {n} Dateien in {modelle} Modellen ausgepackt", flush=True)
+
+
+def entpacker_dienst():
+    time.sleep(90)
+    while True:
+        try:
+            entpacken_runde()
+        except Exception as e:
+            print("Entpacken:", e, flush=True)
+        ENTPACK["jetzt"].wait(1800)
+        ENTPACK["jetzt"].clear()
+        time.sleep(5)
+
+
+# ---- Lose Archive dem passenden Modell einer Sammlung zuordnen
+def sammlung_modelle(p):
+    """{Ordner: Titel} aller Modelle einer Sammlung."""
+    pp, erg = pfad(p), {}
+    for m in os.listdir(pp) if os.path.isdir(pp) else []:
+        if not m.startswith(".") and os.path.isdir(os.path.join(pp, m)):
+            erg[m] = info_lesen(os.path.join(pp, m)).get("titel") or m
+    return erg
+
+
+def passendes_modell(name, modelle, ausser=""):
+    """Ordner des vorhandenen Modells, zu dem eine Archivdatei gehört, oder None."""
+    if not name.lower().endswith(ARCHIV_ENDUNGEN) or not modelle:
+        return None
+    kand = {o: t for o, t in modelle.items() if o != ausser}
+    return next((k for k in nas_zuordnen_3dsets([{"name": name}], kand) if k), None)
+
+
 def nas_uebernehmen(aid, p, m, pfade):
     """Ausgewählte NAS-Dateien in den Ordner „Daten“ kopieren. Die Originale bleiben, vorhandene Dateien auch."""
     a = AUFTRAEGE[aid]
@@ -949,6 +1205,7 @@ def nas_uebernehmen(aid, p, m, pfade):
                     os.remove(teil)
             n += 1
         info_setzen(o, platzhalter=None)
+        ENTPACK["jetzt"].set()
         a.update(status="fertig", schritt=f"{n} Datei{'en' if n != 1 else ''} übernommen", plattform=sauber(p), modell=sauber(m))
     except Exception as e:
         grund = netz_fehler(e, next((x for x in pfade if x.startswith("gdr:")), ""))
@@ -5457,6 +5714,8 @@ class H(BaseHTTPRequestHandler):
                 os.remove(tmp)
                 return self.senden(400, {"ok": False, "text": "Upload abgebrochen"})
             os.replace(tmp, ziel)
+            if ziel.lower().endswith(ARCHIV_ENDUNGEN) and art != "bilder":
+                ENTPACK["jetzt"].set()
             return self.senden(200, {"ok": True})
         except ValueError as e:
             return self.senden(400, {"ok": False, "text": str(e)})
@@ -6266,6 +6525,7 @@ if __name__ == "__main__":
     threading.Thread(target=tg_hintergrund, daemon=True).start()
     threading.Thread(target=meld_schleife, daemon=True).start()
     threading.Thread(target=ordner_planer, daemon=True).start()
+    threading.Thread(target=entpacker_dienst, daemon=True, name="entpacker").start()
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)

@@ -1004,13 +1004,15 @@ assert sorted(x[1] for x in alle) == ['Kuh & Co.stl', 'MMMini_Jackalopes.zip'], 
 z = os.path.join(s.DATEN, 'ziel'); a = {}
 assert s.datei_holen(pf, 'MMMini_Jackalopes.zip', 0, z, a) and not s.datei_holen(pf, 'MMMini_Jackalopes.zip', 0, z, a)
 assert open(os.path.join(z, 'MMMini_Jackalopes.zip'), 'rb').read() == b'ZIPINHALT' and os.listdir(z) == ['MMMini_Jackalopes.zip']
-s.ordner_starten('Matmire Makes', ['gdr/Bonus Files/MMM_Bonus_Files/Keychains', 'gdr/Fremd/x'])
+j = os.path.join(s.DATEN, 'Matmire Makes', 'Jackalopes'); os.makedirs(j); s.info_setzen(j, titel='Mini Jackalopes')
+s.ordner_starten('Matmire Makes', ['gdr/Bonus Files/MMM_Bonus_Files', 'gdr/Fremd/x'])
 import time
 for _ in range(100):
     if not s.ORDNER_LAUF['laeuft']: break
     time.sleep(0.1)
-d = os.path.join(s.DATEN, 'Matmire Makes', 'Keychains')
+d = os.path.join(s.DATEN, 'Matmire Makes', 'MMM_Bonus_Files')
 assert os.listdir(os.path.join(d, 'Daten')) == ['Kuh & Co.stl'] and s.info_lesen(d)['quelle'] == 'Google Drive', s.ORDNER_LAUF
+assert os.listdir(os.path.join(j, 'Daten')) == ['MMMini_Jackalopes.zip'], 'Archiv nicht dem vorhandenen Modell zugeordnet'
 st = s.gdr_aktion({'aktion': 'weg', 'name': 'Bonus Files'}); assert st['gdrive']['links'] == [] and not s.gdr_teile(pf)
 print('GDRIVE OK')
 """
@@ -1023,6 +1025,57 @@ def modelbrowser_gdrive_pruefen():
         e = subprocess.run([sys.executable, "-B", "-c", GDRIVE_TEST], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
         pruefe("ModelBrowser: Google-Drive-Ordner einbinden und laden", e.stdout.strip().endswith("GDRIVE OK"), e.stdout[-300:] + e.stderr[-800:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+ENTPACK_TEST = r"""
+import io, json, os, shutil, subprocess, zipfile, server as s
+D = s.DATEN
+def modell(p, m, titel=None):
+    o = os.path.join(D, p, m); os.makedirs(os.path.join(o, 'Daten'), exist_ok=True); s.info_setzen(o, titel=titel or m); return o
+stl = b'solid x\n' + b'facet normal 0 0 0\n' * 2000
+bild = b'\x89PNG' + b'0' * 20000
+innen = io.BytesIO()
+with zipfile.ZipFile(innen, 'w') as z:
+    z.writestr('Innen.stl', stl + b'innen')
+o = modell('Matmire Makes', 'Capybara')
+with zipfile.ZipFile(os.path.join(o, 'Daten', 'MMM_Capybara.zip'), 'w') as z:
+    z.writestr('Capybara/Body.stl', stl); z.writestr('Teile/Body.stl', stl + b'anders'); z.writestr('__MACOSX/._Body.stl', b'x')
+    z.writestr('Bilder/foto.png', bild); z.writestr('liesmich.txt', 'Danke fuers Drucken!'); z.writestr('../../boese.stl', stl)
+    z.writestr('Mehr.zip', innen.getvalue()); z.writestr('virus.exe', b'MZ')
+p3 = modell('3D Sets', 'Land Cruiser')
+with zipfile.ZipFile(os.path.join(p3, 'Daten', 'LC.zip'), 'w') as z:
+    z.writestr('LC.stl', stl)
+o7 = modell('Matmire Makes', 'Gecko')
+if s.entpacker_programm():
+    os.makedirs('/tmp/7zquelle', exist_ok=True); open('/tmp/7zquelle/Gecko.3mf', 'wb').write(b'PK3mf' * 100)
+    subprocess.run([s.entpacker_programm(), 'a', '-bd', os.path.join(o7, 'Daten', 'Gecko.7z'), '/tmp/7zquelle/Gecko.3mf'], capture_output=True, check=True)
+s.entpacken_runde()
+d = sorted(os.listdir(os.path.join(o, 'Daten')))
+assert d == ['Body.stl', 'Innen.stl', 'MMM_Capybara.zip', 'Mehr.zip', 'Teile - Body.stl', 'boese.stl'], d
+assert not os.path.exists(os.path.join(D, 'boese.stl')) and not os.path.exists(os.path.join(D, 'Matmire Makes', 'boese.stl'))
+assert os.listdir(os.path.join(o, 'Bilder')) == ['bild_MMM_Capybara_01.png'] and 'Danke' in s.info_lesen(o)['beschreibung']
+assert len(s.info_lesen(o)['entpackt']) == 2 and not [x for x in os.listdir(o) if x.startswith('.')]
+assert os.listdir(os.path.join(p3, 'Daten')) == ['LC.zip'], '3D Sets darf nicht ausgepackt werden'
+if s.entpacker_programm():
+    assert sorted(os.listdir(os.path.join(o7, 'Daten'))) == ['Gecko.3mf', 'Gecko.7z'], os.listdir(os.path.join(o7, 'Daten'))
+vorher = os.path.getmtime(os.path.join(o, 'Daten', 'Body.stl')); s.entpacken_runde()
+assert sorted(os.listdir(os.path.join(o, 'Daten'))) == d  # zweiter Lauf ändert nichts
+m = s.sammlung_modelle('Matmire Makes')
+assert s.passendes_modell('MMM_Capybara_Magnet.zip', m) == 'Capybara' and s.passendes_modell('MMM_Capybara_Magnet.zip', m, 'Capybara') is None
+assert s.passendes_modell('MMM_Axolotl_BigSmile_magnet.zip', m) is None and s.passendes_modell('Capybara.stl', m) is None
+print('ENTPACK OK', bool(s.entpacker_programm()))
+"""
+
+
+def modelbrowser_entpacken_pruefen():
+    """ModelBrowser: Archive (ZIP, 7z) in Modellen auspacken, 3D Sets auslassen, lose Archive dem passenden Modell zuordnen."""
+    tmp = tempfile.mkdtemp()
+    try:
+        e = subprocess.run([sys.executable, "-B", "-c", ENTPACK_TEST], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
+        pruefe("ModelBrowser: Archive auspacken und zuordnen", "ENTPACK OK" in e.stdout, e.stdout[-300:] + e.stderr[-800:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -1072,6 +1125,7 @@ def main():
     werkstatt_pruefen()
     modelbrowser_nas_suche_pruefen()
     modelbrowser_gdrive_pruefen()
+    modelbrowser_entpacken_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
     druckdatei_name_pruefen()
