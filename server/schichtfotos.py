@@ -252,6 +252,25 @@ class Schichtfotos:
             self.log(f"Schichtfotos: Zeitraffer fehlgeschlagen: {e} {fehler[-300:].decode('utf-8', 'replace')}")
             return None
 
+    def ohne_kopf_starten(self, ordner):
+        """Fassung ohne Druckkopf im Hintergrund bauen. → True, wenn sie (jetzt oder schon) gebaut wird."""
+        with self.lock:
+            laufend = getattr(self, "_ok_laufend", None)
+            if laufend is None:
+                laufend = self._ok_laufend = set()
+            if ordner in laufend:
+                return True
+            laufend.add(ordner)
+
+        def los():
+            try:
+                self.ohne_kopf(ordner)
+            finally:
+                with self.lock:
+                    laufend.discard(ordner)
+        threading.Thread(target=los, daemon=True).start()
+        return True
+
     def ohne_kopf(self, ordner):
         """Zweite Fassung des Zeitraffers ohne Druckkopf (zeitraffer_ohnekopf.mp4) – die Schichtbilder bleiben unverändert."""
         ffmpeg = shutil.which("ffmpeg")
@@ -319,7 +338,8 @@ class Schichtfotos:
                             "bilder": n, "schichten": info.get("schichten") or (l or {}).get("gesamt") or 0,
                             "status": "läuft" if l else info.get("status", ""), "start": info.get("start") or (l or {}).get("start"),
                             "zeitraffer": os.path.exists(os.path.join(d, "zeitraffer.mp4")),
-                            "ohnekopf": os.path.exists(os.path.join(d, "zeitraffer_ohnekopf.mp4"))})
+                            "ohnekopf": os.path.exists(os.path.join(d, "zeitraffer_ohnekopf.mp4")),
+                            "ohnekopf_laeuft": d in (getattr(self, "_ok_laufend", None) or ())})
         aus.sort(key=lambda x: x["id"], reverse=True)
         return aus
 

@@ -4178,12 +4178,17 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
       ${x.zeitraffer&&!lauf?`<video class="zr-vid" controls playsinline preload="metadata" src="${esc(url(pf(x,"zeitraffer.mp4")))}"></video>`:`<div class="zr-vid zr-leer">${lauf?"Das Video entsteht, sobald der Druck fertig ist.":`<span>Noch kein Video.</span><button type="button" class="btn sm" data-zrbau>Video jetzt bauen</button>`}</div>`}
       <div class="zr-info"><div><small>Drucker</small><b>${esc(drName(x.pre))}</b></div><div><small>Schichten</small><b>${x.schichten||x.bilder}</b></div><div><small>Gestartet</small><b>${esc(wann(x.id).replace(/^(heute|gestern) /,""))}</b></div></div>
       <div class="zr-sch"><div class="zr-r"><span>Schichtbilder</span><span class="zr-nr">…</span></div><div class="zr-bild"><img alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''"></div><input type="range" class="zr-sl" min="0" max="0" value="0" aria-label="Schicht wählen"></div>
-      ${x.zeitraffer&&!lauf?`<div class="zr-fass" role="group" aria-label="Fassung zum Speichern und Teilen">${x.ohnekopf?[["ohnekopf","Ohne Druckkopf"],["original","Original"]].map(([v,t])=>`<button type="button" data-zrfass="${v}" aria-pressed="${fass(x)===v}">${t}</button>`).join(""):`<button type="button" data-zrok>Fassung ohne Druckkopf erstellen</button>`}</div>`:""}
+      ${x.zeitraffer&&!lauf?`<div class="zr-fass" role="group" aria-label="Fassung zum Speichern und Teilen">${x.ohnekopf?[["ohnekopf","Ohne Druckkopf"],["original","Original"]].map(([v,t])=>`<button type="button" data-zrfass="${v}" aria-pressed="${fass(x)===v}">${t}</button>`).join(""):x.ohnekopf_laeuft?`<button type="button" disabled>Wird erstellt … (einige Minuten)</button>`:`<button type="button" data-zrok>Fassung ohne Druckkopf erstellen</button>`}</div>`:""}
       <div class="zr-btns">${x.zeitraffer&&!lauf?`<a class="btn pri" data-zrlade href="${esc(url(pf(x,vid(x))))}" download="${esc(name(x))}.mp4">Speichern</a><button type="button" class="btn" data-zrteilen>Teilen</button>`:""}${lauf?"":`<button type="button" class="btn zr-weg" data-zrweg>Löschen</button>`}</div>`;
-    window.scrollTo({top:0});
+    window.scrollTo({top:0});if(x.ohnekopf_laeuft)okWarten(x);
     try{bilder=(await SRV.req("GET","/api/schichtfotos/"+pf(x))).bilder||[]}catch(e){bilder=[]}
     if(auf!==x)return;const r=box.querySelector(".zr-sl");if(!bilder.length){box.querySelector(".zr-sch").innerHTML=`<div class="hint">Keine Schichtbilder vorhanden.</div>`;return}
     r.max=bilder.length-1;idx=bilder.length-1;bildZeigen()}
+  /* Fassung ohne Druckkopf wird im Hintergrund gebaut: alle 10 s nachsehen, bis sie da ist */
+  let okT=0;function okWarten(x){clearTimeout(okT);okT=setTimeout(async()=>{let n=null;try{const d=await SRV.req("GET","/api/schichtfotos");n=(d.drucke||[]).find(y=>y.pre===x.pre&&y.id===x.id)}catch(e){}
+      if(n&&n.ohnekopf){x.ohnekopf=true;x.ohnekopf_laeuft=false;toast("Fassung ohne Druckkopf fertig");if(auf===x)oeffnen(x);return}
+      if(n&&!n.ohnekopf_laeuft){x.ohnekopf_laeuft=false;toast("Fassung ohne Druckkopf ließ sich nicht erstellen");if(auf===x)oeffnen(x);return}
+      if(box&&document.body.contains(box))okWarten(x)},10000)}
   function inline(el){box=el;auf=null;liste();laden();clearInterval(tim);tim=setInterval(()=>{if(!box||!document.body.contains(box)){clearInterval(tim);return}if(!auf)laden()},20000)}
   document.addEventListener("click",async e=>{if(!box||!box.contains(e.target))return;const t=e.target.closest("[data-zr],[data-zrzu],[data-zrweg],[data-zrteilen],[data-zrbau],[data-zrfass],[data-zrok]");if(!t)return;
     if(t.dataset.zr!==undefined){const x=L&&L.drucke[+t.dataset.zr];if(x)oeffnen(x);return}
@@ -4191,7 +4196,8 @@ window.ZR=(()=>{let box=null,L=null,fehler="",auf=null,bilder=[],idx=0,tim=0;
     const x=auf;if(!x)return;
     if(t.dataset.zrfass){try{localStorage.setItem("sl_zr_fass",t.dataset.zrfass)}catch(err){}
       box.querySelectorAll("[data-zrfass]").forEach(b=>b.setAttribute("aria-pressed",b===t));const a=box.querySelector("[data-zrlade]");if(a)a.href=url(pf(x,vid(x)));return}
-    if(t.hasAttribute("data-zrok")){t.disabled=true;t.textContent="Wird erstellt … (einige Minuten)";try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"ohnekopf"));x.ohnekopf=true;toast("Fassung ohne Druckkopf fertig");oeffnen(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Fassung ohne Druckkopf erstellen"}return}
+    if(t.hasAttribute("data-zrok")){t.disabled=true;t.textContent="Wird erstellt … (einige Minuten)";
+      try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"ohnekopf"));x.ohnekopf_laeuft=true;okWarten(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Fassung ohne Druckkopf erstellen"}return}
     if(t.hasAttribute("data-zrbau")){t.disabled=true;t.textContent="Wird gebaut …";try{await SRV.req("POST","/api/schichtfotos/"+pf(x,"zeitraffer"));x.zeitraffer=true;toast("Video fertig");oeffnen(x)}catch(err){toast(err.message||String(err));t.disabled=false;t.textContent="Video jetzt bauen"}return}
     if(t.hasAttribute("data-zrteilen")){const u=url(pf(x,vid(x)));
       try{if(navigator.canShare){const b=await (await fetch(u)).blob();const f=new File([b],name(x)+".mp4",{type:"video/mp4"});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name(x)});return}}

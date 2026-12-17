@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.57.1 – 17.12.2026
+
+- Zeitraffer: „Fassung ohne Druckkopf erstellen“ läuft jetzt im Hintergrund. Vorher kam nach kurzer Zeit „Server antwortet nicht“, weil das Erstellen einige Minuten dauert. Die App meldet sich, sobald die Fassung fertig ist – auch wenn du zwischendurch woanders hinschaust.
+
 ## 3.57.0 – 17.12.2026
 
 - Druckerfehler mit Erklärung: Meldet ein Drucker einen Fehler (HMS oder Fehlercode), steht er im Reiter Drucker direkt beim Drucker – mit Bambus Erklärung auf Deutsch, dem Code und dem Knopf „Anleitung bei Bambu öffnen“. Von Hand abgebrochene Drucke zählen nicht als Fehler.
