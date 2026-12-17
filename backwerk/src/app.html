@@ -321,7 +321,6 @@ const d = await laden();
 if (d) { S.kekse = d.kekse; S.sel = d.sel; S.offen = d.offen || S.offen; }
 if (!S.kekse.length) {
   const a = NEU('Felix'), b = NEU('Maja');
-  b.muetze = 'winter'; b.deko = 'stechpalme'; b.gesicht = 'froh';
   S.kekse = [a, b]; S.sel = a.id;
 }
 if (!S.kekse.some(k => k.id === S.sel)) S.sel = S.kekse[0].id;

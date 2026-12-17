@@ -247,9 +247,9 @@ krempe = dreh(krempe);
 const oberkante = yb + kh / 2;
 let koerper, bommelPos;
 if (K.muetze === 'winter') {
-koerper = C.intersection([ellipse(0, oberkante - 2, r * 1.12, r * 0.85), eckig(0, oberkante + r, r * 3, r * 2.1)]);
-koerper = koerper.add(eckig(0, oberkante - 1, r * 2.24, 3, 1));
-bommelPos = [-dir * r * 0.5, oberkante - 2 + r * 0.8];
+koerper = C.intersection([ellipse(0, oberkante - 2, r * 1.05, r * 0.95), eckig(0, oberkante + r, r * 3, r * 2.1)]);
+koerper = koerper.add(eckig(0, oberkante - 1, r * 2.1, 3, 1));
+bommelPos = [-dir * r * 0.3, oberkante - 2 + r * 0.98];
 if (K.strick !== 'glatt') {
 const rl = [];
 for (let i = -2; i <= 2; i++) {
@@ -288,7 +288,7 @@ const P = (u, v) => [mitte[0] + quer[0] * u + n[0] * v, mitte[1] + quer[1] * u +
 const halb = laenge / 2;
 switch (K.guss) {
 case 'wellen': { const pts = []; for (let i = 0; i <= 40; i++) { const u = -halb + laenge * i / 40; pts.push(P(u, Math.sin(i / 40 * Math.PI * 3) * amp)); } return linie(pts, w); }
-case 'wolken': { const t = [], rr = w * 1.5, k = Math.max(2, Math.round(laenge / (rr * 1.5)) + 1); for (let i = 0; i < k; i++) { const u = -halb + laenge * i / (k - 1); t.push(kreis(...P(u, (i % 2 ? 0.4 : -0.4) * rr * 0.3), rr)); } return vereinige(t); }
+case 'wolken': { const t = [], rr = w * 1.4, k = laenge > 11 ? 4 : 3, ab = laenge / 3; for (let i = 0; i < k; i++) { const u = (i - (k - 1) / 2) * ab; t.push(kreis(...P(u, (i % 2 ? 0.4 : -0.4) * rr * 0.3), rr)); } return vereinige(t); }
 case 'muscheln': { const t = [], k = 3, l = laenge / k; for (let i = 0; i < k; i++) { const u0 = -halb + l * i; t.push(C.hull([kreis(...P(u0 + l * 0.32, 0), w * 0.85), kreis(...P(u0 + l * 0.95, 0), w * 0.25)])); } return vereinige(t); }
 case 'perlen': { const t = [], k = 4; for (let i = 0; i < k; i++) { const u = -halb + laenge * (i + 0.5) / k; t.push(kreis(...P(u, 0), w * 0.75)); } return vereinige(t); }
 case 'buendchen': return linie([P(-halb, 0), P(halb, 0)], w);
@@ -329,8 +329,8 @@ break;
 }
 case 'herz': out.push(T(herz(0, -1, 7.5), 'rot'), T(herz(0, -0.6, 4.6).subtract(herz(0, -0.6, 3.2)), 'guss', 1, 6)); break;
 case 'stechpalme': {
-out.push(T(vereinige([blatt(-6, 0, 12, 5.4, 15), blatt(6, 0, 12, 5.4, 165), blatt(0, 5, 11, 5, 90)]), 'gruen', 0, 4));
-out.push(T(vereinige([kreis(-2.2, -1.8, 2.3), kreis(2.2, -1.8, 2.3), kreis(0, 1.4, 2.3)]), 'rot', 0, 6));
+out.push(T(vereinige([blatt(-7, 0.5, 13, 5.8, 165), blatt(7, 0.5, 13, 5.8, 15)]), 'gruen', 0, 4));
+out.push(T(vereinige([kreis(-2, -0.6, 2.1), kreis(2, -0.6, 2.1), kreis(0, 2.4, 2.1)]), 'rot', 0, 6, (+K.detail || 1.2) + 0.3, undefined, true));
 break;
 }
 case 'schneeflocke': out.push(T(flocke(0, -2, 8.5, 1.6), 'guss')); break;
@@ -394,7 +394,7 @@ const knopfY = K.deko === 'blume' ? (mitJahr ? [] : [-22.7]) : K.deko === 'flieg
 const kr = 1.9;
 knopfY.forEach((y, i) => {
 if (K.knoepfe === 'flach') add(kreis(0, y, kr), 'guss', 0, 5);
-else if (K.knoepfe === 'gummi') add(C.hull([kreis(0, y - 0.4, kr), kreis(0, y + 0.6, kr * 0.7)]), ['guss', 'rot', 'gruen'][i % 3], 0, 5, (+K.detail || 1.2) + 0.4, undefined, true);
+else if (K.knoepfe === 'gummi') add(kreis(0, y, kr), ['guss', 'rot', 'gruen'][i % 3], 0, 5, (+K.detail || 1.2) + 0.4, undefined, true);
 else if (K.knoepfe === 'herzen') add(herz(0, y, 2.4), 'rot', 0, 5);
 });
 let jahrY = -27.5;
@@ -410,7 +410,7 @@ const gs = (+K.gussGroesse || 110) / 100, gw = Math.max(mm(+K.gussBreite || 2.2)
 if (K.guss !== 'keiner') {
 const dom = K.guss === 'wolken';   // Tupfen werden gewölbt
 if (K.gussOrt !== 'fuesse') for (const a of F.arme) add(gussMuster(K, [a.b[0], a.b[1] + 0.2], [0, 1], 10 * gs / 1.1, gw), 'guss', 0, 4, dom ? (+K.detail || 1.2) + 0.6 : undefined, undefined, dom);
-if (K.gussOrt !== 'haende') for (const b of F.beine) add(gussMuster(K, [b.b[0] - b.s * 0.6, b.b[1] - 2], [1, 0], 14 * gs / 1.1, gw), 'guss', 0, 4, dom ? (+K.detail || 1.2) + 0.6 : undefined, undefined, dom);
+if (K.gussOrt !== 'haende') for (const b of F.beine) add(gussMuster(K, [b.b[0] - b.s * 0.6, b.b[1] - 1.8], [1, 0], 12 * gs / 1.1, gw), 'guss', 0, 4, dom ? (+K.detail || 1.2) + 0.6 : undefined, undefined, dom);
 }
 const kante = Math.max(0, Math.min(+K.kante || 0, (+K.dicke || 3.6) * 0.6));
 const umrissMM = umriss.scale([s, s]).simplify(0.01);
@@ -455,7 +455,7 @@ const h = t.hoehe || (t.ebene === 1 ? 0.5 : D);
 const z0 = t.ebene === 1 ? T + (t.auf || D) : T;
 const r = t.dom ? h * 0.9 : Math.min(t.ebene === 1 ? 0.25 : 0.45, h * 0.45);
 let m = vorschau && !t.dom ? Manifold.extrude(cs, h).translate([0, 0, z0]) : rundPlatte(cs, z0, h, r, vorschau ? 0.4 : 0.15);
-if (t.farbe === 'rot' && M && M.rillen && t.ebene === 0) m = m.subtract(Manifold.extrude(M.rillen.scale([s, s]), 0.6).translate([0, 0, T + h - 0.45]));
+if (t.farbe === 'rot' && M && M.rillen && t.ebene === 0) m = m.subtract(Manifold.extrude(M.rillen.scale([s, s]), 0.5).translate([0, 0, T + h - 0.25]));
 (nachFarbe[t.farbe] ||= []).push(m);
 }
 for (const [f, l] of Object.entries(nachFarbe)) ergebnis[f] = Manifold.union(l);
@@ -729,7 +729,6 @@ const d = await laden();
 if (d) { S.kekse = d.kekse; S.sel = d.sel; S.offen = d.offen || S.offen; }
 if (!S.kekse.length) {
 const a = NEU('Felix'), b = NEU('Maja');
-b.muetze = 'winter'; b.deko = 'stechpalme'; b.gesicht = 'froh';
 S.kekse = [a, b]; S.sel = a.id;
 }
 if (!S.kekse.some(k => k.id === S.sel)) S.sel = S.kekse[0].id;
