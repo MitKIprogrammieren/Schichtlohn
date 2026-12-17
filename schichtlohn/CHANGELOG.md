@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.57.0 – 17.12.2026
+
+- Druckerfehler mit Erklärung: Meldet ein Drucker einen Fehler (HMS oder Fehlercode), steht er im Reiter Drucker direkt beim Drucker – mit Bambus Erklärung auf Deutsch, dem Code und dem Knopf „Anleitung bei Bambu öffnen“. Von Hand abgebrochene Drucke zählen nicht als Fehler.
+- Fehlerprotokoll als Historie: nach Tagen gegliedert, Filter Alle / Drucker / Server. Druckerfehler landen automatisch darin. Server-Fehler wie „Errno 32“ oder „timed out“ bekommen eine kurze Erklärung, was sie bedeuten und was zu tun ist.
+
 ## 3.56.0 – 17.12.2026
 
 - Zeitraffer ohne Druckkopf: Nach jedem Druck entsteht zusätzlich eine Fassung, in der der Druckkopf herausgerechnet ist. Beim Speichern und Teilen wählst du „Ohne Druckkopf“ oder „Original“. In der App und auf der NAS bleibt alles unverändert, die Schichtbilder werden nicht angefasst.

@@ -98,7 +98,7 @@ def _fl_datei():
     return os.path.join(os.path.dirname(os.path.abspath(DB_PFAD)), "fehlerprotokoll.json")
 
 
-def fehler_log(bereich, ex=None, stapel=False):
+def fehler_log(bereich, ex=None, stapel=False, extra=None):
     """Fehler merken und wie bisher ins Protokoll schreiben. bereich: „Preisvergleich:“, ex: die Ausnahme oder Text."""
     bereich = str(bereich).strip().rstrip(":")
     text = "" if ex is None else (str(ex) or type(ex).__name__)
@@ -109,6 +109,8 @@ def fehler_log(bereich, ex=None, stapel=False):
         e = _FL.pop(schluessel, None) or {"bereich": bereich, "text": text[:500], "erst": jetzt, "anzahl": 0}
         e["text"], e["zuletzt"] = text[:500], jetzt
         e["anzahl"] += 1
+        if extra:
+            e.update(extra)
         if stapel and isinstance(ex, BaseException):
             e["stapel"] = "".join(traceback.format_exception(type(ex), ex, ex.__traceback__))[-3000:]
         _FL[schluessel] = e

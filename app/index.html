@@ -243,6 +243,24 @@ table.list tr.click:hover td{background:var(--glass)}
 /* Zeitraffer: läuft / fertig getrennt */
 .zr-c+.zr-c{margin-top:8px}
 .zr-g{font-size:11.5px;letter-spacing:.1em;color:var(--fg-3);font-weight:700;margin:10px 2px 2px}.zr-g:first-child{margin-top:2px}.zr-g.live{color:var(--accent)}
+
+/* Druckerfehler mit Erklärung und Fehlerhistorie */
+.df{display:flex;flex-direction:column;gap:6px;margin:8px 0 2px}
+.df-e{border-radius:12px;padding:9px 11px;background:color-mix(in srgb,var(--bad) 12%,transparent);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+.df-e.df-warnung{background:color-mix(in srgb,#f0a43a 12%,transparent);border-color:color-mix(in srgb,#f0a43a 35%,transparent)}
+.df-e.df-hinweis{background:var(--sunken);border-color:var(--line)}
+.df-k{display:flex;align-items:center;gap:8px;font-size:12px}.df-k b{color:var(--bad)}.df-warnung .df-k b{color:#f0a43a}.df-hinweis .df-k b{color:var(--fg-2)}
+.df-k code,.fl-z code{font-family:var(--mono,ui-monospace,monospace);font-size:11px;color:var(--fg-3);background:var(--sunken);border-radius:6px;padding:1px 6px}
+.df-t{font-size:13.5px;margin-top:3px;line-height:1.4}
+.df-a{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent);text-decoration:none}
+.fl-f{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--sunken);border:1px solid var(--line);margin-bottom:4px}
+.fl-f button{flex:1;border:0;background:none;color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;padding:7px;border-radius:9px;cursor:pointer}.fl-f button small{font-weight:500;color:var(--fg-3)}
+.fl-f button[aria-pressed="true"]{background:var(--solid);color:var(--fg)}
+.fl-tag{font-size:11.5px;letter-spacing:.08em;font-weight:700;color:var(--fg-3);margin:10px 2px 2px}
+.fl-k{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.fl-k small{flex:none}
+.fl-z{border-left:3px solid var(--line);border-radius:0}.fl-z.fl-fehler{border-left-color:var(--bad)}.fl-z.fl-warnung{border-left-color:#f0a43a}
+.fl-was{background:var(--sunken);border-radius:10px;padding:7px 9px;margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--fg-2)}.fl-was b{display:block;font-size:10.5px;letter-spacing:.08em;color:var(--accent)}
+.fl-mehr:empty{display:none}
 .zr-k{font-size:11.5px;letter-spacing:.12em;color:var(--accent);font-weight:700;margin:4px 2px 2px}
 .zr-c{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;color:inherit;font:inherit;cursor:pointer}
 .zr-th{position:relative;width:92px;height:68px;flex:none;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#2a3034,#121517)}.zr-th img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1547,7 +1565,7 @@ function renderSettings(m){
     ${S.srv?`<section class="panel pad stack"><div class="sec-title"><h2>Fehlerprotokoll</h2></div>
       <div class="sich-h"><span class="sich-st" id="flSt">wird geladen …</span></div><div class="sich-l" id="flListe"></div>
       <div class="row"><button class="btn ghost" data-act="flLeeren">Leeren</button></div>
-      <div class="hint">Hier landet, was im Hintergrund schiefgeht – Bambu-Cloud, NAS, Meldungen, Preise, Home Assistant. Gleiche Fehler werden zusammengefasst. Tippe einen Eintrag an, um die Einzelheiten zu sehen.</div>
+      <div class="hint">Hier landet, was im Hintergrund schiefgeht – Bambu-Cloud, NAS, Meldungen, Preise, Home Assistant. Gleiche Fehler werden zusammengefasst. Fehler der Drucker stehen mit Bambus Erklärung und Anleitung drin. Tippe einen Eintrag an, um die Einzelheiten zu sehen.</div>
     </section>`:""}
   </div>`;
 }
@@ -3177,7 +3195,7 @@ function quelle(){
     for(const id of Object.keys(z)){const m=id.match(/^sensor\.(.+)_druckstatus$/);if(!m)continue;const pre=m[1];const a=z[id].attributes||{};
       const v=k=>(z["sensor."+pre+"_"+k]||{}).state;
       l.push({key:pre,name:a.drucker_name||pre.split("_")[0].toUpperCase(),status:String(z[id].state||"").toLowerCase(),progress:num(v("druckfortschritt")),
-        remaining:num(v("verbleibende_zeit")),end:null,weight:0,laenge:0,task:v("aktuelle_aufgabe")||"",err:false,pre,serial:(pre.split("_")[1]||"").toUpperCase()})}
+        remaining:num(v("verbleibende_zeit")),end:null,weight:0,laenge:0,task:v("aktuelle_aufgabe")||"",err:dfListe(z,pre).some(x=>x.stufe!=="hinweis"),pre,serial:(pre.split("_")[1]||"").toUpperCase()})}
     l.sort((a,b)=>(AUS.has(a.status)?1:0)-(AUS.has(b.status)?1:0)||a.name.localeCompare(b.name));
     return {art:"srv",l}}
   return {art:"",l:[]}}
@@ -3200,10 +3218,14 @@ const ICON_SKIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 function skipSchild(Z,pre){const x=Z["sensor."+pre+"_uebersprungene_teile"];const n=num(x&&x.state);if(!(n>0))return "";
   const g=num(((x.attributes||{}).teile_gesamt));const t=g>0?`${N0.format(n)} von ${N0.format(g)} übersprungen`:`${N0.format(n)} Teil${n>1?"e":""} übersprungen`;
   return `<span class="dl-skip" title="${esc(t)} – wird beim Abbuchen abgezogen">${ICON_SKIP}${esc(t)}</span>`}
+function dfListe(Z,pre){const x=Z["sensor."+pre+"_druckerfehler"];return (x&&x.attributes&&Array.isArray(x.attributes.fehler))?x.attributes.fehler:[]}
+function dfKasten(Z,pre){const l=dfListe(Z,pre);if(!l.length)return "";
+  return `<div class="df">${l.map(x=>`<div class="df-e df-${esc(x.stufe||"warnung")}"><div class="df-k"><b>${x.stufe==="hinweis"?"Hinweis":x.stufe==="fehler"?"Fehler":"Warnung"}</b><code>${esc(x.code)}</code></div>
+    <div class="df-t">${esc(x.text)}</div><a class="df-a" href="${esc(x.link)}" target="_blank" rel="noopener">Anleitung bei Bambu öffnen ›</a></div>`).join("")}</div>`}
 function zeile(d){const k=art(d),lauf=k==="druckt"||k==="pause",Z=zustaende();
   const f=lauf?fertig(d):null;
   const sch=num((Z["sensor."+d.pre+"_aktuelle_schicht"]||{}).state),schG=num((Z["sensor."+d.pre+"_gesamtzahl_der_schichten"]||{}).state);
-  const info=k==="err"?(d.status==="failed"?"Druck abgebrochen":"Fehler am Drucker"):lauf?[d.task,schG>0?`Schicht ${N0.format(sch)} / ${N0.format(schG)}`:""].filter(Boolean).join(" · "):k!=="aus"&&d.weight>0?"zuletzt "+gr(d.weight):"";
+  const info=k==="err"?(d.status==="failed"?"Druck abgebrochen":dfListe(Z,d.pre).length?"siehe unten":"Fehler am Drucker"):lauf?[d.task,schG>0?`Schicht ${N0.format(sch)} / ${N0.format(schG)}`:""].filter(Boolean).join(" · "):k!=="aus"&&d.weight>0?"zuletzt "+gr(d.weight):"";
   const mod=MODELLE[String(d.pre||"").split("_")[0]];const badge=mod&&!nk(d.name).includes(nk(mod))?`<span class="dl-mod">${esc(mod)}</span>`:"";
   const licht=k!=="aus"&&d.pre?lichtZustand(Z,d.pre):null;
   const fort=lauf?`<div class="dl-fort"><div class="dl-bar"><i style="width:${Math.max(0,Math.min(100,d.progress))}%"></i></div>
@@ -3215,7 +3237,7 @@ function zeile(d){const k=art(d),lauf=k==="druckt"||k==="pause",Z=zustaende();
     <div class="dl-akt">${licht!=null?`<button type="button" class="btn icon dl-lbtn${licht?" an":""}" data-dli="${esc(d.pre)}" data-an="${licht?0:1}" aria-pressed="${licht}" aria-label="Licht ${esc(d.name)} ${licht?"ausschalten":"einschalten"}" title="Licht ${licht?"aus":"an"}">${ICON_LICHT}</button>`:""}
     ${window.SRV&&S.srv?`<button type="button" class="btn icon dl-nabtn${lauf?" lauf":""}" data-na="${esc(d.name)}" aria-label="Notaus ${esc(d.name)}" title="Notaus">${window.NOTAUS?NOTAUS.ICON:""}</button>`:""}
     ${k!=="aus"&&d.pre?`<button type="button" class="btn icon dl-kbtn" data-dk="${esc(d.key)}" aria-pressed="${OFFEN.has(d.key)}" aria-label="Kamera ${esc(d.name)}" title="Kamera">${ICON_KAM}</button>`:""}</div></div>
-    ${fort}${k!=="aus"&&d.pre?unten(d,lauf):""}</section>`}
+    ${k!=="aus"&&d.pre?dfKasten(Z,d.pre):""}${fort}${k!=="aus"&&d.pre?unten(d,lauf):""}</section>`}
 /* Licht an/aus: SchichtLohn-Server (eigene Drucker oder über HA), sonst direkt über Home Assistant */
 document.addEventListener("click",async e=>{const t=e.target.closest("[data-dli]");if(!t)return;e.preventDefault();const pre=t.dataset.dli,an=t.dataset.an==="1";
   LICHT_SOLL[pre]={an,bis:Date.now()+10000};t.classList.toggle("an",an);t.dataset.an=an?"0":"1";t.setAttribute("aria-pressed",String(an));t.disabled=true;
@@ -9102,16 +9124,45 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
     try{await SRV.req("POST","/api/sicherungen/zurueck",{name:n});toast("Zurückgespielt – lade neu …");setTimeout(()=>location.reload(),800)}catch(y){toast("Zurückspielen ging nicht: "+(y.message||y))}})});
 
 /* ---------- Fehlerprotokoll (Server): was im Hintergrund schiefging ---------- */
-const FL={d:null,alle:false};
-function flZeigen(){const st=document.getElementById("flSt"),li=document.getElementById("flListe");if(!st)return;const l=FL.d||[];
-  const tag=l.filter(x=>Date.now()/1000-x.zuletzt<864e2).length;
-  st.className="sich-st "+(FL.d===null?"":!l.length?"ok":tag?"warn":"ok");st.innerHTML="<i></i>"+(FL.d===null?"wird geladen …":!l.length?"Keine Fehler – alles läuft":tag?`${tag} Fehler in den letzten 24 Stunden`:`${l.length} ältere Fehler, heute keine`);
-  const zeig=FL.alle?l:l.slice(0,8);
-  li.innerHTML=zeig.map((x,i)=>`<div class="sich-z fl-z" data-act="flAuf"><div class="t"><b>${esc(x.bereich)}</b><small>${esc(x.text||"")}</small><small>${esc(sichZeit(x.zuletzt))}${x.anzahl>1?" · zuerst "+esc(sichZeit(x.erst)):""}</small>${x.stapel?`<pre>${esc(x.stapel)}</pre>`:""}</div>${x.anzahl>1?`<span class="anz">${x.anzahl}×</span>`:""}</div>`).join("")+(l.length>8?`<button class="sich-mehr" data-act="flAlle">${FL.alle?"Weniger zeigen":"Alle "+l.length+" zeigen"}</button>`:"")}
+const FL={d:null,alle:false,f:"alle"};
+/* Server-Fehler in Alltagssprache: was heißt das, was tun */
+function flErkl(x){const t=String((x.bereich||"")+" "+(x.text||""));const R=(re,a,b)=>re.test(t)?{titel:a,was:b}:null;
+  return R(/Errno 32|Broken pipe/i,"Verbindung abgebrochen","„Broken pipe“ (Errno 32): Die Gegenseite hat das Laden beendet, z. B. Video geschlossen oder Seite verlassen. Nichts zu tun.")
+   ||R(/Errno 104|Connection reset/i,"Verbindung getrennt","„Connection reset“ (Errno 104): Das andere Gerät hat die Verbindung mittendrin beendet. Einmal ist harmlos – kommt es oft, Strom und WLAN des Geräts prüfen.")
+   ||R(/Errno 111|Connection refused/i,"Gerät lehnt ab","„Connection refused“ (Errno 111): Das Gerät ist erreichbar, aber der Dienst läuft nicht. Gerät oder Dienst neu starten.")
+   ||R(/Errno 113|No route to host|Errno 101|Network is unreachable/i,"Gerät nicht im Netz","Das Gerät ist im Heimnetz nicht zu finden (ausgeschaltet, anderes WLAN oder neue IP-Adresse). IP-Adresse in den Einstellungen prüfen.")
+   ||R(/Errno -2|Errno -3|Name or service not known|Temporary failure in name resolution|getaddrinfo/i,"Adresse unbekannt","Der Name konnte nicht aufgelöst werden – meist ist das Internet kurz weg oder der DNS (AdGuard/Pi-hole) hakt.")
+   ||R(/timed? ?out|Zeitüberschreitung|Errno 110/i,"Keine Antwort","Das Gerät hat nicht rechtzeitig geantwortet. Einmal ist harmlos – kommt es oft, ist es schlecht erreichbar (WLAN-Empfang, ausgelastet).")
+   ||R(/Errno 28|No space left/i,"Speicher voll","Auf dem Laufwerk ist kein Platz mehr. NAS bzw. Server aufräumen.")
+   ||R(/Errno 13|Permission denied/i,"Keine Berechtigung","Der Server darf dort nicht lesen oder schreiben. Freigabe-Rechte auf der NAS prüfen.")
+   ||R(/Errno 2\b|No such file/i,"Datei fehlt","Eine Datei oder ein Ordner ist nicht (mehr) da, z. B. NAS nicht eingebunden.")
+   ||R(/\b401\b|\b403\b|Unauthorized|Forbidden|Token/i,"Anmeldung abgelaufen","Der Zugang wurde abgelehnt. In den Einstellungen neu anmelden (z. B. Bambu-Cloud).")
+   ||R(/\b404\b|Not Found/i,"Nicht gefunden","Die Adresse gibt es nicht (mehr). Meist ein Wechsel beim Anbieter – meldet sich von selbst, falls dauerhaft.")
+   ||R(/\b5\d\d\b|Bad Gateway|Service Unavailable/i,"Gegenseite gestört","Der Dienst auf der anderen Seite hat gerade Probleme. Später läuft es meist wieder.")
+   ||R(/SSL|certificate|TLS/i,"Verschlüsselung","Die sichere Verbindung kam nicht zustande (Zertifikat, Uhrzeit des Geräts).")
+   ||R(/keine neue Schicht/i,"Schicht dauert lange","Der Drucker hat 5 Minuten keine neue Schicht gemeldet – große Schicht oder Pause. Die Bilder kommen solange nach Zeit.")
+   ||R(/JSON|Expecting value|decode/i,"Unlesbare Antwort","Die Antwort der Gegenseite war kaputt oder leer. Meist einmalig.")
+   ||null}
+function flTag(t){const d=new Date(t*1000),h=new Date();h.setHours(0,0,0,0);const n=Math.round((h-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
+  return n<=0?"HEUTE":n===1?"GESTERN":d.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"}).toUpperCase()}
+function flZeigen(){const st=document.getElementById("flSt"),li=document.getElementById("flListe");if(!st)return;const alle=FL.d||[];
+  const l=alle.filter(x=>FL.f==="alle"||(FL.f==="drucker")===(x.art==="drucker"));
+  const tag=alle.filter(x=>Date.now()/1000-x.zuletzt<864e2).length;
+  st.className="sich-st "+(FL.d===null?"":!alle.length?"ok":tag?"warn":"ok");st.innerHTML="<i></i>"+(FL.d===null?"wird geladen …":!alle.length?"Keine Fehler – alles läuft":tag?`${tag} Fehler in den letzten 24 Stunden`:`${alle.length} ältere Fehler, heute keine`);
+  const zeig=FL.alle?l:l.slice(0,12);let html=alle.length?`<div class="fl-f" role="group" aria-label="Filter">${[["alle","Alle"],["drucker","Drucker"],["server","Server"]].map(([v,t])=>`<button type="button" data-act="flFilter" data-v="${v}" aria-pressed="${FL.f===v}">${t} <small>${v==="alle"?alle.length:alle.filter(x=>(v==="drucker")===(x.art==="drucker")).length}</small></button>`).join("")}</div>`:"";let lt="";
+  for(const x of zeig){const t=flTag(x.zuletzt);if(t!==lt){html+=`<div class="fl-tag">${t}</div>`;lt=t}
+    const dr=x.art==="drucker",e=dr?null:flErkl(x);const zeit=new Date(x.zuletzt*1000).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+    html+=`<div class="sich-z fl-z fl-${dr?esc(x.stufe||"warnung"):"srv"}" data-act="flAuf"><div class="t">
+      <div class="fl-k"><b>${dr?esc(x.bereich)+" · "+esc(x.text):esc(e?e.titel:x.bereich)}</b><small>${zeit}${x.anzahl>1?" · "+x.anzahl+"×":""}</small></div>
+      <small>${dr?`${x.aufgabe?esc(x.aufgabe)+" · ":""}<code>${esc(x.code||"")}</code>`:`${esc(e?x.bereich:"")}${e?" · ":""}${esc(x.text||"")}`}</small>
+      ${dr?`<a class="df-a" href="${esc(x.link||"")}" target="_blank" rel="noopener">So behebst du es: Anleitung bei Bambu ›</a>`:e?`<div class="fl-was"><b>WAS HEISST DAS</b>${esc(e.was)}</div>`:""}
+      <small class="fl-mehr">${x.anzahl>1?"zuerst "+esc(sichZeit(x.erst)):""}</small>${x.stapel?`<pre>${esc(x.stapel)}</pre>`:""}</div></div>`}
+  li.innerHTML=html+(l.length>12?`<button class="sich-mehr" data-act="flAlle">${FL.alle?"Weniger zeigen":"Alle "+l.length+" zeigen"}</button>`:"")}
 async function flLaden(){if(!window.SRV||!S.srv)return;try{FL.d=(await SRV.req("GET","/api/fehler")).fehler||[]}catch(e){FL.d=[{bereich:"Fehlerprotokoll nicht lesbar",text:e.message||String(e),zuletzt:Date.now()/1000,erst:Date.now()/1000,anzahl:1}]}flZeigen()}
 new MutationObserver(()=>{const b=document.getElementById("flListe");if(b&&!b.dataset.an){b.dataset.an="1";flLaden()}}).observe(document.documentElement,{childList:true,subtree:true});
 setInterval(()=>{if(document.getElementById("flListe")&&!document.hidden)flLaden()},30000);
-document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-act=flLeeren],[data-act=flAlle],[data-act=flAuf]");if(!b||!window.SRV)return;e.stopPropagation();const a=b.dataset.act;
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-act=flLeeren],[data-act=flAlle],[data-act=flAuf],[data-act=flFilter]");if(!b||!window.SRV)return;if(e.target.closest("a"))return;e.stopPropagation();const a=b.dataset.act;
+  if(a==="flFilter"){FL.f=b.dataset.v;FL.alle=false;return flZeigen()}
   if(a==="flAuf")return b.classList.toggle("auf");if(a==="flAlle"){FL.alle=!FL.alle;return flZeigen()}
   confirmBox("Fehlerprotokoll leeren?","Leeren",async()=>{try{await SRV.req("POST","/api/fehler/leeren");FL.d=[];flZeigen();toast("Geleert")}catch(x){toast(x.message||String(x))}})});
 const ST={t:0,app:null,preise:null,fdb:null,gh:0,ghT:0,holt:false};

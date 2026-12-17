@@ -638,6 +638,19 @@ def tg_stufen(k="telegram"):
     return STUFEN
 
 
+def _druckerfehler_merken(dr, alt):
+    """Neue Fehler des Druckers mit Bambus Erklärung ins Fehlerprotokoll (Historie) schreiben."""
+    import fehlercodes
+    modell = dr.d.get("modell") or drucker_mod.modell_aus_serie(dr.serial)
+    name = dr.d.get("name") or drucker_mod.MODELL_NAMEN.get(modell or "", dr.serial)
+    jetzt = {x["code"]: x for x in fehlercodes.aktuelle(dr.p, modell)}
+    for c in sorted(set(jetzt) - alt.get("fehlercodes", set())):
+        x = jetzt[c]
+        fehler_log(name, x["text"], extra={"art": "drucker", "code": x["code"], "link": x["link"], "stufe": x["stufe"],
+                                           "aufgabe": str(dr.p.get("subtask_name") or "")})
+    alt["fehlercodes"] = set(jetzt)
+
+
 def druck_beobachten(dr):
     p = dr.p
     st = str(p.get("gcode_state") or "").upper()
@@ -650,9 +663,15 @@ def druck_beobachten(dr):
     if alt is None:  # erster Blick nach dem Serverstart: nur merken, nichts nachmelden
         DRUCK_STAND[dr.serial] = {"job": job, "st": st, "stufen": {x for x in range(101) if pct >= x}, "hms": hms,
                                   "frei": st not in drucker_mod.LAUFEND, "vorende": True, "vorende_wa": True, "vorende_al": True}
+        try:  # nach dem Serverstart schon anstehende Fehler nicht noch einmal ins Protokoll
+            import fehlercodes
+            DRUCK_STAND[dr.serial]["fehlercodes"] = {x["code"] for x in fehlercodes.aktuelle(p)}
+        except Exception:
+            pass
         return
     meldungen = []
     codes = sorted(hms - alt["hms"])
+    _druckerfehler_merken(dr, alt)
     if st not in drucker_mod.LAUFEND:
         alt["frei"] = True  # nächster Druck darf wieder eine Startmeldung bekommen
     elif job != alt["job"] and alt["st"] in ("FINISH", "FAILED", "IDLE"):

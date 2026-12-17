@@ -326,6 +326,9 @@ def zustaende(d, p, online, module=None, skip=None):
         f"sensor.{pre}_aktuelle_aufgabe": (str(p.get("subtask_name") or ""), {"friendly_name": f"{name} Aufgabe"}),
     }
     if online:
+        import fehlercodes
+        fl = fehlercodes.aktuelle(p, d.get("modell") or modell_aus_serie(d.get("serial")))
+        z[f"sensor.{pre}_druckerfehler"] = (str(len(fl)), {"friendly_name": f"{name} Fehler", "fehler": fl})
         licht = licht_an(p)
         if licht is not None:
             z[f"light.{pre}_druckraumbeleuchtung"] = ("on" if licht else "off", {"friendly_name": f"{name} Druckraumbeleuchtung"})

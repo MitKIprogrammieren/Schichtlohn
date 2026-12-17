@@ -678,6 +678,20 @@ def browser_pruefen(basis):
     pruefe("Keine JavaScript-Fehler in der App", not fehler, "; ".join(fehler[:5]))
 
 
+def fehlercodes_pruefen():
+    """Druckerfehler: Bambus deutscher Text und Link zur Anleitung; abgebrochene Drucke sind kein Fehler."""
+    print("Fehlercodes")
+    sys.path.insert(0, os.path.join(REPO, "server"))
+    import fehlercodes as fc
+    x = fc.hms(0x07002000, 0x00020001, "h2s")
+    pruefe("Fehlercode: Text auf Deutsch, Stufe und Anleitung", "aufgebraucht" in x["text"] and x["stufe"] == "warnung"
+           and x["link"].endswith("/h2/troubleshooting/hmscode/0700_2000_0002_0001"), x)
+    pruefe("Fehlercode: von Hand abgebrochen zählt nicht als Fehler",
+           fc.aktuelle({"print_error": 0x0300400C, "gcode_state": "FAILED"}) == [] and
+           len(fc.aktuelle({"print_error": 0x07008011, "gcode_state": "PAUSE"})) == 1 and
+           fc.aktuelle({"print_error": 0x07008011, "gcode_state": "FINISH"}) == [], "")
+
+
 def ohne_kopf_pruefen():
     """Zeitraffer ohne Druckkopf: ein dunkler Block, der von Bild zu Bild springt, verschwindet."""
     print("Zeitraffer ohne Druckkopf")
@@ -923,6 +937,7 @@ def main():
     studio_profile_pruefen()
     druckdatei_name_pruefen()
     ohne_kopf_pruefen()
+    fehlercodes_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
     daten, nas = os.path.join(tmp, "daten"), os.path.join(tmp, "nas")
     os.makedirs(os.path.join(daten, "app"))
