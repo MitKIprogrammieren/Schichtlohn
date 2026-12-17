@@ -40,6 +40,7 @@ configs:
       DATEN = os.environ.get("DATEN", "/daten")
       CACHE = os.path.join(DATEN, "backwerk.html")
       LISTE = os.path.join(DATEN, "liste.json")
+      VORLAGE = os.path.join(DATEN, "vorlage.3mf")  # Original-3MF des Nutzers – bleibt nur auf dem NUC
       STAND = {"html": None, "sha": "", "zeit": 0}
       CDN = os.path.join(DATEN, "cdn")  # Bibliotheken und Schriften einmal holen, danach aus dem Heimnetz ausliefern
       TYPEN = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm",
@@ -130,6 +131,12 @@ configs:
                   return self.senden(200, STAND["html"], "text/html; charset=utf-8")
               if pl == "/gesund":
                   return self.senden(200 if STAND["html"] else 503, json.dumps({"ok": bool(STAND["html"]), "stand": STAND["sha"][:7]}))
+              if pl == "/api/vorlage":
+                  try:
+                      with open(VORLAGE, "rb") as f:
+                          return self.senden(200, f.read(), "application/octet-stream")
+                  except OSError:
+                      return self.senden(404, '{"ok":false}')
               if pl == "/api/liste":
                   try:
                       with open(LISTE, "rb") as f:
@@ -149,9 +156,20 @@ configs:
               self.senden(404, '{"ok":false}')
 
           def do_PUT(self):
-              if self.path.split("?")[0] != "/api/liste":
-                  return self.senden(404, '{"ok":false}')
+              pfad = self.path.split("?")[0]
               n = int(self.headers.get("Content-Length") or 0)
+              if pfad == "/api/vorlage":
+                  if n > 60 * 1024 * 1024:
+                      return self.senden(413, '{"ok":false,"text":"zu groß"}')
+                  daten = self.rfile.read(n)
+                  if daten[:2] != b"PK":
+                      return self.senden(400, '{"ok":false,"text":"keine 3MF"}')
+                  with open(VORLAGE + ".tmp", "wb") as f:
+                      f.write(daten)
+                  os.replace(VORLAGE + ".tmp", VORLAGE)
+                  return self.senden(200, '{"ok":true}')
+              if pfad != "/api/liste":
+                  return self.senden(404, '{"ok":false}')
               if n > 16 * 1024 * 1024:
                   return self.senden(413, '{"ok":false,"text":"zu groß"}')
               daten = self.rfile.read(n)
@@ -164,6 +182,19 @@ configs:
                   f.write(daten)
               os.replace(tmp, LISTE)
               self.senden(200, '{"ok":true}')
+
+
+      def _loeschen(self):
+          if self.path.split("?")[0] == "/api/vorlage":
+              try:
+                  os.remove(VORLAGE)
+              except OSError:
+                  pass
+              return self.senden(200, '{"ok":true}')
+          self.senden(404, '{"ok":false}')
+
+
+      H.do_DELETE = _loeschen
 
 
       if __name__ == "__main__":

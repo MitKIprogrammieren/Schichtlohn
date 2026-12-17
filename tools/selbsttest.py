@@ -296,11 +296,11 @@ def backwerk_pruefen():
             schrift, nm = k, wurzel
             break
     if not schrift:
-        print("  (Geometrie-Test übersprungen – für ihn: cd tools && npm i manifold-3d@3.5.5 opentype.js@1.3.4 @fontsource/nunito@5.3.0)")
+        print("  (Geometrie-Test übersprungen – für ihn: cd tools && npm i manifold-3d@3.5.5 opentype.js@1.3.4 @fontsource/nunito@5.3.0 fflate@0.8.3)")
         return
     r = subprocess.run(["node", os.path.join(REPO, "tools", "backwerk_test.mjs"), os.path.join(ordner, "src", "keks.js"), schrift, nm],
                        capture_output=True, text=True, cwd=os.path.join(REPO, "tools"))
-    pruefe("Backwerk baut Lebkuchen ohne Fehler", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-1200:])
+    pruefe("Backwerk baut Lebkuchen ohne Fehler, Vorlage tauscht Name und Jahr", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-1200:])
 
 
 def pulswerk_strom_pruefen():

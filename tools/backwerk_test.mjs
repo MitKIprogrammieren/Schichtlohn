@@ -48,5 +48,26 @@ for (const V of varianten) {
   if (fehler.length) { ok = false; console.error(V.name, fehler); }
   if (process.argv[5]) dump.push({ name: V.name, teile: r.teile.map(t => ({ farbe: t.farbe, z: t.mesh.boundingBox().max[2], polys: t.mesh.project().toPolygons() })), farben: r.K.farben });
 }
+// Vorlage-Funktion: eigenen Lebkuchen als bemalte 3MF schreiben, wieder einlesen, Name und Jahr tauschen
+if (fs.existsSync(path.join(nm, 'fflate'))) try {
+  const { zipSync, strToU8, unzipSync, strFromU8 } = await import(url(path.join(nm, 'fflate', 'esm', 'index.mjs')));
+  const { makeVorlage, bemalt3mf } = await import(url(path.join(path.dirname(process.argv[2]), 'vorlage.js')));
+  const VL = makeVorlage(w);
+  const r = baue({ name: 'Noel', jahr: '2026' }, fonts);
+  const fach = { teig: 1, gruen: 2, rot: 3, guss: 4, tinte: 5 };
+  const teile = r.teile.map(t => ({ m: t.mesh.asOriginal(), f: fach[t.farbe] }));
+  const ganz = w.Manifold.union(teile.map(t => t.m)), mesh = ganz.getMesh(), fa = new Uint8Array(mesh.numTri);
+  for (let k = 0; k < mesh.runOriginalID.length; k++) { const t = teile.find(t => t.m.originalID() === mesh.runOriginalID[k]); for (let i = mesh.runIndex[k] / 3; i < mesh.runIndex[k + 1] / 3; i++) fa[i] = t ? t.f : 1; }
+  const md = meshDaten(ganz);
+  const z = bemalt3mf([{ name: 'Test', x: 0, y: 0, pos: md.pos, idx: md.idx, faecher: fa }], zipSync, strToU8, null);
+  const U = VL.untersuche(VL.lies(z, unzipSync, strFromU8));
+  const neu = VL.baue(U, { name: 'Maja', jahr: '2027' }, fonts);
+  const fehler = [];
+  if (!U.name) fehler.push('Name in der Vorlage nicht gefunden');
+  if (!U.jahr) fehler.push('Jahr in der Vorlage nicht gefunden');
+  if (!neu.idx.length || neu.faecher.filter(f => f === 2).length < 50) fehler.push('neuer Name fehlt');
+  if (Math.abs(neu.hoehe - r.hoehe) > 1) fehler.push('Form verändert ' + neu.hoehe + ' / ' + r.hoehe);
+  if (fehler.length) { ok = false; console.error('Vorlage', fehler); }
+} catch (e) { ok = false; console.error('Vorlage', e); }
 if (process.argv[5]) fs.writeFileSync(process.argv[5], JSON.stringify(dump));
 console.log(ok);
