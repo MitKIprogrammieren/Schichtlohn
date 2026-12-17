@@ -4,6 +4,7 @@ Web-App auf dem Proxmox-NUC (Port 8106) für mehrfarbige Lebkuchenmännchen als 
 „Custom Gingerbread Ornament Maker“ (MakerWorld, SirDavid) – gleiche Einstellungen, eigener Code:
 
 - **Persönlich** – Name (auf der Mützenkrempe, ohne Mütze auf der Stirn), Jahr, Schrift für Name und Zahlen.
+- **Form** – Umriss millimetergenau an der Original-3MF nachgemessen (Kopf, Arme, Bauch, Beine, Zipfelmütze mit Kerbe, Öse).
 - **Stil** – Weihnachtsmütze, Wintermütze oder keine; Blume und Schleife, Fliege, Schal, Zuckerherz, Stechpalme, Schneeflocke, Geschenk; Gesicht; Figur klassisch/mollig; Mützenrichtung.
 - **Zuckerguss** – Wolken, Muscheln, Perlen, Wellen, Bündchen an Händen und/oder Füßen, Größe und Breite.
 - **Mützendetails, Feinheiten** – Strickmuster, Bommel, Krempe, Schalmuster, Knöpfe, Bäckchen, Augenglanz.

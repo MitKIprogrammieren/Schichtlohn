@@ -105,16 +105,19 @@ export function makeKeks(wasm) {
     if (cur.length > 2) polys.push(cur);
     return polys;
   }
-  function textCS(font, s) {
+  function textCS(font, s, sperren = 0) {
     s = String(s || '').trim();
     if (!s || !font) return null;
-    const polys = pfadZuPolys(font.getPath(s, 0, 0, 100)).map(pl => pl.map(([x, y]) => [x, -y]));
+    let polys;
+    if (sperren) { polys = []; let x = 0; for (const ch of s) { const g = font.charToGlyph(ch); polys.push(...pfadZuPolys(g.getPath(x, 0, 100))); x += g.advanceWidth * 100 / font.unitsPerEm + sperren * 100; } }
+    else polys = pfadZuPolys(font.getPath(s, 0, 0, 100));
+    polys = polys.map(pl => pl.map(([x, y]) => [x, -y]));
     if (!polys.length) return null;
     return new C(polys, 'NonZero');
   }
   // Text in ein Feld (Mitte cx,cy; Breite w, Höhe h) einpassen; Höhe der Großbuchstaben füllt h
-  function textFeld(font, s, cx, cy, w, h, dreh = 0) {
-    const t = textCS(font, s); if (!t) return null;
+  function textFeld(font, s, cx, cy, w, h, dreh = 0, sperren = 0) {
+    const t = textCS(font, s, sperren); if (!t) return null;
     const b = t.bounds(), tw = b.max[0] - b.min[0], th = b.max[1] - b.min[1];
     const k = Math.min(w / tw, h / th);
     return t.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]).scale([k, k]).rotate(dreh).translate([cx, cy]);
@@ -122,21 +125,21 @@ export function makeKeks(wasm) {
 
   // ---------- Figur ----------
   function figurMasse(K) {
-    // Maße vom Original abgenommen (Füße unten bei 0, Kopf oben bei 100): großer Kopf, breiter Bauch,
-    // Arme leicht nach oben direkt unter dem Kinn, kurze breite Beine
-    const m = K.figur === 'mollig';
+    // Maße aus der Original-3MF (mm bei 110 mm Höhe, Mitte des Anhängers bei 0), in 2,5-mm-Schritten nachgemessen:
+    // Kopf r 19 bei y 15, Arme waagerecht bis x ±41, Bauch ±19,5, Beine mit runden Füßen (r 11,6) bis ±28, Schritt bei y −38
+    const m = K.figur === 'mollig', k = m ? 1 : 0.9;
     return {
-      kopf: { c: [0, 76], r: m ? 24 : 22.5 },
-      rumpf: { c: [0, 36], rx: m ? 25 : 22, ry: 20 },
-      arme: [-1, 1].map(s => ({ a: [s * 12, 57], b: [s * (m ? 37 : 36), 64], r: m ? 11.6 : 10.5, s })),
-      beine: [-1, 1].map(s => ({ a: [s * (m ? 12 : 11), 24], b: [s * (m ? 18.5 : 17), m ? 14 : 13], r: m ? 14 : 12.5, s })),
+      kopf: { c: [0, 15], r: 19 },
+      rumpf: { c: [0, -12.5], rx: 19.5 * k, ry: 15 },
+      arme: [-1, 1].map(s => ({ a: [s * 12, -5.5], ra: 8.5 * k, b: [s * 31.1, -3.75], r: 10 * k, s })),
+      beine: [-1, 1].map(s => ({ a: [s * 9.6, -26], b: [s * 16.3, -46.5], ra: 9.8 * k, r: 11.6 * (m ? 1 : 0.94), s })),
     };
   }
 
   function muetze(K, F) {
     const dir = K.richtung === 'links' ? -1 : 1;
-    const { c, r } = F.kopf, yb = c[1] + r * 0.98;          // Krempe sitzt auf dem Scheitel
-    const kw = r * 2.45, kh = r * 0.65, kipp = -dir * 5;
+    const { c, r } = F.kopf, yb = c[1] + r * 0.78;          // Krempe sitzt oben auf dem Kopf (wie im Original)
+    const kw = r * 2.05, kh = r * 0.48, kipp = -dir * 6.6;
     const teile = { koerper: null, krempe: null, bommel: null, oben: null, rillen: null, namensFeld: null };
     let krempe;
     if (K.krempe === 'wellen') {
@@ -145,7 +148,7 @@ export function makeKeks(wasm) {
       for (let i = 0; i < n; i++) z.push(kreis(-kw / 2 + kw * (i + 0.5) / n, yb - kh * 0.28, kw / n * 0.62));
       krempe = krempe.add(C.union(z));
     } else if (K.krempe === 'flach') krempe = eckig(0, yb, kw, kh * 0.9, kh * 0.18);
-    else krempe = eckig(0, yb, kw * 1.02, kh, kh * 0.5);
+    else krempe = eckig(0, yb, kw, kh, kh * 0.5);
     const dreh = c2 => c2 && c2.translate([0, -yb]).rotate(kipp).translate([0, yb]);
     krempe = dreh(krempe);
     const oberkante = yb + kh / 2;
@@ -166,16 +169,15 @@ export function makeKeks(wasm) {
         teile.rillen = vereinige(rl);
       }
     } else {
-      const L = [-r * 1.12, oberkante - 1], R = [r * 1.12, oberkante - 1];
-      const spitze = [r * 1.3, oberkante + r * 0.1];
-      const pts = [...bez(L, [-r * 1.0, oberkante + r * 0.7], [-r * 0.15, oberkante + r * 0.86], [r * 0.5, oberkante + r * 0.72], 18),
-        ...bez([r * 0.5, oberkante + r * 0.72], [r * 0.95, oberkante + r * 0.66], [r * 1.25, oberkante + r * 0.45], spitze, 12),
-        ...bez(spitze, [r * 1.1, oberkante + r * 0.05], [r * 1.1, oberkante], R, 6)];
+      // Umriss der Zipfelmütze aus dem Original (relativ zur Kopfmitte, r = 19): Spitze fällt zur Seite, darunter eine Kerbe
+      const q = r / 19, P = ([x, y]) => [x * q, c[1] + (y - 15) * q];
+      const pts = [[-17.5, 31.5], [-16.1, 34.8], [-13.6, 41.5], [-11, 45.6], [-7.5, 48.6], [-4.5, 50.1], [-0.5, 50.6], [3.5, 50.3], [7.2, 49.5], [10.5, 48.1], [13.0, 46.5],
+        [15.4, 44.6], [17.2, 43.1], [18.8, 41.2], [19.7, 39.8], [20.4, 38.2], [18.9, 36.8], [16.8, 37.9], [14.7, 39.0], [12.5, 40.2], [10.5, 41.1], [9.6, 38.5], [9.7, 33.1]].map(P);
       koerper = poly(pts.map(([x, y]) => [x * dir, y]));
-      bommelPos = [dir * r * 1.36, oberkante + r * 0.08];
+      bommelPos = [dir * 23.6 * r / 19, c[1] + (35.4 - 15) * r / 19];
     }
     koerper = dreh(koerper);
-    const br = r * (K.muetze === 'winter' ? 0.34 : 0.36);
+    const br = r * (K.muetze === 'winter' ? 0.34 : 0.32);
     let bommel = null;
     if (K.bommel === 'flausch') {
       const z = [kreis(0, 0, br * 0.78)];
@@ -197,7 +199,7 @@ export function makeKeks(wasm) {
     const halb = laenge / 2;
     switch (K.guss) {
       case 'wellen': { const pts = []; for (let i = 0; i <= 40; i++) { const u = -halb + laenge * i / 40; pts.push(P(u, Math.sin(i / 40 * Math.PI * 3) * amp)); } return linie(pts, w); }
-      case 'wolken': { const t = [], k = 3, rr = laenge / k / 2; for (let i = 0; i < k; i++) { const u0 = -halb + rr * (2 * i + 1); t.push(linie(bogen(0, 0, rr, 180, 0, 14).map(([x, y]) => P(u0 + x, y * 0.9 - rr * 0.3)), w)); } return vereinige(t); }
+      case 'wolken': { const t = [], rr = w * 1.5, k = Math.max(2, Math.round(laenge / (rr * 1.5)) + 1); for (let i = 0; i < k; i++) { const u = -halb + laenge * i / (k - 1); t.push(kreis(...P(u, (i % 2 ? 0.4 : -0.4) * rr * 0.3), rr)); } return vereinige(t); }
       case 'muscheln': { const t = [], k = 3, l = laenge / k; for (let i = 0; i < k; i++) { const u0 = -halb + l * i; t.push(C.hull([kreis(...P(u0 + l * 0.32, 0), w * 0.85), kreis(...P(u0 + l * 0.95, 0), w * 0.25)])); } return vereinige(t); }
       case 'perlen': { const t = [], k = 4; for (let i = 0; i < k; i++) { const u = -halb + laenge * (i + 0.5) / k; t.push(kreis(...P(u, 0), w * 0.75)); } return vereinige(t); }
       case 'buendchen': return linie([P(-halb, 0), P(halb, 0)], w);
@@ -207,35 +209,34 @@ export function makeKeks(wasm) {
 
   // ---------- Deko auf der Brust ----------
   function brustDeko(K, F, w) {
-    const y = F.kopf.c[1] - F.kopf.r - (K.deko === 'blume' ? 4 : 1.5), s = ({ fliege: 1.25, blume: 1.35 }[K.deko] ?? 1.35) * (+K.dekoGroesse || 100) / 100;
+    const y = K.deko === 'blume' ? 0 : F.kopf.c[1] - F.kopf.r - (K.deko === 'schal' ? 0 : 2.5), s = ({ fliege: 1.15, blume: 1.0 }[K.deko] ?? 1.25) * (+K.dekoGroesse || 100) / 100;
     const T = (c, farbe, ebene = 0, prio = 5) => c && { cs: c.scale([s, s]).translate([0, y]), farbe, ebene, prio };
     const out = [];
     const schleife = (by, farbe, gr = 1) => {
-      const L = C.hull([kreis(-0.2 * gr, 0, 1.2 * gr), kreis(-8 * gr, 5 * gr, 2.6 * gr), kreis(-8 * gr, -5 * gr, 2.6 * gr)]);
-      const R = L.mirror([1, 0]);
-      return C.union([L, R, eckig(0, 0, 5 * gr, 6 * gr, 2 * gr)]).translate([0, by]);
+      const L = C.union([ellipse(-4.6 * gr, 0.6 * gr, 4.4 * gr, 2.9 * gr, 18), C.hull([kreis(-1.2 * gr, 0, 1.4 * gr), kreis(-6.5 * gr, 1.6 * gr, 1.6 * gr)])]);
+      return C.union([L, L.mirror([1, 0]), kreis(0, 0, 1.9 * gr)]).translate([0, by]);
     };
     switch (K.deko) {
-      case 'fliege': out.push(T(schleife(0, 'rot').subtract(eckig(0, 0, 5.4, 6.4, 2)), 'rot'), T(eckig(0, 0, 4.4, 5.6, 1.8), 'rot', 1, 6)); break;
-      case 'blume': {
-        const blaetter = [], bl = [];
-        for (const a of [-25, 205]) blaetter.push(blattRund(Math.cos(a * Math.PI / 180) * 9, 3 + Math.sin(a * Math.PI / 180) * 9, 10, 3.6, a));
-        for (let i = 0; i < 5; i++) { const a = 90 + i * 72; bl.push(ellipse(Math.cos(a * Math.PI / 180) * 4.4, 3 + Math.sin(a * Math.PI / 180) * 4.4, 4.4, 2.4, a)); }
-        out.push(T(vereinige(blaetter), 'gruen', 0, 4), T(vereinige(bl), 'rot', 0, 5));
-        out.push(T(vereinige([kreis(0, 3.8, 1.1), kreis(-1.2, 2.2, 1.1), kreis(1.2, 2.2, 1.1)]), 'guss', 1, 7));
-        const sch = schleife(0, 'guss', 0.45).translate([0, -6]).add(vereinige([kapsel([-0.8, -7], [-2.2, -9.8], 1.0), kapsel([0.8, -7], [2.2, -9.8], 1.0)]));
+      case 'fliege': out.push(T(schleife(0, 'rot').add(vereinige([kapsel([-1, -1], [-3, -5], 1.2), kapsel([1, -1], [3, -5], 1.2)])), 'rot'), T(kreis(0, 0, 1.9), 'rot', 1, 6)); break;
+      case 'blume': { // Weihnachtsstern mit Stechpalmenblättern und Schleife darunter (wie im Original)
+        const m = [0, -6], bl = [];
+        for (let i = 0; i < 5; i++) { const a = 90 + i * 72, rad = a * Math.PI / 180; bl.push(blattRund(m[0] + Math.cos(rad) * 4.2, m[1] + Math.sin(rad) * 4.2, 8.6, 4.4, a)); }
+        out.push(T(vereinige([blatt(-10.8, -4.6, 12.5, 5.8, 160), blatt(10.8, -4.6, 12.5, 5.8, 20)]), 'gruen', 0, 4));
+        out.push(T(vereinige(bl).add(kreis(m[0], m[1], 2.6)), 'rot', 0, 5));
+        out.push(T(vereinige([kreis(0, m[1] + 1.1, 0.85), kreis(-1, m[1] - 0.6, 0.85), kreis(1, m[1] - 0.6, 0.85)]), 'guss', 1, 7));
+        const sch = schleife(0, 'guss', 0.72).translate([0, -15.5]).add(vereinige([kapsel([-0.8, -16.5], [-2.8, -20.6], 1.15), kapsel([0.8, -16.5], [2.8, -20.6], 1.15)]));
         out.push(T(sch, 'guss', 0, 6));
         break;
       }
       case 'schal': {
         const band = poly([...bez([-17, 3], [-8, -2.5], [8, -2.5], [17, 3], 16), ...bez([17, -3.5], [8, -9], [-8, -9], [-17, -3.5], 16)]);
-        const ende = eckig(13, -11, 6.5, 12, 1.6, 8);
+        const ende = eckig(13, -8.5, 6.5, 10, 1.6, 8);
         let schal = band.add(ende);
         out.push(T(schal, 'rot', 0, 5));
         let muster = null;
-        if (K.schalMuster === 'streifen') muster = vereinige([-15, -11, -7].map(yy => eckig(13, yy, 9, 1.7, 0.4, 8))).intersect(ende.offset(-0.8, 'Round'));
-        else if (K.schalMuster === 'punkte') muster = vereinige([[-10, -4], [-3, -5.5], [4, -5.5], [11, -4], [13, -9], [13, -14]].map(([a, b]) => kreis(a, b, 1.2)));
-        else if (K.schalMuster === 'flocke') muster = flocke(13, -11, 2.6, 0.9);
+        if (K.schalMuster === 'streifen') muster = vereinige([-11.5, -8.5, -5.5].map(yy => eckig(13, yy, 9, 1.6, 0.4, 8))).intersect(ende.offset(-0.8, 'Round'));
+        else if (K.schalMuster === 'punkte') muster = vereinige([[-10, -4], [-3, -5.5], [4, -5.5], [11, -4], [13, -7], [13, -11]].map(([a, b]) => kreis(a, b, 1.2)));
+        else if (K.schalMuster === 'flocke') muster = flocke(13, -8.5, 2.4, 0.9);
         if (muster) out.push(T(muster, 'guss', 1, 6));
         break;
       }
@@ -258,21 +259,21 @@ export function makeKeks(wasm) {
 
   // ---------- Gesicht ----------
   function gesicht(K, F, w) {
+    // Lage wie im Original: ovale Augen mit Glanzpunkt, Bäckchen außen, flaches Lächeln
     const { c, r } = F.kopf, out = [];
-    const ey = c[1] + r * 0.12, ex = r * 0.38, er = r * 0.13;
-    const augeFarbe = 'tinte';
-    const auge = x => kreis(x, ey, er);
-    const augeBogen = x => linie(bogen(x, ey - er * 0.6, er * 1.2, 20, 160, 12), Math.max(w * 0.9, er * 0.7));
-    const glanz = x => kreis(x + er * 0.35, ey + er * 0.35, er * 0.33);
+    const ey = c[1] + r * 0.12, ex = r * 0.32, erx = r * 0.095, ery = r * 0.125;
+    const auge = x => ellipse(x, ey, erx, ery);
+    const augeBogen = x => linie(bogen(x, ey - ery * 0.7, erx * 1.9, 25, 155, 12), Math.max(w * 0.9, erx * 1.1));
+    const glanz = x => kreis(x + erx * 0.3, ey + ery * 0.4, erx * 0.42);
     let augen = [], glanzPunkte = [];
     if (K.gesicht === 'froh') augen = [augeBogen(-ex), augeBogen(ex)];
     else if (K.gesicht === 'zwinkern') { augen = [auge(-ex), augeBogen(ex)]; glanzPunkte = [glanz(-ex)]; }
     else { augen = [auge(-ex), auge(ex)]; glanzPunkte = [glanz(-ex), glanz(ex)]; }
-    out.push({ cs: vereinige(augen), farbe: augeFarbe, ebene: 0, prio: 8 });
+    out.push({ cs: vereinige(augen), farbe: 'tinte', ebene: 0, prio: 8 });
     if (K.glanz && glanzPunkte.length) out.push({ cs: vereinige(glanzPunkte), farbe: 'guss', ebene: 1, prio: 9, hoehe: 0.4 });
-    if (K.gesicht === 'staunen') out.push({ cs: ellipse(0, c[1] - r * 0.38, r * 0.17, r * 0.21).subtract(ellipse(0, c[1] - r * 0.38, r * 0.17 - w, r * 0.21 - w)), farbe: 'guss', ebene: 0, prio: 8 });
-    else out.push({ cs: linie(bogen(0, c[1] - r * 0.06, r * 0.4, 205, 335, 20), w), farbe: 'guss', ebene: 0, prio: 8 });
-    if (K.baeckchen) out.push({ cs: vereinige([kreis(-r * 0.64, c[1] - r * 0.22, r * 0.15), kreis(r * 0.64, c[1] - r * 0.22, r * 0.15)]), farbe: 'rot', ebene: 0, prio: 8 });
+    if (K.gesicht === 'staunen') out.push({ cs: ellipse(0, c[1] - r * 0.3, r * 0.13, r * 0.16).subtract(ellipse(0, c[1] - r * 0.3, r * 0.13 - w, r * 0.16 - w)), farbe: 'guss', ebene: 0, prio: 8 });
+    else out.push({ cs: linie(bogen(0, c[1] - r * 0.04, r * 0.34, 210, 330, 20), w), farbe: 'guss', ebene: 0, prio: 8 });
+    if (K.baeckchen) out.push({ cs: vereinige([ellipse(-r * 0.59, c[1] - r * 0.17, r * 0.13, r * 0.095), ellipse(r * 0.59, c[1] - r * 0.17, r * 0.13, r * 0.095)]), farbe: 'rot', ebene: 0, prio: 8 });
     return out;
   }
 
@@ -284,11 +285,12 @@ export function makeKeks(wasm) {
     const warnungen = [];
 
     // Umriss
-    const roh = [kreis(...F.kopf.c, F.kopf.r), ellipse(...F.rumpf.c, F.rumpf.rx, F.rumpf.ry),
-      ...F.arme.map(a => kapsel(a.a, a.b, a.r)), ...F.beine.map(b => kapsel(b.a, b.b, b.r))];
+    const rumpf = C.hull([ellipse(0, -2, 16 * (F.rumpf.rx / 19.5), 10), eckig(0, -23, F.rumpf.rx * 2, 14, 6)]);
+    const roh = [kreis(...F.kopf.c, F.kopf.r), rumpf,
+      ...F.arme.map(a => C.hull([kreis(...a.a, a.ra), kreis(...a.b, a.r)])), ...F.beine.map(b => C.hull([kreis(...b.a, b.ra), kreis(...b.b, b.r)]))];
     const M = K.muetze !== 'keine' ? muetze(K, F) : null;
     if (M) roh.push(M.koerper, M.krempe.offset(0.4, 'Round'), M.bommel);
-    let umriss = vereinige(roh).offset(3.5, 'Round', 2, SEG).offset(-3.5, 'Round', 2, SEG);
+    let umriss = vereinige(roh).offset(3, 'Round', 2, SEG).offset(-3, 'Round', 2, SEG);
     const b0 = umriss.bounds();
     const s = (+K.hoehe || 110) / (b0.max[1] - b0.min[1]);
     const mm = x => x / s;                       // mm → Einheiten
@@ -296,14 +298,14 @@ export function makeKeks(wasm) {
 
     // Verzierungen sammeln (Einheiten)
     const teile = [];
-    const add = (cs, farbe, ebene = 0, prio = 5, hoehe, auf) => { if (!leer(cs)) teile.push({ cs, farbe, ebene, prio, hoehe, auf }); };
+    const add = (cs, farbe, ebene = 0, prio = 5, hoehe, auf, dom) => { if (!leer(cs)) teile.push({ cs, farbe, ebene, prio, hoehe, auf, dom }); };
     if (M) {
       add(M.koerper.subtract(M.krempe), 'rot', 0, 3);
       var krempeH = (+K.detail || 1.2) + (K.krempe === 'gerollt' ? 0.4 : 0);
       add(M.krempe, 'guss', 0, 6, krempeH);
       if (M.bommel) add(M.bommel, 'guss', 0, 7, (+K.detail || 1.2) + 0.3);
       const nf = M.namensFeld;
-      let name = textFeld(fonts.name, K.name, nf.cx, nf.cy, nf.w, nf.h * (+K.namensGroesse || 100) / 100, nf.dreh);
+      let name = textFeld(fonts.name, K.name, nf.cx, nf.cy, nf.w, nf.h * (+K.namensGroesse || 100) / 100, nf.dreh, K.schrift === 'hand' ? 0 : 0.22);
       if (name) { name = name.offset(mm(+K.schriftStaerke || 0.22), 'Round', 2, 16); add(name, 'gruen', 1, 9, 0.6, krempeH); }
     }
     // Gesicht
@@ -311,35 +313,29 @@ export function makeKeks(wasm) {
     // Brust
     for (const d of brustDeko(K, F, w)) add(d.cs, d.farbe, d.ebene, d.prio, d.hoehe);
     // Knöpfe und Jahr
-    const ry = F.rumpf.c[1] + 6;
-    const knopfY = K.deko === 'blume' ? [] : K.deko === 'fliege' || K.deko === 'herz' ? [ry - 1] : [ry + 1, ry - 4.5];
+    const mitJahr = !!String(K.jahr || '').trim();
+    const knopfY = K.deko === 'blume' ? (mitJahr ? [] : [-22.7]) : K.deko === 'fliege' || K.deko === 'herz' ? [-18.5] : [-16, -20.5];
     const kr = 1.9;
     knopfY.forEach((y, i) => {
       if (K.knoepfe === 'flach') add(kreis(0, y, kr), 'guss', 0, 5);
-      else if (K.knoepfe === 'gummi') add(C.hull([kreis(0, y - 0.4, kr), kreis(0, y + 0.6, kr * 0.7)]), i % 2 ? 'gruen' : 'rot', 0, 5);
+      else if (K.knoepfe === 'gummi') add(C.hull([kreis(0, y - 0.4, kr), kreis(0, y + 0.6, kr * 0.7)]), ['guss', 'rot', 'gruen'][i % 3], 0, 5, (+K.detail || 1.2) + 0.4, undefined, true);
       else if (K.knoepfe === 'herzen') add(herz(0, y, 2.4), 'rot', 0, 5);
     });
-    let jahrY = F.rumpf.c[1] - (K.deko === 'blume' ? 9 : 7.5);
+    let jahrY = -27.5;
     if (!M && K.name) { // ohne Mütze steht der Name auf der Stirn
       const nk = textFeld(fonts.name, K.name, 0, F.kopf.c[1] + F.kopf.r * 0.56, F.kopf.r * 1.45, F.kopf.r * 0.36 * (+K.namensGroesse || 100) / 100);
       if (nk) add(nk.offset(mm(+K.schriftStaerke || 0.22), 'Round', 2, 16), 'gruen', 0, 7);
     }
     if (String(K.jahr || '').trim()) {
-      const j = textFeld(fonts.zahlen, K.jahr, 0, jahrY, F.rumpf.rx * 1.5, 9.5);
+      const j = textFeld(fonts.zahlen, K.jahr, 0, jahrY, 27, 8);
       if (j) add(j.offset(mm(+K.schriftStaerke || 0.22), 'Round', 2, 16), 'guss', 0, 6);
     }
     // Zuckerguss an Händen und Füßen
     const gs = (+K.gussGroesse || 110) / 100, gw = Math.max(mm(+K.gussBreite || 2.2), 0.1);
     if (K.guss !== 'keiner') {
-      if (K.gussOrt !== 'fuesse') for (const a of F.arme) {
-        const d = [a.b[0] - a.a[0], a.b[1] - a.a[1]], l = Math.hypot(...d), u = [d[0] / l, d[1] / l];
-        const m = [a.b[0] - u[0] * a.r * 0.15, a.b[1] - u[1] * a.r * 0.15];
-        add(gussMuster(K, m, [-u[1], u[0]], a.r * 1.25 * gs, gw), 'guss', 0, 4);
-      }
-      if (K.gussOrt !== 'haende') for (const b of F.beine) {
-        const m = [b.b[0] - b.s * 0.5, b.b[1] - b.r * 0.12];
-        add(gussMuster(K, m, [1, 0], b.r * 1.3 * gs, gw), 'guss', 0, 4);
-      }
+      const dom = K.guss === 'wolken';   // Tupfen werden gewölbt
+      if (K.gussOrt !== 'fuesse') for (const a of F.arme) add(gussMuster(K, [a.b[0], a.b[1] + 0.2], [0, 1], 10 * gs / 1.1, gw), 'guss', 0, 4, dom ? (+K.detail || 1.2) + 0.6 : undefined, undefined, dom);
+      if (K.gussOrt !== 'haende') for (const b of F.beine) add(gussMuster(K, [b.b[0] - b.s * 0.6, b.b[1] - 2], [1, 0], 14 * gs / 1.1, gw), 'guss', 0, 4, dom ? (+K.detail || 1.2) + 0.6 : undefined, undefined, dom);
     }
 
     // ---------- auf mm skalieren, Überlappungen auflösen ----------
@@ -376,7 +372,7 @@ export function makeKeks(wasm) {
     let teig = umrissMM;
     // Öse oben
     const top = (() => { let best = [0, -1e9]; for (const p of umrissMM.toPolygons()) for (const q of p) if (q[1] > best[1] + 1e-6 || (Math.abs(q[1] - best[1]) < 1e-6 && Math.abs(q[0]) < Math.abs(best[0]))) best = q; return best; })();
-    const lochR = (+K.loch || 4) / 2, ringR = lochR + 2.4;
+    const lochR = (+K.loch || 4) / 2, ringR = lochR + 2.2;
     let lochPos = null;
     if (K.oese) { lochPos = [top[0], top[1] + lochR + 0.6]; teig = teig.add(C.hull([kreis(lochPos[0], lochPos[1], ringR), kreis(top[0], top[1] - 3, ringR * 0.8)]).intersect(umrissMM.add(kreis(lochPos[0], lochPos[1], ringR + 1)))); }
     let teigM = rundPlatte(teig, 0, T, kante);
@@ -389,7 +385,7 @@ export function makeKeks(wasm) {
       if (t.ebene === 1) { cs = cs.intersect(unten || cs); if (leer(cs)) continue; }
       const h = t.hoehe || (t.ebene === 1 ? 0.5 : D);
       const z0 = t.ebene === 1 ? T + (t.auf || D) : T;
-      const r = Math.min(t.ebene === 1 ? 0.25 : 0.45, h * 0.45);
+      const r = t.dom ? h * 0.9 : Math.min(t.ebene === 1 ? 0.25 : 0.45, h * 0.45);
       let m = rundPlatte(cs, z0, h, r, 0.15);
       if (t.farbe === 'rot' && M && M.rillen && t.ebene === 0) m = m.subtract(Manifold.extrude(M.rillen.scale([s, s]), 0.6).translate([0, 0, T + h - 0.45]));
       (nachFarbe[t.farbe] ||= []).push(m);
