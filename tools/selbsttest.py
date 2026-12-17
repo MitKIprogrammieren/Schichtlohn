@@ -855,19 +855,14 @@ def werkstatt_pruefen():
 
 
 def fundwerk_pruefen():
-    """Fundwerk: Server übersetzbar und im Stack identisch, Oberfläche ohne Syntaxfehler, Einträge aus Beispiel-JSON."""
+    """Fundwerk: Server übersetzbar, Stack lädt ihn aus dem Repo, Oberfläche ohne Syntaxfehler, Einträge aus Beispiel-JSON."""
     print("Fundwerk")
     ordner = os.path.join(REPO, "fundwerk")
     r = subprocess.run([sys.executable, "-m", "py_compile", os.path.join(ordner, "server.py")], capture_output=True, text=True)
     pruefe("Fundwerk: server.py übersetzbar", r.returncode == 0, r.stderr[-600:])
     quelle = open(os.path.join(ordner, "server.py"), encoding="utf-8").read()
-    try:
-        import yaml
-        stack = yaml.safe_load(open(os.path.join(REPO, "nuc", "stacks", "fundwerk", "compose.yaml"), encoding="utf-8"))
-        eingebettet = stack["configs"]["server"]["content"].replace("$$", "$")
-        pruefe("Fundwerk: Stack enthält den aktuellen server.py", eingebettet.strip() == quelle.strip(), "Stack-compose.yaml neu aus server.py erzeugen")
-    except ImportError:
-        pass
+    stack = open(os.path.join(REPO, "nuc", "stacks", "fundwerk", "compose.yaml"), encoding="utf-8").read()
+    pruefe("Fundwerk: Stack holt server.py aus dem Repo", "fundwerk/server.py" in stack and "8107:8107" in stack)
     html = open(os.path.join(ordner, "index.html"), encoding="utf-8").read()
     tmp = tempfile.mkdtemp(prefix="fw-")
     with open(os.path.join(tmp, "fw.js"), "w", encoding="utf-8") as f:

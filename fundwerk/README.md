@@ -15,8 +15,7 @@ Thingiverse, Cults 3D, Thangs und eigenen Quellen.
   merkt sie 10 Minuten, reicht Bilder über den NUC durch (`/bild`, Zwischenspeicher bis 800 MB) und liefert `index.html`
   aus dem Repo (jsDelivr, neuester Commit). Daten unter `/daten` (`einstellungen.json` nur für den Server lesbar).
 - `index.html` – Oberfläche in einer Datei.
-- Stack `nuc/stacks/fundwerk` – der Server steckt eingebettet in der compose.yaml; nach Änderungen an `server.py`
-  den Stack neu schreiben (der Selbsttest prüft, dass beide gleich sind).
+- Stack `nuc/stacks/fundwerk` – holt `server.py` bei jedem Start frisch aus dem Repo (Neustart genügt nach Änderungen).
 
 Thingiverse und Cults liefern nur mit eigenem Schlüssel. Thangs hat keine offene Schnittstelle – Fundwerk probiert mehrere
 bekannte Wege und zeigt sonst den Fehler oben im Feed.
