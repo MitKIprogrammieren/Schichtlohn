@@ -502,6 +502,29 @@ def rss_lesen(quelle, url, tiefe=0):
     return aus
 
 
+def drive_ordner_id(url):
+    m = re.search(r"drive\.google\.com/(?:drive/(?:u/\d+/)?folders/|embeddedfolderview\?id=|open\?id=)([\w-]{10,})", url)
+    return m.group(1) if m else ""
+
+
+def drive_lesen(quelle, url):
+    """Freigegebener Google-Drive-Ordner („Jeder mit dem Link“): Dateien und Unterordner als Einträge."""
+    fid = drive_ordner_id(url)
+    b, _ = holen(f"https://drive.google.com/embeddedfolderview?id={fid}#list", kopf={"Accept": "text/html"}, roh=True)
+    html = b.decode("utf-8", "replace")
+    if "flip-entry" not in html:
+        raise RuntimeError("Ordner nicht lesbar – in Google Drive auf „Jeder mit dem Link“ freigeben")
+    import html as h
+    aus = []
+    for m in re.finditer(r'<div class="flip-entry" id="entry-([\w-]+)".*?<a href="([^"]+)".*?<div class="flip-entry-title">(.*?)</div>', html, re.S):
+        eid, link, name = m.group(1), h.unescape(m.group(2)), h.unescape(re.sub(r"<[^>]+>", "", m.group(3))).strip()
+        ordner = "/folders/" in link
+        aus.append({"quelle": quelle, "id": f"{quelle}:{eid}", "titel": ("📁 " if ordner else "") + name[:160],
+                    "bild": "" if ordner else f"https://drive.google.com/thumbnail?id={eid}&sz=w600",
+                    "url": link, "autor": "", "avatar": "", "likes": None, "downloads": None})
+    return aus
+
+
 def eigene_quelle(qid):
     for i, q in enumerate(einstellungen()["eigene"]):
         if f"eigen{i}" == qid or q.get("id") == qid:
@@ -525,9 +548,10 @@ def eine_quelle(quelle, sort, seite, q):
     try:
         if quelle.startswith("eigen"):
             eq = eigene_quelle(quelle)
-            if not eq or eq.get("art") != "rss":
+            if not eq or eq.get("art") not in ("rss", "drive"):
                 return []
-            alle = gemerkt(("rss", eq["url"]), 900, lambda: rss_lesen(quelle, eq["url"]))
+            leser = drive_lesen if eq.get("art") == "drive" else rss_lesen
+            alle = gemerkt((eq["art"], eq["url"]), 900, lambda: leser(quelle, eq["url"]))
             if q:
                 alle = [x for x in alle if q.lower() in x["titel"].lower()]
             erg = alle[seite * SEITE:(seite + 1) * SEITE]
@@ -547,7 +571,7 @@ def eine_quelle(quelle, sort, seite, q):
 def aktive_quellen():
     e = einstellungen()
     q = [k for k in PLATTFORMEN if e["aktiv"].get(k, True)]
-    q += [f"eigen{i}" for i, x in enumerate(e["eigene"]) if x.get("art") == "rss" and x.get("aktiv", True)]
+    q += [f"eigen{i}" for i, x in enumerate(e["eigene"]) if x.get("art") in ("rss", "drive") and x.get("aktiv", True)]
     return q
 
 
@@ -1005,7 +1029,7 @@ def einstellungen_aendern(b):
                 if not re.match(r"^https?://", url):
                     continue
                 neu.append({"name": str(x.get("name", "")).strip()[:40] or urllib.parse.urlparse(url).hostname,
-                            "url": url, "art": "rss" if x.get("art") == "rss" else "link",
+                            "url": url, "art": "drive" if drive_ordner_id(url) else ("rss" if x.get("art") == "rss" else "link"),
                             "farbe": x.get("farbe") if re.fullmatch(r"#[0-9a-fA-F]{6}", str(x.get("farbe", ""))) else "#19d36b",
                             "aktiv": bool(x.get("aktiv", True))})
             e["eigene"] = neu
