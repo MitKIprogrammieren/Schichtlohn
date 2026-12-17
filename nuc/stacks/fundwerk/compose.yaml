@@ -1,7 +1,7 @@
 name: fundwerk
 services:
   fundwerk:
-    image: python:3.12-slim
+    image: python:3.12-slim-bookworm
     # Beim Start: server.py frisch aus dem Repo holen und starten. Den Anmelde-Browser (Playwright + Chromium) richtet der
     # Container nebenher selbst ein – einmalig in /daten, Systembibliotheken bei jedem neuen Container (dauert ein paar Minuten).
     command:
