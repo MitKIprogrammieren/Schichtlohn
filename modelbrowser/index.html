@@ -453,14 +453,14 @@ function zeichneBaum(){
 }
 let ANSICHT=null;
 function plattformZeigen(n){TGSEITE=NASSEITE=false;if(ANSICHT!==n)PLF='alle';ANSICHT=n;AKT=null;DETAIL=null;$('app').classList.add('detail');AUF[n]=true;localStorageSet('mbAuf',JSON.stringify(AUF));history.replaceState(null,'','#p/'+encodeURIComponent(n));zeichneBaum();scrollTo(0,0);const hp=$('haupt');if(hp)hp.scrollTop=0}
-function karteHtml(m,mitPlattform,mitStand){const st=m.status==='gedruckt'?['dr','Gedruckt']:m.dateien?['ja','Vorhanden']:['','Fehlt'];return `<div class="karte${mitStand&&!m.dateien&&m.status!=='gedruckt'?' fehlt':''}" data-p="${esc(m.p)}" data-m="${esc(m.name)}" onclick="oeffne(this.dataset.p,this.dataset.m)"><div class="b">${m.titelbild?`<img loading="lazy" src="${durl(m.p,m.name,'Bilder',m.titelbild)}?klein=1" alt="">`:'Kein Bild'}${mitStand?`<em class="${st[0]}">${st[1]}</em>`:''}</div><div class="t"><div>${esc(m.name)}</div><div>${mitPlattform?esc(m.p)+' · ':''}${m.dateien} Dateien${marken(m)}</div></div></div>`}
+function karteHtml(m,mitPlattform,mitStand){const st=m.status==='gedruckt'?['dr','Gedruckt']:m.dateien?['ja','Vorhanden']:['','Fehlt'];return `<div class="karte${mitStand&&!m.dateien&&m.status!=='gedruckt'?' fehlt':''}" data-p="${esc(m.p)}" data-m="${esc(m.name)}" onclick="oeffne(this.dataset.p,this.dataset.m)"><div class="b">${m.titelbild?`<img loading="lazy" src="${durl(m.p,m.name,'Bilder',m.titelbild)}?klein=1" alt="">`:'Kein Bild'}${mitStand?`<em class="${st[0]}">${st[1]}</em>`:''}</div><div class="t"><div>${esc(m.anzeige||m.name)}</div><div>${mitPlattform?esc(m.p)+' · ':''}${m.dateien} ${m.dateien===1?'Datei':'Dateien'}${marken(m)}</div></div></div>`}
 function klapp(n){AUF[n]=!AUF[n];localStorageSet('mbAuf',JSON.stringify(AUF));zeichneBaum()}
 
 async function sammlungUmbenennen(p){const np=(prompt(`Neuer Name für „${p}“:\n(Gibt es die Sammlung schon, kommen die Modelle dorthin.)`,p)||'').trim();if(!np||np===p)return;
  try{const d=await post('/api/sammlung_umbenennen',{p,np});toast('Umbenannt');await ladeBaum();plattformZeigen(d.plattform)}catch(e){toast(e.message)}}
 /* Sammlung in Abschnitte teilen: Figuren, Magnete, Anhänger, Bonus – nur wenn es mehr als eine Art gibt */
 function modellArt(n){n=String(n||'').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();return /magnet/.test(n)?'Magnete':/key ?chain|anhänger|schlüssel/.test(n)?'Anhänger':/bonus|ornament|adapter/.test(n)?'Bonus':'Figuren'}
-function gruppenRaster(mods){const reihe=['Figuren','Magnete','Anhänger','Bonus'],gr={};for(const m of mods)(gr[modellArt(m.name)]??=[]).push(m);
+function gruppenRaster(mods){const reihe=['Figuren','Magnete','Anhänger','Bonus'],gr={};for(const m of mods)(gr[modellArt(m.anzeige||m.name)]??=[]).push(m);
  const da=reihe.filter(k=>gr[k]);const raster=l=>`<div class="raster klein">${l.map(m=>karteHtml(m,false,true)).join('')}</div>`;
  return da.length<2?raster(mods):da.map(k=>`<h2 class="gruppe">${k} <small>${gr[k].length}</small></h2>${raster(gr[k])}`).join('')}
 function zurueck(){ANSICHT?plattformZeigen(ANSICHT):start()}

@@ -1112,6 +1112,8 @@ assert tr('Raccoon Magnet') == 'Bonus: Raccoon Fridge Magnet!' and tr('Playtpus 
 assert tr('Leo Gecko magnet 10x2') == 'Bonus Model: Leopard Gecko Fridge Magnets!' and tr('Tiger Magnets Keychain') == 'Bonus: Tiger Magnets & Tail Keychain!!'
 assert tr('Raccoon Keychain') is None and tr('Capybara Magnet') is None
 bt.append({'titel': 'Bonus Model: Zombeardie Fridge Magnet!', 'url': 'z', 'id': '99'}); assert tr('Beardie magnet 10x2') is None and tr('BonusFiles') is None
+assert s.anzeige_titel('MMM Sloth R (1)') == 'Sloth' and s.anzeige_titel('MMMini Jackalopes v01 @Print3DWorld') == 'Mini Jackalopes' and s.anzeige_titel('SeaTurtle p') == 'Sea Turtle'
+bt += [{'titel': 'Raccoon - Early Release!', 'url': 'r', 'id': '98'}]; assert tr('Raccoon') == 'Raccoon - Early Release!' and tr('MMM Raccoon R') == 'Raccoon - Early Release!'
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

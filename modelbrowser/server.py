@@ -177,7 +177,7 @@ def baum_lesen():
             i = info_lesen(mp)
             eigene = [b for b in bilder if b["name"].startswith("eigen_")]
             titelbild = (eigene[0] if i.get("status") == "gedruckt" and eigene else (bilder[0] if bilder else {})).get("name", "")
-            modelle.append({"name": m, "bilder": len(bilder), "dateien": len(daten_liste) + len(i.get("nas") or []),
+            modelle.append({"name": m, "anzeige": anzeige_titel(m) if p in DESIGNER_CULTS else "", "bilder": len(bilder), "dateien": len(daten_liste) + len(i.get("nas") or []),
                             "sammlungen": i.get("sammlungen") or [], "drucke": len(i.get("tagebuch") or []),
                             "titelbild": titelbild, "seite": os.path.exists(os.path.join(mp, "seite.html")),
                             "zeit": int(os.path.getmtime(mp)), "url": i.get("url", ""), "status": i.get("status", ""),
@@ -6723,15 +6723,31 @@ def art_woerter(t):
     return {k for k, v in ART_WOERTER.items() if any(x.startswith(v) for x in w)}
 
 
+def anzeige_titel(t):
+    """Dateiname eines Designers → lesbarer Name: „MMM_Sloth_R (1)“ → „Sloth“, „MMMini Jackalopes v01 @Print3DWorld“ → „Mini Jackalopes“."""
+    t = str(t or "").replace("_", " ")
+    t = re.sub(r"\s*@\S+", "", t)
+    t = re.sub(r"\s*\(\d+\)$", "", t)
+    t = re.sub(r"^MMMini\s*", "Mini ", t)
+    t = re.sub(r"^MMM\s+", "", t)
+    for _ in range(3):
+        t = re.sub(r"\s+(v\d+(\.\d+)*|[pPrR])$", "", t.strip())
+    t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t[:1].upper() + t[1:] if t else t
+
+
 def patreon_treffer(titel, beitraege):
-    """Bonus-Beitrag zu einem Modell: alle Namenswörter (Tippfehler erlaubt) und die Art (Magnet/Anhänger) passen."""
+    """Bonus-Beitrag zu einem Modell: alle Namenswörter (Tippfehler erlaubt) und die Art (Magnet/Anhänger) passen.
+    Eine Figur nimmt bevorzugt einen Beitrag ohne Magnet/Anhänger im Titel."""
     import difflib
+    titel = anzeige_titel(titel)
     kern = wort_set(titel) - {"magnet", "magnets", "keychain", "key", "chain", "and", "ornament", "bonu", "model", "10x2", "p"}
     kern = {w for w in kern if not re.fullmatch(r"\d+(x\d+)?", w)}
     art = art_woerter(titel)
     if not kern:
         return None
-    beste = None
+    kand = []
     for b in beitraege:
         bw = wort_set(b["titel"])
         if art and not art <= art_woerter(b["titel"]):
@@ -6739,9 +6755,8 @@ def patreon_treffer(titel, beitraege):
         if all(any(w == x or len(w) >= 3 and x.startswith(w) or
                    abs(len(w) - len(x)) <= 2 and difflib.SequenceMatcher(None, w, x).ratio() >= 0.8 for x in bw) or
                any(w == x + y for x in bw for y in bw) for w in kern):
-            if beste is None or len(b["titel"]) < len(beste["titel"]):
-                beste = b
-    return beste
+            kand.append((art_woerter(b["titel"]) != art, "mini" in bw and "mini" not in kern, len(b["titel"]), b["titel"], b))
+    return min(kand, key=lambda x: x[:4])[4] if kand else None
 
 
 def patreon_bilder(b):
@@ -6788,7 +6803,7 @@ def patreon_anreichern(o, b):
         for d in dateien(bo):
             if d["name"].startswith(("vorschau_3d", "bild_zip_")):
                 os.remove(os.path.join(bo, d["name"]))
-    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=3)
+    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=4)
     return n
 
 
@@ -6801,8 +6816,10 @@ def designer_patreon_fotos(nur_gruppe=None):
         offen = []
         for m in sorted(os.listdir(pg)):
             i = info_lesen(os.path.join(pg, m))
+            fotos = any(d["name"].startswith(("0web_", "eigen_")) for d in dateien(os.path.join(pg, m, "Bilder")))
             if i and (not i.get("patreon_geprueft") and designer_offen(i) or
-                      i.get("quelle_bilder") == "Patreon" and i.get("patreon_geprueft") != 3):  # früher Fehlgriffe möglich
+                      i.get("quelle_bilder") == "Patreon" and i.get("patreon_geprueft") not in (3, 4) or
+                      not fotos and i.get("patreon_geprueft") != 4):  # nur 3D-Vorschau/Slicerbild: Originalfotos suchen
                 offen.append(m)
         if not offen:
             continue
@@ -6817,18 +6834,20 @@ def designer_patreon_fotos(nur_gruppe=None):
             i = info_lesen(o)
             b = patreon_treffer(i.get("titel") or m, beitraege)
             if b and i.get("quelle_bilder") == "Patreon" and b["url"] == i.get("url") and i.get("patreon_geprueft") == 2:
-                info_setzen(o, patreon_geprueft=3)  # war schon richtig
+                info_setzen(o, patreon_geprueft=4)  # war schon richtig
             elif b:
                 print(f"{g}: {m} – {patreon_anreichern(o, b)} Fotos von Patreon ({b['titel']})", flush=True)
+                if i.get("titel") in (None, "", m) or i.get("titel") != anzeige_titel(i.get("titel")):
+                    info_setzen(o, titel=anzeige_titel(i.get("titel") or m))
             elif i.get("quelle_bilder") == "Patreon":  # früher falsch zugeordnet: Fotos und Link wieder weg
                 bo = os.path.join(o, "Bilder")
                 for d in dateien(bo):
                     if d["name"].startswith("0web_"):
                         os.remove(os.path.join(bo, d["name"]))
-                info_setzen(o, url=None, quelle_bilder=None, patreon_geprueft=3)
+                info_setzen(o, url=None, quelle_bilder=None, patreon_geprueft=4)
                 print(f"{g}: {m} – Patreon-Fotos entfernt (passten nicht)", flush=True)
             else:
-                info_setzen(o, patreon_geprueft=3)
+                info_setzen(o, patreon_geprueft=4)
         BAUM_ZWISCHEN["veraltet"] = True
 
 
