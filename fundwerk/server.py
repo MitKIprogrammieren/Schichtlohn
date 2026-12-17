@@ -780,6 +780,52 @@ def sitzung_empfangen(b):
     return {"ok": True, "quelle": quelle, "text": f"{PLATTFORMEN[quelle]['name']}: angemeldet" + (f" als {name}" if name else "")}
 
 
+BAMBU_API = "https://api.bambulab.com/v1/user-service"
+
+
+def mw_sitzung_speichern(token):
+    name, ok = mw_name(token)
+    if not ok:
+        raise ValueError("MakerWorld lehnt die Anmeldung ab")
+    os.makedirs(SITZUNGEN, exist_ok=True)
+    json_schreiben(sitzung_pfad("makerworld"), {
+        "zustand": {"cookies": [{"name": "token", "value": token, "domain": ".makerworld.com", "path": "/", "expires": -1}], "origins": []},
+        "name": name or "angemeldet", "seit": int(time.time()), "geprueft": int(time.time()), "gueltig": True, "weg": "bambu"}, geheim=True)
+    ZWISCHEN.clear()
+    return {"ok": True, "fertig": True, "text": "MakerWorld: angemeldet" + (f" als {name}" if name else "")}
+
+
+def bambu_post(pfad, daten):
+    try:
+        return holen(BAMBU_API + pfad, daten, timeout=25)
+    except urllib.error.HTTPError as e:
+        try:
+            d = json.loads(e.read() or b"{}")
+        except ValueError:
+            d = {}
+        raise ValueError(d.get("message") or d.get("error") or f"Bambu-Anmeldung abgelehnt ({e.code})")
+
+
+def mw_login(b):
+    """Anmeldung wie in Bambu Studio: E-Mail + Passwort, danach ggf. Code aus der Mail. Das Passwort wird nicht gespeichert."""
+    email = str(b.get("email", "")).strip()
+    if b.get("code"):
+        d = bambu_post("/user/login", {"account": email, "code": str(b["code"]).strip()})
+        if not d.get("accessToken"):
+            raise ValueError("Code falsch oder abgelaufen")
+        return mw_sitzung_speichern(d["accessToken"])
+    d = bambu_post("/user/login", {"account": email, "password": str(b.get("password", ""))})
+    if d.get("accessToken"):
+        return mw_sitzung_speichern(d["accessToken"])
+    art = d.get("loginType", "")
+    if art == "verifyCode":
+        bambu_post("/user/sendemail/code", {"email": email, "type": "codeLogin"})
+        return {"ok": True, "code": True, "text": "Code an deine E-Mail geschickt"}
+    if art == "tfa":
+        raise ValueError("Dein Konto nutzt eine Authenticator-App – das kann Fundwerk noch nicht")
+    raise ValueError("Anmeldung nicht möglich – E-Mail oder Passwort prüfen")
+
+
 def konto_pruefen(quelle):
     z = sitzung_lesen(quelle)
     if not z:
@@ -956,6 +1002,11 @@ class H(BaseHTTPRequestHandler):
                 except (urllib.error.URLError, socket.timeout):
                     return self.senden(502, {"ok": False, "text": "ModelBrowser ist nicht erreichbar"})
                 return self.senden(200, {"ok": True, "auftrag": d})
+            if p == "/api/mw_login":
+                try:
+                    return self.senden(200, mw_login(b))
+                except ValueError as e:
+                    return self.senden(200, {"ok": False, "text": str(e)})
             if p == "/api/sitzung_empfangen":
                 try:
                     return self.senden(200, sitzung_empfangen(b))

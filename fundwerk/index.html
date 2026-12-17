@@ -504,7 +504,30 @@ document.querySelectorAll("[data-kopie]").forEach(b => b.onclick = async () => {
   try { await navigator.clipboard.writeText(t); toast("Kopiert"); }
   catch (e) { const r = document.createRange(); r.selectNodeContents($(b.dataset.kopie)); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Markiert – jetzt kopieren"); }
 });
+function mwBlatt() {
+  blatt(`<div class="bkopf">${badge("makerworld")}<h2>Bei MakerWorld anmelden</h2></div>
+    <p class="hinweis">Mit deinem Bambu-Lab-Konto, wie in Bambu Studio. Das Passwort geht nur an Bambu und wird nicht gespeichert.</p>
+    <div class="feld"><input id="mwMail" type="email" placeholder="E-Mail" autocomplete="username"></div>
+    <div class="feld"><input id="mwPass" type="password" placeholder="Passwort" autocomplete="current-password"></div>
+    <div class="feld" id="mwCodeZeile" style="display:none"><input id="mwCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Code aus der E-Mail"></div>
+    <button class="knopf haupt" id="mwLos">Anmelden</button>
+    <p class="hinweis" id="mwInfo"></p>`, true);
+  let mitCode = false;
+  $("mwLos").onclick = async () => {
+    const b = {email: $("mwMail").value.trim()};
+    if (mitCode) b.code = $("mwCode").value.trim(); else b.password = $("mwPass").value;
+    if (!b.email || (!b.code && !b.password)) { $("mwInfo").textContent = mitCode ? "Code eingeben" : "E-Mail und Passwort eingeben"; return; }
+    $("mwLos").textContent = "Einen Moment …";
+    try {
+      const d = await api("api/mw_login", {method: "POST", body: JSON.stringify(b)});
+      if (!d.ok) throw new Error(d.text);
+      if (d.code) { mitCode = true; $("mwCodeZeile").style.display = ""; $("mwPass").value = ""; $("mwInfo").textContent = d.text; $("mwLos").textContent = "Code bestätigen"; $("mwCode").focus(); return; }
+      toast(d.text); zu(); await einstLaden(); kontenZeigen();
+    } catch (e) { $("mwInfo").textContent = e.message; $("mwLos").textContent = mitCode ? "Code bestätigen" : "Anmelden"; }
+  };
+}
 function anmeldeBlatt(q) {
+  if (q === "makerworld") return mwBlatt();
   const i = quelleInfo(q);
   blatt(`<div class="bkopf">${badge(q)}<h2>Bei ${esc(i.name)} anmelden</h2></div>
     <ol class="hinweis" style="font-size:15px;line-height:1.6;padding-left:22px">
