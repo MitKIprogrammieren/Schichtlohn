@@ -1111,6 +1111,7 @@ tr = lambda t: (s.patreon_treffer(t, bt) or {}).get('titel')
 assert tr('Raccoon Magnet') == 'Bonus: Raccoon Fridge Magnet!' and tr('Playtpus Magnets') == 'Bonus: Triceratops & Platypus Fridge Magnets!'
 assert tr('Leo Gecko magnet 10x2') == 'Bonus Model: Leopard Gecko Fridge Magnets!' and tr('Tiger Magnets Keychain') == 'Bonus: Tiger Magnets & Tail Keychain!!'
 assert tr('Raccoon Keychain') is None and tr('Capybara Magnet') is None
+bt.append({'titel': 'Bonus Model: Zombeardie Fridge Magnet!', 'url': 'z', 'id': '99'}); assert tr('Beardie magnet 10x2') is None and tr('BonusFiles') is None
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

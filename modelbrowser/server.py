@@ -6736,7 +6736,8 @@ def patreon_treffer(titel, beitraege):
         bw = wort_set(b["titel"])
         if art and not art <= art_woerter(b["titel"]):
             continue
-        if all(any(w == x or len(w) >= 3 and x.startswith(w) or difflib.SequenceMatcher(None, w, x).ratio() >= 0.8 for x in bw) or
+        if all(any(w == x or len(w) >= 3 and x.startswith(w) or
+                   abs(len(w) - len(x)) <= 2 and difflib.SequenceMatcher(None, w, x).ratio() >= 0.8 for x in bw) or
                any(w == x + y for x in bw for y in bw) for w in kern):
             if beste is None or len(b["titel"]) < len(beste["titel"]):
                 beste = b
@@ -6787,7 +6788,7 @@ def patreon_anreichern(o, b):
         for d in dateien(bo):
             if d["name"].startswith(("vorschau_3d", "bild_zip_")):
                 os.remove(os.path.join(bo, d["name"]))
-    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=2)
+    info_setzen(o, url=b["url"], quelle_bilder="Patreon", patreon_geprueft=3)
     return n
 
 
@@ -6801,7 +6802,7 @@ def designer_patreon_fotos(nur_gruppe=None):
         for m in sorted(os.listdir(pg)):
             i = info_lesen(os.path.join(pg, m))
             if i and (not i.get("patreon_geprueft") and designer_offen(i) or
-                      i.get("quelle_bilder") == "Patreon" and i.get("patreon_geprueft") != 2):  # früher nur ein Foto
+                      i.get("quelle_bilder") == "Patreon" and i.get("patreon_geprueft") != 3):  # früher Fehlgriffe möglich
                 offen.append(m)
         if not offen:
             continue
@@ -6814,11 +6815,20 @@ def designer_patreon_fotos(nur_gruppe=None):
         for m in offen:
             o = os.path.join(pg, m)
             i = info_lesen(o)
-            b = next((x for x in beitraege if x["url"] == i.get("url")), None) or patreon_treffer(i.get("titel") or m, beitraege)
-            if b:
+            b = patreon_treffer(i.get("titel") or m, beitraege)
+            if b and i.get("quelle_bilder") == "Patreon" and b["url"] == i.get("url") and i.get("patreon_geprueft") == 2:
+                info_setzen(o, patreon_geprueft=3)  # war schon richtig
+            elif b:
                 print(f"{g}: {m} – {patreon_anreichern(o, b)} Fotos von Patreon ({b['titel']})", flush=True)
+            elif i.get("quelle_bilder") == "Patreon":  # früher falsch zugeordnet: Fotos und Link wieder weg
+                bo = os.path.join(o, "Bilder")
+                for d in dateien(bo):
+                    if d["name"].startswith("0web_"):
+                        os.remove(os.path.join(bo, d["name"]))
+                info_setzen(o, url=None, quelle_bilder=None, patreon_geprueft=3)
+                print(f"{g}: {m} – Patreon-Fotos entfernt (passten nicht)", flush=True)
             else:
-                info_setzen(o, patreon_geprueft=True)
+                info_setzen(o, patreon_geprueft=3)
         BAUM_ZWISCHEN["veraltet"] = True
 
 
