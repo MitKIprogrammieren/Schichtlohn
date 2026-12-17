@@ -5,7 +5,7 @@ Holt die Oberfläche aus dem Schichtlohn-Repo (fundwerk/index.html über jsDeliv
 Ein Modell lässt sich mit einem Knopf an den ModelBrowser übergeben (dessen /api/import).
 Daten: /daten/einstellungen.json (Schlüssel, nur lesbar für den Server), merkliste.json, archiviert.json, bilder/.
 """
-import base64, collections, concurrent.futures, hashlib, ipaddress, json, os, queue, re, socket, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, concurrent.futures, hashlib, ipaddress, json, os, re, socket, threading, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -689,53 +689,15 @@ def aktualisieren():
         print("Aktualisieren fehlgeschlagen:", e, flush=True)
 
 
-def browser_bereit():
-    try:
-        with open(os.path.join(DATEN, "einrichten.log"), encoding="utf-8", errors="replace") as f:
-            return "Anmelde-Browser bereit" in f.read()
-    except OSError:
-        return True  # ohne Einrichtungs-Protokoll (z. B. lokal) als bereit annehmen
-
-
-def einrichtung_melden():
-    for _ in range(180):
-        if browser_bereit():
-            print("Anmelde-Browser bereit", flush=True)
-            return
-        time.sleep(10)
-    try:
-        with open(os.path.join(DATEN, "einrichten.log"), encoding="utf-8", errors="replace") as f:
-            print("Anmelde-Browser nicht fertig eingerichtet:", f.read()[-1500:], flush=True)
-    except OSError:
-        pass
-
-
 def schleife():
-    threading.Thread(target=einrichtung_melden, daemon=True).start()
     while True:
         aktualisieren()
         bilder_aufraeumen()
         time.sleep(600)
 
 
-# ---------- Anmelde-Browser auf dem NUC (wie die Anmeldung in 3Drop) ----------
-# Die echte Anmeldeseite läuft in Chromium auf dem NUC; die Oberfläche zeigt Bilder davon und schickt Tipper und Text.
-# Nach der Anmeldung wird der Browser-Zustand (Cookies, Speicher) je Plattform gespeichert – Passwörter nie.
-
-ANMELDE_URL = {
-    "printables": "https://www.printables.com/login",
-    "makerworld": "https://bambulab.com/de/sign-in?redirect=https%3A%2F%2Fmakerworld.com%2Fde",
-    "thingiverse": "https://www.thingiverse.com/login",
-    "cults": "https://cults3d.com/de/benutzer/anmelden",
-    "thangs": "https://thangs.com/?signin=true",
-}
-# Cookie, an dem die Anmeldung sicher zu erkennen ist (sonst Knopf „Fertig angemeldet“)
-ANMELDE_COOKIE = {"makerworld": "token"}
-API_HOSTS = ("api.printables.com", "makerworld.com/api", "api.bambulab.com", "thingiverse.com/api", "api.thingiverse.com",
-             "cults3d.com/graphql", "thangs.com/api")
-BREITE, HOEHE = 390, 720
-UA_HANDY = UA
-
+# ---------- Konten: Sitzungen aus Safari (Kurzbefehl „An Fundwerk senden“) ----------
+# Man meldet sich in Safari an; der Kurzbefehl schickt Cookies und Seitenspeicher. Passwörter nie.
 
 def sitzung_pfad(quelle):
     return os.path.join(SITZUNGEN, quelle + ".json")
@@ -773,191 +735,6 @@ def mw_name(token):
         return "", e.code not in (401, 403)
     except Exception:
         return "", True
-
-
-class Anmeldebrowser:
-    def __init__(self):
-        self.auftraege = queue.Queue()
-        self.pw = self.browser = self.ctx = self.page = None
-        self.quelle = None
-        self.zuletzt = 0
-        self.netz = collections.deque(maxlen=400)
-        threading.Thread(target=self._schleife, daemon=True).start()
-
-    def _schleife(self):
-        while True:
-            try:
-                f, args, ergebnis = self.auftraege.get(timeout=30)
-            except queue.Empty:
-                if self.ctx and time.time() - self.zuletzt > 600:
-                    self._schliessen()
-                if self.browser and not self.ctx and time.time() - self.zuletzt > 900:
-                    try:
-                        self.browser.close()
-                        self.pw.stop()
-                    except Exception:
-                        pass
-                    self.browser = self.pw = None
-                continue
-            try:
-                ergebnis.put((True, f(*args)))
-            except Exception as e:
-                ergebnis.put((False, e))
-
-    def rufen(self, f, *args, timeout=60):
-        r = queue.Queue()
-        self.auftraege.put((f, args, r))
-        ok, wert = r.get(timeout=timeout)
-        if not ok:
-            raise wert
-        return wert
-
-    def _browser(self):
-        if self.browser:
-            return
-        from playwright.sync_api import sync_playwright
-        self.pw = sync_playwright().start()
-        self.browser = self.pw.chromium.launch(headless=True, args=[
-            "--no-sandbox", "--disable-dev-shm-usage", "--lang=de-DE"])
-
-    def _schliessen(self):
-        try:
-            if self.ctx:
-                self.ctx.close()
-        except Exception:
-            pass
-        self.ctx = self.page = self.quelle = None
-
-    def _netz(self, req):
-        try:
-            if req.resource_type in ("xhr", "fetch") and any(h in req.url for h in API_HOSTS):
-                u = urllib.parse.urlparse(req.url)
-                eintrag = f"{req.method} {u.netloc}{u.path}" + ("?" + "&".join(sorted(urllib.parse.parse_qs(u.query))) if u.query else "")
-                if not self.netz or self.netz[-1] != eintrag:
-                    self.netz.append(eintrag)
-                    print(f"NETZ {self.quelle}: {eintrag}", flush=True)
-        except Exception:
-            pass
-
-    def _start(self, quelle, url=None):
-        self._browser()
-        self._schliessen()
-        alt = sitzung_lesen(quelle) if url else None
-        self.ctx = self.browser.new_context(
-            viewport={"width": BREITE, "height": HOEHE}, device_scale_factor=2, is_mobile=True, has_touch=True,
-            user_agent=UA_HANDY, locale="de-DE", timezone_id="Europe/Berlin",
-            storage_state=(alt or {}).get("zustand"))
-        self.page = self.ctx.new_page()
-        self.page.on("request", self._netz)
-        self.ctx.on("page", self._neue_seite)
-        self.quelle = quelle
-        self.zuletzt = time.time()
-        try:
-            self.page.goto(url or ANMELDE_URL[quelle], wait_until="domcontentloaded", timeout=45000)
-        except Exception as e:
-            print("Anmeldeseite:", e, flush=True)
-        return {"ok": True}
-
-    def _neue_seite(self, p):
-        # Fenster wie „Mit Google anmelden“ öffnen sich als neue Seite – die zeigen wir dann an
-        self.page = p
-        p.on("request", self._netz)
-        p.on("close", lambda *_: self._zurueck_zur_ersten())
-
-    def _zurueck_zur_ersten(self):
-        try:
-            offen = [x for x in self.ctx.pages if not x.is_closed()]
-            if offen:
-                self.page = offen[0]
-        except Exception:
-            pass
-
-    def _bild(self):
-        if not self.page:
-            return None
-        self.zuletzt = time.time()
-        try:
-            return self.page.screenshot(type="jpeg", quality=60, timeout=10000)
-        except Exception:
-            self._zurueck_zur_ersten()
-            return self.page.screenshot(type="jpeg", quality=60, timeout=10000)
-
-    def _aktion(self, b):
-        if not self.page:
-            raise RuntimeError("Kein Anmeldefenster offen")
-        self.zuletzt = time.time()
-        art = b.get("art")
-        p = self.page
-        if art == "tippen":
-            x, y = float(b.get("x", 0)) * BREITE, float(b.get("y", 0)) * HOEHE
-            try:
-                p.touchscreen.tap(x, y)
-            except Exception:
-                p.mouse.click(x, y)
-        elif art == "text":
-            p.keyboard.type(str(b.get("text", ""))[:500], delay=25)
-        elif art == "taste":
-            t = str(b.get("taste", ""))
-            if t in ("Enter", "Backspace", "Tab", "Escape", "ArrowDown", "ArrowUp"):
-                p.keyboard.press(t)
-        elif art == "scroll":
-            p.mouse.wheel(0, max(-2000, min(2000, float(b.get("dy", 0)))))
-        elif art == "zurueck":
-            p.go_back(timeout=15000)
-        elif art == "neu":
-            p.reload(timeout=30000)
-        return {"ok": True}
-
-    def _status(self):
-        if not self.ctx:
-            return {"offen": False}
-        name = ANMELDE_COOKIE.get(self.quelle)
-        fertig = False
-        if name:
-            fertig = any(c["name"] == name and c.get("value") for c in self.ctx.cookies())
-        try:
-            url = urllib.parse.urlparse(self.page.url).netloc
-        except Exception:
-            url = ""
-        return {"offen": True, "quelle": self.quelle, "host": url, "fertig": fertig, "auto": bool(name)}
-
-    def _fertig(self):
-        if not self.ctx:
-            raise RuntimeError("Kein Anmeldefenster offen")
-        quelle = self.quelle
-        zustand = self.ctx.storage_state()
-        name = ""
-        if quelle == "makerworld":
-            t = next((c["value"] for c in zustand["cookies"] if c["name"] == "token"), "")
-            name = mw_name(t)[0] if t else ""
-        os.makedirs(SITZUNGEN, exist_ok=True)
-        json_schreiben(sitzung_pfad(quelle), {"zustand": zustand, "name": name or "angemeldet", "seit": int(time.time()),
-                                              "geprueft": int(time.time()), "gueltig": True}, geheim=True)
-        self._schliessen()
-        ZWISCHEN.clear()
-        print(f"Anmeldung {quelle} gespeichert", flush=True)
-        return sitzung_info(quelle)
-
-    def _abbrechen(self):
-        self._schliessen()
-        return {"ok": True}
-
-    start = lambda self, q, url=None: self.rufen(self._start, q, url, timeout=90)
-    bild = lambda self: self.rufen(self._bild, timeout=30)
-    aktion = lambda self, b: self.rufen(self._aktion, b, timeout=45)
-    status = lambda self: self.rufen(self._status, timeout=20)
-    fertig = lambda self: self.rufen(self._fertig, timeout=40)
-    abbrechen = lambda self: self.rufen(self._abbrechen, timeout=20)
-
-
-BROWSER = None
-
-
-def anmeldebrowser():
-    global BROWSER
-    if BROWSER is None:
-        BROWSER = Anmeldebrowser()
-    return BROWSER
 
 
 HOST_QUELLE = (("printables.com", "printables"), ("makerworld.com", "makerworld"), ("bambulab.com", "makerworld"),
@@ -1045,7 +822,7 @@ def einstellungen_oeffentlich():
             konto = "ohne Anmeldung"
         status[k] = dict(p, aktiv=e["aktiv"].get(k, True), konto=konto, zustand=ZUSTAND.get(k), sitzung=sitzung_info(k))
     eigene = [dict(x, qid=f"eigen{i}", zustand=ZUSTAND.get(f"eigen{i}")) for i, x in enumerate(e["eigene"])]
-    return {"plattformen": status, "eigene": eigene, "modelbrowser": MODELBROWSER, "browser_bereit": browser_bereit()}
+    return {"plattformen": status, "eigene": eigene, "modelbrowser": MODELBROWSER}
 
 
 def einstellungen_aendern(b):
@@ -1140,13 +917,6 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, einstellungen_oeffentlich())
             if p == "/api/merkliste":
                 return self.senden(200, json_lesen(MERK, []))
-            if p == "/api/anmelden/bild":
-                b = anmeldebrowser().bild()
-                if not b:
-                    return self.senden(404, "kein Fenster", "text/plain; charset=utf-8")
-                return self.senden(200, b, "image/jpeg")
-            if p == "/api/anmelden/status":
-                return self.senden(200, anmeldebrowser().status() if BROWSER else {"offen": False})
             if p == "/bild":
                 url = q.get("u", "")
                 try:
@@ -1186,25 +956,11 @@ class H(BaseHTTPRequestHandler):
                 except (urllib.error.URLError, socket.timeout):
                     return self.senden(502, {"ok": False, "text": "ModelBrowser ist nicht erreichbar"})
                 return self.senden(200, {"ok": True, "auftrag": d})
-            if p == "/api/anmelden/start":
-                q = str(b.get("quelle", ""))
-                if q not in ANMELDE_URL:
-                    return self.senden(400, {"ok": False, "text": "Unbekannte Plattform"})
-                try:
-                    return self.senden(200, anmeldebrowser().start(q))
-                except ImportError:
-                    return self.senden(503, {"ok": False, "text": "Der Anmelde-Browser wird auf dem NUC noch eingerichtet – in ein paar Minuten nochmal versuchen"})
             if p == "/api/sitzung_empfangen":
                 try:
                     return self.senden(200, sitzung_empfangen(b))
                 except ValueError as e:
                     return self.senden(200, {"ok": False, "text": str(e)})
-            if p == "/api/anmelden/aktion":
-                return self.senden(200, anmeldebrowser().aktion(b))
-            if p == "/api/anmelden/fertig":
-                return self.senden(200, anmeldebrowser().fertig())
-            if p == "/api/anmelden/abbrechen":
-                return self.senden(200, anmeldebrowser().abbrechen() if BROWSER else {"ok": True})
             if p == "/api/abmelden":
                 return self.senden(200, abmelden(str(b.get("quelle", ""))) if b.get("quelle") in PLATTFORMEN else {"ok": False})
             if p == "/api/konto_pruefen":

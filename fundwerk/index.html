@@ -113,18 +113,6 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
 .kknoepfe button svg{width:22px;height:22px}
 .anmelden{background:#2d3a4f;border-radius:20px;padding:10px 16px;font-weight:700;flex:none}
 .hinweiskasten{background:#22304a;border:1px solid #2f4570;border-radius:16px;padding:12px 14px;font-size:13px;color:#c9d6ee;margin-bottom:14px}
-#lb{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column;padding:calc(var(--oben) + 8px) 10px calc(var(--unten) + 10px)}
-#lb.an{display:flex}
-#lb .lkopf{display:flex;align-items:center;gap:8px}
-#lb .lkopf h2{flex:1;text-align:center;margin:0;font-size:17px;background:var(--karte2);border-radius:20px;padding:8px}
-#lb .lkopf button{width:42px;height:42px;border-radius:21px;background:var(--karte2);display:grid;place-items:center}
-#lb .lhin{font-size:12px;color:var(--leise);text-align:center;margin:6px 0}
-#lbFlaeche{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;border-radius:12px;background:#000;touch-action:none}
-#lbBild{max-width:100%;max-height:100%;aspect-ratio:390/720;object-fit:contain;user-select:none;-webkit-user-select:none}
-#lb .lzeile{display:flex;gap:6px;margin-top:8px}
-#lb .lzeile input{flex:1}
-#lb .lzeile button{min-width:44px;height:44px;border-radius:12px;background:var(--karte2);border:1px solid var(--rand);display:grid;place-items:center;font-weight:700}
-#lbText.geheim{-webkit-text-security:disc}
 .kurz{background:var(--karte);border:1px solid var(--rand);border-radius:18px;padding:12px 14px;margin-bottom:14px}
 .kurz summary{font-weight:700;cursor:pointer;list-style:none}
 .kurz ol{padding-left:20px;margin:10px 0 0;font-size:14px;line-height:1.5}
@@ -222,16 +210,6 @@ h3{font-size:14px;color:var(--leise);text-transform:none;margin:20px 4px 8px;fon
 </nav>
 
 <div class="decke" id="decke"><div class="blatt" id="blatt"></div></div>
-<div id="lb">
-  <div class="lkopf"><button id="lbZu" aria-label="Schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <h2 id="lbTitel">Anmelden</h2>
-    <button id="lbNeu" aria-label="Neu laden"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
-  <div class="lhin" id="lbHin">Tippe auf die Seite wie gewohnt. Text unten eingeben und senden.</div>
-  <div id="lbFlaeche"><img id="lbBild" alt="Anmeldeseite"></div>
-  <div class="lzeile"><button id="lbZurueck" aria-label="Zurück">‹</button><input id="lbText" placeholder="Text für das ausgewählte Feld" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><button id="lbAuge" aria-label="Text verbergen">••</button><button id="lbSenden" aria-label="Senden">↑</button></div>
-  <div class="lzeile"><button id="lbLoeschen" style="flex:1">⌫ Löschen</button><button id="lbTab" style="flex:1">Weiter ⇥</button><button id="lbEnter" style="flex:1">Enter ↵</button></div>
-  <button class="knopf haupt" id="lbFertig" style="margin-top:8px">Fertig angemeldet</button>
-</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -507,7 +485,7 @@ function fabQuellen() {
 const ABMELDEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>';
 const PRUEFEN = '<svg viewBox="0 0 24 24" fill="none" stroke="#6ea8ff" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>';
 function kontenZeigen() {
-  $("kontenListe").innerHTML = (EINST.browser_bereit === false ? '<div class="fehler">Der Anmelde-Browser wird auf dem NUC gerade eingerichtet – das dauert beim ersten Start ein paar Minuten.</div>' : "") + Object.entries(EINST.plattformen).map(([k, v]) => {
+  $("kontenListe").innerHTML = Object.entries(EINST.plattformen).map(([k, v]) => {
     const z = v.sitzung || {};
     const marke = !z.angemeldet ? '<span class="marke">Anmeldung erforderlich</span>' : z.gueltig ? '<span class="marke ok">Gültig</span>' : '<span class="marke alt">Abgelaufen</span>';
     const rechts = z.angemeldet
@@ -534,10 +512,8 @@ function anmeldeBlatt(q) {
       <li>Auf der angemeldeten Seite <b>Teilen → „An Fundwerk senden“</b> tippen.</li>
       <li>Zurück zu Fundwerk – das Konto steht dann auf „Gültig“.</li></ol>
     <a class="knopf haupt" href="${esc(SAFARI_URL[q])}" target="_blank" rel="noopener" style="text-decoration:none;color:#06301a">In Safari öffnen</a>
-    <button class="knopf" id="aKurz" style="margin-top:10px">Kurzbefehl noch nicht eingerichtet?</button>
-    <button class="knopf" id="aNuc" style="margin-top:10px;font-weight:600;color:var(--leise)">Stattdessen über den Browser auf dem NUC</button>`, true);
+    <button class="knopf" id="aKurz" style="margin-top:10px">Kurzbefehl noch nicht eingerichtet?</button>`, true);
   $("aKurz").onclick = () => { zu(); $("kurzAnleitung").open = true; $("kurzAnleitung").scrollIntoView({behavior: "smooth"}); };
-  $("aNuc").onclick = () => { zu(); anmeldenOeffnen(q); };
 }
 document.addEventListener("visibilitychange", async () => {
   if (!document.hidden && $("s-konten").classList.contains("an")) { await einstLaden().catch(() => {}); kontenZeigen(); }
@@ -558,90 +534,6 @@ $("kAlle").onclick = async () => {
   kontenZeigen();
   toast("Alle geprüft");
 };
-
-/* ---------- Anmeldefenster (Browser auf dem NUC) ---------- */
-const LB = {quelle: null, takt: null, laden: false, start: null};
-async function anmeldenOeffnen(q) {
-  LB.quelle = q;
-  $("lbTitel").textContent = "Bei " + quelleInfo(q).name + " anmelden";
-  $("lbHin").textContent = "Seite wird auf dem NUC geöffnet …";
-  $("lbBild").removeAttribute("src");
-  $("lb").classList.add("an");
-  try {
-    await api("api/anmelden/start", {method: "POST", body: JSON.stringify({quelle: q})});
-  } catch (e) { $("lbHin").textContent = e.message; return; }
-  $("lbHin").textContent = "Tippe auf die Seite wie gewohnt. Text unten eingeben und senden.";
-  LB.start = Date.now();
-  clearInterval(LB.takt);
-  LB.takt = setInterval(lbTakt, 700);
-  lbBild();
-}
-function lbBild() {
-  if (LB.laden || !$("lb").classList.contains("an")) return;
-  LB.laden = true;
-  const img = new Image();
-  img.onload = () => { $("lbBild").src = img.src; LB.laden = false; };
-  img.onerror = () => { LB.laden = false; };
-  img.src = API + "api/anmelden/bild?t=" + Date.now();
-}
-async function lbTakt() {
-  lbBild();
-  try {
-    const s = await api("api/anmelden/status");
-    if (!s.offen) return;
-    if (s.host) $("lbHin").textContent = s.host + " · Text unten eingeben und senden";
-    if (s.fertig) await lbFertig();
-  } catch (e) {}
-}
-async function lbAktion(b) {
-  try { await api("api/anmelden/aktion", {method: "POST", body: JSON.stringify(b)}); } catch (e) { toast(e.message); }
-  setTimeout(lbBild, 250);
-  setTimeout(lbBild, 900);
-}
-async function lbFertig() {
-  clearInterval(LB.takt);
-  try {
-    const i = await api("api/anmelden/fertig", {method: "POST", body: "{}"});
-    toast(quelleInfo(LB.quelle).name + ": angemeldet" + (i.name && i.name !== "angemeldet" ? " als " + i.name : ""));
-  } catch (e) { toast(e.message); }
-  $("lb").classList.remove("an");
-  $("lbText").value = "";
-  await einstLaden();
-  kontenZeigen();
-}
-$("lbFertig").onclick = lbFertig;
-$("lbZu").onclick = async () => {
-  clearInterval(LB.takt);
-  $("lb").classList.remove("an");
-  $("lbText").value = "";
-  api("api/anmelden/abbrechen", {method: "POST", body: "{}"}).catch(() => {});
-};
-$("lbNeu").onclick = () => lbAktion({art: "neu"});
-$("lbZurueck").onclick = () => lbAktion({art: "zurueck"});
-$("lbLoeschen").onclick = () => lbAktion({art: "taste", taste: "Backspace"});
-$("lbTab").onclick = () => lbAktion({art: "taste", taste: "Tab"});
-$("lbEnter").onclick = () => lbAktion({art: "taste", taste: "Enter"});
-$("lbAuge").onclick = () => $("lbText").classList.toggle("geheim");
-function lbSenden() {
-  const t = $("lbText").value;
-  if (!t) return;
-  $("lbText").value = "";
-  lbAktion({art: "text", text: t});
-}
-$("lbSenden").onclick = lbSenden;
-$("lbText").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); lbSenden(); } });
-(() => {
-  const el = $("lbBild");
-  let start = null;
-  el.addEventListener("pointerdown", ev => { start = {x: ev.clientX, y: ev.clientY}; });
-  el.addEventListener("pointerup", ev => {
-    if (!start) return;
-    const r = el.getBoundingClientRect(), dy = start.y - ev.clientY;
-    if (Math.abs(dy) > 12) lbAktion({art: "scroll", dy: dy * (720 / r.height) * 1.5});
-    else lbAktion({art: "tippen", x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height});
-    start = null;
-  });
-})();
 
 /* ---------- Merkliste ---------- */
 async function merkSpeichern() {
