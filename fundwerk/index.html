@@ -511,8 +511,19 @@ function mwBlatt() {
     <div class="feld"><input id="mwPass" type="password" placeholder="Passwort" autocomplete="current-password"></div>
     <div class="feld" id="mwCodeZeile" style="display:none"><input id="mwCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Code aus der E-Mail"></div>
     <button class="knopf haupt" id="mwLos">Anmelden</button>
+    <button class="knopf" id="mwNurCode" style="margin-top:10px">Ohne Passwort – Code per E-Mail</button>
     <p class="hinweis" id="mwInfo"></p>`, true);
   let mitCode = false;
+  $("mwNurCode").onclick = async () => {
+    const email = $("mwMail").value.trim();
+    if (!email) { $("mwInfo").textContent = "E-Mail eingeben"; return; }
+    try {
+      const d = await api("api/mw_login", {method: "POST", body: JSON.stringify({email, nur_code: true})});
+      if (!d.ok) throw new Error(d.text);
+      mitCode = true; $("mwCodeZeile").style.display = ""; $("mwPass").value = ""; $("mwPass").parentElement.style.display = "none";
+      $("mwNurCode").style.display = "none"; $("mwInfo").textContent = d.text; $("mwLos").textContent = "Code bestätigen"; $("mwCode").focus();
+    } catch (e) { $("mwInfo").textContent = e.message; }
+  };
   $("mwLos").onclick = async () => {
     const b = {email: $("mwMail").value.trim()};
     if (mitCode) b.code = $("mwCode").value.trim(); else b.password = $("mwPass").value;

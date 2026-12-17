@@ -808,7 +808,11 @@ def bambu_post(pfad, daten):
 
 def mw_login(b):
     """Anmeldung wie in Bambu Studio: E-Mail + Passwort, danach ggf. Code aus der Mail. Das Passwort wird nicht gespeichert."""
-    email = str(b.get("email", "")).strip()
+    email = str(b.get("email", "")).strip().lower()
+    if b.get("nur_code"):
+        # ohne Passwort: Bambu schickt einen Anmeldecode an die E-Mail
+        bambu_post("/user/sendemail/code", {"email": email, "type": "codeLogin"})
+        return {"ok": True, "code": True, "text": "Code an deine E-Mail geschickt"}
     if b.get("code"):
         d = bambu_post("/user/login", {"account": email, "code": str(b["code"]).strip()})
         if not d.get("accessToken"):
