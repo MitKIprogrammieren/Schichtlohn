@@ -1147,6 +1147,11 @@ assert x2['gramm_gesamt'] == 10 and x2['geschaetzt'] and x2['sekunden'] > 0, x2 
 f2 = [dict(x, gramm=40) for x in f2]
 ab = s.lager_abgleich(f2, [{'name': 'Grau', 'material': 'PLA', 'hex': '#aaaaaa', 'id': '', 'bestand': 900, 'preis_kg': 20.0}])
 assert ab[0]['lager']['preis_kg'] == 20.0
+bv = modell('Matmire Makes', 'Beaver'); s.info_setzen(bv, url='https://cults3d.com/beaver', platzhalter=True)
+dl = os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'jd'); os.makedirs(dl, exist_ok=True)
+open(os.path.join(dl, 'MMM_Beaver_v01.zip'), 'wb').write(b'PKzip'); open(os.path.join(dl, 'Beaver.zip'), 'wb').write(b'x')
+s.such_index_bauen(); time.sleep(0.5); s.downloads_zuordnen()
+assert os.listdir(os.path.join(bv, 'Daten')) == ['MMM_Beaver_v01.zip'] and os.path.exists(os.path.join(dl, 'MMM_Beaver_v01.zip'))
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

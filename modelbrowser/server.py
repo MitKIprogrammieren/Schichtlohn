@@ -244,6 +244,7 @@ def such_index_bauen():
             ordner.update(such_wort(t) for t in os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:])
         SUCH_INDEX.update(liste=liste, pfade={x[0] for x in liste}, namen=namen, ordner=ordner, zeit=time.time(), fehler="")
         print(f"NAS-Suche: {len(liste)} Dateien im Verzeichnis", flush=True)
+        threading.Thread(target=downloads_zuordnen, daemon=True, name="downloads").start()
     except OSError as e:
         SUCH_INDEX.update(fehler="NAS nicht lesbar: " + str(e), zeit=time.time())
     finally:
@@ -7223,6 +7224,45 @@ def doppelte_rueckgaengig():
     with open(DOPPEL_RUECK_MARKE, "w") as f:
         f.write(f"{n} Modelle zurückgeholt\n")
     print(f"Doppelte rückgängig: {n} Modelle zurückgeholt", flush=True)
+
+
+def downloads_zuordnen():
+    """Leere Designer-Modelle („Fehlt“) mit Dateien von der NAS füllen, die z. B. JDownloader in einen Download-Ordner
+    gelegt hat – nur bei genau gleichem Namen (MMM_Beaver_v01.zip → „Beaver“). Kopiert, das Original bleibt liegen."""
+    for g in DESIGNER_CULTS:
+        pg = os.path.join(DATEN, g)
+        if not os.path.isdir(pg):
+            continue
+        leer = {}
+        for m in os.listdir(pg):
+            o = os.path.join(pg, m)
+            if m.startswith(".") or not os.path.isdir(o) or dateien(os.path.join(o, "Daten")):
+                continue
+            i = info_lesen(o)
+            if i and not i.get("nas"):
+                leer[anzeige_titel(i.get("titel") or m, g).lower()] = o
+        if not leer:
+            continue
+        for voll, f, *_rest in list(SUCH_INDEX["liste"]):
+            if _rest[-1] or not f.lower().endswith(MODELL_ENDUNGEN):
+                continue
+            if g == "Matmire Makes" and not f.lower().startswith("mmm"):
+                continue
+            o = leer.get(anzeige_titel(os.path.splitext(f)[0], g).lower())
+            if not o:
+                continue
+            try:
+                d = os.path.join(o, "Daten")
+                os.makedirs(d, exist_ok=True)
+                z = freier_platz_name(d, f, os.path.getsize(voll))
+                if z:
+                    shutil.copy2(voll, z + ".teil")
+                    os.replace(z + ".teil", z)
+                    info_setzen(o, platzhalter=None)
+                    print(f"NAS-Download: {f} → {g}/{os.path.basename(o)}", flush=True)
+                    BAUM_ZWISCHEN["veraltet"] = True
+            except OSError as e:
+                print("NAS-Download:", f, e, flush=True)
 
 
 def designer_patreon():
