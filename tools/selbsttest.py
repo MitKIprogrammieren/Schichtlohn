@@ -1325,6 +1325,9 @@ s.such_index_bauen(); time.sleep(0.3)
 assert s.cults_nas_holen(gp, li, v) == 1 and s.cults_vergleich(gp, li)["status"] == "vollständig"
 with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v01b.zip"), "a") as z:
     z.writestr("MMM_GuineaPig_6Color_v01_prusa.3mf", "y")
+s.cults_abfrage = lambda q, z=None: {"creation": {"blueprints": [{"fileName": "MMM_X_v02.zip", "position": 2}, {"fileName": "MMM_X_v01.zip", "position": 1}]}} if 'slug:"x-flexi"' in q else {}
+s.time.sleep = lambda t: None
+assert [x["name"] for x in s.cults_dateien_api("https://cults3d.com/de/modell-3d/spiel/x-flexi")] == ["MMM_X_v01.zip", "MMM_X_v02.zip"]
 print("CLAUDE OK")
 """
 

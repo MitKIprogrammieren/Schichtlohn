@@ -7561,23 +7561,13 @@ def cults_dateiliste_lesen(html_text):
     return erg
 
 
-CULTS_HOL_INFO = {}
-
-
-def cults_seite_holen(url):
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en,de;q=0.8"})
-        with urllib.request.urlopen(req, timeout=40) as r:
-            t = r.read().decode("utf-8", "replace")
-        CULTS_HOL_INFO["direkt"] = f"{len(t)} Zeichen, {'3D design format' in t}"
-        if cults_dateiliste_lesen(t):
-            return t
-    except Exception as e:
-        CULTS_HOL_INFO["direkt"] = str(e)[:80]
-    r = subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-                        f"--user-agent={BROWSER_UA}", "--virtual-time-budget=8000", "--dump-dom", url],
-                       capture_output=True, text=True, timeout=120)
-    return r.stdout
+def cults_dateien_api(url):
+    """Dateinamen über die Cults-Schnittstelle (ZIP-Name, ohne Inhalt); die Webseite selbst blockt Cloudflare."""
+    slug = urllib.parse.urlparse(url).path.rstrip("/").rsplit("/", 1)[-1]
+    d = cults_abfrage('{creation(slug:%s){blueprints{fileName position}}}' % json.dumps(slug))
+    bp = sorted((d.get("creation") or {}).get("blueprints") or [], key=lambda x: x.get("position") or 0)
+    time.sleep(0.5)
+    return [{"name": x["fileName"], "inhalt": []} for x in bp if x.get("fileName")]
 
 
 def zip_namen(f):
@@ -7659,15 +7649,14 @@ def cults_dateien_abgleich(nur=None):
             liste = i.get("cults_dateien")
             if not liste or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
                 try:
-                    liste = cults_dateiliste_lesen(cults_seite_holen(i["url"]))
+                    liste = cults_dateien_api(i["url"])
                 except Exception as e:
                     print(f"Cults-Abgleich: {g}/{m}: Seite nicht lesbar ({e})", flush=True)
                     continue
                 info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
                 gelesen += 1
                 if gelesen <= 2 or not liste and leer < 2:
-                    print(f"Cults-Abgleich: {g}/{m}: {len(liste)} Einträge" + ("" if liste else f" (direkt: {CULTS_HOL_INFO.get('direkt')})"), flush=True)
-                time.sleep(2)
+                    print(f"Cults-Abgleich: {g}/{m}: " + (", ".join(x["name"] for x in liste) or "keine Dateien"), flush=True)
             if not liste:
                 leer += 1
                 continue
@@ -7689,44 +7678,8 @@ def cults_dateien_abgleich(nur=None):
     return zahl
 
 
-def cults_schema_melden():
-    """Vorübergehend: welche Felder liefert die Cults-Schnittstelle zu einem Modell (Dateien?)."""
-    try:
-        d = cults_abfrage('{__type(name:"Creation"){fields{name type{name kind ofType{name kind ofType{name}}}}}}')
-        felder = [(f["name"], (f["type"].get("name") or (f["type"].get("ofType") or {}).get("name")
-                               or ((f["type"].get("ofType") or {}).get("ofType") or {}).get("name"))) for f in d["__type"]["fields"]]
-        print("Cults-Schema Creation:", ", ".join(f"{n}:{t}" for n, t in felder), flush=True)
-        bp = cults_abfrage('{__type(name:"Blueprint"){fields{name type{name kind ofType{name kind ofType{name}}}}}}')
-        bf = [(x["name"], x["type"].get("name") or (x["type"].get("ofType") or {}).get("name")
-               or ((x["type"].get("ofType") or {}).get("ofType") or {}).get("name"), x["type"]["kind"]) for x in (bp.get("__type") or {}).get("fields") or []]
-        print("Cults-Schema Blueprint:", ", ".join(f"{n}:{t}" for n, t, _ in bf), flush=True)
-        skalar = [n for n, t, k in bf if t in ("String", "Int", "Boolean", "ID", "Float", "ISO8601DateTime")]
-        for n, t, k in bf:
-            if t not in ("String", "Int", "Boolean", "ID", "Float", "ISO8601DateTime") and t:
-                d3 = cults_abfrage('{__type(name:"%s"){fields{name type{name ofType{name ofType{name}}}}}}' % t)
-                sk = [x["name"] for x in (d3.get("__type") or {}).get("fields") or []
-                      if (x["type"].get("name") or (x["type"].get("ofType") or {}).get("name")) in ("String", "Int", "ID")]
-                print(f"Cults-Schema {t}:", ", ".join(sk), flush=True)
-                if sk:
-                    skalar.append(n + "{" + " ".join(sk) + "}")
-        u = next((info_lesen(os.path.join(DATEN, "Matmire Makes", m)).get("url") for m in ("Guinea Pig", "Hippo", "Fox")
-                  if info_lesen(os.path.join(DATEN, "Matmire Makes", m)).get("url")), "")
-        slug = u.rstrip("/").rsplit("/", 1)[-1]
-        if slug:
-            d4 = cults_abfrage('{creation(slug:"%s"){name blueprints{%s}}}' % (slug, " ".join(skalar)))
-            print("Cults-Beispiel:", json.dumps(d4, ensure_ascii=False)[:1500], flush=True)
-        for n, t in felder:
-            if t and t not in ("String", "Int", "Boolean", "ID", "Float", "DateTime", "ISO8601DateTime", "Url", "URL") and \
-                    re.search(r"file|blueprint|download|archive|format", n + t, re.I):
-                d2 = cults_abfrage('{__type(name:"%s"){fields{name type{name kind ofType{name}}}}}' % t)
-                print(f"Cults-Schema {t}:", ", ".join(x["name"] for x in (d2.get("__type") or {}).get("fields") or []), flush=True)
-    except Exception as e:
-        print("Cults-Schema:", e, flush=True)
-
-
 def cults_abgleich_schleife():
     time.sleep(90)  # erst NAS-Verzeichnis
-    cults_schema_melden()
     while True:
         try:
             cults_dateien_abgleich()
