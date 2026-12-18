@@ -7564,9 +7564,16 @@ def cults_dateiliste_lesen(html_text):
 def cults_dateien_api(url):
     """Dateinamen über die Cults-Schnittstelle (ZIP-Name, ohne Inhalt); die Webseite selbst blockt Cloudflare."""
     slug = urllib.parse.urlparse(url).path.rstrip("/").rsplit("/", 1)[-1]
-    d = cults_abfrage('{creation(slug:%s){blueprints{fileName position}}}' % json.dumps(slug))
+    q = '{creation(slug:%s){blueprints{fileName position}}}' % json.dumps(slug)
+    try:
+        d = cults_abfrage(q)
+    except RuntimeError as e:
+        if "429" not in str(e):
+            raise
+        time.sleep(90)  # Cults bremst: kurz warten, dann noch einmal
+        d = cults_abfrage(q)
     bp = sorted((d.get("creation") or {}).get("blueprints") or [], key=lambda x: x.get("position") or 0)
-    time.sleep(0.5)
+    time.sleep(2)
     return [{"name": x["fileName"], "inhalt": []} for x in bp if x.get("fileName")]
 
 
@@ -7599,7 +7606,7 @@ def cults_vergleich(o, liste):
             anders.append(n)  # gleiche Datei, andere Version (v01b statt v01c)
         else:
             fehlt.append(n)
-    status = "leer" if not da else "vollständig" if not fehlt and not anders else "andere Version" if not fehlt else "unvollständig"
+    status = "leer" if not da else "vollständig" if not fehlt and not anders else "andere Version" if not fehlt else "andere Dateien"
     return {"status": status, "fehlt": fehlt, "anders": anders}
 
 
