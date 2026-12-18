@@ -6046,7 +6046,7 @@ def claude_aktion(a):
             SUCH_INDEX["laeuft"] = True
         threading.Thread(target=such_index_bauen, daemon=True).start()
         return {"ok": True, "text": "NAS wird neu eingelesen (dauert einige Minuten, danach läuft die Download-Zuordnung)."}
-    ziele = {"downloads_zuordnen": downloads_zuordnen, "designer_abgleich": designer_abgleich,
+    ziele = {"downloads_zuordnen": downloads_zuordnen, "designer_abgleich": designer_abgleich, "cults_dateien": cults_dateien_abgleich,
              "telegram_fehlende": tg_fehlende_holen}
     if a not in ziele:
         raise ValueError("unbekannte Aktion: " + a)
@@ -6080,6 +6080,14 @@ def claude_api(w, a):
         such = str(a.get("suche") or "").lower()
         z = [x for x in PROTOKOLL if such in x.lower()] if such else list(PROTOKOLL)
         return {"zeilen": z[-int(a.get("zeilen") or 100):]}
+    if w == "cults_abgleich":
+        erg = []
+        for x in claude_modelle(a.get("text", ""), a.get("plattform", "")):
+            i = info_lesen(pfad(x["plattform"], x["modell"]))
+            if i.get("cults_abgleich"):
+                erg.append({"plattform": x["plattform"], "modell": x["modell"], **i["cults_abgleich"],
+                            "cults_dateien": i.get("cults_dateien")})
+        return {"modelle": erg}
     if w == "aktion":
         return claude_aktion(str(a.get("aktion", "")))
     raise ValueError("unbekanntes Werkzeug: " + w)
@@ -7496,6 +7504,189 @@ def jd_aufgeteilt_zusammenlegen():
     BAUM_ZWISCHEN["veraltet"] = True
 
 
+# ------------------------------------------------------------------ Cults-Dateiliste abgleichen
+# Auf jeder Cults-Seite steht unter „3D design format“, wie die ZIP heißt und was darin liegt
+# (z. B. MMM_GuineaPig_v01c.zip → Multicolor_Files/MMM_GuineaPig_6Color_v01_prusa.3mf …).
+# Damit wird je Modell geprüft, ob die richtigen Dateien da sind; fehlende mit genau gleichem Namen kommen von der NAS.
+CULTS_DATEI_RE = re.compile(r"^[^<>\n]{1,250}\.(zip|rar|7z|3mf|stl|step|stp|obj|pdf|f3d|blend)$", re.I)
+CULTS_DATEIEN_ALTER = 14 * 86400
+
+
+class _CultsListe(HTMLParser):
+    """Sammelt die Einträge verschachtelter Listen als (Tiefe, Text)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tiefe, self.text, self.erg = 0, [], []
+
+    def _fertig(self):
+        t = " ".join("".join(self.text).split())
+        if t and CULTS_DATEI_RE.match(t):
+            self.erg.append((self.tiefe, t))
+        self.text = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("ul", "ol", "li"):
+            self._fertig()
+            if tag in ("ul", "ol"):
+                self.tiefe += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("ul", "ol", "li"):
+            self._fertig()
+            if tag in ("ul", "ol"):
+                self.tiefe = max(0, self.tiefe - 1)
+
+    def handle_data(self, d):
+        self.text.append(d)
+
+
+def cults_dateiliste_lesen(html_text):
+    """[{"name": "MMM_GuineaPig_v01c.zip", "inhalt": ["MMM_GuineaPig_6Color_v01_prusa.3mf", …]}, …]"""
+    p = _CultsListe()
+    try:
+        p.feed(html_text)
+        p.close()
+    except Exception:
+        pass
+    if not p.erg:
+        return []
+    oben = min(t for t, _ in p.erg)
+    erg = []
+    for t, name in p.erg:
+        if t == oben:
+            erg.append({"name": name, "inhalt": []})
+        elif erg:
+            erg[-1]["inhalt"].append(name.rsplit("/", 1)[-1])
+    return erg
+
+
+def cults_seite_holen(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en,de;q=0.8"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            t = r.read().decode("utf-8", "replace")
+        if cults_dateiliste_lesen(t):
+            return t
+    except Exception:
+        pass
+    r = subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+                        f"--user-agent={BROWSER_UA}", "--virtual-time-budget=8000", "--dump-dom", url],
+                       capture_output=True, text=True, timeout=120)
+    return r.stdout
+
+
+def zip_namen(f):
+    try:
+        with zipfile.ZipFile(f) as z:
+            return [n.rsplit("/", 1)[-1] for n in z.namelist() if not n.endswith("/")]
+    except Exception:
+        return []
+
+
+def ohne_version(n):
+    return re.sub(r"[_\- ]v\d+[a-z]*(?=[_.\- ]|$)", "", os.path.splitext(n)[0].lower())
+
+
+def cults_vergleich(o, liste):
+    """Was laut Cults da sein sollte und was im Modell liegt (auch in den ZIPs)."""
+    da = set()
+    for d in dateien(os.path.join(o, "Daten")):
+        da.add(d["name"].lower())
+        if d["name"].lower().endswith(".zip"):
+            da.update(n.lower() for n in zip_namen(os.path.join(o, "Daten", d["name"])))
+    da_stamm = {ohne_version(n) for n in da}
+    fehlt, anders = [], []
+    for a in liste:
+        n = a["name"]
+        if n.lower() in da or a["inhalt"] and all(x.lower() in da for x in a["inhalt"] if not x.lower().endswith(".pdf")):
+            continue
+        if ohne_version(n) in da_stamm:
+            anders.append(n)  # gleiche Datei, andere Version (v01b statt v01c)
+        else:
+            fehlt.append(n)
+    status = "leer" if not da else "vollständig" if not fehlt and not anders else "andere Version" if not fehlt else "unvollständig"
+    return {"status": status, "fehlt": fehlt, "anders": anders}
+
+
+def cults_nas_holen(o, liste, vergl):
+    """Fehlende Dateien mit genau gleichem Namen von der NAS ins Modell kopieren (erst die ZIP, sonst ihr Inhalt)."""
+    n = 0
+    d = os.path.join(o, "Daten")
+    for a in liste:
+        if a["name"] not in vergl["fehlt"] + vergl["anders"]:
+            continue
+        namen = [a["name"]]
+        if not any(x for x in SUCH_INDEX["namen"].get(a["name"].lower(), []) if "#recycle" not in x):
+            namen = [x for x in a["inhalt"] if not x.lower().endswith(".pdf")]
+        for name in namen:
+            quellen = [x for x in SUCH_INDEX["namen"].get(name.lower(), []) if "#recycle" not in x]
+            if not quellen:
+                continue
+            try:
+                os.makedirs(d, exist_ok=True)
+                z = freier_platz_name(d, name, os.path.getsize(quellen[0]))
+                if z:
+                    shutil.copy2(quellen[0], z + ".teil")
+                    os.replace(z + ".teil", z)
+                    n += 1
+            except OSError as e:
+                print("Cults-Abgleich: NAS-Kopie", name, e, flush=True)
+    if n:
+        info_setzen(o, platzhalter=None)
+        BAUM_ZWISCHEN["veraltet"] = True
+    return n
+
+
+def cults_dateien_abgleich(nur=None):
+    """Alle Designer-Modelle mit Cults-Link: Dateiliste holen (alle 14 Tage neu), vergleichen, Fehlendes von der NAS."""
+    zahl = {}
+    for g in DESIGNER_CULTS:
+        pg = os.path.join(DATEN, g)
+        if nur and g != nur or not os.path.isdir(pg):
+            continue
+        for m in sorted(os.listdir(pg)):
+            o = os.path.join(pg, m)
+            i = info_lesen(o)
+            if m.startswith(".") or not i or "cults3d.com" not in (i.get("url") or ""):
+                continue
+            liste = i.get("cults_dateien")
+            if liste is None or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
+                try:
+                    liste = cults_dateiliste_lesen(cults_seite_holen(i["url"]))
+                except Exception as e:
+                    print(f"Cults-Abgleich: {g}/{m}: Seite nicht lesbar ({e})", flush=True)
+                    continue
+                info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
+                time.sleep(2)
+            if not liste:
+                continue
+            v = cults_vergleich(o, liste)
+            if g == "Matmire Makes" and (v["fehlt"] or v["anders"]) and SUCH_INDEX["liste"]:
+                k = cults_nas_holen(o, liste, v)
+                if k:
+                    print(f"Cults-Abgleich: {g}/{m}: {k} Datei(en) von der NAS geholt", flush=True)
+                    v = cults_vergleich(o, liste)
+            info_setzen(o, cults_abgleich=v)
+            zahl[v["status"]] = zahl.get(v["status"], 0) + 1
+            if v["status"] != "vollständig":
+                print(f"Cults-Abgleich: {g}/{m}: {v['status']}"
+                      + (" – fehlt " + ", ".join(v["fehlt"]) if v["fehlt"] else "")
+                      + (" – andere Version statt " + ", ".join(v["anders"]) if v["anders"] else ""), flush=True)
+    print("Cults-Abgleich fertig:", ", ".join(f"{k} {n}" for k, n in sorted(zahl.items())) or "nichts zu prüfen", flush=True)
+    return zahl
+
+
+def cults_abgleich_schleife():
+    time.sleep(240)  # erst NAS-Verzeichnis und Designer-Abgleich
+    while True:
+        try:
+            cults_dateien_abgleich()
+        except Exception as e:
+            print("Cults-Abgleich:", e, flush=True)
+        time.sleep(86400)
+
+
 DL_FALSCH = [("Flexi Factory", "Foot", "Foot.stl"), ("Flexi Factory", "Skeleton", "Skeleton.stl"), ("Flexi Factory", "Hand", "hand.step"),
             ("Flexi Factory", "Turtle", "TURTLE.3mf"), ("Flexi Factory", "Kitten", "KITTEN.stl"), ("Flexi Factory", "Owl", "OWL.stl"),
             ("Flexi Factory", "Sloth", "MMM_Sloth_R.zip"), ("Flexi Factory", "Triceratops", "MMM_Triceratops.zip"),
@@ -7723,5 +7914,6 @@ if __name__ == "__main__":
     # Automatisches Auspacken ist aus (Wunsch des Nutzers) – ausgepackt wird nur noch über den Knopf im Modell.
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
+    threading.Thread(target=cults_abgleich_schleife, daemon=True, name="cults-dateien").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()

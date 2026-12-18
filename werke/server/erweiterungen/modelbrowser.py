@@ -47,10 +47,12 @@ def erweitern(sw):
         ("mb_nas_kopieren", "ModelBrowser: eine NAS-Datei in ein Modell kopieren (Original bleibt liegen). Quelle = Pfad aus mb_nas_suchen/mb_nas_ordner.",
          {"quelle": S, "plattform": P, "modell": M}, ["quelle", "plattform", "modell"], False,
          lambda a: mb("nas_kopieren", quelle=a["quelle"], plattform=a["plattform"], modell=a["modell"])),
+        ("mb_cults_abgleich", "ModelBrowser: Ergebnis des Abgleichs mit den Cults-Dateilisten je Modell (Status, fehlende Dateien, andere Version, erwartete ZIP und Inhalt).",
+         {"text": S, "plattform": P}, [], True, lambda a: mb("cults_abgleich", text=a.get("text"), plattform=a.get("plattform"))),
         ("mb_protokoll", "ModelBrowser: letzte Protokollzeilen, optional gefiltert (Text kommt in der Zeile vor).",
          {"suche": S, "zeilen": {"type": "integer"}}, [], True, lambda a: mb("protokoll", suche=a.get("suche"), zeilen=a.get("zeilen"))),
-        ("mb_aktion", "ModelBrowser: Hintergrund-Aktion anstoßen – nas_einlesen, downloads_zuordnen, designer_abgleich, telegram_fehlende.",
-         {"aktion": {"type": "string", "enum": ["nas_einlesen", "downloads_zuordnen", "designer_abgleich", "telegram_fehlende"]}},
+        ("mb_aktion", "ModelBrowser: Hintergrund-Aktion anstoßen – nas_einlesen, downloads_zuordnen, designer_abgleich, telegram_fehlende, cults_dateien (Dateilisten der Cults-Seiten abgleichen).",
+         {"aktion": {"type": "string", "enum": ["nas_einlesen", "downloads_zuordnen", "designer_abgleich", "telegram_fehlende", "cults_dateien"]}},
          ["aktion"], False, lambda a: mb("aktion", aktion=a["aktion"])),
     ]
     sw.WERKZEUGE.extend(neu)

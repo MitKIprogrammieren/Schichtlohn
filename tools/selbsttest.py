@@ -1305,6 +1305,24 @@ try:
     raise SystemExit("fremde Adresse nicht abgelehnt")
 except urllib.error.HTTPError as e:
     assert e.code == 403
+html_ = ('<h2>Bilder</h2><ul><li><img alt="MMM_Fox-2-copy.jpg"> MMM_Fox-2-copy.jpg Fox</li></ul><dl><dt>3D design format</dt><dd><ul>'
+         '<li>MMM_GuineaPig_v01c.zip<ul><li>Multicolor_Files/MMM_GuineaPig_6Color_v01_prusa.3mf</li>'
+         '<li>MMM_GuineaPig_Body_v01.stl</li><li>_MMM_License_.pdf</li></ul></li></ul></dd></dl>')
+li = s.cults_dateiliste_lesen(html_)
+assert li == [{"name": "MMM_GuineaPig_v01c.zip", "inhalt": ["MMM_GuineaPig_6Color_v01_prusa.3mf", "MMM_GuineaPig_Body_v01.stl", "_MMM_License_.pdf"]}], li
+gp = os.path.join(s.DATEN, "Matmire Makes", "Guinea Pig"); os.makedirs(os.path.join(gp, "Daten"))
+assert s.cults_vergleich(gp, li)["status"] == "leer"
+import zipfile as zf
+with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v01b.zip"), "w") as z:
+    z.writestr("MMM_GuineaPig_Body_v01.stl", "x")
+v = s.cults_vergleich(gp, li)
+assert v["status"] == "andere Version" and v["anders"] == ["MMM_GuineaPig_v01c.zip"], v
+os.makedirs(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "gp"), exist_ok=True)
+open(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "gp", "MMM_GuineaPig_v01c.zip"), "wb").write(b"PKneu")
+s.such_index_bauen(); time.sleep(0.3)
+assert s.cults_nas_holen(gp, li, v) == 1 and s.cults_vergleich(gp, li)["status"] == "vollständig"
+with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v01b.zip"), "a") as z:
+    z.writestr("MMM_GuineaPig_6Color_v01_prusa.3mf", "y")
 print("CLAUDE OK")
 """
 
@@ -1320,7 +1338,7 @@ def modelbrowser_claude_pruefen():
                 "class S: WERKZEUGE=[]; W_NACH_NAME={}\n"
                 "print(m.erweitern(S), sorted(S.W_NACH_NAME))" % os.path.join(REPO, "werke", "server", "erweiterungen", "modelbrowser.py"))
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("8 ") and "mb_nas_kopieren" in r.stdout, r.stdout + r.stderr[-500:])
+        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("9 ") and "mb_nas_kopieren" in r.stdout, r.stdout + r.stderr[-500:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
