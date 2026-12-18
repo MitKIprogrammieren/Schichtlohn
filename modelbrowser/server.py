@@ -6815,8 +6815,9 @@ def anzeige_titel(t, g=None):
     t = re.sub(r"\s*\(\d+\)$", "", t)
     t = re.sub(r"^MMMini\s*", "Mini ", t)
     t = re.sub(r"^MMM\s+", "", t)
-    for _ in range(3):
-        t = re.sub(r"\s+(v\d+(\.\d+)*[a-z]?|[pPrR])$", "", t.strip())
+    for _ in range(6):  # Anhängsel wie „4Color v01 BambuEtc“, „NoAMS“, „Multicolor“ weg
+        t = re.sub(r"\s+(v\d+(\.\d+)*[a-z]?|[pPrR])$", "", t.strip())  # „V2“ groß bleibt: oft ein eigenes Modell
+        t = re.sub(r"\s+(\d+\s*colou?rs?|multi\s*colou?r|(no\s*)?ams|bambu\w*|prusa\w*|etc)$", "", t, flags=re.I)
     t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)
     t = re.sub(r"\s+", " ", t).strip()
     return t[:1].upper() + t[1:] if t else t
