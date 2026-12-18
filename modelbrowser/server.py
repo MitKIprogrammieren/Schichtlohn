@@ -7689,8 +7689,25 @@ def cults_dateien_abgleich(nur=None):
     return zahl
 
 
+def cults_schema_melden():
+    """Vorübergehend: welche Felder liefert die Cults-Schnittstelle zu einem Modell (Dateien?)."""
+    try:
+        d = cults_abfrage('{__type(name:"Creation"){fields{name type{name kind ofType{name kind ofType{name}}}}}}')
+        felder = [(f["name"], (f["type"].get("name") or (f["type"].get("ofType") or {}).get("name")
+                               or ((f["type"].get("ofType") or {}).get("ofType") or {}).get("name"))) for f in d["__type"]["fields"]]
+        print("Cults-Schema Creation:", ", ".join(f"{n}:{t}" for n, t in felder), flush=True)
+        for n, t in felder:
+            if t and t not in ("String", "Int", "Boolean", "ID", "Float", "DateTime", "ISO8601DateTime", "Url", "URL") and \
+                    re.search(r"file|blueprint|download|archive|format", n + t, re.I):
+                d2 = cults_abfrage('{__type(name:"%s"){fields{name type{name kind ofType{name}}}}}' % t)
+                print(f"Cults-Schema {t}:", ", ".join(x["name"] for x in (d2.get("__type") or {}).get("fields") or []), flush=True)
+    except Exception as e:
+        print("Cults-Schema:", e, flush=True)
+
+
 def cults_abgleich_schleife():
     time.sleep(90)  # erst NAS-Verzeichnis
+    cults_schema_melden()
     while True:
         try:
             cults_dateien_abgleich()
