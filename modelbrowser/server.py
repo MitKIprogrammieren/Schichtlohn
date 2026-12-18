@@ -7390,15 +7390,18 @@ def downloads_zuordnen():
         pg = os.path.join(DATEN, g)
         if not os.path.isdir(pg):
             continue
-        leer = {}
+        leer, alle, angelegt = {}, set(), 0
         for m in os.listdir(pg):
             o = os.path.join(pg, m)
-            if m.startswith(".") or not os.path.isdir(o) or dateien(os.path.join(o, "Daten")):
+            if m.startswith(".") or not os.path.isdir(o):
                 continue
             i = info_lesen(o)
+            alle.update({anzeige_titel(m, g).lower(), anzeige_titel(i.get("titel") or m, g).lower()})
+            if dateien(os.path.join(o, "Daten")):
+                continue
             if i and not i.get("nas"):
                 leer[anzeige_titel(i.get("titel") or m, g).lower()] = o
-        if not leer:
+        if not leer and g != "Matmire Makes":
             continue
         for voll, f, *_rest in list(SUCH_INDEX["liste"]):
             if _rest[-1] or not f.lower().endswith(MODELL_ENDUNGEN):
@@ -7413,7 +7416,20 @@ def downloads_zuordnen():
                         continue
             elif re.sub(r"[^a-z0-9]", "", g.lower())[:6] not in re.sub(r"[^a-z0-9]", "", voll.lower()):
                 continue  # andere Designer: nur, wenn ihr Name im Pfad steht (sonst passt „Foot.stl“ auf alles)
-            o = leer.get(anzeige_titel(name, g).lower())
+            schl = anzeige_titel(name, g).lower()
+            o = leer.get(schl)
+            if not o and g == "Matmire Makes" and schl and schl not in alle and \
+                    os.path.relpath(voll, SUCHE_LOKAL).split(os.sep)[0] == "DsCLoud-JDownloader":
+                # Matmire-Download von JDownloader, für den es noch kein Modell gibt (z. B. Sloth): neu anlegen
+                t = anzeige_titel(name, g)
+                o = os.path.join(pg, sauber(t))
+                os.makedirs(os.path.join(o, "Daten"), exist_ok=True)
+                if not info_lesen(o):
+                    info_setzen(o, titel=t, autor=g, quelle="JDownloader", gespeichert=time.strftime("%Y-%m-%d %H:%M"))
+                leer[schl] = o
+                alle.add(schl)
+                angelegt += 1
+                print(f"NAS-Download: neues Modell {g}/{os.path.basename(o)}", flush=True)
             if not o:
                 continue
             try:
@@ -7428,6 +7444,11 @@ def downloads_zuordnen():
                     BAUM_ZWISCHEN["veraltet"] = True
             except OSError as e:
                 print("NAS-Download:", f, e, flush=True)
+        if angelegt:
+            try:
+                designer_patreon_fotos(g)  # Originalfotos vom Patreon-Beitrag
+            except Exception as e:
+                print("NAS-Download: Patreon-Fotos:", e, flush=True)
 
 
 DL_FALSCH = [("Flexi Factory", "Foot", "Foot.stl"), ("Flexi Factory", "Skeleton", "Skeleton.stl"), ("Flexi Factory", "Hand", "hand.step"),

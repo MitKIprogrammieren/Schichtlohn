@@ -1233,6 +1233,15 @@ os.makedirs(os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'Filme'
 open(os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'Filme', 'Reindeer', 'Head.stl'), 'wb').write(b'x')
 s.such_index_bauen(); time.sleep(0.5); s.downloads_zuordnen()
 assert sorted(os.listdir(os.path.join(rd, 'Daten'))) == ['Antler.stl', 'Body.stl'], os.listdir(os.path.join(rd, 'Daten'))  # ausgepackter Ordner MMM_…_p
+s.designer_patreon_fotos = lambda g=None: None
+jd = os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-JDownloader'); os.makedirs(jd, exist_ok=True)
+open(os.path.join(jd, 'MMM_Sloth_R.zip'), 'wb').write(b'PKs'); open(os.path.join(jd, 'MMM_Beaver_v02.zip'), 'wb').write(b'PKb2')
+open(os.path.join(dl, 'MMM_Koala.zip'), 'wb').write(b'PKk')
+s.such_index_bauen(); time.sleep(0.5); s.downloads_zuordnen()
+sl = os.path.join(s.DATEN, 'Matmire Makes', 'Sloth')
+assert os.listdir(os.path.join(sl, 'Daten')) == ['MMM_Sloth_R.zip'] and s.info_lesen(sl)['titel'] == 'Sloth'  # neu angelegt
+assert not os.path.exists(os.path.join(s.DATEN, 'Matmire Makes', 'Koala'))  # nur aus dem JDownloader-Ordner
+assert os.listdir(os.path.join(bv, 'Daten')) == ['MMM_Beaver_v01.zip']  # vorhandenes Modell bleibt wie es ist
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 
