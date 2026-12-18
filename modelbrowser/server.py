@@ -7657,7 +7657,7 @@ def cults_dateien_abgleich(nur=None):
             if m.startswith(".") or not i or "cults3d.com" not in (i.get("url") or ""):
                 continue
             liste = i.get("cults_dateien")
-            if liste is None or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
+            if not liste or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
                 try:
                     liste = cults_dateiliste_lesen(cults_seite_holen(i["url"]))
                 except Exception as e:
