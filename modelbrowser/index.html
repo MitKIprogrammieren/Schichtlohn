@@ -823,6 +823,7 @@ function lagerDatei(d,i){const mf=d.dateien.filter(f=>/\.3mf$/i.test(f.name));if
 function lagerPlatz(d,i){const n=lagerDatei(d,i);if(!n)return '';const k=d.plattform+'|'+d.name+'|'+n;
  if(!LAGER[k]){LAGER[k]={laedt:true};post('/api/lagercheck',{p:d.plattform,m:d.name,datei:n}).then(r=>{LAGER[k]=r}).catch(e=>{LAGER[k]={fehler:e.message}}).then(()=>{const el=$('lagerKarte');if(el&&el.dataset.k===k)el.outerHTML=lagerKarte(k,n)})}
  return lagerKarte(k,n)}
+const dauer=s=>{const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h} h ${m} min`:`${m} min`};
 const kg=g=>g>=1000?(g/1000).toFixed(1).replace('.',',')+' kg':Math.round(g)+' g';
 function lagerKarte(k,n){const r=LAGER[k]||{};
  let inner='';
@@ -833,7 +834,11 @@ function lagerKarte(k,n){const r=LAGER[k]||{};
   else inner=l.map(f=>{const st=!r.sl?'':!f.lager?`<span class="lst wa">keine passende Farbe</span>`:f.ok?`<span class="lst ok">im Lager ${kg(f.lager.bestand)} ✓</span>`:`<span class="lst nein">nur ${kg(f.lager.bestand)} ✗</span>`;
    return `<div class="fil"><span class="fp" style="background:${esc(f.hex||'#888')}"></span><div class="fn"><b>${esc(f.typ||'Filament')}</b>${f.gramm!=null?' · '+kg(f.gramm):''}${f.lager?`<div class="g">${f.lager.genau?'':'≈ '}${esc(f.lager.name)}</div>`:''}</div>${st}</div>`}).join('')
    +(r.sl?'':`<div class="hinweis">${esc(r.text||'SchichtLohn nicht erreichbar')}</div>`);
-  const ges=l.reduce((s,f)=>s+(f.gramm||0),0);if(ges)inner+=`<div class="filsum">Zusammen ${kg(ges)}${l.every(f=>f.ok)&&r.sl?' · alles im Lager':''}</div>`}
+  const ges=l.reduce((s,f)=>s+(f.gramm||0),0);
+  if(r.slicen)inner+='<div class="hinweis">Wird gerade geslict, um Gramm und Zeit zu berechnen …</div>';
+  else if(r.slice_fehler)inner+=`<div class="hinweis">Slicen ging nicht: ${esc(r.slice_fehler)}</div>`;
+  if(ges)inner+=`<div class="filsum">Zusammen ${kg(ges)}${r.sekunden?' · '+dauer(r.sekunden):''}${r.material_euro!=null?' · Material ca. '+r.material_euro.toLocaleString('de-DE',{style:'currency',currency:'EUR'}):''}${l.every(f=>f.ok)&&r.sl?' · alles im Lager':''}</div>`}
+ if(r.slicen&&!r.laedt)setTimeout(()=>{if(LAGER[k]===r){delete LAGER[k];const el=$('lagerKarte');if(el&&el.dataset.k===k&&DETAIL)el.outerHTML=lagerPlatz(DETAIL,DETAIL.info||{})}},6000);
  return `<div class="karte2 lagerk" id="lagerKarte" data-k="${esc(k)}"><div class="lk1"><h3>Filament &amp; Lager</h3><button class="klein haupt" data-n="${esc(n)}" onclick="inSL(this.dataset.n)">In SL berechnen</button></div><div class="nebeninfo" style="margin:-4px 0 6px">${esc(n.replace(/\+/g,' '))}</div>${inner}</div>`}
 function slBasis(){return /^(192\.168\.|10\.|localhost)/.test(location.hostname)?'http://192.168.1.30:8093':'https://schichtlohn.tail293912.ts.net'}
 async function inSL(n){const w=window.open('about:blank','_blank');

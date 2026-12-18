@@ -1129,6 +1129,24 @@ br = modell('Matmire Makes', 'Bunny Rabbit'); os.makedirs(os.path.join(br, 'Bild
 bk = modell('Matmire Makes', 'MatMire Maker - Bunny Rabbit'); open(os.path.join(bk, 'Daten', 'Bunny.stl'), 'wb').write(stl)
 s.doppelte_zusammenfuehren('Matmire Makes')
 assert not os.path.exists(bk) and os.listdir(os.path.join(br, 'Daten')) == ['Bunny.stl'] and not s.info_lesen(br).get('platzhalter')
+import json as _j
+hp = modell('Matmire Makes', 'Hippo'); hf = os.path.join(hp, 'Daten', 'Hippo.3mf')
+with zipfile.ZipFile(hf, 'w') as z:
+    z.writestr('Metadata/project_settings.config', _j.dumps({'filament_colour': ['#AAAAAA', '#FFFFFF'], 'filament_type': ['PLA', 'PLA']}))
+aufrufe = []
+def dw(pf, daten=None, timeout=60, art=None):
+    aufrufe.append(pf)
+    if pf.startswith('/api/modell'): return {'id': 'm1'}
+    if pf == '/api/slicen': return {'id': 'a1', 'status': 'fertig', 'ergebnis': {'platten': [{'sekunden': 3600, 'gramm': 50, 'filamente': [{'id': 1, 'farbe': '#AAAAAA', 'typ': 'PLA', 'gramm': 40}, {'id': 2, 'farbe': '#FFFFFF', 'typ': 'PLA', 'gramm': 10}]}]}}
+s.duesenwerk_json = dw
+fil = s.filamente_aus_3mf(hf); f1, x1 = s.slice_ergaenzen(hp, hf, fil); assert x1 == {'slicen': True}
+for _ in range(50):
+    if (hp, hf) not in s.SLICE_LAUF: break
+    time.sleep(0.1)
+f2, x2 = s.slice_ergaenzen(hp, hf, fil)
+assert [x['gramm'] for x in f2] == [40, 10] and x2['sekunden'] == 3600, (f2, x2)
+ab = s.lager_abgleich(f2, [{'name': 'Grau', 'material': 'PLA', 'hex': '#aaaaaa', 'id': '', 'bestand': 900, 'preis_kg': 20.0}])
+assert ab[0]['lager']['preis_kg'] == 20.0
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

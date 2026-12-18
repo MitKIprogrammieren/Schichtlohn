@@ -11,6 +11,7 @@ DATEN = os.environ.get("DATEN", "/daten")
 HTML = os.environ.get("HTML", "/srv/index.html")
 CHROME = os.environ.get("CHROME", "/usr/bin/chromium-browser")
 SL_URL = os.environ.get("SL_URL", "http://192.168.1.30:8093").rstrip("/")
+DUESENWERK = os.environ.get("DUESENWERK", "http://192.168.1.43:8102").rstrip("/")
 SCHNITTWERK = os.environ.get("SCHNITTWERK", "http://192.168.1.43:8062").rstrip("/")
 MELDEWERK_URL = os.environ.get("MELDEWERK_URL", "").rstrip("/")
 MELDEWERK_SCHLUESSEL = os.environ.get("MELDEWERK_SCHLUESSEL", "")
@@ -3854,8 +3855,13 @@ def sl_lager():
             rs = [float(r) for r in (x.get("reste") or []) if float(r) > 0][:max(sp, 0)]
         except (TypeError, ValueError):
             continue
+        try:
+            preis_kg = float(x.get("preis") or 0) / gw * 1000
+        except (TypeError, ValueError):
+            preis_kg = 0
         erg.append({"name": it.get("summary") or "", "material": str(x.get("material") or "").upper(), "hex": str(x.get("hex") or "").lower(),
-                    "id": x.get("bambu_id") or "", "bestand": int(round((sp - len(rs)) * gw + sum(rs))) if sp > 0 else 0})
+                    "id": x.get("bambu_id") or "", "bestand": int(round((sp - len(rs)) * gw + sum(rs))) if sp > 0 else 0,
+                    "preis_kg": round(preis_kg, 2) if preis_kg > 0 else None})
     z.update(zeit=time.time(), liste=erg)
     return erg
 
@@ -3887,13 +3893,99 @@ def lager_abgleich(filamente, lager):
             l = t[3]
             # gleiche Sorte in mehreren Einträgen (z. B. Spule + Refill) zusammenzählen
             summe = sum(k[3]["bestand"] for k in kand if k[3]["name"] == l["name"] or (l["id"] and k[3]["id"] == l["id"] and k[1] < 25))
-            x["lager"] = {"name": l["name"], "hex": l["hex"], "bestand": summe, "genau": t[0] == 0 and t[1] < 25}
+            x["lager"] = {"name": l["name"], "hex": l["hex"], "bestand": summe, "genau": t[0] == 0 and t[1] < 25,
+                          "preis_kg": l.get("preis_kg")}
             x["ok"] = f.get("gramm") is None or summe >= (f.get("gramm") or 0)
         else:
             x["lager"] = None
             x["ok"] = False
         erg.append(x)
     return erg
+
+
+# ---------- Gleich berechnen: ungeslicte 3MF im Düsenwerk slicen (Projekt-Einstellungen der Datei) ----------
+SLICE_LAUF = {}  # (Ordner, Datei) → "läuft"
+SLICE_SPERRE = threading.Lock()
+
+
+def slice_stand(f):
+    st = os.stat(f)
+    return f"{st.st_size}-{int(st.st_mtime)}"
+
+
+def duesenwerk_json(pfad_, daten=None, timeout=60, art="application/json"):
+    req = urllib.request.Request(DUESENWERK + pfad_, data=daten, method="POST" if daten is not None else "GET",
+                                 headers={"Content-Type": art})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            t = json.loads(e.read()).get("fehler") or str(e)
+        except ValueError:
+            t = str(e)
+        raise RuntimeError(t)
+
+
+def slice_lauf(o, f):
+    """3MF so slicen, wie sie gespeichert ist, und Zeit + Gramm je Filament im Modell merken."""
+    name = os.path.basename(f)
+    erg = {"stand": slice_stand(f)}
+    try:
+        with SLICE_SPERRE:  # immer nur eine Datei – der NUC teilt sich die Kerne
+            with open(f, "rb") as h:
+                m = duesenwerk_json("/api/modell?name=" + urllib.parse.quote(name), h.read(), 300, "application/octet-stream")
+            a = duesenwerk_json("/api/slicen", json.dumps({"modell_id": m["id"], "projekt": True, "slicer": "bambu"}).encode())
+            ende = time.time() + 45 * 60
+            while a.get("status") in ("wartet", "laeuft") and time.time() < ende:
+                time.sleep(4)
+                a = duesenwerk_json("/api/auftrag/" + a["id"])
+            if a.get("status") != "fertig":
+                raise RuntimeError(a.get("text") or "Slicen hat zu lange gedauert")
+        platten = (a.get("ergebnis") or {}).get("platten") or []
+        if not platten:
+            raise RuntimeError("Der Slicer hat keine Platte geliefert")
+        fil = {}
+        for pl in platten:
+            for x in pl.get("filamente") or []:
+                e = fil.setdefault(str(x.get("id")), {"slot": int(x.get("id") or 0), "hex": (x.get("farbe") or "")[:7].lower(),
+                                                       "typ": x.get("typ") or "", "gramm": 0.0})
+                e["gramm"] += float(x.get("gramm") or 0)
+        erg.update(sekunden=sum(int(pl.get("sekunden") or 0) for pl in platten), platten=len(platten),
+                   gramm=round(sum(float(pl.get("gramm") or 0) for pl in platten)),
+                   filamente=sorted(({**v, "gramm": round(v["gramm"])} for v in fil.values()), key=lambda v: v["slot"]))
+        print(f"Geslict: {name} – {erg['gramm']} g, {erg['sekunden'] // 60} min", flush=True)
+    except Exception as e:
+        erg["fehler"] = str(e)[:300]
+        print("Slicen:", name, e, flush=True)
+    finally:
+        SLICE_LAUF.pop((o, f), None)
+    sl = info_lesen(o).get("slice") or {}
+    sl[name] = erg
+    info_setzen(o, slice=sl)
+
+
+def slice_ergaenzen(o, f, fil):
+    """Gramm aus einem früheren Slicen einsetzen oder das Slicen anstoßen. Gibt (Filamente, Zusatzangaben) zurück."""
+    if fil and all(x.get("gramm") is not None for x in fil):
+        return fil, {}
+    s = (info_lesen(o).get("slice") or {}).get(os.path.basename(f))
+    if s and s.get("stand") == slice_stand(f):
+        if s.get("fehler"):
+            return fil, {"slice_fehler": s["fehler"]}
+        neu = []
+        for k, x in enumerate(fil):
+            g = next((v["gramm"] for v in s["filamente"] if v["slot"] == k + 1), 0)
+            if g > 0:
+                neu.append(dict(x, gramm=g))
+        for v in s["filamente"]:  # Slots, die in der Liste fehlten
+            if v["slot"] > len(fil) and v["gramm"] > 0:
+                neu.append({"hex": v["hex"], "typ": v["typ"], "id": "", "gramm": v["gramm"]})
+        return neu or fil, {"sekunden": s.get("sekunden"), "geslict": True}
+    if (o, f) not in SLICE_LAUF:
+        SLICE_LAUF[(o, f)] = "läuft"
+        threading.Thread(target=slice_lauf, args=(o, f), daemon=True).start()
+    return fil, {"slicen": True}
 
 
 # ---------- Mesh2STEP (über den Schnittwerk-Server auf dem NUC) ----------
@@ -6459,11 +6551,16 @@ class H(BaseHTTPRequestHandler):
                         for m_ in mwf:
                             m_["id"] = next((x["id"] for x in fil if x["hex"] == m_["hex"] and x["typ"] == m_["typ"]), "")
                         fil = mwf
+                fil, extra = slice_ergaenzen(o, f, fil)
                 try:
                     lager = sl_lager()
                 except Exception as e:
-                    return self.senden(200, {"ok": True, "filamente": fil, "sl": False, "text": "SchichtLohn nicht erreichbar: " + str(e)})
-                return self.senden(200, {"ok": True, "filamente": lager_abgleich(fil, lager), "sl": True})
+                    return self.senden(200, {"ok": True, "filamente": fil, "sl": False, "text": "SchichtLohn nicht erreichbar: " + str(e), **extra})
+                ab = lager_abgleich(fil, lager)
+                preise = [(x.get("gramm") or 0) * x["lager"]["preis_kg"] / 1000 for x in ab if x.get("lager") and x["lager"].get("preis_kg")]
+                if preise and len(preise) == len([x for x in ab if x.get("gramm")]):
+                    extra["material_euro"] = round(sum(preise), 2)
+                return self.senden(200, {"ok": True, "filamente": ab, "sl": True, **extra})
             if u.path == "/api/sammlung":
                 o = pfad(b.get("p"), b.get("m"))
                 name = re.sub(r"\s+", " ", str(b.get("name") or "")).strip()[:40]
