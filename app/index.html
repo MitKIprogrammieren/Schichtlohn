@@ -3501,6 +3501,8 @@ const bald=()=>{if(tm)return;tm=setTimeout(()=>{tm=null;neu()},3000)};
 window.addEventListener("pw-hass-update",bald);window.addEventListener("sl-zustand",bald);
 /* ---- Live-3D: der laufende Druck Bahn für Bahn (Bahnen aus der Druckdatei, siehe server/live3d.py) ---- */
 const D3=new Set(),D3EL=new Map(),L3M="sl_l3_modus",L3MODI=[["linien","Linien"],["koerper","Körper"],["vorschau","+ Vorschau"]];
+/* Farbe der Linie, die gerade gedruckt wird: "" = wie das Filament, "auto" = leuchtet (Rot, bei rotem Filament Türkis), sonst eigene */
+const L3L="sl_l3_linie",l3Linie=()=>{try{const v=localStorage.getItem(L3L)||"";return v==="auto"||/^#[0-9a-f]{6}$/.test(v)?v:""}catch(e){return ""}};
 const L3FARBEN=[["#ffffff","Weiß"],["#161616","Schwarz"],["#8e9089","Grau"],["#e4002b","Rot"],["#ff6a13","Orange"],["#f4c430","Gelb"],["#00a651","Grün"],["#0a5c36","Dunkelgrün"],["#00a0d7","Hellblau"],["#0b3fa8","Blau"],["#6b3fa0","Lila"],["#f48fb1","Rosa"],["#7a4a2b","Braun"],["#d8c3a5","Beige"],["#c9a227","Gold"],["#b8bcc2","Silber"]];
 const l3Modus=()=>{try{const v=localStorage.getItem(L3M);return L3MODI.some(m=>m[0]===v)?v:"koerper"}catch(e){return "koerper"}};
 const l3Geht=(d,lauf)=>lauf&&d.pre&&S.srv&&window.SRV&&!!SRV.url()&&!String(d.pre).startsWith("u1");
@@ -3517,9 +3519,9 @@ function l3Zeichner(cv){
     uniform mat4 M;uniform float T,S,V;uniform vec3 F[16];out vec3 N;out float neu;flat out vec3 C;
     void main(){vec4 A=a*.01-V;vec2 d=A.zw-A.xy;float l=length(d);vec2 u=l>0.?d/l:vec2(1,0),s=vec2(-u.y,u.x);float b=bh.x*.01;
       vec2 p=mix(A.xy-u*b*.3,A.zw+u*b*.3,q.x)+s*q.y*b*S;N=vec3(s*n.y,n.z);neu=T-t;C=F[min(f,15u)];gl_Position=M*vec4(p,z*.01+(q.z-1.)*bh.y*.01,1);}`,
-   `in vec3 N;in float neu;flat in vec3 C;uniform vec3 A;uniform float G,R;out vec4 o;
+   `in vec3 N;in float neu;flat in vec3 C;uniform vec3 A;uniform float G,R,E;out vec4 o;
     void main(){vec3 n=normalize(N);float l=.50+.42*max(dot(n,normalize(vec3(-.35,-.6,.75))),0.)+.16*max(dot(n,normalize(vec3(.8,.2,.3))),0.);
-      if(G>.5){o=vec4(C*l*.8+.05,.10);return;}o=vec4(mix(C*l,A*(.72+.5*l),1.-smoothstep(0.,R,neu)),1);}`);
+      if(G>.5){o=vec4(C*l*.8+.05,.10);return;}o=vec4(mix(C*l,A*(.72+.5*l),E*(1.-smoothstep(0.,R,neu))),1);}`);
   const L=prog(`layout(location=0) in vec3 q;uniform mat4 M;void main(){gl_Position=M*vec4(q,1);}`,`uniform vec4 F;out vec4 o;void main(){o=F;}`);
   const D=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;uniform mat4 M;uniform vec3 O;uniform float Z;out vec3 N;void main(){N=n;gl_Position=M*vec4(q*Z+O,1);}`,
    `in vec3 N;out vec4 o;void main(){float l=.45+.65*max(dot(normalize(N),normalize(vec3(-.5,-.6,.5))),0.);o=vec4(vec3(.42,.44,.49)*l,1);}`);
@@ -3553,7 +3555,7 @@ function l3Zeichner(cv){
     const M=mul(new Float32Array([q/(w/h),0,0,0,0,q,0,0,0,0,(f+a)/(a-f),-1,0,0,2*f*a/(a-f),0]),new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dt(x,e),-dt(y,e),-dt(z,e),1]));
     if(platte){gl.useProgram(L.p);gl.uniformMatrix4fv(L.u("M"),false,M);gl.bindVertexArray(platte);gl.uniform4f(L.u("F"),.10,.115,.13,1);gl.drawArrays(gl.TRIANGLES,rn,6);gl.uniform4f(L.u("F"),.19,.21,.24,1);gl.drawArrays(gl.LINES,0,rn)}
     if(!n)return;const g=finden(t);
-    gl.useProgram(P.p);gl.uniformMatrix4fv(P.u("M"),false,M);gl.uniform1f(P.u("T"),t);gl.uniform1f(P.u("R"),o.frisch);gl.uniform1f(P.u("V"),rand);gl.uniform1f(P.u("S"),o.modus==="linien"?.35:1);gl.uniform3fv(P.u("F[0]"),o.farben);gl.uniform3f(P.u("A"),...o.akzent);gl.uniform1f(P.u("G"),0);
+    gl.useProgram(P.p);gl.uniformMatrix4fv(P.u("M"),false,M);gl.uniform1f(P.u("T"),t);gl.uniform1f(P.u("R"),o.frisch);gl.uniform1f(P.u("V"),rand);gl.uniform1f(P.u("S"),o.modus==="linien"?.35:1);gl.uniform3fv(P.u("F[0]"),o.farben);gl.uniform3f(P.u("A"),...(o.akzent||[0,0,0]));gl.uniform1f(P.u("E"),o.akzent?1:0);gl.uniform1f(P.u("G"),0);
     gl.bindVertexArray(bahn);if(g)gl.drawArraysInstanced(gl.TRIANGLES,0,18,g);
     /* Düse: auf der gerade laufenden Bahn zwischen Anfang und Ende */
     const i=Math.min(n-1,g)*20,u16=o2=>dv.getUint16(i+o2,true)/100,te=dv.getFloat32(i+12,true),l=Math.hypot(u16(4)-u16(0),u16(6)-u16(2));const an=g?Math.max(dv.getFloat32(i-(g<n?20:0)+12,true),te-Math.max(.05,l/30)):0;
@@ -3569,11 +3571,11 @@ function l3Neu(d){
       <div class="l3-h l3-kam"><div class="dl-kam" data-pre="${esc(d.pre)}"><img alt="Kamera ${esc(d.name)}"><span class="dl-klade">Kamera …</span></div></div>
       <span class="l3-s" hidden></span><button type="button" class="l3-t" aria-label="Kamera und 3D-Ansicht tauschen" title="Tauschen">${ICON_TAUSCH}</button>
       <button type="button" class="l3-v" aria-label="Vollbild" title="Vollbild">${ICON_VOLL}</button></div></div>
-    <div class="l3-l"><span class="l3-fl"></span><span><i class="l3-a"></i>gerade gedruckt</span><span class="l3-n">Düse innerhalb der Schicht geschätzt</span></div>
+    <div class="l3-l"><span class="l3-fl"></span><button type="button" class="l3-fb" data-l3f="linie" aria-expanded="false" aria-label="Farbe der aktuellen Linie ändern" title="Farbe der aktuellen Linie"><i class="l3-a"></i><span>gerade gedruckt</span></button><span class="l3-n">Düse innerhalb der Schicht geschätzt</span></div>
     <div class="l3-w" hidden></div>`;
   const $=s=>el.querySelector(s),b=$(".l3-b"),cv=$("canvas"),lade=$(".l3-lade"),schild=$(".l3-s"),kam=$(".dl-kam");
   const basis=()=>SRV.url()+"/api/live3d/"+encodeURIComponent(d.pre),frage=p=>{const t=SRV.token();return basis()+p+(t?"?token="+encodeURIComponent(t):"")};
-  let Z=null,id="",bis=0,st=null,seit=0,holt=false,fragt=false,tot=false,raf=0,letzteZ=0,dreckig=true,sicht=true,zeigT=null,farben=new Float32Array(48).fill(.86),akzent=[1,.2,.16],voll3=null,eingepasst="",naechste=0;
+  let Z=null,id="",bis=0,st=null,seit=0,holt=false,fragt=false,tot=false,raf=0,letzteZ=0,dreckig=true,sicht=true,zeigT=null,farben=new Float32Array(48).fill(.86),akzent=null,auff=[1,.2,.16],voll3=null,eingepasst="",naechste=0;
   const melde=t=>{lade.textContent=t||"";lade.hidden=!t};
   try{Z=l3Zeichner(cv)}catch(e){Z=null;console.warn(e)}
   if(!Z)melde("Dieses Gerät kann die 3D-Ansicht nicht anzeigen");
@@ -3581,24 +3583,30 @@ function l3Neu(d){
   cv.addEventListener("webglcontextrestored",()=>{if(tot)return;try{Z=l3Zeichner(cv);eingepasst="";naechste=0}catch(e){Z=null}});
   function farbenNeu(){const r=st;(r.farben.length?r.farben:[""]).slice(0,16).forEach((h,i)=>farben.set(l3Hex(h),i*3));
     /* Rot hebt sich von rotem Filament nicht ab – dann Türkis */
-    const rot=r.farben.some(h=>{const c=l3Hex(h);return c[0]>.6&&c[1]<.45&&c[2]<.45});akzent=rot?[.1,.85,.95]:[1,.2,.16];
-    $(".l3-a").style.background=`rgb(${akzent.map(v=>Math.round(v*255)).join(",")})`;filZeigen();dreckig=true}
+    const rot=r.farben.some(h=>{const c=l3Hex(h);return c[0]>.6&&c[1]<.45&&c[2]<.45}),v=l3Linie();auff=rot?[.1,.85,.95]:[1,.2,.16];akzent=!v?null:v==="auto"?auff:l3Hex(v);
+    $(".l3-a").style.background=akzent?l3Rgb(akzent):r.farben.find(Boolean)||"#dcdcdc";filZeigen();dreckig=true}
   /* Filamente unter der Ansicht: antippen öffnet die Farbwahl (gilt für den laufenden Druck, liegt auf dem Server) */
   let wahl=null,filAlt="",wAlt="";const fils=()=>(st&&st.filamente)||[];
   function filZeigen(){const h=fils().map(f=>`<button type="button" class="l3-fb" data-l3f="${f.i}" aria-expanded="${wahl===f.i}" aria-label="Farbe ändern: ${esc(f.name||"Filament")}" title="${esc([f.quelle,f.name].filter(Boolean).join(" · "))}"><i style="background:${esc(f.farbe||"#dcdcdc")}"></i><span>${esc(f.eigen?"Eigene Farbe":f.name||"Filament "+(f.i+1))}</span></button>`).join("");
     if(h!==filAlt){filAlt=h;const a=document.activeElement,i=a&&a.dataset?a.dataset.l3f:null;$(".l3-fl").innerHTML=h;if(i!=null){const n=el.querySelector(`[data-l3f="${i}"]`);if(n)n.focus()}}wahlZeigen()}
-  function wahlZeigen(){const w=$(".l3-w"),f=fils().find(x=>x.i===wahl);if(!f){w.hidden=true;wAlt="";return}w.hidden=false;
+  const l3Rgb=c=>`rgb(${c.map(v=>Math.round(Math.min(1,v)*255)).join(",")})`;
+  const tupfen=v=>L3FARBEN.map(([c,n])=>`<button type="button" class="l3-c" data-l3c="${c}" style="background:${c}" aria-pressed="${v===c}" aria-label="${n}" title="${n}"></button>`).join("");
+  const andere=v=>`<label class="l3-mehr">Andere …<input type="color" value="${esc(v||"#dcdcdc")}" aria-label="Andere Farbe wählen"></label>`;
+  function wahlZeigen(){const w=$(".l3-w");$('[data-l3f="linie"]').setAttribute("aria-expanded",String(wahl==="linie"));
+    if(wahl==="linie"&&st){const v=l3Linie();w.hidden=false;const h=`<div class="l3-wk"><b>Aktuelle Linie</b></div><div class="l3-wf">
+      <button type="button" class="l3-echt" data-l3c="" aria-pressed="${!v}"><i style="background:${esc(st.farben.find(Boolean)||"#dcdcdc")}"></i>Wie Filament</button>
+      <button type="button" class="l3-echt" data-l3c="auto" aria-pressed="${v==="auto"}"><i style="background:${l3Rgb(auff)}"></i>Leuchtend</button>${tupfen(v)}${andere(v[0]==="#"?v:"")}</div>`;wahlSetzen(w,h);return}
+    const f=fils().find(x=>x.i===wahl);if(!f){w.hidden=true;wAlt="";return}w.hidden=false;
     const h=`<div class="l3-wk"><b>${esc(f.name||"Filament")}</b><span>${esc(f.quelle)}</span></div><div class="l3-wf">
       <button type="button" class="l3-echt" data-l3c="" aria-pressed="${!f.eigen}"><i style="background:${esc(f.echt||"#dcdcdc")}"></i>Echte Farbe</button>
-      ${L3FARBEN.map(([c,n])=>`<button type="button" class="l3-c" data-l3c="${c}" style="background:${c}" aria-pressed="${f.eigen&&f.farbe===c}" aria-label="${n}" title="${n}"></button>`).join("")}
-      <label class="l3-mehr">Andere …<input type="color" value="${esc(f.farbe||"#dcdcdc")}" aria-label="Andere Farbe wählen"></label></div>`;
+      ${tupfen(f.eigen?f.farbe:"")}${andere(f.farbe)}</div>`;wahlSetzen(w,h)}
     /* offene Farbauswahl des Geräts nicht wegzeichnen */
-    if(h!==wAlt&&!(document.activeElement&&document.activeElement.type==="color"&&w.contains(document.activeElement))){wAlt=h;w.innerHTML=h}}
-  async function farbeSetzen(i,c){const f=fils().find(x=>x.i===i);if(!f)return;f.eigen=!!c;f.farbe=c||f.echt;st.farben[i]=f.farbe;farbenNeu();
+    function wahlSetzen(w,h){if(h!==wAlt&&!(document.activeElement&&document.activeElement.type==="color"&&w.contains(document.activeElement))){wAlt=h;w.innerHTML=h}}
+  async function farbeSetzen(i,c){if(i==="linie"){try{localStorage.setItem(L3L,c)}catch(x){}if(st)farbenNeu();return}const f=fils().find(x=>x.i===i);if(!f)return;f.eigen=!!c;f.farbe=c||f.echt;st.farben[i]=f.farbe;farbenNeu();
     try{const r=await SRV.req("POST","/api/live3d/"+encodeURIComponent(d.pre)+"/farbe",{i,farbe:c});if(st&&r&&r.filamente){st.filamente=r.filamente;r.filamente.forEach(x=>{st.farben[x.i]=x.farbe});farbenNeu()}}
     catch(e){if(typeof toast==="function")toast("Farbe nicht gespeichert: "+(e.message||e));naechste=0}}
   el.addEventListener("click",e=>{const a=e.target.closest("[data-l3f]"),c=e.target.closest("[data-l3c]");
-    if(a){const i=+a.dataset.l3f;wahl=wahl===i?null:i;filAlt="";filZeigen()}else if(c&&wahl!=null)farbeSetzen(wahl,c.dataset.l3c)});
+    if(a){const i=a.dataset.l3f==="linie"?"linie":+a.dataset.l3f;wahl=wahl===i?null:i;filAlt="";filZeigen()}else if(c&&wahl!=null)farbeSetzen(wahl,c.dataset.l3c)});
   el.addEventListener("change",e=>{if(e.target.type==="color"&&wahl!=null){const v=e.target.value;e.target.blur();farbeSetzen(wahl,v)}});
   async function bahnen(neuId){if(holt||!Z)return;holt=true;try{const r=await fetch(frage("/bahnen"),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const buf=await r.arrayBuffer();if(tot||!Z||!st)return;
       const kl=new DataView(buf).getUint32(0,true),kopf=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,kl)));Z.bett(st.bett[0],st.bett[1]);Z.laden(buf,4+kl,kopf.n,st.rand);id=neuId;bis=kopf.bis;

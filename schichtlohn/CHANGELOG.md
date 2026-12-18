@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.59.1 – 18.12.2026
+
+- Live-3D: Die Linie, die gerade gedruckt wird, hat jetzt die echte Filamentfarbe statt Rot. Tippst du unter der Ansicht auf „gerade gedruckt“, kannst du sie wieder leuchten lassen oder eine eigene Farbe wählen. Die Wahl merkt sich das Gerät.
+
 ## 3.59.0 – 18.12.2026
 
 - Live-3D zeigt jetzt die echte Farbe der Rolle, die im AMS-Fach steckt, statt der Farbe aus der Druckdatei. Ist die Rolle im Lager dem Fach zugeordnet, zählt die Farbe aus dem Lager.
