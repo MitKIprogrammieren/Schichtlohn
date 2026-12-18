@@ -1194,6 +1194,10 @@ open(os.path.join(sp2, 'Daten', 'Spider_v2.stl'), 'wb').write(stl + b'2'); os.ma
 s.info_setzen(sp1, status='gedruckt')
 assert s.doppelte_zusammenfuehren('Matmire Makes') >= 1
 assert not os.path.exists(sp1) and sorted(os.listdir(os.path.join(sp2, 'Daten'))) == ['Spider.stl', 'Spider_v2.stl'], 'mit Fotos bleibt, Dateien nicht doppelt'
+sn1 = modell('Matmire Makes', 'Snail & Slug with Holiday Extras'); s.info_setzen(sn1, url='https://cults3d.com/snail')
+sn2 = modell('Matmire Makes', 'MMM Snail Slug v01m'); open(os.path.join(sn2, 'Daten', 'MMM_SnailSlug_v01m.zip'), 'wb').write(b'PKsn')
+s.doppelte_zusammenfuehren('Matmire Makes')
+assert not os.path.exists(sn2) and os.listdir(os.path.join(sn1, 'Daten')) == ['MMM_SnailSlug_v01m.zip'], 'Cults-Name mit „&“ und „with …“'
 assert s.info_lesen(sp2)['status'] == 'gedruckt' and any('doppelt' in x for x in os.listdir(os.path.join(D, '.papierkorb')))
 assert s.anzeige_titel('MatMire Maker - Bunny Rabbit', 'Matmire Makes') == 'Bunny Rabbit' and s.anzeige_titel('MMM - Thirst Jun24') == 'Thirst Jun24'
 assert s.anzeige_titel('Rex - der Hund', 'Matmire Makes') == 'Rex - der Hund'
