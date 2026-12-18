@@ -1121,6 +1121,12 @@ s.info_setzen(sp1, status='gedruckt')
 assert s.doppelte_zusammenfuehren('Matmire Makes') >= 1
 assert not os.path.exists(sp1) and sorted(os.listdir(os.path.join(sp2, 'Daten'))) == ['Spider.stl', 'Spider_v2.stl'], 'mit Fotos bleibt, Dateien nicht doppelt'
 assert s.info_lesen(sp2)['status'] == 'gedruckt' and any('doppelt' in x for x in os.listdir(os.path.join(D, '.papierkorb')))
+assert s.anzeige_titel('MatMire Maker - Bunny Rabbit', 'Matmire Makes') == 'Bunny Rabbit' and s.anzeige_titel('MMM - Thirst Jun24') == 'Thirst Jun24'
+assert s.anzeige_titel('Rex - der Hund', 'Matmire Makes') == 'Rex - der Hund'
+br = modell('Matmire Makes', 'Bunny Rabbit'); os.makedirs(os.path.join(br, 'Bilder')); open(os.path.join(br, 'Bilder', '0web_01.jpg'), 'wb').write(bild); s.info_setzen(br, url='https://cults3d.com/bunny', platzhalter=True)
+bk = modell('Matmire Makes', 'MatMire Maker - Bunny Rabbit'); open(os.path.join(bk, 'Daten', 'Bunny.stl'), 'wb').write(stl)
+s.doppelte_zusammenfuehren('Matmire Makes')
+assert not os.path.exists(bk) and os.listdir(os.path.join(br, 'Daten')) == ['Bunny.stl'] and not s.info_lesen(br).get('platzhalter')
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

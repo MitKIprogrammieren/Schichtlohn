@@ -177,7 +177,7 @@ def baum_lesen():
             i = info_lesen(mp)
             eigene = [b for b in bilder if b["name"].startswith("eigen_")]
             titelbild = (eigene[0] if i.get("status") == "gedruckt" and eigene else (bilder[0] if bilder else {})).get("name", "")
-            modelle.append({"name": m, "anzeige": anzeige_titel(m) if p in DESIGNER_CULTS else "", "bilder": len(bilder), "dateien": len(daten_liste) + len(i.get("nas") or []),
+            modelle.append({"name": m, "anzeige": anzeige_titel(m, p) if p in DESIGNER_CULTS else "", "bilder": len(bilder), "dateien": len(daten_liste) + len(i.get("nas") or []),
                             "sammlungen": i.get("sammlungen") or [], "drucke": len(i.get("tagebuch") or []),
                             "titelbild": titelbild, "seite": os.path.exists(os.path.join(mp, "seite.html")),
                             "zeit": int(os.path.getmtime(mp)), "url": i.get("url", ""), "status": i.get("status", ""),
@@ -6728,9 +6728,14 @@ def art_woerter(t):
     return {k for k, v in ART_WOERTER.items() if any(x.startswith(v) for x in w)}
 
 
-def anzeige_titel(t):
-    """Dateiname eines Designers → lesbarer Name: „MMM_Sloth_R (1)“ → „Sloth“, „MMMini Jackalopes v01 @Print3DWorld“ → „Mini Jackalopes“."""
+def anzeige_titel(t, g=None):
+    """Dateiname eines Designers → lesbarer Name: „MMM_Sloth_R (1)“ → „Sloth“, „MMMini Jackalopes v01 @Print3DWorld“ → „Mini Jackalopes“,
+    „MatMire Maker - Bunny Rabbit“ (in Sammlung Matmire Makes) → „Bunny Rabbit“."""
     t = str(t or "").replace("_", " ")
+    vor, strich, rest = t.partition(" - ")
+    kurz = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())
+    if strich and rest.strip() and (kurz(vor) in ("mmm", "mmmini") or g and kurz(vor)[:6] == kurz(g)[:6] and len(kurz(vor)) >= 6):
+        t = ("Mini " if kurz(vor) == "mmmini" else "") + rest
     t = re.sub(r"\s*@\S+", "", t)
     t = re.sub(r"\s*\(\d+\)$", "", t)
     t = re.sub(r"^MMMini\s*", "Mini ", t)
@@ -6867,7 +6872,10 @@ def doppelte_zusammenfuehren(g):
         o = os.path.join(pg, m)
         if m.startswith(".") or not os.path.isdir(o):
             continue
-        k = anzeige_titel(m).lower()
+        k = anzeige_titel(m, g).lower()
+        t = info_lesen(o).get("titel")
+        if t and anzeige_titel(t, g).lower() != k and anzeige_titel(m, g) == m:  # Ordnername ohne Hinweis: Titel zählt
+            k = anzeige_titel(t, g).lower()
         if k:
             gruppen.setdefault(k, []).append(m)
     n = 0
