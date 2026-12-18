@@ -1226,6 +1226,13 @@ dl = os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'jd'); os.make
 open(os.path.join(dl, 'MMM_Beaver_v01.zip'), 'wb').write(b'PKzip'); open(os.path.join(dl, 'Beaver.zip'), 'wb').write(b'x')
 s.such_index_bauen(); time.sleep(0.5); s.downloads_zuordnen()
 assert os.listdir(os.path.join(bv, 'Daten')) == ['MMM_Beaver_v01.zip'] and os.path.exists(os.path.join(dl, 'MMM_Beaver_v01.zip'))
+rd = modell('Matmire Makes', 'Reindeer'); s.info_setzen(rd, url='https://cults3d.com/reindeer', platzhalter=True)
+ord_ = os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'JDownloader', 'MMM_Reindeer_p', 'STL'); os.makedirs(ord_, exist_ok=True)
+open(os.path.join(ord_, 'Body.stl'), 'wb').write(b'solid'); open(os.path.join(ord_, 'Antler.stl'), 'wb').write(b'solid a')
+os.makedirs(os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'Filme', 'Reindeer'), exist_ok=True)
+open(os.path.join(os.environ['SUCHE_LOKAL'], 'DsCLoud-Downloads', 'Filme', 'Reindeer', 'Head.stl'), 'wb').write(b'x')
+s.such_index_bauen(); time.sleep(0.5); s.downloads_zuordnen()
+assert sorted(os.listdir(os.path.join(rd, 'Daten'))) == ['Antler.stl', 'Body.stl'], os.listdir(os.path.join(rd, 'Daten'))  # ausgepackter Ordner MMM_…_p
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 

@@ -7393,12 +7393,17 @@ def downloads_zuordnen():
         for voll, f, *_rest in list(SUCH_INDEX["liste"]):
             if _rest[-1] or not f.lower().endswith(MODELL_ENDUNGEN):
                 continue
+            name = os.path.splitext(f)[0]
             if g == "Matmire Makes":
                 if not f.lower().startswith("mmm"):
-                    continue
+                    # von JDownloader ausgepackt: Ordner „MMM_Beaver_p“ mit beliebig benannten Dateien darin
+                    teile = os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:]
+                    name = next((t for t in reversed(teile) if t.lower().startswith("mmm")), "")
+                    if not name:
+                        continue
             elif re.sub(r"[^a-z0-9]", "", g.lower())[:6] not in re.sub(r"[^a-z0-9]", "", voll.lower()):
                 continue  # andere Designer: nur, wenn ihr Name im Pfad steht (sonst passt „Foot.stl“ auf alles)
-            o = leer.get(anzeige_titel(os.path.splitext(f)[0], g).lower())
+            o = leer.get(anzeige_titel(name, g).lower())
             if not o:
                 continue
             try:
