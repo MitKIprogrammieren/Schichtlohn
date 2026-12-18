@@ -5156,7 +5156,7 @@ def tg_verknuepfen(aid, url, p, m):
 TG_DESIGNER = {"zou3d": ("ZOU3D", "https://zou3d.com/{slug}/"),
                "flexi factory": ("Flexi Factory", ""), "flexifactory": ("Flexi Factory", ""),
                "matmire": ("Matmire Makes", ""), "mmmini": ("Matmire Makes", ""), "mmm_": ("Matmire Makes", ""),
-               "mmm-": ("Matmire Makes", "")}
+               "mmm-": ("Matmire Makes", ""), "mmm ": ("Matmire Makes", "")}
 
 
 def tg_designer(o, seite_suchen=True):
@@ -5236,7 +5236,7 @@ def tg_aufraeumen():
     """Einmalig: Telegram-Modelle bekannter Designer in deren Ordner, und bei verknüpften Modellen die echten
     Fotos aus der ZIP statt der allgemeinen Webseiten-Bilder verwenden."""
     e = tg_einst()
-    if e.get("aufgeraeumt", 0) >= 2:  # 2: auch Flexi Factory und Matmire Makes einsortieren
+    if e.get("aufgeraeumt", 0) >= 3:  # 3: auch „MMM Name“ (mit Leerzeichen) zu Matmire Makes
         return
     tp = os.path.join(DATEN, TG_PLATTFORM)
     for m in (sorted(os.listdir(tp)) if os.path.isdir(tp) else []):
@@ -5253,7 +5253,7 @@ def tg_aufraeumen():
             if os.path.isdir(o) and info_lesen(o).get("telegram"):
                 tg_zip_bilder_bevorzugen(o)
     e = tg_einst()
-    e["aufgeraeumt"] = 2
+    e["aufgeraeumt"] = 3
     tg_einst_schreiben(e)
 
 
@@ -6670,6 +6670,10 @@ def designer_abgleich():
         designer_patreon_fotos()
     except Exception as ex:
         print("Patreon-Fotos:", ex, flush=True)
+    try:
+        doppelte_rueckgaengig()
+    except Exception as ex:
+        print("Doppelte rückgängig:", ex, flush=True)
     for g in DESIGNER_CULTS:
         try:
             doppelte_zusammenfuehren(g)
@@ -6872,10 +6876,7 @@ def doppelte_zusammenfuehren(g):
         o = os.path.join(pg, m)
         if m.startswith(".") or not os.path.isdir(o):
             continue
-        k = anzeige_titel(m, g).lower()
-        t = info_lesen(o).get("titel")
-        if t and anzeige_titel(t, g).lower() != k and anzeige_titel(m, g) == m:  # Ordnername ohne Hinweis: Titel zählt
-            k = anzeige_titel(t, g).lower()
+        k = anzeige_titel(m, g).lower()  # nur der Ordnername zählt – Titel sind oft zu allgemein
         if k:
             gruppen.setdefault(k, []).append(m)
     n = 0
@@ -6929,6 +6930,64 @@ def doppelte_zusammenfuehren(g):
     if n:
         BAUM_ZWISCHEN["veraltet"] = True
     return n
+
+
+DOPPEL_RUECK_AB = 1797616800  # 18.12.2026 19:00 Uhr: an dem Abend wurden über Titel falsche Modelle zusammengelegt
+DOPPEL_RUECK_MARKE = os.path.join(DATEN, ".doppelte-rueckgaengig-1")
+
+
+def doppelte_rueckgaengig():
+    """Einmalig: falsch zusammengelegte Modelle (PA1 Maker, Flexi Factory usw.) aus dem Papierkorb zurückholen –
+    samt ihrer Dateien, die ins andere Modell gewandert waren, und ihrer NAS-Verknüpfungen."""
+    if os.path.exists(DOPPEL_RUECK_MARKE):
+        return
+    pk = os.path.join(DATEN, ".papierkorb")
+    liste = []
+    for x in os.listdir(pk) if os.path.isdir(pk) else []:
+        mm = re.fullmatch(r"(.+) – (.+) – doppelt – (\d+)", x)
+        if mm and int(mm.group(3)) >= DOPPEL_RUECK_AB and mm.group(1) != "Matmire Makes":
+            liste.append((os.stat(os.path.join(pk, x)).st_ctime, x, mm.group(1), mm.group(2)))
+    liste.sort()
+    vorher = liste[0][0] - 5 if liste else 0
+    n = 0
+    for ende, x, g, m in liste:
+        pg, q = os.path.join(DATEN, g), os.path.join(pk, x)
+        ziel = os.path.join(pg, m)
+        if os.path.exists(ziel):
+            vorher = ende
+            continue
+        shutil.move(q, ziel)
+        zurueck = 0
+        for andere in os.listdir(pg):  # Dateien, die genau bei diesem Zusammenlegen ins andere Modell gewandert sind
+            if andere == m or andere.startswith("."):
+                continue
+            for unter in ("Daten", "Bilder"):
+                d = os.path.join(pg, andere, unter)
+                for f in os.listdir(d) if os.path.isdir(d) else []:
+                    fp = os.path.join(d, f)
+                    if os.path.isfile(fp) and vorher < os.stat(fp).st_ctime <= ende + 0.001:
+                        os.makedirs(os.path.join(ziel, unter), exist_ok=True)
+                        shutil.move(fp, os.path.join(ziel, unter, f))
+                        zurueck += 1
+        nas = {e.get("pfad") for e in info_lesen(ziel).get("nas") or [] if e.get("pfad")}
+        if nas:
+            for andere in os.listdir(pg):
+                o = os.path.join(pg, andere)
+                if andere != m and os.path.isdir(o):
+                    i = info_lesen(o)
+                    if any(e.get("pfad") in nas for e in i.get("nas") or []):
+                        info_setzen(o, nas=[e for e in i["nas"] if e.get("pfad") not in nas])
+            zd = os.path.join(DATEN, ".zuordnung.json")
+            zu = json_lesen(zd)
+            if isinstance(zu, dict) and any(k in nas for k in zu):
+                json_schreiben(zd, {k: [g, m] if k in nas else v for k, v in zu.items()})
+        vorher = ende
+        n += 1
+        print(f"Zurückgeholt: {g}/{m} ({zurueck} Dateien)", flush=True)
+    BAUM_ZWISCHEN["veraltet"] = True
+    with open(DOPPEL_RUECK_MARKE, "w") as f:
+        f.write(f"{n} Modelle zurückgeholt\n")
+    print(f"Doppelte rückgängig: {n} Modelle zurückgeholt", flush=True)
 
 
 def designer_patreon():
