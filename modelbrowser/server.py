@@ -4977,6 +4977,73 @@ def tg_import_auftrag(aid, key, p=None, m=None):
         a.update(status="fehler", schritt="Telegram: " + tg_fehlertext(ex))
 
 
+# ---- Fehlende Modelle einer Designer-Sammlung in den eigenen Telegram-Kanälen suchen und holen
+TG_FEHLENDE = {"laeuft": False, "text": ""}
+
+
+def tg_fehlende_holen(g="Matmire Makes"):
+    """Für jedes Modell ohne Dateien (Cults-Eintrag „Fehlt“) die Datei in den Telegram-Chats suchen – nur Treffer
+    mit genau gleichem Namen (MMM_Fox_v01m.zip → „Fox“) – und ins Modell laden."""
+    if TG_FEHLENDE["laeuft"]:
+        return
+    TG_FEHLENDE.update(laeuft=True, text="Startet …")
+    pg, geholt, gesucht = os.path.join(DATEN, g), 0, 0
+    try:
+        fehlend = []
+        for m in sorted(os.listdir(pg)) if os.path.isdir(pg) else []:
+            o = os.path.join(pg, m)
+            i = info_lesen(o) if os.path.isdir(o) and not m.startswith(".") else {}
+            if i and not dateien(os.path.join(o, "Daten")) and not i.get("nas") and not i.get("tg_gesucht"):
+                fehlend.append((m, anzeige_titel(i.get("titel") or m, g)))
+        for k, (m, t) in enumerate(fehlend, 1):
+            TG_FEHLENDE["text"] = f"{k} von {len(fehlend)}: {t}"
+            o = os.path.join(pg, m)
+            try:
+                erg = tg(tg_global_a(("MMM " if g == "Matmire Makes" else "") + t, 40), 300)
+            except Exception as ex:
+                print("Telegram-Suche:", t, tg_fehlertext(ex), flush=True)
+                if "wait" in str(ex).lower():
+                    time.sleep(120)
+                continue
+            gesucht += 1
+            kand = [e for e in erg if anzeige_titel(os.path.splitext(e["name"])[0], g).lower() == t.lower()
+                    and (g != "Matmire Makes" or e["name"].lower().startswith("mmm"))]
+            if kand:
+                e = max(kand, key=lambda e: (e.get("zeit") or 0, e.get("groesse") or 0))
+                aid = uuid.uuid4().hex[:10]
+                AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Telegram …", "zeit": int(time.time())}
+                try:
+                    tg(tg_import_a(aid, e["key"], g, m), 3600)
+                    info_setzen(o, platzhalter=None)
+                    geholt += 1
+                    print(f"Telegram: {e['name']} → {g}/{m} (aus {e.get('kanal')})", flush=True)
+                except Exception as ex:
+                    print("Telegram-Laden:", e["name"], tg_fehlertext(ex), flush=True)
+                    continue
+            info_setzen(o, tg_gesucht=int(time.time()))
+            time.sleep(4)  # Telegram nicht überlasten
+        TG_FEHLENDE["text"] = f"{geholt} von {len(fehlend)} fehlenden Modellen aus Telegram geholt"
+        print(f"Telegram ({g}): {geholt} von {len(fehlend)} fehlenden Modellen geholt", flush=True)
+        if geholt:
+            BAUM_ZWISCHEN["veraltet"] = True
+            melden("Telegram", f"{geholt} fehlende {g}-Modelle aus Telegram geholt.", "telegram")
+    except Exception as ex:
+        TG_FEHLENDE["text"] = "Fehler: " + str(ex)
+        print("Telegram-Fehlende:", ex, flush=True)
+    finally:
+        TG_FEHLENDE["laeuft"] = False
+
+
+def tg_fehlende_einmal():
+    marke = os.path.join(DATEN, ".tg-fehlende-1")
+    if os.path.exists(marke):
+        return
+    time.sleep(300)  # erst nach dem Einlesen und Zusammenlegen
+    tg_fehlende_holen("Matmire Makes")
+    with open(marke, "w") as f:
+        f.write(TG_FEHLENDE["text"] + "\n")
+
+
 # ---- Bot: Dateien an den eigenen Bot schicken oder weiterleiten → landen im Archiv
 TG_BOT_PUFFER = {}
 TG_BOT_HILFE = ("Schick mir STL-, 3MF-, STEP- oder ZIP-Dateien – oder leite Beiträge aus Kanälen weiter. "
@@ -6325,6 +6392,10 @@ class H(BaseHTTPRequestHandler):
                 return self.senden(200, AUFTRAEGE[aid])
             if u.path == "/api/sammlung_umbenennen":
                 return self.senden(200, {"ok": True, "plattform": sammlung_umbenennen(b.get("p"), b.get("np"))})
+            if u.path == "/api/tg_fehlende":
+                g = sammlung_echt(b.get("p") or "Matmire Makes")
+                threading.Thread(target=tg_fehlende_holen, args=(g,), daemon=True).start()
+                return self.senden(200, {"ok": True})
             if u.path == "/api/zuordnen":
                 pfad(b.get("p"), b.get("m"))
                 aid = uuid.uuid4().hex[:10]
@@ -7186,6 +7257,7 @@ if __name__ == "__main__":
     threading.Thread(target=meld_schleife, daemon=True).start()
     threading.Thread(target=ordner_planer, daemon=True).start()
     threading.Thread(target=auspacken_rueckgaengig, daemon=True, name="rueckgaengig").start()
+    threading.Thread(target=tg_fehlende_einmal, daemon=True, name="tg-fehlende").start()
     # Automatisches Auspacken ist aus (Wunsch des Nutzers) – ausgepackt wird nur noch über den Knopf im Modell.
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
