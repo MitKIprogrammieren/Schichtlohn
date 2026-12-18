@@ -7696,6 +7696,25 @@ def cults_schema_melden():
         felder = [(f["name"], (f["type"].get("name") or (f["type"].get("ofType") or {}).get("name")
                                or ((f["type"].get("ofType") or {}).get("ofType") or {}).get("name"))) for f in d["__type"]["fields"]]
         print("Cults-Schema Creation:", ", ".join(f"{n}:{t}" for n, t in felder), flush=True)
+        bp = cults_abfrage('{__type(name:"Blueprint"){fields{name type{name kind ofType{name kind ofType{name}}}}}}')
+        bf = [(x["name"], x["type"].get("name") or (x["type"].get("ofType") or {}).get("name")
+               or ((x["type"].get("ofType") or {}).get("ofType") or {}).get("name"), x["type"]["kind"]) for x in (bp.get("__type") or {}).get("fields") or []]
+        print("Cults-Schema Blueprint:", ", ".join(f"{n}:{t}" for n, t, _ in bf), flush=True)
+        skalar = [n for n, t, k in bf if t in ("String", "Int", "Boolean", "ID", "Float", "ISO8601DateTime")]
+        for n, t, k in bf:
+            if t not in ("String", "Int", "Boolean", "ID", "Float", "ISO8601DateTime") and t:
+                d3 = cults_abfrage('{__type(name:"%s"){fields{name type{name ofType{name ofType{name}}}}}}' % t)
+                sk = [x["name"] for x in (d3.get("__type") or {}).get("fields") or []
+                      if (x["type"].get("name") or (x["type"].get("ofType") or {}).get("name")) in ("String", "Int", "ID")]
+                print(f"Cults-Schema {t}:", ", ".join(sk), flush=True)
+                if sk:
+                    skalar.append(n + "{" + " ".join(sk) + "}")
+        u = next((info_lesen(os.path.join(DATEN, "Matmire Makes", m)).get("url") for m in ("Guinea Pig", "Hippo", "Fox")
+                  if info_lesen(os.path.join(DATEN, "Matmire Makes", m)).get("url")), "")
+        slug = u.rstrip("/").rsplit("/", 1)[-1]
+        if slug:
+            d4 = cults_abfrage('{creation(slug:"%s"){name blueprints{%s}}}' % (slug, " ".join(skalar)))
+            print("Cults-Beispiel:", json.dumps(d4, ensure_ascii=False)[:1500], flush=True)
         for n, t in felder:
             if t and t not in ("String", "Int", "Boolean", "ID", "Float", "DateTime", "ISO8601DateTime", "Url", "URL") and \
                     re.search(r"file|blueprint|download|archive|format", n + t, re.I):
