@@ -7561,15 +7561,19 @@ def cults_dateiliste_lesen(html_text):
     return erg
 
 
+CULTS_HOL_INFO = {}
+
+
 def cults_seite_holen(url):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en,de;q=0.8"})
         with urllib.request.urlopen(req, timeout=40) as r:
             t = r.read().decode("utf-8", "replace")
+        CULTS_HOL_INFO["direkt"] = f"{len(t)} Zeichen, {'3D design format' in t}"
         if cults_dateiliste_lesen(t):
             return t
-    except Exception:
-        pass
+    except Exception as e:
+        CULTS_HOL_INFO["direkt"] = str(e)[:80]
     r = subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
                         f"--user-agent={BROWSER_UA}", "--virtual-time-budget=8000", "--dump-dom", url],
                        capture_output=True, text=True, timeout=120)
@@ -7641,7 +7645,9 @@ def cults_nas_holen(o, liste, vergl):
 def cults_dateien_abgleich(nur=None):
     """Alle Designer-Modelle mit Cults-Link: Dateiliste holen (alle 14 Tage neu), vergleichen, Fehlendes von der NAS."""
     zahl = {}
-    for g in DESIGNER_CULTS:
+    print("Cults-Abgleich: startet", flush=True)
+    for g in sorted(DESIGNER_CULTS, key=lambda x: x != "Matmire Makes"):
+        gelesen = leer = 0
         pg = os.path.join(DATEN, g)
         if nur and g != nur or not os.path.isdir(pg):
             continue
@@ -7658,8 +7664,12 @@ def cults_dateien_abgleich(nur=None):
                     print(f"Cults-Abgleich: {g}/{m}: Seite nicht lesbar ({e})", flush=True)
                     continue
                 info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
+                gelesen += 1
+                if gelesen <= 2 or not liste and leer < 2:
+                    print(f"Cults-Abgleich: {g}/{m}: {len(liste)} Einträge" + ("" if liste else f" (direkt: {CULTS_HOL_INFO.get('direkt')})"), flush=True)
                 time.sleep(2)
             if not liste:
+                leer += 1
                 continue
             v = cults_vergleich(o, liste)
             if g == "Matmire Makes" and (v["fehlt"] or v["anders"]) and SUCH_INDEX["liste"]:
@@ -7673,12 +7683,14 @@ def cults_dateien_abgleich(nur=None):
                 print(f"Cults-Abgleich: {g}/{m}: {v['status']}"
                       + (" – fehlt " + ", ".join(v["fehlt"]) if v["fehlt"] else "")
                       + (" – andere Version statt " + ", ".join(v["anders"]) if v["anders"] else ""), flush=True)
+        if gelesen or leer:
+            print(f"Cults-Abgleich: {g} – {gelesen} Seiten gelesen, {leer} ohne Dateiliste", flush=True)
     print("Cults-Abgleich fertig:", ", ".join(f"{k} {n}" for k, n in sorted(zahl.items())) or "nichts zu prüfen", flush=True)
     return zahl
 
 
 def cults_abgleich_schleife():
-    time.sleep(240)  # erst NAS-Verzeichnis und Designer-Abgleich
+    time.sleep(90)  # erst NAS-Verzeichnis
     while True:
         try:
             cults_dateien_abgleich()
