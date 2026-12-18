@@ -1133,18 +1133,18 @@ import json as _j
 hp = modell('Matmire Makes', 'Hippo'); hf = os.path.join(hp, 'Daten', 'Hippo.3mf')
 with zipfile.ZipFile(hf, 'w') as z:
     z.writestr('Metadata/project_settings.config', _j.dumps({'filament_colour': ['#AAAAAA', '#FFFFFF'], 'filament_type': ['PLA', 'PLA']}))
-aufrufe = []
-def dw(pf, daten=None, timeout=60, art=None):
-    aufrufe.append(pf)
-    if pf.startswith('/api/modell'): return {'id': 'm1'}
-    if pf == '/api/slicen': return {'id': 'a1', 'status': 'fertig', 'ergebnis': {'platten': [{'sekunden': 3600, 'gramm': 50, 'filamente': [{'id': 1, 'farbe': '#AAAAAA', 'typ': 'PLA', 'gramm': 40}, {'id': 2, 'farbe': '#FFFFFF', 'typ': 'PLA', 'gramm': 10}]}]}}
-s.duesenwerk_json = dw
+wuerfel = ''.join(f'<vertex x="{x}" y="{y}" z="{z}"/>' for x in (0, 20) for y in (0, 20) for z in (0, 20))
+seiten = [(0,1,3),(0,3,2),(4,6,7),(4,7,5),(0,4,5),(0,5,1),(2,3,7),(2,7,6),(0,2,6),(0,6,4),(1,5,7),(1,7,3)]
+with zipfile.ZipFile(hf, 'w') as z:
+    z.writestr('Metadata/project_settings.config', _j.dumps({'filament_colour': ['#AAAAAA', '#FFFFFF'], 'filament_type': ['PLA', 'PLA'], 'sparse_infill_density': '100%'}))
+    z.writestr('3D/3dmodel.model', '<model><resources><object id="1" type="model"><mesh><vertices>' + wuerfel + '</vertices><triangles>' + ''.join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in seiten) + '</triangles></mesh></object></resources><build><item objectid="1"/></build></model>')
 fil = s.filamente_aus_3mf(hf); f1, x1 = s.slice_ergaenzen(hp, hf, fil); assert x1 == {'slicen': True}
 for _ in range(50):
     if (hp, hf) not in s.SLICE_LAUF: break
     time.sleep(0.1)
 f2, x2 = s.slice_ergaenzen(hp, hf, fil)
-assert [x['gramm'] for x in f2] == [40, 10] and x2['sekunden'] == 3600, (f2, x2)
+assert x2['gramm_gesamt'] == 10 and x2['geschaetzt'] and x2['sekunden'] > 0, x2  # 8 cm³ voll × 1,24 g
+f2 = [dict(x, gramm=40) for x in f2]
 ab = s.lager_abgleich(f2, [{'name': 'Grau', 'material': 'PLA', 'hex': '#aaaaaa', 'id': '', 'bestand': 900, 'preis_kg': 20.0}])
 assert ab[0]['lager']['preis_kg'] == 20.0
 print('ENTPACK OK', bool(s.entpacker_programm()))

@@ -11,7 +11,6 @@ DATEN = os.environ.get("DATEN", "/daten")
 HTML = os.environ.get("HTML", "/srv/index.html")
 CHROME = os.environ.get("CHROME", "/usr/bin/chromium-browser")
 SL_URL = os.environ.get("SL_URL", "http://192.168.1.30:8093").rstrip("/")
-DUESENWERK = os.environ.get("DUESENWERK", "http://192.168.1.43:8102").rstrip("/")
 SCHNITTWERK = os.environ.get("SCHNITTWERK", "http://192.168.1.43:8062").rstrip("/")
 MELDEWERK_URL = os.environ.get("MELDEWERK_URL", "").rstrip("/")
 MELDEWERK_SCHLUESSEL = os.environ.get("MELDEWERK_SCHLUESSEL", "")
@@ -3903,9 +3902,10 @@ def lager_abgleich(filamente, lager):
     return erg
 
 
-# ---------- Gleich berechnen: ungeslicte 3MF im Düsenwerk slicen (Projekt-Einstellungen der Datei) ----------
+# ---------- Gleich berechnen: ungeslicte 3MF schätzen wie SchichtLohn (Volumen aus dem Netz, ohne Slicer) ----------
 SLICE_LAUF = {}  # (Ordner, Datei) → "läuft"
 SLICE_SPERRE = threading.Lock()
+DICHTE = {"PLA": 1.24, "PETG": 1.27, "ABS": 1.04, "ASA": 1.07, "TPU": 1.21, "PA": 1.14, "PC": 1.2, "PVA": 1.23}
 
 
 def slice_stand(f):
@@ -3913,51 +3913,116 @@ def slice_stand(f):
     return f"{st.st_size}-{int(st.st_mtime)}"
 
 
-def duesenwerk_json(pfad_, daten=None, timeout=60, art="application/json"):
-    req = urllib.request.Request(DUESENWERK + pfad_, data=daten, method="POST" if daten is not None else "GET",
-                                 headers={"Content-Type": art})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as e:
+def _mat3(s_):
+    a = [float(x) for x in str(s_ or "").split()]
+    return a[:9] if len(a) == 12 else [1, 0, 0, 0, 1, 0, 0, 0, 1]
+
+
+def _det3(m):
+    return (m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]))
+
+
+def _mul3(a, b):
+    return [sum(a[i * 3 + k] * b[k * 3 + j] for k in range(3)) for i in range(3) for j in range(3)]
+
+
+def schaetzung_3mf(datei):
+    """Gramm und Minuten einer ungeslicten 3MF – gleiche Rechnung wie SchichtLohn: Außenhaut (Wanddicke) voll,
+    Inneres mit der Füllung der Datei, mal Dichte; Zeit über 25 g/h plus 8 min."""
+    vert_re = re.compile(rb'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"')
+    tri_re = re.compile(rb'<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"')
+    with zipfile.ZipFile(datei) as z:
+        namen = z.namelist()
         try:
-            t = json.loads(e.read()).get("fehler") or str(e)
-        except ValueError:
-            t = str(e)
-        raise RuntimeError(t)
+            ps = json.loads(z.read("Metadata/project_settings.config"))
+        except (KeyError, ValueError):
+            ps = {}
+
+        def pv(k):
+            v = ps.get(k)
+            v = v[0] if isinstance(v, list) and v else v
+            try:
+                return float(str(v).rstrip("%"))
+            except (TypeError, ValueError):
+                return None
+        wl, lw = pv("wall_loops"), pv("inner_wall_line_width") or pv("line_width")
+        wand = max(0.4, wl * lw) if wl and lw else 1.2
+        fuellung = pv("sparse_infill_density")
+        fuellung = 15.0 if fuellung is None else fuellung
+        typ = str((ps.get("filament_type") or ["PLA"])[0]).upper().split("-")[0]
+        dichte = DICHTE.get(typ, 1.24)
+        objekte = {}
+        for n in namen:
+            if not n.lower().endswith(".model"):
+                continue
+            pfad_ = "/" + n.lstrip("/")
+            roh = z.read(n)
+            for block in roh.split(b"<object ")[1:]:
+                mid = re.search(rb'id="(\d+)"', block)
+                if not mid:
+                    continue
+                k = pfad_ + "#" + mid.group(1).decode()
+                if b"<mesh" in block:
+                    vs = [(float(a), float(b_), float(c)) for a, b_, c in vert_re.findall(block)]
+                    vol = flaeche = 0.0
+                    for t in tri_re.findall(block):
+                        try:
+                            (ax, ay, az), (bx, by, bz), (cx, cy, cz) = vs[int(t[0])], vs[int(t[1])], vs[int(t[2])]
+                        except IndexError:
+                            continue
+                        vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6
+                        ux, uy, uz, wx, wy, wz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+                        flaeche += ((uy * wz - uz * wy) ** 2 + (uz * wx - ux * wz) ** 2 + (ux * wy - uy * wx) ** 2) ** 0.5 / 2
+                    objekte[k] = {"vol": abs(vol), "flaeche": flaeche}
+                else:
+                    teile = []
+                    for c in re.finditer(rb"<component ([^>]*)>", block):
+                        at = dict(re.findall(rb'([\w:]+)="([^"]*)"', c.group(1)))
+                        ziel = (at.get(b"p:path") or pfad_.encode()).decode()
+                        teile.append(("/" + ziel.lstrip("/") + "#" + at.get(b"objectid", b"").decode(), _mat3(at.get(b"transform", b"").decode())))
+                    objekte[k] = {"teile": teile}
+        try:
+            haupt = z.read("3D/3dmodel.model")
+        except KeyError:
+            haupt = b""
+        bau = [("/3D/3dmodel.model#" + a.decode(), _mat3(t.decode())) for a, t in
+               re.findall(rb'<item objectid="(\d+)"[^>]*?(?:transform="([^"]*)")?[^>]*>', haupt)]
+
+    def stat(k, m, tiefe=0):
+        o = objekte.get(k)
+        if not o or tiefe > 8:
+            return 0.0, 0.0
+        if "vol" in o:
+            d = abs(_det3(m))
+            return o["vol"] * d, o["flaeche"] * d ** (2 / 3)
+        v = f_ = 0.0
+        for kk, mm in o["teile"]:
+            a, b_ = stat(kk, _mul3(mm, m), tiefe + 1)
+            v, f_ = v + a, f_ + b_
+        return v, f_
+    vol = flaeche = 0.0
+    for k, m in bau:
+        a, b_ = stat(k, m)
+        vol, flaeche = vol + a, flaeche + b_
+    if vol <= 0:
+        raise ValueError("Im Modell ist kein Netz zum Schätzen")
+    vcm = vol / 1000
+    haut = min(vcm, flaeche * wand / 1000)
+    gramm = (haut + (vcm - haut) * fuellung / 100) * dichte
+    return {"gramm": round(gramm), "sekunden": int((gramm / 25 * 60 + 8) * 60)}
 
 
 def slice_lauf(o, f):
-    """3MF so slicen, wie sie gespeichert ist, und Zeit + Gramm je Filament im Modell merken."""
+    """Schätzung im Hintergrund rechnen und im Modell merken (große Netze brauchen ein paar Sekunden)."""
     name = os.path.basename(f)
-    erg = {"stand": slice_stand(f)}
+    erg = {"stand": slice_stand(f), "geschaetzt": True}
     try:
-        with SLICE_SPERRE:  # immer nur eine Datei – der NUC teilt sich die Kerne
-            with open(f, "rb") as h:
-                m = duesenwerk_json("/api/modell?name=" + urllib.parse.quote(name), h.read(), 300, "application/octet-stream")
-            a = duesenwerk_json("/api/slicen", json.dumps({"modell_id": m["id"], "projekt": True, "slicer": "bambu"}).encode())
-            ende = time.time() + 45 * 60
-            while a.get("status") in ("wartet", "laeuft") and time.time() < ende:
-                time.sleep(4)
-                a = duesenwerk_json("/api/auftrag/" + a["id"])
-            if a.get("status") != "fertig":
-                raise RuntimeError(a.get("text") or "Slicen hat zu lange gedauert")
-        platten = (a.get("ergebnis") or {}).get("platten") or []
-        if not platten:
-            raise RuntimeError("Der Slicer hat keine Platte geliefert")
-        fil = {}
-        for pl in platten:
-            for x in pl.get("filamente") or []:
-                e = fil.setdefault(str(x.get("id")), {"slot": int(x.get("id") or 0), "hex": (x.get("farbe") or "")[:7].lower(),
-                                                       "typ": x.get("typ") or "", "gramm": 0.0})
-                e["gramm"] += float(x.get("gramm") or 0)
-        erg.update(sekunden=sum(int(pl.get("sekunden") or 0) for pl in platten), platten=len(platten),
-                   gramm=round(sum(float(pl.get("gramm") or 0) for pl in platten)),
-                   filamente=sorted(({**v, "gramm": round(v["gramm"])} for v in fil.values()), key=lambda v: v["slot"]))
-        print(f"Geslict: {name} – {erg['gramm']} g, {erg['sekunden'] // 60} min", flush=True)
+        with SLICE_SPERRE:
+            erg.update(schaetzung_3mf(f))
+        print(f"Geschätzt: {name} – {erg['gramm']} g, {erg['sekunden'] // 60} min", flush=True)
     except Exception as e:
         erg["fehler"] = str(e)[:300]
-        print("Slicen:", name, e, flush=True)
+        print("Schätzen:", name, e, flush=True)
     finally:
         SLICE_LAUF.pop((o, f), None)
     sl = info_lesen(o).get("slice") or {}
@@ -3966,22 +4031,14 @@ def slice_lauf(o, f):
 
 
 def slice_ergaenzen(o, f, fil):
-    """Gramm aus einem früheren Slicen einsetzen oder das Slicen anstoßen. Gibt (Filamente, Zusatzangaben) zurück."""
+    """Bei ungeslicten 3MF Gesamtgramm und Zeit schätzen (einmal, dann gemerkt). Gibt (Filamente, Zusatzangaben) zurück."""
     if fil and all(x.get("gramm") is not None for x in fil):
         return fil, {}
     s = (info_lesen(o).get("slice") or {}).get(os.path.basename(f))
-    if s and s.get("stand") == slice_stand(f):
+    if s and s.get("stand") == slice_stand(f) and s.get("geschaetzt"):
         if s.get("fehler"):
             return fil, {"slice_fehler": s["fehler"]}
-        neu = []
-        for k, x in enumerate(fil):
-            g = next((v["gramm"] for v in s["filamente"] if v["slot"] == k + 1), 0)
-            if g > 0:
-                neu.append(dict(x, gramm=g))
-        for v in s["filamente"]:  # Slots, die in der Liste fehlten
-            if v["slot"] > len(fil) and v["gramm"] > 0:
-                neu.append({"hex": v["hex"], "typ": v["typ"], "id": "", "gramm": v["gramm"]})
-        return neu or fil, {"sekunden": s.get("sekunden"), "geslict": True}
+        return fil, {"gramm_gesamt": s.get("gramm"), "sekunden": s.get("sekunden"), "geschaetzt": True}
     if (o, f) not in SLICE_LAUF:
         SLICE_LAUF[(o, f)] = "läuft"
         threading.Thread(target=slice_lauf, args=(o, f), daemon=True).start()
@@ -6560,6 +6617,10 @@ class H(BaseHTTPRequestHandler):
                 preise = [(x.get("gramm") or 0) * x["lager"]["preis_kg"] / 1000 for x in ab if x.get("lager") and x["lager"].get("preis_kg")]
                 if preise and len(preise) == len([x for x in ab if x.get("gramm")]):
                     extra["material_euro"] = round(sum(preise), 2)
+                elif extra.get("gramm_gesamt"):  # Schätzung: Preis der Hauptfarbe (erste Farbe der Datei)
+                    pk = next((x["lager"]["preis_kg"] for x in ab if x.get("lager") and x["lager"].get("preis_kg")), None)
+                    if pk:
+                        extra["material_euro"] = round(extra["gramm_gesamt"] * pk / 1000, 2)
                 return self.senden(200, {"ok": True, "filamente": ab, "sl": True, **extra})
             if u.path == "/api/sammlung":
                 o = pfad(b.get("p"), b.get("m"))
