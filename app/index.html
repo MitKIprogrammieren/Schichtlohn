@@ -3510,6 +3510,18 @@ const ICON_TAUSCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const l3Hex=h=>{const m=/^#?([0-9a-f]{6})/i.exec(String(h||""));const n=m?parseInt(m[1],16):0xdcdcdc;let c=[n>>16&255,n>>8&255,n&255].map(v=>v/255);
   /* sehr dunkles Filament auf der dunklen Bühne aufhellen, sonst sieht man nichts */
   const l=.2126*c[0]+.7152*c[1]+.0722*c[2];if(l<.22)c=c.map(v=>v+(.22-l));return c};
+/* Düse im SchichtLohn-Look: schlanker Körper aus Schichten, die Fugen leuchten grün. Spitze bei 0/0/0, nach oben z.
+   art "" = eine Düse; "L"/"R" = zwei (H2C, H2D): die arbeitende leuchtet, die andere ist grau und angehoben. */
+function l3Hotend(art){
+  const v=[],STAHL=[.50,.52,.56],GRUEN=[.16,.86,.36],KERN=[.13,.14,.16],HUELLE=[.25,.27,.30],GRAU=[.36,.38,.41];let ox=0,oz=0;
+  const dreh=(pr,f)=>{for(let k=0;k<pr.length-1;k++){const [r0,z0]=pr[k],[r1,z1]=pr[k+1],l=Math.hypot(r1-r0,z1-z0)||1,nr=(z1-z0)/l,nz=(r0-r1)/l;
+    for(let i=0;i<32;i++){const a=i/32*Math.PI*2,b=(i+1)/32*Math.PI*2;[[r0,a,z0],[r0,b,z0],[r1,b,z1],[r0,a,z0],[r1,b,z1],[r1,a,z1]].forEach(([r,w,z])=>v.push(r*Math.cos(w)+ox,r*Math.sin(w),z+oz,nr*Math.cos(w),nr*Math.sin(w),nz,...f))}}};
+  const eine=an=>{const fuge=an?GRUEN:GRAU,r=z=>1.95+.85*Math.sin(Math.min(1,z/9)*Math.PI/2);
+    dreh([[.3,0],[.45,0],[1.35,2.6],[1.35,3.5]],STAHL);dreh([[1.35,3.5],[1.85,3.5],[1.85,4.4],[0,4.4]],fuge);
+    for(let i=0;i<7;i++){const z=4.4+i*2.3,u=r(i*2.3),o=r(i*2.3+1.6);dreh([[0,z],[u-.18,z],[u,z+.2],[o,z+1.4],[o-.18,z+1.6],[0,z+1.6]],i===6?KERN:HUELLE);if(i<6)dreh([[o-.28,z+1.6],[o-.28,z+2.3]],fuge)}
+    dreh([[.95,19.8],[.95,22.4],[.75,22.7],[0,22.7]],KERN)};
+  eine(true);if(art){ox=art==="L"?8.5:-8.5;oz=3;eine(false)}
+  return v}
 /* Zeichner: jede Bahn ein flacher Quader (Instanzen), ohne fremde Bibliothek */
 function l3Zeichner(cv){
   const gl=cv.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"low-power"});if(!gl)return null;
@@ -3523,16 +3535,19 @@ function l3Zeichner(cv){
     void main(){vec3 n=normalize(N);float l=.50+.42*max(dot(n,normalize(vec3(-.35,-.6,.75))),0.)+.16*max(dot(n,normalize(vec3(.8,.2,.3))),0.);
       if(G>.5){o=vec4(C*l*.8+.05,.10);return;}o=vec4(mix(C*l,A*(.72+.5*l),E*(1.-smoothstep(0.,R,neu))),1);}`);
   const L=prog(`layout(location=0) in vec3 q;uniform mat4 M;void main(){gl_Position=M*vec4(q,1);}`,`uniform vec4 F;out vec4 o;void main(){o=F;}`);
-  const D=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;uniform mat4 M;uniform vec3 O;uniform float Z;out vec3 N;void main(){N=n;gl_Position=M*vec4(q*Z+O,1);}`,
-   `in vec3 N;out vec4 o;void main(){float l=.45+.65*max(dot(normalize(N),normalize(vec3(-.5,-.6,.5))),0.);o=vec4(vec3(.42,.44,.49)*l,1);}`);
+  const D=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;layout(location=2) in vec3 c;uniform mat4 M;uniform vec3 O;uniform float Z;out vec3 N;out vec3 C;void main(){N=n;C=c;gl_Position=M*vec4(q*Z+O,1);}`,
+   `in vec3 N;in vec3 C;uniform vec3 B;out vec4 o;void main(){vec3 n=normalize(N),h=normalize(normalize(vec3(-.5,-.6,.5))+B);float l=.42+.62*max(dot(n,normalize(vec3(-.5,-.6,.5))),0.)+.14*max(dot(n,normalize(vec3(.8,.1,.2))),0.);
+      o=vec4(C*l+vec3(.38)*pow(max(dot(n,h),0.),28.)*(.3+dot(C,vec3(.333))),1);}`);
   const puf=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);return b};
   const netz=v=>{const a=gl.createVertexArray();gl.bindVertexArray(a);puf(new Float32Array(v));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);return a};
   const Q=[],fl=(a,b,c,d,n)=>[a,b,c,a,c,d].forEach(v=>Q.push(...v,...n));
   fl([0,-.5,1],[1,-.5,1],[1,.5,1],[0,.5,1],[0,0,1]);fl([0,-.5,0],[1,-.5,0],[1,-.5,1],[0,-.5,1],[0,-1,0]);fl([0,.5,0],[1,.5,0],[1,.5,1],[0,.5,1],[0,1,0]);
   const bahn=netz(Q);let bb=null;
-  const K=[],ring=(r0,z0,r1,z1)=>{const s=(r0-r1)/((z1-z0)||1e-3);for(let i=0;i<28;i++){const a=i/28*Math.PI*2,b=(i+1)/28*Math.PI*2,p=(r,w,z)=>[r*Math.cos(w),r*Math.sin(w),z],n=w=>[Math.cos(w),Math.sin(w),s];
-    [[p(r0,a,z0),n(a)],[p(r0,b,z0),n(b)],[p(r1,b,z1),n(b)],[p(r0,a,z0),n(a)],[p(r1,b,z1),n(b)],[p(r1,a,z1),n(a)]].forEach(([v,m])=>K.push(...v,...m))}};
-  ring(.6,0,3.4,5);ring(3.4,5,4.2,5.01);ring(4.2,5,4.2,19);ring(4.2,19,0,19.01);const duese=netz(K);
+  /* Düse: eigener Puffer mit Farbe je Ecke */
+  let hotend=null,hotB=null,hotN=0,hotArt=null;
+  function hotendSetzen(art){if(art===hotArt)return;hotArt=art;const v=l3Hotend(art);if(hotend){gl.deleteVertexArray(hotend);gl.deleteBuffer(hotB)}hotend=gl.createVertexArray();gl.bindVertexArray(hotend);hotB=puf(new Float32Array(v));
+    [0,1,2].forEach(i=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)});gl.bindVertexArray(null);hotN=v.length/9}
+  hotendSetzen("");
   let platte=null,rn=0,dv=null,n=0,rand=20;
   const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)o[i*4+j]+=b[i*4+k]*a[k*4+j];return o};
   const nz=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -3560,10 +3575,10 @@ function l3Zeichner(cv){
     /* Düse: auf der gerade laufenden Bahn zwischen Anfang und Ende */
     const i=Math.min(n-1,g)*20,u16=o2=>dv.getUint16(i+o2,true)/100,te=dv.getFloat32(i+12,true),l=Math.hypot(u16(4)-u16(0),u16(6)-u16(2));const an=g?Math.max(dv.getFloat32(i-(g<n?20:0)+12,true),te-Math.max(.05,l/30)):0;
     const s=te>an?Math.max(0,Math.min(1,(t-an)/(te-an))):1;gl.useProgram(D.p);gl.uniformMatrix4fv(D.u("M"),false,M);gl.uniform1f(D.u("Z"),Math.max(.35,Math.min(2,k.weit/230)));
-    gl.uniform3f(D.u("O"),u16(0)+(u16(4)-u16(0))*s-rand,u16(2)+(u16(6)-u16(2))*s-rand,u16(8));gl.bindVertexArray(duese);gl.drawArrays(gl.TRIANGLES,0,K.length/6);
+    gl.uniform3f(D.u("O"),u16(0)+(u16(4)-u16(0))*s-rand,u16(2)+(u16(6)-u16(2))*s-rand,u16(8));gl.uniform3f(D.u("B"),...z);gl.bindVertexArray(hotend);gl.drawArrays(gl.TRIANGLES,0,hotN);
     if(o.modus==="vorschau"){gl.useProgram(P.p);gl.uniform1f(P.u("G"),1);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(bahn);gl.drawArraysInstanced(gl.TRIANGLES,0,18,n);gl.depthMask(true);gl.disable(gl.BLEND)}
     gl.bindVertexArray(null);return g?dv.getUint16((g-1)*20+8,true)/100:0}
-  return {k,bett,laden,einpassen,zeichne,da:()=>n>0,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
+  return {k,bett,hotend:hotendSetzen,laden,einpassen,zeichne,da:()=>n>0,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
 function l3Neu(d){
   const el=document.createElement("div");el.className="dl-3d";el.dataset.k3=d.key;
   el.innerHTML=`<div class="jseg" role="group" aria-label="Darstellung">${L3MODI.map(([v,t])=>`<button type="button" data-l3m="${v}" aria-pressed="${l3Modus()===v}">${t}</button>`).join("")}</div>
@@ -3615,7 +3630,7 @@ function l3Neu(d){
   async function fragen(){if(fragt||tot||!Z)return;fragt=true;try{const r=await SRV.req("GET","/api/live3d/"+encodeURIComponent(d.pre));if(tot)return;
       if(!r||!r.da){st=null;id="";schild.hidden=true;melde((r&&r.grund)||"3D-Ansicht nicht verfügbar");naechste=Date.now()+(r&&r.laedt?1500:8000);return}
       st=r;seit=performance.now();naechste=Date.now()+2500;
-      farbenNeu();
+      farbenNeu();Z.hotend(r.duese||"");
       if(r.id!==id||(bis&&r.schicht>=bis))bahnen(r.id);dreckig=true}
     catch(e){naechste=Date.now()+8000;if(!id)melde(e&&e.status===404?"Braucht Server-Version 3.58.0.":"Server antwortet nicht")}finally{fragt=false}}
   function bild(jetzt){if(tot)return;raf=requestAnimationFrame(bild);if(!el.isConnected&&!voll3||document.hidden||!sicht||!Z)return;
@@ -3623,7 +3638,7 @@ function l3Neu(d){
     /* geschätzte Stelle weiterlaufen lassen; kleine Abweichungen sanft nachziehen, bei großen springen */
     const soll=Math.min(st.grenze,st.t+(performance.now()-seit)/1000*st.tempo);zeigT=zeigT==null||Math.abs(soll-zeigT)>20||!st.tempo?soll:Math.max(zeigT,zeigT+(soll-zeigT)*.35);
     const h=Z.zeichne(zeigT,{modus:l3Modus(),frisch:Math.max(4,Math.min(25,(st.grenze-st.t)*.5+6)),farben,akzent});
-    const t=`Schicht ${N0.format(st.schicht)} / ${N0.format(st.schichten)}${h?` · ${N1.format(h)} mm`:""}${st.pause?" · Pause":""}`;if(schild.textContent!==t)schild.textContent=t;schild.hidden=false}
+    const t=`Schicht ${N0.format(st.schicht)} / ${N0.format(st.schichten)}${h?` · ${N1.format(h)} mm`:""}${st.duese?` · Düse ${st.duese==="L"?"links":"rechts"}`:""}${st.pause?" · Pause":""}`;if(schild.textContent!==t)schild.textContent=t;schild.hidden=false}
   /* Drehen mit einem Finger, Zoomen und Schieben mit zweien; in der Karte bleibt senkrechtes Wischen zum Blättern */
   const F=new Map();const mitte=()=>{const a=[...F.values()];return a.length<2?null:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,l:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}};
   const schieben=(dx,dy)=>{const k=Z.k,m=k.weit*.75/(cv.clientHeight||300),c=Math.cos(k.dreh),s=Math.sin(k.dreh);k.ziel[0]-=(dx*c+dy*s)*m;k.ziel[1]-=(dx*s-dy*c)*m};

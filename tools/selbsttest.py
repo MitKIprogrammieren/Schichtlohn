@@ -799,6 +799,8 @@ def live3d_pruefen():
         kopf = json.loads(roh[4:4 + n])
         pruefe("Live-3D: Antwort und Paket für die App", erst.get("laedt") is True and r["da"] and r["farben"] == ["", "#FF0000"] and r["schicht"] == 2
                and kopf["n"] == len(a) and len(roh) == 4 + n + 20 * len(a) and n % 4 == 0, r)
+    du = [live3d.aktive_duese({"device": {"extruder": {"state": s}}}, m) for s, m in ((0x102, "h2c"), (0x012, "h2c"), (0x002, "h2d"), (0x012, "h2s"), (None, "h2c"))]
+    pruefe("Live-3D: arbeitende Düse links oder rechts", du == ["R", "L", "R", "", ""] and live3d.aktive_duese({}, "h2c") == "", du)
     import drucker as dm
     d2 = dm.Drucker({"serial": "31B1"}, types.SimpleNamespace(log=print))
     d2._auftrag_speichern = lambda sofort=False: None

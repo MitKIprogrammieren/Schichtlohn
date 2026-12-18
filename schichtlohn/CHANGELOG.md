@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.60.0 – 18.12.2026
+
+- Live-3D: Die Düse ist jetzt im SchichtLohn-Look gezeichnet, dunkel mit grünen Schichten.
+- H2C und H2D zeigen beide Düsen. Die gerade arbeitende leuchtet grün, die andere ist grau und angehoben. Oben im Bild steht dazu „Düse links“ oder „Düse rechts“.
+
 ## 3.59.1 – 18.12.2026
 
 - Live-3D: Die Linie, die gerade gedruckt wird, hat jetzt die echte Filamentfarbe statt Rot. Tippst du unter der Ansicht auf „gerade gedruckt“, kannst du sie wieder leuchten lassen oder eine eigene Farbe wählen. Die Wahl merkt sich das Gerät.

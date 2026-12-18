@@ -310,6 +310,19 @@ def _skip(a):
     return {o: s.get("schicht", 0) for o, s in (a.get("skip") or {}).items()}
 
 
+def aktive_duese(p, modell):
+    """Drucker mit zwei Düsen: welche arbeitet gerade? → "L", "R" oder "" (eine Düse oder nicht gemeldet).
+    device.extruder.state, Bits 4–7: 0 = rechts, 1 = links"""
+    if modell not in ("h2d", "h2c", "h2dpro", "x2d"):
+        return ""
+    dev = p.get("device") if isinstance(p.get("device"), dict) else {}
+    ex = dev.get("extruder") if isinstance(dev.get("extruder"), dict) else {}
+    try:
+        return {0: "R", 1: "L"}.get(int(ex["state"]) >> 4 & 0xF, "")
+    except (KeyError, TypeError, ValueError):
+        return ""
+
+
 def filamente(dr, lager=None):
     """Farben für die Ansicht → [{i, farbe, echt, quelle, name, eigen}]. Reihenfolge: selbst gewählt, sonst die Rolle im Fach
     (Lagerfarbe, wenn die Rolle dort eingetragen ist, sonst die Farbe laut Drucker), sonst die Druckdatei.
@@ -353,7 +366,7 @@ def stand(dr, laufend, modell, jetzt=None, lager=None):
     fil = filamente(dr, lager)
     farben = {f["i"]: f["farbe"] for f in fil}
     return {"da": True, "id": "%d-%s" % (int(a.get("start") or 0), "_".join(f"{o}.{s}" for o, s in sorted(skip.items()))),
-            "schicht": dr.takt.schicht or 0, "schichten": max(g["start"] or {0: 0}), "pause": st == "PAUSE",
+            "schicht": dr.takt.schicht or 0, "schichten": max(g["start"] or {0: 0}), "pause": st == "PAUSE", "duese": aktive_duese(dr.p, modell),
             "t": round(t, 2), "tempo": round(tempo, 3), "grenze": round(grenze, 2), "ende": round(g["ende"], 2),
             "bett": g["bett"] or BETT.get(modell, (256, 256)), "rand": RAND, "filamente": fil,
             "farben": [farben.get(i, "") for i in range(max(farben, default=0) + 1)]}
