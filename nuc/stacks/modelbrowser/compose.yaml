@@ -27,6 +27,7 @@ services:
       - /mnt/dscloud-downloads:/suche/DsCLoud-Downloads:ro
       - /mnt/3dmodelle:/suche/DsCLoud-3DModelle:ro
       - /mnt/rc:/suche/DsCLoud-RC:ro
+      - /mnt/jdownloader:/suche/DsCLoud-JDownloader:ro
     environment:
       - TZ=Europe/Berlin
       - PORT=8091

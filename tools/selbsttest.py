@@ -1275,7 +1275,8 @@ try:
     raise SystemExit("Pfad außerhalb nicht abgelehnt")
 except urllib.error.HTTPError as e:
     assert e.code == 400
-s.CLAUDE_IPS.discard("127.0.0.1")
+assert s.claude_ip_ok("172.18.0.1") and not s.claude_ip_ok("192.168.1.99")
+s.CLAUDE_IPS.clear(); s.CLAUDE_IPS.add("10.0.0.1")
 try:
     mb(w="uebersicht")
     raise SystemExit("fremde Adresse nicht abgelehnt")

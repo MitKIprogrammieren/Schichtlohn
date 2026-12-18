@@ -5952,7 +5952,17 @@ def tg_hintergrund():
 # Werke (192.168.1.30) ruft /api/claude auf; ohne Anmeldung, aber nur von den Adressen in CLAUDE_IPS.
 # Ein Ringpuffer hält die letzten Protokollzeilen, damit Claude nicht über Docker-Logs suchen muss.
 import builtins, collections, sys
-CLAUDE_IPS = {x.strip() for x in os.environ.get("CLAUDE_IPS", "127.0.0.1,192.168.1.30").split(",") if x.strip()}
+import ipaddress
+# Werke läuft im selben LXC (192.168.1.43): seine Aufrufe kommen über ein Docker-Netz (172.16.0.0/12) an.
+CLAUDE_IPS = {x.strip() for x in os.environ.get("CLAUDE_IPS", "127.0.0.1,192.168.1.43,172.16.0.0/12").split(",") if x.strip()}
+
+
+def claude_ip_ok(ip):
+    try:
+        a = ipaddress.ip_address(ip.removeprefix("::ffff:"))
+        return any(a in ipaddress.ip_network(n, strict=False) for n in CLAUDE_IPS)
+    except ValueError:
+        return False
 PROTOKOLL = collections.deque(maxlen=3000)
 _print_echt = builtins.print
 
@@ -6136,7 +6146,7 @@ class H(BaseHTTPRequestHandler):
 
     def claude(self, a):
         ip = self.client_address[0]
-        if ip not in CLAUDE_IPS:
+        if not claude_ip_ok(ip):
             return self.senden(403, {"ok": False, "text": f"Adresse {ip} ist nicht freigegeben (CLAUDE_IPS)."})
         try:
             return self.senden(200, claude_api(str(a.get("w", "")), a))
