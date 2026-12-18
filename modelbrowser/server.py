@@ -6991,9 +6991,12 @@ def doppelte_zusammenfuehren(g):
                 info_setzen(haupt, **werte)
                 hi = info_lesen(haupt)
             zd = os.path.join(DATEN, ".zuordnung.json")  # feste NAS-Zuordnungen umbiegen, sonst entsteht das Doppel neu
-            zu = json_lesen(zd)
-            if isinstance(zu, dict) and any(v == [g, m] for v in zu.values()):
-                json_schreiben(zd, {a: [g, liste[0]] if v == [g, m] else v for a, v in zu.items()})
+            zu = json_lesen(zd) or {}
+            nas_pfade = [e.get("pfad") for e in i.get("nas") or [] if e.get("pfad")]
+            if isinstance(zu, dict) and (any(v == [g, m] for v in zu.values()) or nas_pfade):
+                zu = {a: [g, liste[0]] if v == [g, m] else v for a, v in zu.items()}
+                zu.update({x: [g, liste[0]] for x in nas_pfade})  # sonst legt das Einlesen das Doppel immer wieder an
+                json_schreiben(zd, zu)
             os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
             shutil.move(o, os.path.join(DATEN, ".papierkorb", f"{g} – {m} – doppelt – {int(time.time())}"))
             n += 1
