@@ -3238,8 +3238,9 @@ function zeile(d){const k=art(d),lauf=k==="druckt"||k==="pause",Z=zustaende();
       <div class="dl-zl"><span class="dl-st">${TXT[k]}</span>${lauf?skipSchild(Z,d.pre):""}${!lauf&&k!=="aus"?plSchild(d.pre):""}${info?`<span class="dl-info" title="${esc(info)}">${esc(info)}</span>`:""}</div></div>
     <div class="dl-akt">${licht!=null?`<button type="button" class="btn icon dl-lbtn${licht?" an":""}" data-dli="${esc(d.pre)}" data-an="${licht?0:1}" aria-pressed="${licht}" aria-label="Licht ${esc(d.name)} ${licht?"ausschalten":"einschalten"}" title="Licht ${licht?"aus":"an"}">${ICON_LICHT}</button>`:""}
     ${window.SRV&&S.srv?`<button type="button" class="btn icon dl-nabtn${lauf?" lauf":""}" data-na="${esc(d.name)}" aria-label="Notaus ${esc(d.name)}" title="Notaus">${window.NOTAUS?NOTAUS.ICON:""}</button>`:""}
+    ${l3Geht(d,lauf)?`<button type="button" class="btn icon dl-kbtn" data-d3="${esc(d.key)}" aria-pressed="${D3.has(d.key)}" aria-label="3D-Ansicht ${esc(d.name)}" title="Live-3D">${ICON.cube}</button>`:""}
     ${k!=="aus"&&d.pre?`<button type="button" class="btn icon dl-kbtn" data-dk="${esc(d.key)}" aria-pressed="${OFFEN.has(d.key)}" aria-label="Kamera ${esc(d.name)}" title="Kamera">${ICON_KAM}</button>`:""}</div></div>
-    ${k!=="aus"&&d.pre?dfKasten(Z,d.pre):""}${fort}${k!=="aus"&&d.pre?unten(d,lauf):""}</section>`}
+    ${k!=="aus"&&d.pre?dfKasten(Z,d.pre):""}${fort}${D3.has(d.key)&&l3Geht(d,lauf)?`<div class="dl-3d" data-k3="${esc(d.key)}"></div>`:""}${k!=="aus"&&d.pre?unten(d,lauf):""}</section>`}
 /* Licht an/aus: SchichtLohn-Server (eigene Drucker oder über HA), sonst direkt über Home Assistant */
 document.addEventListener("click",async e=>{const t=e.target.closest("[data-dli]");if(!t)return;e.preventDefault();const pre=t.dataset.dli,an=t.dataset.an==="1";
   LICHT_SOLL[pre]={an,bis:Date.now()+10000};t.classList.toggle("an",an);t.dataset.an=an?"0":"1";t.setAttribute("aria-pressed",String(an));t.disabled=true;
@@ -3473,13 +3474,13 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-dk],[data-
   if(t.dataset.dkz){e.preventDefault();return kZu()}
   if(t.dataset.dkv){e.preventDefault();return kVoll(t.dataset.dkv)}
   if(t.dataset.dkm){try{localStorage.setItem(KM,t.dataset.dkm)}catch(x){}document.querySelectorAll("[data-dkm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.dkm===t.dataset.dkm)));kAlle();return}
-  const k=t.dataset.dk;if(OFFEN.has(k))OFFEN.delete(k);else OFFEN.add(k);letzt="";neu(true)});
+  const k=t.dataset.dk;if(OFFEN.has(k))OFFEN.delete(k);else{OFFEN.add(k);D3.delete(k)}letzt="";neu(true)});
 /* Kameras, deren Block weggezeichnet wurde (Reiterwechsel, neue Ansicht), sauber beenden */
 setInterval(()=>{LAUF.forEach(b=>{if(!b.isConnected)kStop(b)})},4000);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&voll){e.preventDefault();kZu()}});
 /* Im Hintergrund keinen Live-Strom offen halten */
 document.addEventListener("visibilitychange",()=>{if(document.hidden)document.querySelectorAll(".dl-kam").forEach(kStop);else{kAlle();if(voll)kStart(voll.el.querySelector(".dl-kam"))}});
-function after(){LAUF.forEach(b=>{if(!b.isConnected)kStop(b)});document.querySelectorAll("#dlive .dl-kam[data-kam]").forEach(b=>{if(!LAUF.has(b))kStart(b)});
+function after(){l3Einsetzen();LAUF.forEach(b=>{if(!b.isConnected)kStop(b)});document.querySelectorAll("#dlive .dl-kam[data-kam]").forEach(b=>{if(!LAUF.has(b))kStart(b)});
   if(window.HAP&&S.backend==="ha"){if(!HAP._printers().length&&!after.l){after.l=1;HAP.ensure().then(()=>{after.l=0;letzt="";neu()}).catch(()=>{after.l=0})}HAP.liveCovers("#dlive ")}
   else if(window.JOBS&&JOBS.coverFor)document.querySelectorAll("#dlive [data-lc]").forEach(async el=>{if(el.dataset.done)return;el.dataset.done=1;
     const d=quelle().l.find(x=>x.key===el.dataset.lc);if(!d||art(d)==="aus")return;
@@ -3494,10 +3495,134 @@ let tm=null,letzt="";
 function neu(){if(S.tab!=="drucke"){document.querySelectorAll("#dlive .dl-kam").forEach(kStop);return}const alt=document.getElementById("dlive");if(!alt)return;
   const h=html();if(h===letzt)return;letzt=h;const bilder={};alt.querySelectorAll("[data-lc]").forEach(el=>{if(el.style.backgroundImage)bilder[el.dataset.lc]=el.style.backgroundImage});
   const kams={};alt.querySelectorAll(".dl-kam[data-kam]").forEach(el=>{kams[el.dataset.kam]=el});
-  window.slMorphAussen(alt,h,{opaque:el=>el.classList.contains("dl-kam"),skipAttr:(el,at)=>(at==="class"&&el.classList.contains("dl-kam"))||((at==="style"||at==="data-done")&&el.hasAttribute("data-lc")&&el.dataset.done)});
+  window.slMorphAussen(alt,h,{opaque:el=>el.classList.contains("dl-kam")||el.classList.contains("dl-3d"),skipAttr:(el,at)=>(at==="class"&&el.classList.contains("dl-kam"))||((at==="style"||at==="data-done")&&el.hasAttribute("data-lc")&&el.dataset.done)});
   document.querySelectorAll("#dlive .dl-kam[data-kam]").forEach(el=>{const a=kams[el.dataset.kam];if(a){if(a!==el){el.replaceWith(a)}delete kams[el.dataset.kam]}else kStart(el)});Object.values(kams).forEach(kStop);document.querySelectorAll("#dlive [data-lc]").forEach(el=>{const b=bilder[el.dataset.lc];const dd=quelle().l.find(x=>x.key===el.dataset.lc);const nurFoto=dd&&druckerBild(dd)&&!["druckt","pause"].includes(art(dd));if(nurFoto&&el.style.backgroundImage){el.style.backgroundImage="";delete el.dataset.done;if(!el.querySelector("img"))el.innerHTML=druckerBild(dd)}if(b&&!nurFoto){el.style.backgroundImage=b;el.innerHTML="";el.dataset.done=1}});after()}
 const bald=()=>{if(tm)return;tm=setTimeout(()=>{tm=null;neu()},3000)};
 window.addEventListener("pw-hass-update",bald);window.addEventListener("sl-zustand",bald);
+/* ---- Live-3D: der laufende Druck Bahn für Bahn (Bahnen aus der Druckdatei, siehe server/live3d.py) ---- */
+const D3=new Set(),D3EL=new Map(),L3M="sl_l3_modus",L3MODI=[["linien","Linien"],["koerper","Körper"],["vorschau","+ Vorschau"]];
+const l3Modus=()=>{try{const v=localStorage.getItem(L3M);return L3MODI.some(m=>m[0]===v)?v:"koerper"}catch(e){return "koerper"}};
+const l3Geht=(d,lauf)=>lauf&&d.pre&&S.srv&&window.SRV&&!!SRV.url()&&!String(d.pre).startsWith("u1");
+const ICON_TAUSCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
+const l3Hex=h=>{const m=/^#?([0-9a-f]{6})/i.exec(String(h||""));const n=m?parseInt(m[1],16):0xdcdcdc;let c=[n>>16&255,n>>8&255,n&255].map(v=>v/255);
+  /* sehr dunkles Filament auf der dunklen Bühne aufhellen, sonst sieht man nichts */
+  const l=.2126*c[0]+.7152*c[1]+.0722*c[2];if(l<.22)c=c.map(v=>v+(.22-l));return c};
+/* Zeichner: jede Bahn ein flacher Quader (Instanzen), ohne fremde Bibliothek */
+function l3Zeichner(cv){
+  const gl=cv.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"low-power"});if(!gl)return null;
+  const prog=(v,f)=>{const p=gl.createProgram();[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].forEach(([t,s])=>{const h=gl.createShader(t);gl.shaderSource(h,"#version 300 es\nprecision highp float;precision highp int;"+s);gl.compileShader(h);gl.attachShader(p,h)});
+    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("3D: "+gl.getProgramInfoLog(p));const u={};return {p,u:n=>n in u?u[n]:(u[n]=gl.getUniformLocation(p,n))}};
+  const P=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;layout(location=2) in vec4 a;layout(location=3) in float z;layout(location=4) in vec2 bh;layout(location=5) in float t;layout(location=6) in uint f;
+    uniform mat4 M;uniform float T,S,V;uniform vec3 F[16];out vec3 N;out float neu;flat out vec3 C;
+    void main(){vec4 A=a*.01-V;vec2 d=A.zw-A.xy;float l=length(d);vec2 u=l>0.?d/l:vec2(1,0),s=vec2(-u.y,u.x);float b=bh.x*.01;
+      vec2 p=mix(A.xy-u*b*.3,A.zw+u*b*.3,q.x)+s*q.y*b*S;N=vec3(s*n.y,n.z);neu=T-t;C=F[min(f,15u)];gl_Position=M*vec4(p,z*.01+(q.z-1.)*bh.y*.01,1);}`,
+   `in vec3 N;in float neu;flat in vec3 C;uniform vec3 A;uniform float G,R;out vec4 o;
+    void main(){vec3 n=normalize(N);float l=.50+.42*max(dot(n,normalize(vec3(-.35,-.6,.75))),0.)+.16*max(dot(n,normalize(vec3(.8,.2,.3))),0.);
+      if(G>.5){o=vec4(C*l*.8+.05,.10);return;}o=vec4(mix(C*l,A*(.72+.5*l),1.-smoothstep(0.,R,neu)),1);}`);
+  const L=prog(`layout(location=0) in vec3 q;uniform mat4 M;void main(){gl_Position=M*vec4(q,1);}`,`uniform vec4 F;out vec4 o;void main(){o=F;}`);
+  const D=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;uniform mat4 M;uniform vec3 O;uniform float Z;out vec3 N;void main(){N=n;gl_Position=M*vec4(q*Z+O,1);}`,
+   `in vec3 N;out vec4 o;void main(){float l=.45+.65*max(dot(normalize(N),normalize(vec3(-.5,-.6,.5))),0.);o=vec4(vec3(.42,.44,.49)*l,1);}`);
+  const puf=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);return b};
+  const netz=v=>{const a=gl.createVertexArray();gl.bindVertexArray(a);puf(new Float32Array(v));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);return a};
+  const Q=[],fl=(a,b,c,d,n)=>[a,b,c,a,c,d].forEach(v=>Q.push(...v,...n));
+  fl([0,-.5,1],[1,-.5,1],[1,.5,1],[0,.5,1],[0,0,1]);fl([0,-.5,0],[1,-.5,0],[1,-.5,1],[0,-.5,1],[0,-1,0]);fl([0,.5,0],[1,.5,0],[1,.5,1],[0,.5,1],[0,1,0]);
+  const bahn=netz(Q);let bb=null;
+  const K=[],ring=(r0,z0,r1,z1)=>{const s=(r0-r1)/((z1-z0)||1e-3);for(let i=0;i<28;i++){const a=i/28*Math.PI*2,b=(i+1)/28*Math.PI*2,p=(r,w,z)=>[r*Math.cos(w),r*Math.sin(w),z],n=w=>[Math.cos(w),Math.sin(w),s];
+    [[p(r0,a,z0),n(a)],[p(r0,b,z0),n(b)],[p(r1,b,z1),n(b)],[p(r0,a,z0),n(a)],[p(r1,b,z1),n(b)],[p(r1,a,z1),n(a)]].forEach(([v,m])=>K.push(...v,...m))}};
+  ring(.6,0,3.4,5);ring(3.4,5,4.2,5.01);ring(4.2,5,4.2,19);ring(4.2,19,0,19.01);const duese=netz(K);
+  let platte=null,rn=0,dv=null,n=0,rand=20;
+  const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)o[i*4+j]+=b[i*4+k]*a[k*4+j];return o};
+  const nz=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const k={dreh:-.42,neig:.74,weit:300,ziel:[128,128,0]};let heim=null;
+  function bett(x,y){const R=[];for(let i=0;i<=x;i+=20)R.push(i,0,0,0,0,1,i,y,0,0,0,1);for(let i=0;i<=y;i+=20)R.push(0,i,0,0,0,1,x,i,0,0,0,1);rn=R.length/6;
+    [[0,0],[x,0],[x,y],[0,0],[x,y],[0,y]].forEach(p=>R.push(p[0],p[1],-.1,0,0,1));platte=netz(R)}
+  function laden(buf,ab,anz,r){rand=r;n=anz;dv=new DataView(buf,ab);gl.bindVertexArray(bahn);if(bb)gl.deleteBuffer(bb);bb=puf(new Uint8Array(buf,ab,anz*20));
+    [[2,4,gl.UNSIGNED_SHORT,0],[3,1,gl.UNSIGNED_SHORT,8],[4,2,gl.UNSIGNED_BYTE,10],[5,1,gl.FLOAT,12]].forEach(([i,c,t,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,c,t,false,20,o);gl.vertexAttribDivisor(i,1)});
+    gl.enableVertexAttribArray(6);gl.vertexAttribIPointer(6,1,gl.UNSIGNED_BYTE,20,16);gl.vertexAttribDivisor(6,1);gl.bindVertexArray(null)}
+  /* Kamera so stellen, dass das ganze Druckteil ins Bild passt */
+  function einpassen(){if(!n)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,h=0;const st=Math.max(1,Math.floor(n/20000));
+    for(let i=0;i<n;i+=st){const o=i*20,x=dv.getUint16(o+4,true)/100-rand,y=dv.getUint16(o+6,true)/100-rand,z=dv.getUint16(o+8,true)/100;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);h=Math.max(h,z)}
+    const r=Math.max(18,Math.hypot(x1-x0,y1-y0,h)/2);
+    heim={dreh:-.42,neig:.66,weit:r/Math.sin(.36),ziel:[(x0+x1)/2,(y0+y1)/2,h*.42]};Object.assign(k,heim,{ziel:heim.ziel.slice()})}
+  const finden=t=>{let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(dv.getFloat32(m*20+12,true)<=t)lo=m+1;else hi=m}return lo};
+  function zeichne(t,o){const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(!w||!h||gl.isContextLost())return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+    gl.viewport(0,0,w,h);gl.clearColor(.075,.085,.10,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+    const c=Math.cos(k.neig),e=[k.ziel[0]+k.weit*c*Math.sin(k.dreh),k.ziel[1]-k.weit*c*Math.cos(k.dreh),k.ziel[2]+k.weit*Math.sin(k.neig)];
+    const z=nz(e.map((v,i)=>v-k.ziel[i])),x=nz(cr([0,0,1],z)),y=cr(z,x),q=Math.min(1,w/h)/Math.tan(.36),a=Math.max(1,k.weit*.04),f=k.weit+1200;
+    const M=mul(new Float32Array([q/(w/h),0,0,0,0,q,0,0,0,0,(f+a)/(a-f),-1,0,0,2*f*a/(a-f),0]),new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dt(x,e),-dt(y,e),-dt(z,e),1]));
+    if(platte){gl.useProgram(L.p);gl.uniformMatrix4fv(L.u("M"),false,M);gl.bindVertexArray(platte);gl.uniform4f(L.u("F"),.10,.115,.13,1);gl.drawArrays(gl.TRIANGLES,rn,6);gl.uniform4f(L.u("F"),.19,.21,.24,1);gl.drawArrays(gl.LINES,0,rn)}
+    if(!n)return;const g=finden(t);
+    gl.useProgram(P.p);gl.uniformMatrix4fv(P.u("M"),false,M);gl.uniform1f(P.u("T"),t);gl.uniform1f(P.u("R"),o.frisch);gl.uniform1f(P.u("V"),rand);gl.uniform1f(P.u("S"),o.modus==="linien"?.35:1);gl.uniform3fv(P.u("F[0]"),o.farben);gl.uniform3f(P.u("A"),...o.akzent);gl.uniform1f(P.u("G"),0);
+    gl.bindVertexArray(bahn);if(g)gl.drawArraysInstanced(gl.TRIANGLES,0,18,g);
+    /* Düse: auf der gerade laufenden Bahn zwischen Anfang und Ende */
+    const i=Math.min(n-1,g)*20,u16=o2=>dv.getUint16(i+o2,true)/100,te=dv.getFloat32(i+12,true),l=Math.hypot(u16(4)-u16(0),u16(6)-u16(2));const an=g?Math.max(dv.getFloat32(i-(g<n?20:0)+12,true),te-Math.max(.05,l/30)):0;
+    const s=te>an?Math.max(0,Math.min(1,(t-an)/(te-an))):1;gl.useProgram(D.p);gl.uniformMatrix4fv(D.u("M"),false,M);gl.uniform1f(D.u("Z"),Math.max(.35,Math.min(2,k.weit/230)));
+    gl.uniform3f(D.u("O"),u16(0)+(u16(4)-u16(0))*s-rand,u16(2)+(u16(6)-u16(2))*s-rand,u16(8));gl.bindVertexArray(duese);gl.drawArrays(gl.TRIANGLES,0,K.length/6);
+    if(o.modus==="vorschau"){gl.useProgram(P.p);gl.uniform1f(P.u("G"),1);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(bahn);gl.drawArraysInstanced(gl.TRIANGLES,0,18,n);gl.depthMask(true);gl.disable(gl.BLEND)}
+    gl.bindVertexArray(null);return g?dv.getUint16((g-1)*20+8,true)/100:0}
+  return {k,bett,laden,einpassen,zeichne,da:()=>n>0,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
+function l3Neu(d){
+  const el=document.createElement("div");el.className="dl-3d";el.dataset.k3=d.key;
+  el.innerHTML=`<div class="jseg" role="group" aria-label="Darstellung">${L3MODI.map(([v,t])=>`<button type="button" data-l3m="${v}" aria-pressed="${l3Modus()===v}">${t}</button>`).join("")}</div>
+    <div class="l3-platz"><div class="l3-b"><div class="l3-h l3-szene"><canvas aria-label="3D-Ansicht des laufenden Drucks auf ${esc(d.name)}"></canvas><span class="l3-lade" role="status">3D-Ansicht wird geladen …</span></div>
+      <div class="l3-h l3-kam"><div class="dl-kam" data-pre="${esc(d.pre)}"><img alt="Kamera ${esc(d.name)}"><span class="dl-klade">Kamera …</span></div></div>
+      <span class="l3-s" hidden></span><button type="button" class="l3-t" aria-label="Kamera und 3D-Ansicht tauschen" title="Tauschen">${ICON_TAUSCH}</button>
+      <button type="button" class="l3-v" aria-label="Vollbild" title="Vollbild">${ICON_VOLL}</button></div></div>
+    <div class="l3-l"><span><i class="l3-f"></i>fertig gedruckt</span><span><i class="l3-a"></i>gerade gedruckt</span><span class="l3-n">Düse innerhalb der Schicht geschätzt</span></div>`;
+  const $=s=>el.querySelector(s),b=$(".l3-b"),cv=$("canvas"),lade=$(".l3-lade"),schild=$(".l3-s"),kam=$(".dl-kam");
+  const basis=()=>SRV.url()+"/api/live3d/"+encodeURIComponent(d.pre),frage=p=>{const t=SRV.token();return basis()+p+(t?"?token="+encodeURIComponent(t):"")};
+  let Z=null,id="",bis=0,st=null,seit=0,holt=false,fragt=false,tot=false,raf=0,letzteZ=0,dreckig=true,sicht=true,zeigT=null,farben=new Float32Array(48).fill(.86),akzent=[1,.2,.16],voll3=null,eingepasst="",naechste=0;
+  const melde=t=>{lade.textContent=t||"";lade.hidden=!t};
+  try{Z=l3Zeichner(cv)}catch(e){Z=null;console.warn(e)}
+  if(!Z)melde("Dieses Gerät kann die 3D-Ansicht nicht anzeigen");
+  cv.addEventListener("webglcontextlost",e=>{e.preventDefault();if(tot)return;Z=null;id="";melde("3D-Ansicht wird neu gestartet …")});
+  cv.addEventListener("webglcontextrestored",()=>{if(tot)return;try{Z=l3Zeichner(cv);eingepasst="";naechste=0}catch(e){Z=null}});
+  async function bahnen(neuId){if(holt||!Z)return;holt=true;try{const r=await fetch(frage("/bahnen"),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const buf=await r.arrayBuffer();if(tot||!Z||!st)return;
+      const kl=new DataView(buf).getUint32(0,true),kopf=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,kl)));Z.bett(st.bett[0],st.bett[1]);Z.laden(buf,4+kl,kopf.n,st.rand);id=neuId;bis=kopf.bis;
+      const druck=neuId.split("-")[0];if(eingepasst!==druck){Z.einpassen();eingepasst=druck;zeigT=null}melde("");dreckig=true}
+    catch(e){if(!id)melde("3D-Ansicht konnte nicht geladen werden – neuer Versuch läuft")}finally{holt=false}}
+  async function fragen(){if(fragt||tot||!Z)return;fragt=true;try{const r=await SRV.req("GET","/api/live3d/"+encodeURIComponent(d.pre));if(tot)return;
+      if(!r||!r.da){st=null;id="";schild.hidden=true;melde((r&&r.grund)||"3D-Ansicht nicht verfügbar");naechste=Date.now()+(r&&r.laedt?1500:8000);return}
+      st=r;seit=performance.now();naechste=Date.now()+2500;
+      (r.farben.length?r.farben:[""]).slice(0,16).forEach((h,i)=>farben.set(l3Hex(h),i*3));
+      /* Rot hebt sich von rotem Filament nicht ab – dann Türkis */
+      const rot=r.farben.some(h=>{const c=l3Hex(h);return c[0]>.6&&c[1]<.45&&c[2]<.45});akzent=rot?[.1,.85,.95]:[1,.2,.16];
+      const css=c=>`rgb(${Array.from(c).map(v=>Math.round(Math.min(1,v)*255)).join(",")})`;const bunt=r.farben.filter(Boolean);
+      $(".l3-f").style.background=bunt.length>1?`linear-gradient(90deg,${bunt.slice(0,4).map(h=>css(l3Hex(h))).join(",")})`:css(l3Hex(bunt[0]));$(".l3-a").style.background=css(akzent);
+      if(r.id!==id||(bis&&r.schicht>=bis))bahnen(r.id);dreckig=true}
+    catch(e){naechste=Date.now()+8000;if(!id)melde(e&&e.status===404?"Braucht Server-Version 3.58.0.":"Server antwortet nicht")}finally{fragt=false}}
+  function bild(jetzt){if(tot)return;raf=requestAnimationFrame(bild);if(!el.isConnected&&!voll3||document.hidden||!sicht||!Z)return;
+    if(Date.now()>naechste&&!fragt)fragen();if(!st||!Z.da())return;if(!dreckig&&jetzt-letzteZ<(st.tempo?80:400))return;letzteZ=jetzt;dreckig=false;
+    /* geschätzte Stelle weiterlaufen lassen; kleine Abweichungen sanft nachziehen, bei großen springen */
+    const soll=Math.min(st.grenze,st.t+(performance.now()-seit)/1000*st.tempo);zeigT=zeigT==null||Math.abs(soll-zeigT)>20||!st.tempo?soll:Math.max(zeigT,zeigT+(soll-zeigT)*.35);
+    const h=Z.zeichne(zeigT,{modus:l3Modus(),frisch:Math.max(4,Math.min(25,(st.grenze-st.t)*.5+6)),farben,akzent});
+    const t=`Schicht ${N0.format(st.schicht)} / ${N0.format(st.schichten)}${h?` · ${N1.format(h)} mm`:""}${st.pause?" · Pause":""}`;if(schild.textContent!==t)schild.textContent=t;schild.hidden=false}
+  /* Drehen mit einem Finger, Zoomen und Schieben mit zweien; in der Karte bleibt senkrechtes Wischen zum Blättern */
+  const F=new Map();const mitte=()=>{const a=[...F.values()];return a.length<2?null:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,l:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}};
+  const schieben=(dx,dy)=>{const k=Z.k,m=k.weit*.75/(cv.clientHeight||300),c=Math.cos(k.dreh),s=Math.sin(k.dreh);k.ziel[0]-=(dx*c+dy*s)*m;k.ziel[1]-=(dx*s-dy*c)*m};
+  const zoom=f=>{Z.k.weit=Math.max(25,Math.min(1200,Z.k.weit*f));dreckig=true};
+  cv.addEventListener("pointerdown",e=>{if(!Z)return;try{cv.setPointerCapture(e.pointerId)}catch(x){}F.set(e.pointerId,{x:e.clientX,y:e.clientY,r:e.button===2||e.shiftKey})});
+  cv.addEventListener("pointermove",e=>{const p=F.get(e.pointerId);if(!p||!Z)return;const v=mitte(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+    if(F.size===1){if(p.r)schieben(dx,dy);else{Z.k.dreh-=dx*.008;Z.k.neig=Math.max(.08,Math.min(1.5,Z.k.neig+dy*.006))}}else if(F.size===2&&v){const n=mitte();if(v.l>10&&n.l>10)zoom(v.l/n.l);schieben(n.x-v.x,n.y-v.y)}dreckig=true});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(n=>cv.addEventListener(n,e=>F.delete(e.pointerId)));
+  cv.addEventListener("contextmenu",e=>e.preventDefault());cv.addEventListener("dblclick",()=>{if(Z){Z.einpassen();dreckig=true}});
+  cv.addEventListener("wheel",e=>{if(!Z||!(voll3||e.ctrlKey))return;e.preventDefault();zoom(Math.exp(e.deltaY*.0012*(e.ctrlKey?4:1)))},{passive:false});
+  const zu=()=>{if(!voll3)return;$(".l3-platz").appendChild(b);voll3.remove();voll3=null;dreckig=true;const v=b.querySelector(".l3-v");v.innerHTML=ICON_VOLL;v.setAttribute("aria-label","Vollbild");v.title="Vollbild"};
+  const auf=()=>{voll3=document.createElement("div");voll3.className="l3-voll";voll3.setAttribute("role","dialog");voll3.setAttribute("aria-modal","true");voll3.setAttribute("aria-label","3D-Ansicht "+d.name);document.body.appendChild(voll3);voll3.appendChild(b);const v=b.querySelector(".l3-v");v.innerHTML=ICON.x;v.setAttribute("aria-label","Vollbild schließen");v.title="Schließen";v.focus();dreckig=true};
+  const kamAn=()=>{if(kam.isConnected&&!LAUF.has(kam)&&!document.hidden)kStart(kam)};
+  b.addEventListener("click",e=>{if(e.target.closest(".l3-v")){voll3?zu():auf();kamAn();return}
+    if(e.target.closest(".l3-t")||e.target.closest(b.classList.contains("tausch")?".l3-szene":".l3-kam")){b.classList.toggle("tausch");dreckig=true}});
+  el.addEventListener("click",e=>{const t=e.target.closest("[data-l3m]");if(!t)return;try{localStorage.setItem(L3M,t.dataset.l3m)}catch(x){}el.querySelectorAll("[data-l3m]").forEach(x=>x.setAttribute("aria-pressed",String(x===t)));dreckig=true});
+  const esc3=e=>{if(e.key==="Escape"&&voll3){e.preventDefault();zu()}};document.addEventListener("keydown",esc3);
+  const io=window.IntersectionObserver?new IntersectionObserver(l=>{sicht=l[l.length-1].isIntersecting;dreckig=true}):null;if(io)io.observe(b);
+  raf=requestAnimationFrame(bild);
+  return {el,kamAn,ende(){tot=true;cancelAnimationFrame(raf);zu();kStop(kam);if(io)io.disconnect();document.removeEventListener("keydown",esc3);if(Z)Z.ende();el.remove()}}}
+/* Platzhalter in den Druckerkarten mit der laufenden Ansicht füllen; nicht mehr gebrauchte beenden */
+function l3Einsetzen(){const da=new Set();document.querySelectorAll("#dlive .dl-3d[data-k3]").forEach(p=>{const key=p.dataset.k3,d=quelle().l.find(x=>x.key===key);if(!d)return;da.add(key);
+    let v=D3EL.get(key);if(!v){v=l3Neu(d);D3EL.set(key,v)}if(v.el!==p)p.replaceWith(v.el);v.kamAn()});
+  if(S.tab!=="drucke"||document.getElementById("dlive"))D3EL.forEach((v,key)=>{if(!da.has(key)){v.ende();D3EL.delete(key)}})}
+setInterval(()=>{if(D3EL.size)l3Einsetzen()},4000);
+document.addEventListener("click",e=>{const t=e.target.closest("[data-d3]");if(!t)return;const k=t.dataset.d3;if(D3.has(k))D3.delete(k);else{D3.add(k);OFFEN.delete(k)}letzt="";neu(true)});
 /* ---- Leere-Platte-Prüfung (SchichtLohn-Server): Schild in der Zeile, Leiste unter der Kamera ---- */
 let PL={};const PL_ARB=new Set(),PL_MSG={};
 function plSchild(pre){const p=PL[pre];if(!p||!p.refs||p.druckt||p.dunkel||p.frei==null)return "";
@@ -3589,6 +3714,23 @@ window.DLIVE={html,after,liste:()=>{try{return quelle().l}catch(e){return []}},a
 .dl-pause .dl-punkt,.dl-pause .dl-bar i{background:var(--warn)}
 .dl-err .dl-punkt{background:var(--bad)}.dl-err .dl-info{color:var(--bad)}
 .dl-aus .dl-punkt{background:none;border:1.5px solid var(--fg-3)}.dl-aus .dl-name,.dl-aus .dl-info{color:var(--fg-3)}.dl-aus .dl-bild{border-style:dashed;background-color:transparent}
+
+/* Live-3D */
+.dl-3d{margin:4px 14px 14px;display:flex;flex-direction:column;gap:8px}.dl-3d>.jseg{align-self:flex-start}
+.l3-b{position:relative;width:100%;aspect-ratio:21/9;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#14171b}
+.l3-h{position:absolute;overflow:hidden;background:#14171b}
+.l3-b .l3-szene,.l3-b.tausch .l3-kam{inset:0;width:auto;height:auto;aspect-ratio:auto;border:0;border-radius:0;z-index:0;cursor:auto;box-shadow:none}
+.l3-b .l3-kam,.l3-b.tausch .l3-szene{inset:auto auto 10px 10px;width:20%;height:auto;aspect-ratio:16/9;border-radius:9px;border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 16px rgba(0,0,0,.5);z-index:1;cursor:pointer}
+.l3-szene canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}.l3-szene canvas:active{cursor:grabbing}.l3-b.tausch .l3-szene canvas{pointer-events:none}
+.l3-b .l3-kam .dl-kam{margin:0;width:100%;height:100%;max-width:none;min-height:0;aspect-ratio:auto;border-radius:0;cursor:inherit}.l3-b:not(.tausch) .l3-kam .dl-kam img{object-fit:cover}.l3-b:not(.tausch) .dl-klade{font-size:10.5px;padding:0 6px;overflow:hidden}
+.l3-lade{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 24px 12%;text-align:center;font-size:13px;line-height:1.45;color:#c9ced6;pointer-events:none}.l3-lade[hidden]{display:none}.l3-b.tausch .l3-lade{font-size:10px;padding:4px}
+.l3-s{position:absolute;left:10px;top:10px;z-index:2;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}.l3-s[hidden]{display:none}
+.l3-t,.l3-v{position:absolute;bottom:10px;z-index:2;width:38px;height:38px;border-radius:9px;border:0;padding:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer}.l3-t svg,.l3-v svg{width:18px;height:18px}.l3-v{right:10px}.l3-t{left:calc(20% + 18px)}
+.l3-t:focus-visible,.l3-v:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.l3-l{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2)}.l3-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.4)}.l3-n{color:var(--fg-3)}
+.l3-voll{position:fixed;inset:0;z-index:70;background:#14171b;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.l3-voll .l3-b{height:100%;aspect-ratio:auto;border:0;border-radius:0}.l3-voll canvas{touch-action:none}
+@media (max-width:760px){.l3-b{aspect-ratio:1/1}.l3-b .l3-kam,.l3-b.tausch .l3-szene{width:34%}.l3-t{left:calc(34% + 18px)}}
 
 /* ---- Druckerkarten (Reiter „Drucker“) ---- */
 

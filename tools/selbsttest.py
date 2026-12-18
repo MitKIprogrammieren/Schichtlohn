@@ -10,6 +10,7 @@ in einem unsichtbaren Browser (falls Playwright da ist). Jeder JavaScript-Fehler
 import json
 import os
 import shutil
+import struct
 import socket
 import subprocess
 import sys
@@ -745,6 +746,61 @@ def ohne_kopf_pruefen():
     pruefe("Zeitraffer ohne Druckkopf: Kopf verschwindet", len(aus) == 15 and rest > 140, rest)
 
 
+def live3d_pruefen():
+    """Live-3D: Bahnen aus dem G-Code, Ausdünnen großer Drucke, geschätzte Stelle der Düse und Antworten für die App."""
+    print("Live-3D")
+    sys.path.insert(0, os.path.join(REPO, "server"))
+    import io
+    import zipfile
+    import types
+    import numpy as np
+    import live3d
+    g = ["; HEADER", "; printable_area = 0x0,330x0,330x320,0x320", "M83", "G90", "; FEATURE: Custom", "G1 X5 Y5 F6000", "G1 X50 E5"]
+    for s in range(1, 4):
+        g += ["; CHANGE_LAYER", "; LAYER_HEIGHT: 0.2", f"; layer num/total_layer_count: {s}/3", f"G1 Z{s * 0.2:.1f} F600", "G1 X100 Y100 F6000",
+              "; start printing object, unique label id: 15", "; FEATURE: Outer wall", "; LINE_WIDTH: 0.42", "G1 F600", "G1 X110 E1", "G3 X110 Y120 I0 J10 E2",
+              "; FEATURE: Sparse infill", "T1", "G1 X100 E1", "G1 X101 E-.4", "T0", "; stop printing object, unique label id: 15"]
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("Metadata/plate_2.gcode", "\n".join(g))
+    d = live3d.bahnen_lesen(b.getvalue(), 2)
+    a = d["b"]
+    e1 = a[a["schicht"] == 1]
+    pruefe("Live-3D: Bahnen je Schicht, ohne Spülen und Rückzug", len(a) == 3 * len(e1) and len(e1) > 10 and int(a["x0"].min()) == 12000, (len(a), len(e1)))
+    pruefe("Live-3D: Bogen läuft rechts herum durch den äußersten Punkt", abs(int(e1["x1"].max()) - 14000) <= 3, int(e1["x1"].max()))
+    pruefe("Live-3D: Farbe, Höhe und Platte", set(a["farbe"]) == {0, 1} and list(np.unique(a["z"])) == [20, 40, 60] and d["bett"] == (330.0, 320.0), d["bett"])
+    pruefe("Live-3D: übersprungenes Teil fehlt ab der nächsten Schicht", set(live3d.ohne_uebersprungene(d, {15: 1})["schicht"]) == {1}, "")
+    viele = np.zeros(60000, dtype=live3d.BAHN)
+    viele["schicht"], viele["art"], viele["x0"] = np.arange(60000) // 100 + 1, np.arange(60000) % 2, np.arange(60000)
+    viele["x1"], viele["t"] = viele["x0"] + 1, np.arange(60000)
+    k, bis = live3d.auswahl(viele, 300, 5000)
+    pruefe("Live-3D: große Drucke ausgedünnt, rund um die Düse vollständig", len(k) <= 5000 and bis == 308 and (k["schicht"] == 300).sum() == 100
+           and bool((np.diff(k["t"]) > 0).all()), (len(k), bis))
+    t = live3d.Takt()
+    for s, zeit in ((0, 0), (1, 10), (2, 30)):
+        t.melden(s, True, zeit)
+    plan = d["start"][2] - d["start"][1]
+    x, f, ende = t.stand(d, 35)
+    pruefe("Live-3D: Tempo aus der letzten Schicht", abs(f - min(3, max(.1, plan / 20))) < 1e-6 and abs(x - min(ende, d["start"][2] + 5 * f)) < 1e-6, (x, f))
+    t.melden(2, False, 35)
+    pruefe("Live-3D: Pause hält die Düse an, nie über die Schicht hinaus", t.stand(d, 500)[0] == x and t.stand(d, 500)[1] == 0, t.stand(d, 500))
+    with tempfile.TemporaryDirectory() as o:
+        pf = live3d.datei_pfad(o, "31B1")
+        live3d.datei_merken(pf, b.getvalue())
+        dr = types.SimpleNamespace(p={"gcode_state": "RUNNING"}, d={}, takt=t, wirt=types.SimpleNamespace(log=print), auftrag={
+            "start": 1, "skip": {}, "live_datei": pf, "live_platte": 2, "datei": [{"id": 2, "farbe": "#FF0000"}]})
+        erst = live3d.stand(dr, ("RUNNING",), "h2c")
+        for _ in range(50):
+            if dr.auftrag.get("live"):
+                break
+            time.sleep(0.05)
+        r, roh = live3d.stand(dr, ("RUNNING",), "h2c"), live3d.paket(dr)
+        n = int.from_bytes(roh[:4], "little")
+        kopf = json.loads(roh[4:4 + n])
+        pruefe("Live-3D: Antwort und Paket für die App", erst.get("laedt") is True and r["da"] and r["farben"] == ["", "#FF0000"] and r["schicht"] == 2
+               and kopf["n"] == len(a) and len(roh) == 4 + n + 20 * len(a) and n % 4 == 0, r)
+
+
 def druckdatei_name_pruefen():
     """Druckdatei auch finden, wenn ihr Name länger ist als der Name des Drucks."""
     print("Druckdatei-Namen")
@@ -1216,6 +1272,7 @@ def main():
     werke_fern_pruefen()
     studio_profile_pruefen()
     druckdatei_name_pruefen()
+    live3d_pruefen()
     ohne_kopf_pruefen()
     fehlercodes_pruefen()
     tmp = tempfile.mkdtemp(prefix="sl-test-")
@@ -1243,6 +1300,12 @@ def main():
         else:
             server_pruefen(basis, nas)
             zurueckbuchen_pruefen(basis)
+            for _ in range(10):  # abgerissene Verbindungen dürfen keinen Absturz ins Protokoll schreiben (Prüfung unten)
+                s = socket.create_connection(("127.0.0.1", port), timeout=5)
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                s.send(b"GET /ap")
+                time.sleep(0.02)
+                s.close()
             if not ohne_browser:
                 browser_pruefen(basis)
     finally:
@@ -1252,8 +1315,9 @@ def main():
         except Exception:
             proz.kill()
         log.close()
-        schlimm = [z for z in open(log.name).read().splitlines() if "Traceback" in z]
-        pruefe("Keine Abstürze im Server-Protokoll", not schlimm, open(log.name).read()[-2000:])
+        protokoll = open(log.name).read()
+        stelle = protokoll.find("Traceback")
+        pruefe("Keine Abstürze im Server-Protokoll", stelle < 0, protokoll[max(0, stelle - 300):stelle + 2500])
         shutil.rmtree(tmp, ignore_errors=True)
     print()
     if FEHLER:

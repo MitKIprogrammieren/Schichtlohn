@@ -1,5 +1,13 @@
 # Änderungen
 
+## 3.58.0 – 18.12.2026
+
+- Live-3D: Läuft ein Druck, hat der Drucker im Reiter Drucker einen Würfel-Knopf. Er zeigt das Teil in 3D, wie es gerade entsteht – in deinen Filamentfarben, die aktuelle Bahn leuchtet, die Düse fährt mit. Drehen mit einem Finger, Zoomen und Schieben mit zwei, Doppeltipp stellt die Ansicht zurück.
+- Umschaltbar zwischen Linien, Körper und „+ Vorschau“ (das fertige Teil durchscheinend). Die Kamera liegt klein in der Ecke und lässt sich mit der 3D-Ansicht tauschen, Vollbild gibt es auch.
+- Der Drucker meldet nur die Schicht, nicht die genaue Stelle der Düse. Innerhalb einer Schicht ist sie deshalb geschätzt und wird bei jedem Schichtwechsel abgeglichen.
+- Gilt für Bambu-Drucker, bei denen IP-Adresse und Zugangscode eingetragen sind. Die Druckdatei muss auf dem Drucker liegen (Bambu Studio: „Gesendete Dateien auf externem Speicher speichern“).
+- Server: Bricht ein Browser die Verbindung ab, steht das nicht mehr als Absturz im Protokoll.
+
 ## 3.57.2 – 17.12.2026
 
 - Zeitraffer: Der Schalter „Ohne Druckkopf / Original“ steht jetzt direkt unter dem Video und wechselt auch das Video im Player – so siehst du den Unterschied sofort. Speichern und Teilen nehmen die gewählte Fassung.

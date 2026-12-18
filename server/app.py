@@ -32,6 +32,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/alexa/personen            Personen aus Home Assistant (für „nur ansagen, wenn jemand daheim ist“)
   POST /api/rolle/vergessen {uid,id}  gemerkte (herausgenommene) Rolle vergessen
   GET  /api/druck/vorschau?pre=…     Vorschaubild des laufenden Drucks (Bambu-Cloud) → Adresse fürs Bild
+  GET  /api/live3d/<präfix>           Live-3D: Stelle der Düse im laufenden Druck · …/bahnen die Bahnen (gepackt, siehe live3d.py)
   GET  /api/druck/vorschaubild?pre=… das Bild selbst (vom Server vorgehalten)
   GET  /api/modelbrowser/datei?pfad=/f/… 3MF aus dem ModelBrowser (Freigabelink) für den Rechner
   POST /api/alexa/probe               Probe-Ansage {art} mit dem laufenden Druck (sonst Beispielwerten)
@@ -69,6 +70,7 @@ import os
 import re
 import queue
 import sqlite3
+import sys
 import threading
 import time
 import uuid
@@ -86,11 +88,12 @@ import kamera as kamera_mod
 import snapmaker as snapmaker_mod
 import platte as platte_mod
 import schichtfotos as schichtfotos_mod
+import live3d
 import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.57.2"
+VERSION = "3.58.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1050,6 +1053,18 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as ex:
                 raise Fehler(502, "ModelBrowser nicht erreichbar: " + str(ex))
             return self._senden(200, roh, "application/octet-stream", "no-store")
+        if len(teile) in (2, 3) and teile[0] == "live3d" and methode == "GET":
+            dr = eigener_drucker(teile[1])
+            if not dr or getattr(dr, "snapmaker", False):
+                return self._json(200, {"da": False, "grund": "Die 3D-Ansicht gibt es nur für Bambu-Drucker, die SchichtLohn selbst verbindet"})
+            if len(teile) == 2:
+                return self._json(200, live3d.stand(dr, drucker_mod.LAUFEND, drucker_mod.modell_von(dr.d)))
+            if teile[2] != "bahnen":
+                raise Fehler(404, "Pfad unbekannt")
+            roh = live3d.paket(dr)
+            if roh is None:
+                raise Fehler(404, "Noch keine Bahnen gelesen")
+            return self._senden(200, roh, "application/octet-stream", "no-store")
         if teile == ["druck", "vorschaubild"] and methode == "GET":
             r = druck_vorschau((q.get("pre") or [""])[0], nur_bild=True)
             if not r:
@@ -1577,6 +1592,11 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # Browser geschlossen oder Netz weg, während die Verbindung noch offen war – kein Fehler des Servers
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
 
 
 if __name__ == "__main__":

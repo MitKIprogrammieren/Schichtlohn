@@ -31,6 +31,8 @@ import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
+import live3d
+
 try:
     import paho.mqtt.client as mqtt
 except ImportError:  # Tests ohne paho
@@ -1021,6 +1023,7 @@ class Drucker:
         self.verlauf = collections.deque(maxlen=8640)  # (Zeit, Bett, Düse0, Düse1, Kammer) alle 10 s, 24 h
         self._verlauf_t = 0
         self.kamera = None
+        self.takt = live3d.Takt()  # Zeit in der aktuellen Schicht (Live-3D)
 
     @property
     def serial(self):
@@ -1252,6 +1255,7 @@ class Drucker:
                 self.auftrag = {"name": self.p.get("subtask_name") or "", "task": str(self.p.get("task_id") or ""),
                                 "start": time.time(), "rest": {f["global"]: (f["rest"], f["gewicht"]) for f in faecher(self.p)},
                                 "max": 0, "schicht": 0, "skip": {}, "datei": None, "gcode": None, "objekte": None}
+                self.takt = live3d.Takt()
                 self._auftrag_laden(self.auftrag)
                 self._auftrag_speichern(True)
                 if self.d.get("ip") and self.d.get("code"):  # auch bei Cloud-Druckern, wenn die IP eingetragen ist
@@ -1263,6 +1267,8 @@ class Drucker:
                 self.auftrag["max"] = max(self.auftrag["max"], _int(p.get("mc_percent"), 0) or 0)
             if "layer_num" in p:
                 self.auftrag["schicht"] = max(self.auftrag.get("schicht", 0), _int(p.get("layer_num"), 0) or 0)
+            schritt = _int(self.p.get("stg_cur"), 0)
+            self.takt.melden(_int(self.p.get("layer_num"), 0) or 0, st == "RUNNING" and (schritt == 0 or schritt not in SCHRITTE), self.zuletzt)
             if self._skip_merken(self.auftrag):
                 self._auftrag_speichern(True)
             else:
@@ -1277,6 +1283,8 @@ class Drucker:
             self._skip_merken(a)
             self.auftrag = None
             self._auftrag_loeschen()
+            for k in ("live", "live_paket", "live_datei"):  # Bahnen der 3D-Ansicht nicht länger im Speicher halten
+                a.pop(k, None)
             self.letzter, self.endzeit = a, time.time()
             if ist_wartung(a.get("name")):
                 self.wirt.log(f"Drucker {self.serial}: „{a.get('name')}“ ist eine Kalibrierung/Wartung – keine Abbuchung")
@@ -1349,6 +1357,10 @@ class Drucker:
 
     def _auftrag_loeschen(self):
         try:
+            os.remove(live3d.datei_pfad(AUFTRAG_ORDNER, self.serial))
+        except OSError:
+            pass
+        try:
             os.remove(self._auftrag_pfad())
         except FileNotFoundError:
             pass
@@ -1394,12 +1406,40 @@ class Drucker:
         time.sleep(5)
         try:
             daten, pfad = druckdatei_laden(self.d["ip"], self.d["code"], self.p)
+            if a is not None:
+                if daten:
+                    self._live_datei(a, daten)
+                else:
+                    a["live_fehlt"] = str(pfad)
             if daten and a is not None:
                 self._datei_auswerten(a, daten, platte_aus(self.p))
                 self.wirt.log(f"Drucker {self.serial}: Druckdatei {pfad} gelesen ({len(a['datei'])} Filamente, "
                               f"{len(a.get('objekte') or {})} Teile{', mit G-Code' if a.get('gcode') else ''})")
         except Exception as e:
+            if a is not None and not a.get("live_datei"):
+                a["live_fehlt"] = "Druckdatei konnte nicht vom Drucker geladen werden"
             self.wirt.log(f"Drucker {self.serial}: Druckdatei nicht lesbar: {e}")
+
+    def _live_datei(self, a, daten):
+        """Druckdatei für die 3D-Ansicht ablegen (gelesen wird sie erst beim Öffnen)."""
+        if a is not self.auftrag:
+            return
+        try:
+            pf = live3d.datei_pfad(AUFTRAG_ORDNER, self.serial)
+            live3d.datei_merken(pf, daten)
+            a["live_platte"] = platte_aus(self.p)
+            a["live_datei"] = pf
+            a.pop("live_fehlt", None)
+        except OSError as e:
+            a["live_fehlt"] = "Druckdatei konnte auf dem Server nicht gespeichert werden"
+            self.wirt.log(f"Drucker {self.serial}: Druckdatei für die 3D-Ansicht nicht gespeichert: {e}")
+
+    def datei_nochmal(self):
+        """3D-Ansicht offen, aber die Druckdatei fehlt: höchstens einmal je Minute erneut vom Drucker holen."""
+        if time.time() - getattr(self, "_nochmal_t", 0) < 60:
+            return
+        self._nochmal_t = time.time()
+        threading.Thread(target=self._datei_vorab, daemon=True).start()
 
     def _ueberspringen(self, a, st, anteil, datei):
         """Anteil je Filament (Datei-ID), der wirklich gedruckt wurde, wenn Teile übersprungen wurden.
