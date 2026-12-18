@@ -7386,6 +7386,10 @@ def doppelte_rueckgaengig():
 def downloads_zuordnen():
     """Leere Designer-Modelle („Fehlt“) mit Dateien von der NAS füllen, die z. B. JDownloader in einen Download-Ordner
     gelegt hat – nur bei genau gleichem Namen (MMM_Beaver_v01.zip → „Beaver“). Kopiert, das Original bleibt liegen."""
+    try:
+        jd_aufgeteilt_zusammenlegen()
+    except Exception as e:
+        print("Zusammenlegen:", e, flush=True)
     for g in DESIGNER_CULTS:
         pg = os.path.join(DATEN, g)
         if not os.path.isdir(pg):
@@ -7408,12 +7412,13 @@ def downloads_zuordnen():
                 continue
             name = os.path.splitext(f)[0]
             if g == "Matmire Makes":
-                if not f.lower().startswith("mmm"):
-                    # von JDownloader ausgepackt: Ordner „MMM_Beaver_p“ mit beliebig benannten Dateien darin
-                    teile = os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:]
-                    name = next((t for t in reversed(teile) if t.lower().startswith("mmm")), "")
-                    if not name:
-                        continue
+                # von JDownloader ausgepackt: Ordner „MMM_Beaver_p“ – der Ordner ist das Modell, nicht jede Datei darin
+                teile = os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:]
+                ordner_name = next((t for t in teile if t.lower().startswith("mmm")), "")
+                if ordner_name:
+                    name = ordner_name
+                elif not f.lower().startswith("mmm"):
+                    continue
             elif re.sub(r"[^a-z0-9]", "", g.lower())[:6] not in re.sub(r"[^a-z0-9]", "", voll.lower()):
                 continue  # andere Designer: nur, wenn ihr Name im Pfad steht (sonst passt „Foot.stl“ auf alles)
             schl = anzeige_titel(name, g).lower()
@@ -7449,6 +7454,44 @@ def downloads_zuordnen():
                 designer_patreon_fotos(g)  # Originalfotos vom Patreon-Beitrag
             except Exception as e:
                 print("NAS-Download: Patreon-Fotos:", e, flush=True)
+
+
+JD_AUFGETEILT = {"Beaver": ["Beaver Body", "Beaver Connector Head", "Beaver Head", "Beaver Head Santa Hat", "Tool Connector Helper",
+                            "Beaver 4Color standard", "Beaver 5Color Santa Hat", "Beaver 4Color Santa Hat"],
+                 "Mini Reindeer": ["Mini Reindeer Santa Hat", "Mini Reindeer keychain", "Mini Reindeer Santa Hat keychain",
+                                   "Mini Reindeer Santa Hat 4Slots 5Color With Red Swap"],
+                 "Mini Octopus": ["Mini Octopus Santa Hat", "Mini Octopus Santa Hat keychain", "Mini Octopus keychain"]}
+
+
+def jd_aufgeteilt_zusammenlegen():
+    """Einmalig: am 18.12. hat die Download-Zuordnung aus den ausgepackten JDownloader-Ordnern je Datei ein eigenes
+    Modell angelegt. Die Dateien kommen ins eigentliche Modell, die Einzel-Modelle in den Papierkorb."""
+    g = "Matmire Makes"
+    marke = os.path.join(DATEN, g, ".jd-aufgeteilt-1")
+    if os.path.exists(marke) or not os.path.isdir(os.path.join(DATEN, g)):
+        return
+    for ziel, teile in JD_AUFGETEILT.items():
+        zo = os.path.join(DATEN, g, ziel)
+        bewegt = False
+        for t in teile:
+            o = os.path.join(DATEN, g, t)
+            if not os.path.isdir(o) or info_lesen(o).get("quelle") != "JDownloader":
+                continue
+            zd = os.path.join(zo, "Daten")
+            os.makedirs(zd, exist_ok=True)
+            for d in dateien(os.path.join(o, "Daten")):
+                q = os.path.join(o, "Daten", d["name"])
+                z = freier_platz_name(zd, d["name"], d["groesse"])
+                if z:
+                    shutil.move(q, z)
+            os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
+            shutil.move(o, os.path.join(DATEN, ".papierkorb", f"{g} – {t} – aufgeteilt – {int(time.time())}"))
+            print(f"Zusammengelegt: {g}/{t} → {ziel}", flush=True)
+            bewegt = True
+        if bewegt and info_lesen(zo).get("platzhalter"):
+            info_setzen(zo, platzhalter=None)
+    open(marke, "w").close()
+    BAUM_ZWISCHEN["veraltet"] = True
 
 
 DL_FALSCH = [("Flexi Factory", "Foot", "Foot.stl"), ("Flexi Factory", "Skeleton", "Skeleton.stl"), ("Flexi Factory", "Hand", "hand.step"),

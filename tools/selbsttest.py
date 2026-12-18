@@ -1242,6 +1242,16 @@ sl = os.path.join(s.DATEN, 'Matmire Makes', 'Sloth')
 assert os.listdir(os.path.join(sl, 'Daten')) == ['MMM_Sloth_R.zip'] and s.info_lesen(sl)['titel'] == 'Sloth'  # neu angelegt
 assert not os.path.exists(os.path.join(s.DATEN, 'Matmire Makes', 'Koala'))  # nur aus dem JDownloader-Ordner
 assert os.listdir(os.path.join(bv, 'Daten')) == ['MMM_Beaver_v01.zip']  # vorhandenes Modell bleibt wie es ist
+fx = os.path.join(jd, 'MMMini_Fox_p'); os.makedirs(fx, exist_ok=True)
+open(os.path.join(fx, 'MMMini_Fox_v01.stl'), 'wb').write(b'f1'); open(os.path.join(fx, 'MMMini_Fox_keychain_v01.stl'), 'wb').write(b'f2')
+s.such_index_bauen(); time.sleep(0.5); s.downloads_zuordnen()
+assert sorted(os.listdir(os.path.join(s.DATEN, 'Matmire Makes', 'Mini Fox', 'Daten'))) == ['MMMini_Fox_keychain_v01.stl', 'MMMini_Fox_v01.stl']
+assert not os.path.exists(os.path.join(s.DATEN, 'Matmire Makes', 'Mini Fox keychain'))  # der Ordner ist das Modell
+os.remove(os.path.join(s.DATEN, 'Matmire Makes', '.jd-aufgeteilt-1'))
+bb = modell('Matmire Makes', 'Beaver Body'); s.info_setzen(bb, titel='Beaver Body', quelle='JDownloader')
+open(os.path.join(bb, 'Daten', 'MMM_Beaver_Body_v01.stl'), 'wb').write(b'bb')
+s.jd_aufgeteilt_zusammenlegen()
+assert not os.path.exists(bb) and 'MMM_Beaver_Body_v01.stl' in os.listdir(os.path.join(bv, 'Daten'))
 print('ENTPACK OK', bool(s.entpacker_programm()))
 """
 
