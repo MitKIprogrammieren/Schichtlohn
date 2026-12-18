@@ -5427,6 +5427,8 @@ def tg_umziehen(o, plattform):
         pass
     BAUM_ZWISCHEN["veraltet"] = True
     TG_ARCHIV["daten"] = None
+    if plattform in DESIGNER_CULTS:  # gleich mit dem passenden Modell zusammenlegen (z. B. Cults-Eintrag „Fehlt“)
+        threading.Thread(target=doppelte_zusammenfuehren, args=(plattform,), daemon=True).start()
     return m
 
 
