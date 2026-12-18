@@ -1222,6 +1222,59 @@ def modelbrowser_entpacken_pruefen():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+CLAUDE_TEST = r"""
+import json, os, threading, time, urllib.request, urllib.error
+import server as s
+os.makedirs(os.path.join(s.DATEN, "Matmire Makes", "Beaver", "Daten"), exist_ok=True)
+s.info_setzen(os.path.join(s.DATEN, "Matmire Makes", "Beaver"), platzhalter=True, titel="Beaver")
+os.makedirs(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "jd"), exist_ok=True)
+open(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "jd", "Beaver_files.zip"), "wb").write(b"PK" + b"x" * 50)
+s.such_index_bauen()
+srv = s.StillerServer(("127.0.0.1", 0), s.H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+def mb(**a):
+    r = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/claude", data=json.dumps(a).encode(), method="POST")
+    return json.loads(urllib.request.urlopen(r, timeout=10).read())
+assert mb(w="uebersicht")["plattformen"][0]["plattform"] == "Matmire Makes"
+assert mb(w="modelle", text="beaver")["modelle"][0]["platzhalter"] is True
+t = mb(w="nas_suchen", text="beaver")["treffer"]
+assert t and t[0]["name"] == "Beaver_files.zip", t
+assert [e["name"] for e in mb(w="nas_ordner", pfad="DsCLoud-Downloads/jd")["eintraege"]] == ["Beaver_files.zip"]
+q = os.path.relpath(t[0]["pfad"], s.SUCHE_LOKAL)
+assert mb(w="nas_kopieren", quelle=q, plattform="Matmire Makes", modell="Beaver")["ok"]
+m = mb(w="modell", plattform="Matmire Makes", modell="Beaver")
+assert [d["name"] for d in m["dateien"]] == ["Beaver_files.zip"] and not m["info"].get("platzhalter"), m
+assert any("Beaver_files.zip" in z for z in mb(w="protokoll", suche="beaver")["zeilen"])
+try:
+    mb(w="nas_ordner", pfad="../..")
+    raise SystemExit("Pfad außerhalb nicht abgelehnt")
+except urllib.error.HTTPError as e:
+    assert e.code == 400
+s.CLAUDE_IPS.discard("127.0.0.1")
+try:
+    mb(w="uebersicht")
+    raise SystemExit("fremde Adresse nicht abgelehnt")
+except urllib.error.HTTPError as e:
+    assert e.code == 403
+print("CLAUDE OK")
+"""
+
+
+def modelbrowser_claude_pruefen():
+    """ModelBrowser: Schnittstelle für Claude (Modelle, NAS-Suche, Kopieren, Protokoll, nur freigegebene Adressen)."""
+    tmp = tempfile.mkdtemp()
+    try:
+        e = subprocess.run([sys.executable, "-B", "-c", CLAUDE_TEST], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
+        pruefe("ModelBrowser: Schnittstelle für Claude", "CLAUDE OK" in e.stdout, e.stdout[-300:] + e.stderr[-800:])
+        code = ("import importlib.util,sys;sp=importlib.util.spec_from_file_location('m',%r);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)\n"
+                "class S: WERKZEUGE=[]; W_NACH_NAME={}\n"
+                "print(m.erweitern(S), sorted(S.W_NACH_NAME))" % os.path.join(REPO, "werke", "server", "erweiterungen", "modelbrowser.py"))
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("8 ") and "mb_nas_kopieren" in r.stdout, r.stdout + r.stderr[-500:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
 
 def waage_ui_pruefen():
     """Weboberfläche der Waage über SchichtLohn: feste Pfade bekommen den Vorsatz, Aufrufe an SchichtLohn selbst nicht."""
@@ -1269,6 +1322,7 @@ def main():
     modelbrowser_nas_suche_pruefen()
     modelbrowser_gdrive_pruefen()
     modelbrowser_entpacken_pruefen()
+    modelbrowser_claude_pruefen()
     werke_fern_pruefen()
     studio_profile_pruefen()
     druckdatei_name_pruefen()

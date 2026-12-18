@@ -5948,6 +5948,133 @@ def tg_hintergrund():
         time.sleep(1800)
 
 
+# ------------------------------------------------------------------ Schnittstelle für Claude (über Werke)
+# Werke (192.168.1.30) ruft /api/claude auf; ohne Anmeldung, aber nur von den Adressen in CLAUDE_IPS.
+# Ein Ringpuffer hält die letzten Protokollzeilen, damit Claude nicht über Docker-Logs suchen muss.
+import builtins, collections, sys
+CLAUDE_IPS = {x.strip() for x in os.environ.get("CLAUDE_IPS", "127.0.0.1,192.168.1.30").split(",") if x.strip()}
+PROTOKOLL = collections.deque(maxlen=3000)
+_print_echt = builtins.print
+
+
+def _print_mit_protokoll(*a, **k):
+    if k.get("file") in (None, sys.stdout, sys.stderr):
+        try:
+            PROTOKOLL.append(time.strftime("%H:%M:%S ") + k.get("sep", " ").join(str(x) for x in a))
+        except Exception:
+            pass
+    return _print_echt(*a, **k)
+
+
+builtins.print = _print_mit_protokoll
+
+
+def claude_modelle(text="", plattform=""):
+    w = such_wort(text).split()
+    erg = []
+    for p in sorted(os.listdir(DATEN), key=str.lower):
+        pp = os.path.join(DATEN, p)
+        if p.startswith((".", "@", "#")) or not os.path.isdir(pp) or plattform and p.lower() != plattform.lower():
+            continue
+        for m in sorted(os.listdir(pp), key=str.lower):
+            o = os.path.join(pp, m)
+            if m.startswith(".") or not os.path.isdir(o):
+                continue
+            i = info_lesen(o)
+            t = such_wort(" ".join([m, i.get("titel") or "", anzeige_titel(m, p)]))
+            if w and not all(x in t for x in w):
+                continue
+            erg.append({"plattform": p, "modell": m, "anzeige": anzeige_titel(m, p) if p in DESIGNER_CULTS else m,
+                        "dateien": len(dateien(os.path.join(o, "Daten"))), "nas": len(i.get("nas") or []),
+                        "bilder": len(dateien(os.path.join(o, "Bilder"))), "platzhalter": bool(i.get("platzhalter")),
+                        "url": i.get("url", ""), "sammlungen": i.get("sammlungen") or []})
+            if len(erg) >= 300:
+                return erg
+    return erg
+
+
+def claude_nas_ordner(p):
+    voll = such_pfad(p)
+    if not os.path.isdir(voll):
+        raise ValueError("kein Ordner: " + p)
+    erg = []
+    for n in sorted(os.listdir(voll), key=str.lower)[:500]:
+        f = os.path.join(voll, n)
+        try:
+            erg.append({"name": n, "ordner": os.path.isdir(f), "groesse": 0 if os.path.isdir(f) else os.path.getsize(f)})
+        except OSError:
+            pass
+    return {"pfad": os.path.relpath(voll, os.path.realpath(SUCHE_LOKAL)), "eintraege": erg}
+
+
+def claude_nas_kopieren(quelle, p, m):
+    voll = such_pfad(quelle)
+    if not os.path.isfile(voll):
+        raise ValueError("Datei nicht gefunden: " + quelle)
+    o = pfad(p, m)
+    if not os.path.isdir(o):
+        raise ValueError(f"Modell {p}/{m} gibt es nicht")
+    d = os.path.join(o, "Daten")
+    os.makedirs(d, exist_ok=True)
+    f = os.path.basename(voll)
+    z = freier_platz_name(d, f, os.path.getsize(voll))
+    if not z:
+        return {"ok": True, "text": f"{f} liegt schon in {p}/{m}."}
+    shutil.copy2(voll, z + ".teil")
+    os.replace(z + ".teil", z)
+    info_setzen(o, platzhalter=None)
+    BAUM_ZWISCHEN["veraltet"] = True
+    print(f"Claude: {f} → {p}/{m} kopiert", flush=True)
+    return {"ok": True, "text": f"{f} nach {p}/{m}/Daten kopiert (Original bleibt auf der NAS)."}
+
+
+def claude_aktion(a):
+    if a == "nas_einlesen":
+        with SUCH_SPERRE:
+            if SUCH_INDEX["laeuft"]:
+                return {"ok": True, "text": "NAS wird schon eingelesen."}
+            SUCH_INDEX["laeuft"] = True
+        threading.Thread(target=such_index_bauen, daemon=True).start()
+        return {"ok": True, "text": "NAS wird neu eingelesen (dauert einige Minuten, danach läuft die Download-Zuordnung)."}
+    ziele = {"downloads_zuordnen": downloads_zuordnen, "designer_abgleich": designer_abgleich,
+             "telegram_fehlende": tg_fehlende_holen}
+    if a not in ziele:
+        raise ValueError("unbekannte Aktion: " + a)
+    threading.Thread(target=ziele[a], daemon=True, name="claude-" + a).start()
+    return {"ok": True, "text": a + " läuft im Hintergrund – Ergebnis im Protokoll."}
+
+
+def claude_api(w, a):
+    if w == "uebersicht":
+        pl = [{"plattform": p, "modelle": len([m for m in os.listdir(os.path.join(DATEN, p)) if not m.startswith(".")])}
+              for p in sorted(os.listdir(DATEN), key=str.lower)
+              if not p.startswith((".", "@", "#")) and os.path.isdir(os.path.join(DATEN, p))]
+        return {"plattformen": pl, "nas": {"dateien": len(SUCH_INDEX["liste"]), "laeuft": SUCH_INDEX["laeuft"],
+                "alter_min": int((time.time() - SUCH_INDEX["zeit"]) / 60) if SUCH_INDEX["zeit"] else None,
+                "fehler": SUCH_INDEX["fehler"]},
+                "auftraege": [{k: v for k, v in x.items() if k in ("id", "status", "schritt", "url", "text")} for x in list(AUFTRAEGE.values())[-20:]]}
+    if w == "modelle":
+        return {"modelle": claude_modelle(a.get("text", ""), a.get("plattform", ""))}
+    if w == "modell":
+        r = modell(a.get("plattform", ""), a.get("modell", ""))
+        if not r:
+            raise ValueError("Modell nicht gefunden")
+        return r
+    if w == "nas_suchen":
+        return nas_suche(a.get("text", ""), genau=bool(a.get("genau")))
+    if w == "nas_ordner":
+        return claude_nas_ordner(a.get("pfad", ""))
+    if w == "nas_kopieren":
+        return claude_nas_kopieren(a.get("quelle", ""), a.get("plattform", ""), a.get("modell", ""))
+    if w == "protokoll":
+        such = str(a.get("suche") or "").lower()
+        z = [x for x in PROTOKOLL if such in x.lower()] if such else list(PROTOKOLL)
+        return {"zeilen": z[-int(a.get("zeilen") or 100):]}
+    if w == "aktion":
+        return claude_aktion(str(a.get("aktion", "")))
+    raise ValueError("unbekanntes Werkzeug: " + w)
+
+
 class StillerServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -6006,6 +6133,15 @@ class H(BaseHTTPRequestHandler):
             if k == "mb_sitzung":
                 return v
         return ""
+
+    def claude(self, a):
+        ip = self.client_address[0]
+        if ip not in CLAUDE_IPS:
+            return self.senden(403, {"ok": False, "text": f"Adresse {ip} ist nicht freigegeben (CLAUDE_IPS)."})
+        try:
+            return self.senden(200, claude_api(str(a.get("w", "")), a))
+        except Exception as e:
+            return self.senden(400, {"ok": False, "text": str(e)})
 
     def erlaubt(self, methode, pfad):
         if (methode, pfad) in OFFEN:
@@ -6085,6 +6221,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
+        if u.path == "/api/claude":
+            return self.claude(q)
         if not self.erlaubt("GET", u.path):
             return
         try:
@@ -6370,6 +6508,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
+        if u.path == "/api/claude":
+            return self.claude(self.json_body())
         if not self.erlaubt("POST", u.path):
             return
         BAUM_ZWISCHEN["veraltet"] = True
