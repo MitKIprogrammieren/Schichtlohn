@@ -41,7 +41,7 @@ except ImportError:  # Tests ohne paho
 # Laufende Aufträge (Start, AMS-Stand, Fortschritt, übersprungene Teile) auf Platte, damit ein Neustart des Servers
 # mitten im Druck nichts verliert. Die Druckdatei selbst wird am Ende einfach neu vom Drucker gelesen.
 AUFTRAG_ORDNER = os.path.join(os.path.dirname(os.path.abspath(os.environ.get("DB", "/daten/schichtlohn.db"))), "auftraege")
-AUFTRAG_FELDER = ("name", "task", "start", "rest", "max", "schicht", "skip", "mapping")
+AUFTRAG_FELDER = ("name", "task", "start", "rest", "max", "schicht", "skip", "mapping", "live_farben")
 
 CLOUD_API = {"global": "https://api.bambulab.com", "china": "https://api.bambulab.cn"}
 CLOUD_MQTT = {"global": "us.mqtt.bambulab.com", "china": "cn.mqtt.bambulab.com"}
@@ -1352,6 +1352,8 @@ class Drucker:
         a["skip"] = {_int(k): v for k, v in (alt.get("skip") or {}).items()}
         if alt.get("mapping"):
             a["mapping"] = alt["mapping"]
+        if isinstance(alt.get("live_farben"), dict):
+            a["live_farben"] = alt["live_farben"]
         self.wirt.log(f"Drucker {self.serial}: laufenden Druck „{a.get('name')}“ nach Neustart übernommen"
                       + (f" ({len(a['skip'])} Teile übersprungen)" if a["skip"] else ""))
 
@@ -1433,6 +1435,36 @@ class Drucker:
         except OSError as e:
             a["live_fehlt"] = "Druckdatei konnte auf dem Server nicht gespeichert werden"
             self.wirt.log(f"Drucker {self.serial}: Druckdatei für die 3D-Ansicht nicht gespeichert: {e}")
+
+    def filament_faecher(self):
+        """Filamente des laufenden Drucks mit dem Fach, aus dem sie wirklich kommen → [(filament, fach oder None)].
+        Nur gemeldete Zuordnungen – geraten wird hier nicht (die Farbe in der 3D-Ansicht wäre sonst falsch)."""
+        a = self.auftrag or {}
+        datei = a.get("datei") or []
+        belegt = {f["global"]: f for f in faecher(self.p) if not f["leer"]}
+        mapping = a.get("mapping") or self.p.get("mapping")
+        passt = lambda f, fi: f and (not fi["typ"] or not f["typ"] or grundmaterial(f["typ"]) == grundmaterial(fi["typ"]))
+        out = []
+        for fi in datei:
+            f = fach_laut_drucker(mapping[fi["id"] - 1], belegt) if isinstance(mapping, list) and 0 < fi["id"] <= len(mapping) else None
+            if not passt(f, fi):
+                f = belegt.get(_int((self.p.get("ams") or {}).get("tray_now"), 255)) if len(datei) == 1 else None
+            out.append((fi, f if passt(f, fi) else None))
+        return out
+
+    def live_farbe(self, i, farbe):
+        """Eigene Farbe für Filament i (ab 0) in der 3D-Ansicht merken; leer = wieder die echte. Gilt für diesen Druck."""
+        a = self.auftrag
+        if not a:
+            return False
+        eigene = dict(a.get("live_farben") or {})
+        if farbe:
+            eigene[str(i)] = farbe
+        else:
+            eigene.pop(str(i), None)
+        a["live_farben"] = eigene
+        self._auftrag_speichern(True)
+        return True
 
     def datei_nochmal(self):
         """3D-Ansicht offen, aber die Druckdatei fehlt: höchstens einmal je Minute erneut vom Drucker holen."""

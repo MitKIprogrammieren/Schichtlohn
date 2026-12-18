@@ -3501,6 +3501,7 @@ const bald=()=>{if(tm)return;tm=setTimeout(()=>{tm=null;neu()},3000)};
 window.addEventListener("pw-hass-update",bald);window.addEventListener("sl-zustand",bald);
 /* ---- Live-3D: der laufende Druck Bahn für Bahn (Bahnen aus der Druckdatei, siehe server/live3d.py) ---- */
 const D3=new Set(),D3EL=new Map(),L3M="sl_l3_modus",L3MODI=[["linien","Linien"],["koerper","Körper"],["vorschau","+ Vorschau"]];
+const L3FARBEN=[["#ffffff","Weiß"],["#161616","Schwarz"],["#8e9089","Grau"],["#e4002b","Rot"],["#ff6a13","Orange"],["#f4c430","Gelb"],["#00a651","Grün"],["#0a5c36","Dunkelgrün"],["#00a0d7","Hellblau"],["#0b3fa8","Blau"],["#6b3fa0","Lila"],["#f48fb1","Rosa"],["#7a4a2b","Braun"],["#d8c3a5","Beige"],["#c9a227","Gold"],["#b8bcc2","Silber"]];
 const l3Modus=()=>{try{const v=localStorage.getItem(L3M);return L3MODI.some(m=>m[0]===v)?v:"koerper"}catch(e){return "koerper"}};
 const l3Geht=(d,lauf)=>lauf&&d.pre&&S.srv&&window.SRV&&!!SRV.url()&&!String(d.pre).startsWith("u1");
 const ICON_TAUSCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
@@ -3568,7 +3569,8 @@ function l3Neu(d){
       <div class="l3-h l3-kam"><div class="dl-kam" data-pre="${esc(d.pre)}"><img alt="Kamera ${esc(d.name)}"><span class="dl-klade">Kamera …</span></div></div>
       <span class="l3-s" hidden></span><button type="button" class="l3-t" aria-label="Kamera und 3D-Ansicht tauschen" title="Tauschen">${ICON_TAUSCH}</button>
       <button type="button" class="l3-v" aria-label="Vollbild" title="Vollbild">${ICON_VOLL}</button></div></div>
-    <div class="l3-l"><span><i class="l3-f"></i>fertig gedruckt</span><span><i class="l3-a"></i>gerade gedruckt</span><span class="l3-n">Düse innerhalb der Schicht geschätzt</span></div>`;
+    <div class="l3-l"><span class="l3-fl"></span><span><i class="l3-a"></i>gerade gedruckt</span><span class="l3-n">Düse innerhalb der Schicht geschätzt</span></div>
+    <div class="l3-w" hidden></div>`;
   const $=s=>el.querySelector(s),b=$(".l3-b"),cv=$("canvas"),lade=$(".l3-lade"),schild=$(".l3-s"),kam=$(".dl-kam");
   const basis=()=>SRV.url()+"/api/live3d/"+encodeURIComponent(d.pre),frage=p=>{const t=SRV.token();return basis()+p+(t?"?token="+encodeURIComponent(t):"")};
   let Z=null,id="",bis=0,st=null,seit=0,holt=false,fragt=false,tot=false,raf=0,letzteZ=0,dreckig=true,sicht=true,zeigT=null,farben=new Float32Array(48).fill(.86),akzent=[1,.2,.16],voll3=null,eingepasst="",naechste=0;
@@ -3577,6 +3579,27 @@ function l3Neu(d){
   if(!Z)melde("Dieses Gerät kann die 3D-Ansicht nicht anzeigen");
   cv.addEventListener("webglcontextlost",e=>{e.preventDefault();if(tot)return;Z=null;id="";melde("3D-Ansicht wird neu gestartet …")});
   cv.addEventListener("webglcontextrestored",()=>{if(tot)return;try{Z=l3Zeichner(cv);eingepasst="";naechste=0}catch(e){Z=null}});
+  function farbenNeu(){const r=st;(r.farben.length?r.farben:[""]).slice(0,16).forEach((h,i)=>farben.set(l3Hex(h),i*3));
+    /* Rot hebt sich von rotem Filament nicht ab – dann Türkis */
+    const rot=r.farben.some(h=>{const c=l3Hex(h);return c[0]>.6&&c[1]<.45&&c[2]<.45});akzent=rot?[.1,.85,.95]:[1,.2,.16];
+    $(".l3-a").style.background=`rgb(${akzent.map(v=>Math.round(v*255)).join(",")})`;filZeigen();dreckig=true}
+  /* Filamente unter der Ansicht: antippen öffnet die Farbwahl (gilt für den laufenden Druck, liegt auf dem Server) */
+  let wahl=null,filAlt="",wAlt="";const fils=()=>(st&&st.filamente)||[];
+  function filZeigen(){const h=fils().map(f=>`<button type="button" class="l3-fb" data-l3f="${f.i}" aria-expanded="${wahl===f.i}" aria-label="Farbe ändern: ${esc(f.name||"Filament")}" title="${esc([f.quelle,f.name].filter(Boolean).join(" · "))}"><i style="background:${esc(f.farbe||"#dcdcdc")}"></i><span>${esc(f.eigen?"Eigene Farbe":f.name||"Filament "+(f.i+1))}</span></button>`).join("");
+    if(h!==filAlt){filAlt=h;const a=document.activeElement,i=a&&a.dataset?a.dataset.l3f:null;$(".l3-fl").innerHTML=h;if(i!=null){const n=el.querySelector(`[data-l3f="${i}"]`);if(n)n.focus()}}wahlZeigen()}
+  function wahlZeigen(){const w=$(".l3-w"),f=fils().find(x=>x.i===wahl);if(!f){w.hidden=true;wAlt="";return}w.hidden=false;
+    const h=`<div class="l3-wk"><b>${esc(f.name||"Filament")}</b><span>${esc(f.quelle)}</span></div><div class="l3-wf">
+      <button type="button" class="l3-echt" data-l3c="" aria-pressed="${!f.eigen}"><i style="background:${esc(f.echt||"#dcdcdc")}"></i>Echte Farbe</button>
+      ${L3FARBEN.map(([c,n])=>`<button type="button" class="l3-c" data-l3c="${c}" style="background:${c}" aria-pressed="${f.eigen&&f.farbe===c}" aria-label="${n}" title="${n}"></button>`).join("")}
+      <label class="l3-mehr">Andere …<input type="color" value="${esc(f.farbe||"#dcdcdc")}" aria-label="Andere Farbe wählen"></label></div>`;
+    /* offene Farbauswahl des Geräts nicht wegzeichnen */
+    if(h!==wAlt&&!(document.activeElement&&document.activeElement.type==="color"&&w.contains(document.activeElement))){wAlt=h;w.innerHTML=h}}
+  async function farbeSetzen(i,c){const f=fils().find(x=>x.i===i);if(!f)return;f.eigen=!!c;f.farbe=c||f.echt;st.farben[i]=f.farbe;farbenNeu();
+    try{const r=await SRV.req("POST","/api/live3d/"+encodeURIComponent(d.pre)+"/farbe",{i,farbe:c});if(st&&r&&r.filamente){st.filamente=r.filamente;r.filamente.forEach(x=>{st.farben[x.i]=x.farbe});farbenNeu()}}
+    catch(e){if(typeof toast==="function")toast("Farbe nicht gespeichert: "+(e.message||e));naechste=0}}
+  el.addEventListener("click",e=>{const a=e.target.closest("[data-l3f]"),c=e.target.closest("[data-l3c]");
+    if(a){const i=+a.dataset.l3f;wahl=wahl===i?null:i;filAlt="";filZeigen()}else if(c&&wahl!=null)farbeSetzen(wahl,c.dataset.l3c)});
+  el.addEventListener("change",e=>{if(e.target.type==="color"&&wahl!=null){const v=e.target.value;e.target.blur();farbeSetzen(wahl,v)}});
   async function bahnen(neuId){if(holt||!Z)return;holt=true;try{const r=await fetch(frage("/bahnen"),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const buf=await r.arrayBuffer();if(tot||!Z||!st)return;
       const kl=new DataView(buf).getUint32(0,true),kopf=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,kl)));Z.bett(st.bett[0],st.bett[1]);Z.laden(buf,4+kl,kopf.n,st.rand);id=neuId;bis=kopf.bis;
       const druck=neuId.split("-")[0];if(eingepasst!==druck){Z.einpassen();eingepasst=druck;zeigT=null}melde("");dreckig=true}
@@ -3584,11 +3607,7 @@ function l3Neu(d){
   async function fragen(){if(fragt||tot||!Z)return;fragt=true;try{const r=await SRV.req("GET","/api/live3d/"+encodeURIComponent(d.pre));if(tot)return;
       if(!r||!r.da){st=null;id="";schild.hidden=true;melde((r&&r.grund)||"3D-Ansicht nicht verfügbar");naechste=Date.now()+(r&&r.laedt?1500:8000);return}
       st=r;seit=performance.now();naechste=Date.now()+2500;
-      (r.farben.length?r.farben:[""]).slice(0,16).forEach((h,i)=>farben.set(l3Hex(h),i*3));
-      /* Rot hebt sich von rotem Filament nicht ab – dann Türkis */
-      const rot=r.farben.some(h=>{const c=l3Hex(h);return c[0]>.6&&c[1]<.45&&c[2]<.45});akzent=rot?[.1,.85,.95]:[1,.2,.16];
-      const css=c=>`rgb(${Array.from(c).map(v=>Math.round(Math.min(1,v)*255)).join(",")})`;const bunt=r.farben.filter(Boolean);
-      $(".l3-f").style.background=bunt.length>1?`linear-gradient(90deg,${bunt.slice(0,4).map(h=>css(l3Hex(h))).join(",")})`:css(l3Hex(bunt[0]));$(".l3-a").style.background=css(akzent);
+      farbenNeu();
       if(r.id!==id||(bis&&r.schicht>=bis))bahnen(r.id);dreckig=true}
     catch(e){naechste=Date.now()+8000;if(!id)melde(e&&e.status===404?"Braucht Server-Version 3.58.0.":"Server antwortet nicht")}finally{fragt=false}}
   function bild(jetzt){if(tot)return;raf=requestAnimationFrame(bild);if(!el.isConnected&&!voll3||document.hidden||!sicht||!Z)return;
@@ -3728,6 +3747,12 @@ window.DLIVE={html,after,liste:()=>{try{return quelle().l}catch(e){return []}},a
 .l3-t,.l3-v{position:absolute;bottom:10px;z-index:2;width:38px;height:38px;border-radius:9px;border:0;padding:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer}.l3-t svg,.l3-v svg{width:18px;height:18px}.l3-v{right:10px}.l3-t{left:calc(20% + 18px)}
 .l3-t:focus-visible,.l3-v:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .l3-l{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2)}.l3-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.4)}.l3-n{color:var(--fg-3)}
+.l3-fl{display:contents}.l3-fb{display:inline-flex;align-items:center;min-height:34px;max-width:100%;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--sunken);color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer}.l3-fb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l3-l .l3-fb i{flex:none;width:15px;height:15px;border-radius:50%}.l3-fb[aria-expanded="true"]{border-color:var(--accent)}.l3-l{align-items:center}
+.l3-w{background:var(--sunken);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px}.l3-w[hidden]{display:none}.l3-wk{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px;margin-bottom:8px}.l3-wk span{color:var(--fg-3);font-size:12px}
+.l3-wf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.l3-c{width:34px;height:34px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(127,127,127,.55)}
+.l3-c[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}.l3-echt,.l3-mehr{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer;position:relative}
+.l3-echt i{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(127,127,127,.5)}.l3-echt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}.l3-mehr input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .l3-voll{position:fixed;inset:0;z-index:70;background:#14171b;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 .l3-voll .l3-b{height:100%;aspect-ratio:auto;border:0;border-radius:0}.l3-voll canvas{touch-action:none}
 @media (max-width:760px){.l3-b{aspect-ratio:1/1}.l3-b .l3-kam,.l3-b.tausch .l3-szene{width:34%}.l3-t{left:calc(34% + 18px)}}

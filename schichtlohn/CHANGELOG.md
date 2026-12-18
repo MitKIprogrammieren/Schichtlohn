@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.59.0 – 18.12.2026
+
+- Live-3D zeigt jetzt die echte Farbe der Rolle, die im AMS-Fach steckt, statt der Farbe aus der Druckdatei. Ist die Rolle im Lager dem Fach zugeordnet, zählt die Farbe aus dem Lager.
+- Passt die Farbe nicht, tippst du unter der 3D-Ansicht auf das Filament und wählst eine andere. „Echte Farbe“ stellt sie zurück. Die Wahl gilt für den laufenden Druck auf allen Geräten.
+
 ## 3.58.0 – 18.12.2026
 
 - Live-3D: Läuft ein Druck, hat der Drucker im Reiter Drucker einen Würfel-Knopf. Er zeigt das Teil in 3D, wie es gerade entsteht – in deinen Filamentfarben, die aktuelle Bahn leuchtet, die Düse fährt mit. Drehen mit einem Finger, Zoomen und Schieben mit zwei, Doppeltipp stellt die Ansicht zurück.

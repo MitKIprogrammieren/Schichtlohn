@@ -424,6 +424,22 @@ def rollen_liste():
     return out
 
 
+_LIVE_LAGER = {}  # Druckername → (Zeit, {ort: …}); die 3D-Ansicht fragt alle paar Sekunden
+
+
+def live3d_lager(dr):
+    """Sorten in den Fächern eines Druckers für die 3D-Ansicht: {ort: {"sorte", "hex", "eingetragen"}}"""
+    name = dr.d.get("name") or ""
+    alt = _LIVE_LAGER.get(name)
+    if alt and time.time() - alt[0] < 20:
+        return alt[1]
+    farben = {it["uid"]: _desc(it).get("hex") or "" for it in liste_lesen(ENT)}
+    out = {x["ort"]: {"sorte": x["sorte"], "hex": farben.get(x["uid"], ""), "eingetragen": bool(x.get("rolle"))}
+           for x in rollen_liste() if x["drucker"] == name and x.get("uid")}
+    _LIVE_LAGER[name] = (time.time(), out)
+    return out
+
+
 def _schaetzungen_verteilen(liste, sorten):
     """Fächer ohne eingetragene Rolle schätzen, ohne eine Rolle doppelt zu vergeben: Rollen, die schon in einem
     anderen Fach stecken (eingetragen oder geschätzt), stehen nicht mehr zur Wahl. Die zuerst eingelegte Rolle

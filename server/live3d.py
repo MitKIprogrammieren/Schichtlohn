@@ -310,7 +310,29 @@ def _skip(a):
     return {o: s.get("schicht", 0) for o, s in (a.get("skip") or {}).items()}
 
 
-def stand(dr, laufend, modell, jetzt=None):
+def filamente(dr, lager=None):
+    """Farben für die Ansicht → [{i, farbe, echt, quelle, name, eigen}]. Reihenfolge: selbst gewählt, sonst die Rolle im Fach
+    (Lagerfarbe, wenn die Rolle dort eingetragen ist, sonst die Farbe laut Drucker), sonst die Druckdatei.
+    lager = {ort: {"sorte", "hex", "eingetragen"}}"""
+    eigene, out = (dr.auftrag or {}).get("live_farben") or {}, []
+    for fi, f in dr.filament_faecher():
+        i = max(0, (fi.get("id") or 1) - 1)
+        echt, quelle, name = fi.get("farbe") or "", "Druckdatei", fi.get("typ") or ""
+        if f:
+            la = (lager or {}).get(f["ort"]) or {}
+            hexwert = str(la.get("hex") or "").lower()
+            # #808080 und #888888 stehen im Lager für „Farbe unbekannt“
+            if la.get("eingetragen") and re.fullmatch(r"#[0-9a-f]{6}", hexwert) and hexwert not in ("#808080", "#888888"):
+                echt = hexwert
+            else:
+                echt = f["farbe"] or echt
+            quelle, name = f["ort"], la.get("sorte") or f["name"] or name
+        eigen = eigene.get(str(i)) or ""
+        out.append({"i": i, "farbe": eigen or echt, "echt": echt, "quelle": quelle, "name": name, "eigen": bool(eigen)})
+    return out
+
+
+def stand(dr, laufend, modell, jetzt=None, lager=None):
     """Antwort für GET /api/live3d/<präfix>"""
     a = dr.auftrag
     st = str(dr.p.get("gcode_state") or "").upper()
@@ -328,13 +350,12 @@ def stand(dr, laufend, modell, jetzt=None):
         return {"da": False, "grund": g} if g else {"da": False, "laedt": True, "grund": "Druckdatei wird gelesen …"}
     g, skip = a["live"], _skip(a)
     t, tempo, grenze = dr.takt.stand(g, jetzt or time.time())
-    farben = {}
-    for f in a.get("datei") or []:
-        farben[max(0, (f.get("id") or 1) - 1)] = f.get("farbe") or ""
+    fil = filamente(dr, lager)
+    farben = {f["i"]: f["farbe"] for f in fil}
     return {"da": True, "id": "%d-%s" % (int(a.get("start") or 0), "_".join(f"{o}.{s}" for o, s in sorted(skip.items()))),
             "schicht": dr.takt.schicht or 0, "schichten": max(g["start"] or {0: 0}), "pause": st == "PAUSE",
             "t": round(t, 2), "tempo": round(tempo, 3), "grenze": round(grenze, 2), "ende": round(g["ende"], 2),
-            "bett": g["bett"] or BETT.get(modell, (256, 256)), "rand": RAND,
+            "bett": g["bett"] or BETT.get(modell, (256, 256)), "rand": RAND, "filamente": fil,
             "farben": [farben.get(i, "") for i in range(max(farben, default=0) + 1)]}
 
 

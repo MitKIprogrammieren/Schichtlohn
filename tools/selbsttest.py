@@ -787,7 +787,7 @@ def live3d_pruefen():
     with tempfile.TemporaryDirectory() as o:
         pf = live3d.datei_pfad(o, "31B1")
         live3d.datei_merken(pf, b.getvalue())
-        dr = types.SimpleNamespace(p={"gcode_state": "RUNNING"}, d={}, takt=t, wirt=types.SimpleNamespace(log=print), auftrag={
+        dr = types.SimpleNamespace(p={"gcode_state": "RUNNING"}, d={}, takt=t, filament_faecher=lambda: [(f, None) for f in dr.auftrag["datei"]], wirt=types.SimpleNamespace(log=print), auftrag={
             "start": 1, "skip": {}, "live_datei": pf, "live_platte": 2, "datei": [{"id": 2, "farbe": "#FF0000"}]})
         erst = live3d.stand(dr, ("RUNNING",), "h2c")
         for _ in range(50):
@@ -799,6 +799,24 @@ def live3d_pruefen():
         kopf = json.loads(roh[4:4 + n])
         pruefe("Live-3D: Antwort und Paket für die App", erst.get("laedt") is True and r["da"] and r["farben"] == ["", "#FF0000"] and r["schicht"] == 2
                and kopf["n"] == len(a) and len(roh) == 4 + n + 20 * len(a) and n % 4 == 0, r)
+    import drucker as dm
+    d2 = dm.Drucker({"serial": "31B1"}, types.SimpleNamespace(log=print))
+    d2._auftrag_speichern = lambda sofort=False: None
+    d2.p = {"ams": {"tray_now": "1", "ams": [{"id": "0", "tray": [{"id": "0", "tray_type": "PLA", "tray_color": "00FF00FF"},
+            {"id": "1", "tray_type": "PLA", "tray_color": "0000FFFF"}, {"id": "2", "tray_type": "PETG", "tray_color": "111111FF"}]}]}}
+    fil = [{"id": 1, "typ": "PLA", "farbe": "#ff0000"}, {"id": 2, "typ": "PLA", "farbe": "#ffffff"}]
+    d2.auftrag = {"datei": fil, "mapping": [0, 2]}
+    x = live3d.filamente(d2)
+    pruefe("Live-3D: Farbe der Rolle im Fach, bei unpassendem Material die aus der Druckdatei", [f["farbe"] for f in x] == ["#00ff00", "#ffffff"], x)
+    d2.auftrag = {"datei": fil[:1]}
+    x = live3d.filamente(d2, {"AMS 1 Fach 2": {"sorte": "Jayo PLA", "hex": "#0353BA", "eingetragen": True}})
+    pruefe("Live-3D: ein Filament ohne Zuordnung – aktives Fach, Farbe aus dem Lager", x[0]["farbe"] == "#0353ba" and x[0]["name"] == "Jayo PLA", x)
+    d2.live_farbe(0, "#123456")
+    x = live3d.filamente(d2)[0]
+    d2.live_farbe(0, "")
+    y = live3d.filamente(d2)[0]
+    pruefe("Live-3D: eigene Farbe geht vor und lässt sich zurückstellen", x["farbe"] == "#123456" and x["eigen"] and x["echt"] == "#0000ff"
+           and y["farbe"] == "#0000ff" and not y["eigen"], (x, y))
 
 
 def druckdatei_name_pruefen():
