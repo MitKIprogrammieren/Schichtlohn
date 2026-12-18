@@ -6911,6 +6911,9 @@ def designer_abgleich():
             doppelte_zusammenfuehren(g)
         except Exception as ex:
             print("Doppelte:", g, ex, flush=True)
+    if time.time() - SUCH_INDEX["zeit"] < 3600:  # Downloads (JDownloader) gleich prüfen, sonst nach dem Neueinlesen der NAS
+        threading.Thread(target=downloads_zuordnen, daemon=True).start()
+    such_anstossen()
     try:
         web_bilder_pruefen()
     except Exception as ex:
