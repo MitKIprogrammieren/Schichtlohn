@@ -6745,7 +6745,7 @@ def anzeige_titel(t, g=None):
     t = re.sub(r"^MMMini\s*", "Mini ", t)
     t = re.sub(r"^MMM\s+", "", t)
     for _ in range(3):
-        t = re.sub(r"\s+(v\d+(\.\d+)*|[pPrR])$", "", t.strip())
+        t = re.sub(r"\s+(v\d+(\.\d+)*[a-z]?|[pPrR])$", "", t.strip())
     t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)
     t = re.sub(r"\s+", " ", t).strip()
     return t[:1].upper() + t[1:] if t else t
