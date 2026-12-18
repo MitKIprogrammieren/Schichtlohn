@@ -244,6 +244,13 @@ def such_index_bauen():
             ordner.update(such_wort(t) for t in os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:])
         SUCH_INDEX.update(liste=liste, pfade={x[0] for x in liste}, namen=namen, ordner=ordner, zeit=time.time(), fehler="")
         print(f"NAS-Suche: {len(liste)} Dateien im Verzeichnis", flush=True)
+        for x in liste:  # vorübergehend: wo liegt Snail/Slug?
+            if ("snail" in x[2] or "slug" in x[2] or "snail" in x[3]) and not x[5]:
+                print("Suche snail:", os.path.relpath(x[0], SUCHE_LOKAL), flush=True)
+        pg = os.path.join(DATEN, "Matmire Makes")
+        for m in os.listdir(pg) if os.path.isdir(pg) else []:
+            if "snail" in m.lower() or "slug" in m.lower():
+                print("Modell snail:", m, len(dateien(os.path.join(pg, m, "Daten"))), info_lesen(os.path.join(pg, m)).get("titel"), flush=True)
         threading.Thread(target=downloads_zuordnen, daemon=True, name="downloads").start()
     except OSError as e:
         SUCH_INDEX.update(fehler="NAS nicht lesbar: " + str(e), zeit=time.time())
