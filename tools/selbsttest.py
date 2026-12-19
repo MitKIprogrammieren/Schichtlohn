@@ -1364,6 +1364,9 @@ with zf.ZipFile(os.path.join(nz, "MMM_PolarBear_v02.zip"), "w") as z:
     z.writestr("MMM_PolarBear_Body_v02.stl", "x")
 s.info_setzen(eb, nas=[{"name": "MMM_PolarBear_v02.zip", "pfad": "/3DModelle/Matmire Makes/MMM_PolarBear_v02.zip"}])
 assert s.cults_vergleich(eb, [{"name": "MMM_PolarBear_v02c.zip", "inhalt": ["MMM_PolarBear_Body_v02.stl"]}])["status"] == "vollständig"
+pv = s.cults_vergleich(eb, [{"name": "MMM_PolarBear_v03c.zip", "inhalt": ["MMM_PolarBear_Body_v03.stl", "MMM_PolarBear_Multi_v03_prusa.3mf"]}])
+assert pv["anzeige"] == "alt" and pv["ist_je"] == {"MMM_PolarBear_Body_v03.stl": "v02"} and pv["soll"] == "v03" and pv["ist"] == "v02", pv
+assert s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v02c.zip", "inhalt": []}])["anzeige"] == "ok"
 print("CLAUDE OK")
 """
 

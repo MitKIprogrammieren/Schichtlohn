@@ -182,6 +182,9 @@ def baum_lesen():
                             "titelbild": titelbild, "seite": os.path.exists(os.path.join(mp, "seite.html")),
                             "zeit": int(os.path.getmtime(mp)), "url": i.get("url", ""), "status": i.get("status", ""),
                             "bewertung": i.get("bewertung", 0), "update": bool(i.get("update") or i.get("eigene_veraltet")),
+                            "ab": (i.get("cults_abgleich") or {}).get("anzeige", ""), "abv": {k: (i.get("cults_abgleich") or {}).get(k, "")
+                                                                                         for k in ("soll", "ist")} if i.get("cults_abgleich") else None,
+                            "abf": len((i.get("cults_abgleich") or {}).get("fehlt") or []),
                             "such": suchtext(i) + " " + " ".join(d["name"] for d in daten_liste).lower()})
         erg.append({"name": p, "modelle": modelle})
     return erg
@@ -6712,6 +6715,29 @@ class H(BaseHTTPRequestHandler):
                 AUFTRAEGE[aid] = {"id": aid, "status": "läuft", "schritt": "Startet …", "zeit": int(time.time())}
                 threading.Thread(target=zuordnen_auftrag, args=(aid, b.get("p"), b.get("m")), daemon=True).start()
                 return self.senden(200, AUFTRAEGE[aid])
+            if u.path == "/api/cults_pruefen":
+                o = pfad(b.get("p"), b.get("m"))
+                i = info_lesen(o)
+                url = i.get("cults_url") or i.get("url") or ""
+                if "cults3d.com" not in url:
+                    return self.senden(400, {"ok": False, "text": "Kein Cults-Link"})
+                liste = i.get("cults_dateien")
+                try:
+                    if not liste:
+                        liste = cults_dateien_api(url)
+                        info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
+                    slug = urllib.parse.urlparse(url).path.rstrip("/").rsplit("/", 1)[-1]
+                    inh = (CULTS_INHALT or cults_inhalt_laden()).get(slug)
+                    if inh and len(liste) == 1 and not liste[0]["inhalt"]:
+                        liste = [{"name": liste[0]["name"], "inhalt": inh}]
+                    v = cults_vergleich(o, liste)
+                    if b.get("p") == "Matmire Makes" and (v["fehlt"] or v["anders"]) and SUCH_INDEX["liste"] and cults_nas_holen(o, liste, v):
+                        v = cults_vergleich(o, liste)
+                except Exception as e:
+                    return self.senden(400, {"ok": False, "text": str(e)})
+                info_setzen(o, cults_abgleich=v)
+                BAUM_ZWISCHEN["veraltet"] = True
+                return self.senden(200, {"ok": True, "abgleich": v})
             if u.path == "/api/packen":
                 pfad(b.get("p"), b.get("m"))
                 if b.get("art") not in ("ein", "aus"):
@@ -7658,7 +7684,21 @@ def cults_vergleich(o, liste):
         else:
             fehlt.append(n)
     status = "leer" if not da else "vollständig" if not fehlt and not anders else "andere Version" if not fehlt else "andere Dateien"
-    return {"status": status, "fehlt": fehlt, "anders": anders}
+    ver = lambda n: (re.search(r"[_\- ]v(\d+)", n.lower()) or [None, ""])[1]
+    ist_je = {}
+    for n in anders:  # welche Version du von dieser Datei hast
+        st = ohne_version(n)
+        v = sorted({ver(d) for d in da if ohne_version(d) == st and ver(d)})
+        if v:
+            ist_je[n] = "v" + v[-1]
+    gleich = [x for a in liste for x in ([a["name"]] if not a["inhalt"] else a["inhalt"])
+              if x.lower() in da and not x.lower().endswith(".pdf")]
+    soll = sorted({ver(a["name"]) for a in liste if ver(a["name"])})
+    ist = sorted({v[1:] for v in ist_je.values()} | {ver(x) for x in gleich if ver(x)})
+    anzeige = "ok" if status == "vollständig" else "fehlt" if status == "leer" else "alt" if anders else "teil"
+    return {"status": status, "fehlt": fehlt, "anders": anders, "gleich": gleich, "ist_je": ist_je, "anzeige": anzeige,
+            "soll": "v" + soll[-1] if soll else "", "ist": "v" + ist[-1] if ist else "",
+            "zip": ", ".join(a["name"] for a in liste)}
 
 
 def allgemeine_datei(n):
