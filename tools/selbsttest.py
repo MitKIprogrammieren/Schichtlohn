@@ -1367,6 +1367,12 @@ assert s.cults_vergleich(eb, [{"name": "MMM_PolarBear_v02c.zip", "inhalt": ["MMM
 pv = s.cults_vergleich(eb, [{"name": "MMM_PolarBear_v03c.zip", "inhalt": ["MMM_PolarBear_Body_v03.stl", "MMM_PolarBear_Multi_v03_prusa.3mf"]}])
 assert pv["anzeige"] == "alt" and pv["ist_je"] == {"MMM_PolarBear_Body_v03.stl": "v02"} and pv["soll"] == "v03" and pv["ist"] == "v02", pv
 assert s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v02c.zip", "inhalt": []}])["anzeige"] == "ok"
+assert s.titel_kern("MMMini Sloth + Santa Hat (v02)", "Matmire Makes") == s.titel_kern("MMMini Sloth mini sloth santa", "Matmire Makes") == frozenset({"mini", "sloth"})
+assert s.titel_kern("Mini Sloth Magnet", "Matmire Makes") != s.titel_kern("MMMini Sloth (v02)", "Matmire Makes")
+ms = os.path.join(pgm, "MMMini Sloth mini sloth santa"); os.makedirs(ms); s.info_setzen(ms, titel="MMMini Sloth mini sloth santa", url="https://www.patreon.com/x")
+s.PATREON_KAMPAGNE["Matmire Makes"] = "1"
+s.patreon_beitraege = lambda k: [{"text": '<p>-<a href="https://cults3d.com/en/3d-model/art/mmmini-sloth?ref=x" rel="nofollow">MMMini Sloth + Santa Hat (v02)</a> (w/3mf)</p>'}]
+assert s.patreon_cults_verknuepfen() == 1 and s.info_lesen(ms)["cults_url"] == "https://cults3d.com/en/3d-model/art/mmmini-sloth"
 print("CLAUDE OK")
 """
 

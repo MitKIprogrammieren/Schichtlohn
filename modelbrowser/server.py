@@ -7087,6 +7087,10 @@ def designer_abgleich():
     except Exception as ex:
         print("Patreon-Fotos:", ex, flush=True)
     try:
+        patreon_cults_verknuepfen()
+    except Exception as ex:
+        print("Patreon → Cults:", ex, flush=True)
+    try:
         doppelte_rueckgaengig()
     except Exception as ex:
         print("Doppelte rückgängig:", ex, flush=True)
@@ -7124,7 +7128,7 @@ ART_WOERTER = {"magnet": "magnet", "keychain": "keychain", "ornament": "ornament
 def patreon_beitraege(kampagne):
     """Alle Beiträge einer Kampagne: [{titel, url, bild}]. Öffentliche Schnittstelle, ohne Anmeldung."""
     url = ("https://www.patreon.com/api/posts?filter[campaign_id]=" + kampagne +
-           "&filter[contains_exclusive_posts]=true&sort=-published_at&fields[post]=title,url,image&page[count]=50"
+           "&filter[contains_exclusive_posts]=true&sort=-published_at&fields[post]=title,url,image,content&page[count]=50"
            "&include=images,media&fields[media]=image_urls")
     erg = []
     for _ in range(40):
@@ -7143,11 +7147,53 @@ def patreon_beitraege(kampagne):
             ids = [str(x.get("id")) for k in ("images", "media") for x in ((rel.get(k) or {}).get("data") or [])]
             alle = list(dict.fromkeys(medien[i] for i in ids if i in medien))
             if a.get("title") and a.get("url"):
-                erg.append({"titel": a["title"], "url": a["url"], "bild": bild, "bilder": alle, "id": str(p.get("id") or "")})
+                erg.append({"titel": a["title"], "url": a["url"], "bild": bild, "bilder": alle, "id": str(p.get("id") or ""),
+                            "text": a.get("content") or ""})
         url = (j.get("links") or {}).get("next")
         if not url:
             break
     return erg
+
+
+from html import unescape as html_unescape
+CULTS_LINK_RE = re.compile(r'<a[^>]+href="(https?://(?:www\.)?cults3d\.com/[^"]*?/(?:modell-3d|3d-model|modele-3d)/[^"]+)"[^>]*>(.*?)</a>', re.S)
+TITEL_FUELL = {"santa", "hat", "version", "with", "w", "3mf", "v", "included", "currently", "vaulted", "the"}
+
+
+def titel_kern(t, g):
+    """„MMMini Sloth + Santa Hat (v02)“ und „MMMini Sloth mini sloth santa“ → {"mini", "sloth"}."""
+    t = re.sub(r"\([^)]*\)", " ", html_unescape(re.sub(r"<[^>]+>", " ", t or "")))
+    t = re.split(r"\s\+\s", t)[0]
+    w = re.findall(r"[a-z0-9]+", anzeige_titel(t.strip(" -"), g).lower().replace("mmmini", "mini "))
+    return frozenset(x for x in w if x not in TITEL_FUELL and not re.fullmatch(r"v\d+[a-z]*", x))
+
+
+def patreon_cults_verknuepfen(g="Matmire Makes"):
+    """Subscriber-Exclusives (Minis …) liegen als nicht öffentliche Cults-Seiten vor; die Links stehen in den
+    Patreon-Beiträgen. Passende Modelle bekommen cults_url, damit der Cults-Abgleich auch sie prüft."""
+    k = PATREON_KAMPAGNE.get(g)
+    pg = os.path.join(DATEN, g)
+    if not k or not os.path.isdir(pg):
+        return 0
+    links = {}
+    for p in patreon_beitraege(k):
+        for u, t in CULTS_LINK_RE.findall(p.get("text") or ""):
+            kern = titel_kern(t, g)
+            if kern and kern not in links:
+                links[kern] = html_unescape(u).split("?")[0]
+    n = 0
+    for m in sorted(os.listdir(pg)):
+        o = os.path.join(pg, m)
+        i = info_lesen(o)
+        if m.startswith(".") or not i or "cults3d.com" in (i.get("url") or "") + (i.get("cults_url") or ""):
+            continue
+        u = links.get(titel_kern(m, g)) or links.get(titel_kern(i.get("titel") or "", g))
+        if u:
+            info_setzen(o, cults_url=u)
+            n += 1
+            print(f"{g}: {m} – Cults-Seite aus Patreon: {u}", flush=True)
+    print(f"Patreon → Cults: {len(links)} Links, {n} Modelle verknüpft", flush=True)
+    return n
 
 
 def art_woerter(t):
@@ -7811,6 +7857,10 @@ def cults_dateien_abgleich(nur=None):
 
 def cults_abgleich_schleife():
     time.sleep(90)  # erst NAS-Verzeichnis
+    try:
+        patreon_cults_verknuepfen()
+    except Exception as ex:
+        print("Patreon → Cults:", ex, flush=True)
     while True:
         try:
             cults_dateien_abgleich()
