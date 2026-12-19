@@ -3224,10 +3224,11 @@ function dfListe(Z,pre){const x=Z["sensor."+pre+"_druckerfehler"];return (x&&x.a
 function dfKasten(Z,pre){const l=dfListe(Z,pre);if(!l.length)return "";
   return `<div class="df">${l.map(x=>`<div class="df-e df-${esc(x.stufe||"warnung")}"><div class="df-k"><b>${x.stufe==="hinweis"?"Hinweis":x.stufe==="fehler"?"Fehler":"Warnung"}</b><code>${esc(x.code)}</code></div>
     <div class="df-t">${esc(x.text)}</div><a class="df-a" href="${esc(x.link)}" target="_blank" rel="noopener">Anleitung bei Bambu öffnen ›</a></div>`).join("")}</div>`}
-function zeile(d){const k=art(d),lauf=k==="druckt"||k==="pause",Z=zustaende();
+/* Bei einer Meldung am Drucker (Fehler, Warnung) läuft der Druck meist weiter oder pausiert: Fortschritt, 3D-Ansicht und Schicht bleiben dann stehen */
+function zeile(d){const k=art(d),lauf=LAEUFT.has(d.status)||d.status==="pause",Z=zustaende();
   const f=lauf?fertig(d):null;
   const sch=num((Z["sensor."+d.pre+"_aktuelle_schicht"]||{}).state),schG=num((Z["sensor."+d.pre+"_gesamtzahl_der_schichten"]||{}).state);
-  const info=k==="err"?(d.status==="failed"?"Druck abgebrochen":dfListe(Z,d.pre).length?"siehe unten":"Fehler am Drucker"):lauf?[d.task,schG>0?`Schicht ${N0.format(sch)} / ${N0.format(schG)}`:""].filter(Boolean).join(" · "):k!=="aus"&&d.weight>0?"zuletzt "+gr(d.weight):"";
+  const info=k==="err"&&!lauf?(d.status==="failed"?"Druck abgebrochen":dfListe(Z,d.pre).length?"siehe unten":"Fehler am Drucker"):lauf?[d.task,schG>0?`Schicht ${N0.format(sch)} / ${N0.format(schG)}`:""].filter(Boolean).join(" · "):k!=="aus"&&d.weight>0?"zuletzt "+gr(d.weight):"";
   const mod=MODELLE[String(d.pre||"").split("_")[0]];const badge=mod&&!nk(d.name).includes(nk(mod))?`<span class="dl-mod">${esc(mod)}</span>`:"";
   const licht=k!=="aus"&&d.pre?lichtZustand(Z,d.pre):null;
   const fort=lauf?`<div class="dl-fort"><div class="dl-bar"><i style="width:${Math.max(0,Math.min(100,d.progress))}%"></i></div>

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.61.1 – 19.12.2026
+
+- Meldet der Drucker während des Drucks eine Warnung oder einen Fehler, bleiben Würfel-Knopf, 3D-Ansicht, Fortschritt und Restzeit sichtbar.
+
 ## 3.61.0 – 19.12.2026
 
 - Live-3D, neu „Kamera + Umriss“: Über dem Kamerabild liegt grün, wo die Teile laut Druckdatei stehen müssen. Ist eins umgefallen, verrutscht oder fehlt, siehst du es sofort.
