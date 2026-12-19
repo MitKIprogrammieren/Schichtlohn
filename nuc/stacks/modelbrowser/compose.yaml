@@ -1,4 +1,5 @@
 name: modelbrowser
+# Läuft seit 19.12.2026 im eigenen LXC 109 (192.168.1.155); Werke leitet 192.168.1.43:8091 hierher weiter.
 services:
   modelbrowser:
     build:
@@ -48,7 +49,7 @@ services:
       start_period: 30s
     init: true
     stop_grace_period: 5s
-    mem_limit: 5g
+    mem_limit: 6g
     restart: unless-stopped
 
 configs:
