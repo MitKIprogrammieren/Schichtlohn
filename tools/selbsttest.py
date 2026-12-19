@@ -770,6 +770,7 @@ def live3d_pruefen():
     pruefe("Live-3D: Bogen läuft rechts herum durch den äußersten Punkt", abs(int(e1["x1"].max()) - 14000) <= 3, int(e1["x1"].max()))
     pruefe("Live-3D: Farbe, Höhe und Platte", set(a["farbe"]) == {0, 1} and list(np.unique(a["z"])) == [20, 40, 60] and d["bett"] == (330.0, 320.0), d["bett"])
     pruefe("Live-3D: übersprungenes Teil fehlt ab der nächsten Schicht", set(live3d.ohne_uebersprungene(d, {15: 1})["schicht"]) == {1}, "")
+    pruefe("Live-3D: innen liegende Bahnen und Teilenummer getrennt", set(a["art"] & 1) == {0, 1} and len(set(a["art"] >> 1)) == 1, set(a["art"]))
     viele = np.zeros(60000, dtype=live3d.BAHN)
     viele["schicht"], viele["art"], viele["x0"] = np.arange(60000) // 100 + 1, np.arange(60000) % 2, np.arange(60000)
     viele["x1"], viele["t"] = viele["x0"] + 1, np.arange(60000)
@@ -801,6 +802,9 @@ def live3d_pruefen():
                and kopf["n"] == len(a) and len(roh) == 4 + n + 20 * len(a) and n % 4 == 0, r)
     du = [live3d.aktive_duese({"device": {"extruder": {"state": s}}}, m) for s, m in ((0x102, "h2c"), (0x012, "h2c"), (0x002, "h2d"), (0x012, "h2s"), (None, "h2c"))]
     pruefe("Live-3D: arbeitende Düse links oder rechts", du == ["R", "L", "R", "", ""] and live3d.aktive_duese({}, "h2c") == "", du)
+    ok = [1, 2, 3, .9, .2, 0, .66, -.1]
+    pruefe("Live-3D: Kamera-Einmessung geprüft, Umriss nicht beim A1", live3d.kamera_pruefen(ok) == ok and not any(live3d.kamera_pruefen(x) for x in (None, ok[:7], ok[:7] + ["x"], ok[:6] + [0, 0], ok[:7] + [float("nan")]))
+           and live3d.umriss_geht("h2c") and live3d.umriss_geht("x1c") and not live3d.umriss_geht("a1mini"), "")
     import drucker as dm
     d2 = dm.Drucker({"serial": "31B1"}, types.SimpleNamespace(log=print))
     d2._auftrag_speichern = lambda sofort=False: None

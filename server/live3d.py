@@ -163,8 +163,11 @@ def bahnen_lesen(daten, platte=None):
     b["z"] = np.clip(np.rint(a[:, 4] * 100), 0, 65535)
     b["b"] = np.clip(np.rint(a[:, 5] * 100), 5, 255)
     b["h"] = np.clip(np.rint(a[:, 6] * 100), 4, 255)
-    b["t"], b["farbe"], b["art"], b["schicht"] = a[:, 7], a[:, 8], a[:, 9], np.clip(a[:, 10], 0, 65535)
-    return {"b": b, "obj": np.concatenate(objekte), "start": start, "ende": t, "bett": bett}
+    obj = np.concatenate(objekte)
+    # art: Bit 0 = innen liegende Bahn, Bits 1–7 = laufende Nummer des Teils (für den Umriss je Teil)
+    b["t"], b["farbe"], b["schicht"] = a[:, 7], a[:, 8], np.clip(a[:, 10], 0, 65535)
+    b["art"] = a[:, 9].astype(np.uint8) | ((np.unique(obj, return_inverse=True)[1].reshape(-1) % 127).astype(np.uint8) << 1)
+    return {"b": b, "obj": obj, "start": start, "ende": t, "bett": bett}
 
 
 def ohne_uebersprungene(g, skip):
@@ -208,7 +211,7 @@ def auswahl(b, schicht, hoechstens=MAX_BAHNEN):
     von, bis = schicht - NACH, schicht + VOR
     for tol in (0, 0.4, 0.8, 1.5, 3, 6):
         nah = (b["schicht"] >= von) & (b["schicht"] <= bis)
-        x = b[nah | (b["art"] == 0)]
+        x = b[nah | (b["art"] & 1 == 0)]
         if tol:
             x = _verdichten(x, tol)
         if len(x) <= hoechstens:
@@ -345,7 +348,21 @@ def filamente(dr, lager=None):
     return out
 
 
-def stand(dr, laufend, modell, jetzt=None, lager=None):
+def umriss_geht(modell):
+    """Kamera + Umriss nur, wo die Platte nach unten fährt; beim A1 bewegt sie sich unter der Kamera hin und her."""
+    return not (modell or "").startswith("a1")
+
+
+def kamera_pruefen(p):
+    """Eingemessene Kamera aus der App: [x, y, z, gier, neigung, rollen, brennweite, wölbung] → Liste oder None"""
+    if not isinstance(p, list) or len(p) != 8 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in p):
+        return None
+    if max(abs(v) for v in p[:3]) > 2000 or not 0.1 < p[6] < 5 or abs(p[7]) > 0.5:
+        return None
+    return [round(float(v), 6) for v in p]
+
+
+def stand(dr, laufend, modell, jetzt=None, lager=None, kamera=None):
     """Antwort für GET /api/live3d/<präfix>"""
     a = dr.auftrag
     st = str(dr.p.get("gcode_state") or "").upper()
@@ -367,6 +384,7 @@ def stand(dr, laufend, modell, jetzt=None, lager=None):
     farben = {f["i"]: f["farbe"] for f in fil}
     return {"da": True, "id": "%d-%s" % (int(a.get("start") or 0), "_".join(f"{o}.{s}" for o, s in sorted(skip.items()))),
             "schicht": dr.takt.schicht or 0, "schichten": max(g["start"] or {0: 0}), "pause": st == "PAUSE", "duese": aktive_duese(dr.p, modell),
+            "modell": modell or "", "umriss": umriss_geht(modell), "kamera": {"p": kamera} if kamera else None,
             "t": round(t, 2), "tempo": round(tempo, 3), "grenze": round(grenze, 2), "ende": round(g["ende"], 2),
             "bett": g["bett"] or BETT.get(modell, (256, 256)), "rand": RAND, "filamente": fil,
             "farben": [farben.get(i, "") for i in range(max(farben, default=0) + 1)]}

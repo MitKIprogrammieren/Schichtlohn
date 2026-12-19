@@ -3500,7 +3500,7 @@ function neu(){if(S.tab!=="drucke"){document.querySelectorAll("#dlive .dl-kam").
 const bald=()=>{if(tm)return;tm=setTimeout(()=>{tm=null;neu()},3000)};
 window.addEventListener("pw-hass-update",bald);window.addEventListener("sl-zustand",bald);
 /* ---- Live-3D: der laufende Druck Bahn für Bahn (Bahnen aus der Druckdatei, siehe server/live3d.py) ---- */
-const D3=new Set(),D3EL=new Map(),L3M="sl_l3_modus",L3MODI=[["linien","Linien"],["koerper","Körper"],["vorschau","+ Vorschau"]];
+const D3=new Set(),D3EL=new Map(),L3M="sl_l3_modus",L3MODI=[["linien","Linien"],["koerper","Körper"],["vorschau","+ Vorschau"],["umriss","Kamera + Umriss"]];
 /* Farbe der Linie, die gerade gedruckt wird: "" = wie das Filament, "auto" = leuchtet (Rot, bei rotem Filament Türkis), sonst eigene */
 const L3L="sl_l3_linie",l3Linie=()=>{try{const v=localStorage.getItem(L3L)||"";return v==="auto"||/^#[0-9a-f]{6}$/.test(v)?v:""}catch(e){return ""}};
 const L3FARBEN=[["#ffffff","Weiß"],["#161616","Schwarz"],["#8e9089","Grau"],["#e4002b","Rot"],["#ff6a13","Orange"],["#f4c430","Gelb"],["#00a651","Grün"],["#0a5c36","Dunkelgrün"],["#00a0d7","Hellblau"],["#0b3fa8","Blau"],["#6b3fa0","Lila"],["#f48fb1","Rosa"],["#7a4a2b","Braun"],["#d8c3a5","Beige"],["#c9a227","Gold"],["#b8bcc2","Silber"]];
@@ -3523,8 +3523,32 @@ function l3Hotend(art){
   eine(true);if(art){ox=art==="L"?8.5:-8.5;oz=3;eine(false)}
   return v}
 /* Zeichner: jede Bahn ein flacher Quader (Instanzen), ohne fremde Bibliothek */
+/* ---- Kamera + Umriss: wo stehen die Teile laut Druckdatei im Kamerabild? ----
+   Kamera als Fischauge, Mitte = Bildmitte: p=[x,y,z (mm, Düsenspitze z=0), gier, neigung, rollen, brennweite (Bildbreiten), wölbung].
+   Beim X1 und bei den H2 fährt die Platte nach unten, die Düsenebene bleibt im Bild stehen – ein Punkt der Höhe z liegt deshalb bei z − Druckhöhe. */
+const l3Dreh=p=>{const [cy,sy,cp,sp,cr,sr]=[Math.cos(p[3]),Math.sin(p[3]),Math.cos(p[4]),Math.sin(p[4]),Math.cos(p[5]),Math.sin(p[5])];
+  const v=[cy*cp,sy*cp,-sp],r=[sy,-cy,0],u=[-cy*sp,-sy*sp,-cp];return [r.map((a,i)=>a*cr+u[i]*sr),u.map((a,i)=>a*cr-r[i]*sr),v]};
+function l3Bildpunkt(p,R,asp,w){const d=[w[0]-p[0],w[1]-p[1],w[2]-p[2]],e=R.map(r=>r[0]*d[0]+r[1]*d[1]+r[2]*d[2]),l=Math.hypot(e[0],e[1])||1e-9;
+  const t=Math.min(1.45,Math.atan2(l,e[2])),s=p[6]*t*(1+p[7]*t*t)/l;return [.5+e[0]*s,.5+e[1]*s*asp,Math.atan2(l,e[2])<1.45]}
+/* Vier angetippte Plattenecken (vorne links, vorne rechts, hinten rechts, hinten links) → Kamera. Kleinste Quadrate mit schwachen Vorgaben. */
+function l3Einmessen(ecken,bett,h,asp,woelb,alt){const W=[[0,0,-h],[bett[0],0,-h],[bett[0],bett[1],-h],[0,bett[1],-h]];
+  const rest=q=>{const p=[...q,woelb],R=l3Dreh(p),o=[];W.forEach((w,i)=>{const b=l3Bildpunkt(p,R,asp,w);o.push((b[0]-ecken[i][0])*100,(b[1]-ecken[i][1])/asp*100)});
+    o.push((q[6]-.66)/.12,q[5]/.12,q[2]<5?(5-q[2])/5:0);return o};
+  const summe=r=>r.reduce((a,b)=>a+b*b,0);
+  const loesen=q=>{let r=rest(q),s=summe(r),la=1e-2;for(let n=0;n<60;n++){const J=q.map((v,i)=>{const d=i<3?.05:1e-4,x=q.slice();x[i]+=d;return rest(x).map((a,k)=>(a-r[k])/d)});
+      const A=J.map((a,i)=>J.map((b,k)=>a.reduce((z,v,m)=>z+v*b[m],0)*(i===k?1+la:1))),g=J.map(a=>-a.reduce((z,v,m)=>z+v*r[m],0));
+      for(let i=0;i<7;i++){let m=i;for(let k=i+1;k<7;k++)if(Math.abs(A[k][i])>Math.abs(A[m][i]))m=k;[A[i],A[m]]=[A[m],A[i]];[g[i],g[m]]=[g[m],g[i]];if(Math.abs(A[i][i])<1e-12)return [q,s];
+        for(let k=i+1;k<7;k++){const f=A[k][i]/A[i][i];for(let c=i;c<7;c++)A[k][c]-=f*A[i][c];g[k]-=f*g[i]}}
+      const x=Array(7).fill(0);for(let i=6;i>=0;i--){x[i]=g[i];for(let c=i+1;c<7;c++)x[i]-=A[i][c]*x[c];x[i]/=A[i][i]}
+      const neu=q.map((v,i)=>v+x[i]),rn=rest(neu),sn=summe(rn);if(sn<s){const fertig=s-sn<1e-9*(1+s);q=neu;r=rn;s=sn;la=Math.max(1e-7,la*.3);if(fertig)break}else{la*=5;if(la>1e8)break}}return [q,s]};
+  let best=null;const probe=q=>{const r=loesen(q);if(!best||r[1]<best[1])best=r};if(alt)probe(alt.slice(0,7));
+  if(!best||best[1]>4){const mx=bett[0]/2,my=bett[1]/2;for(let i=0;i<8;i++)for(const z of [30,120]){const a=i*Math.PI/4,w=Math.hypot(mx,my)*(i%2?1:1.2);probe([mx-Math.cos(a)*w,my-Math.sin(a)*w,z,a,Math.atan2(z+h,w)*.8,0,.66])}}
+  return {p:[...best[0],woelb],fehler:Math.sqrt(best[1]/8)}}
+/* Startlage der Ecken: H2-Kameras sitzen vorne links und sehen schräg über die Platte, die des X1 an der linken Wand */
+function l3Start(h2,bett,h,asp){const p=h2?[-8,-8,14,.93,.18,.02,.60,-.1]:[-31,34,21,1.04,.18,0,.66,-.1],R=l3Dreh(p);
+  return [[0,0],[bett[0],0],bett,[0,bett[1]]].map(c=>l3Bildpunkt(p,R,asp,[c[0],c[1],-h]).slice(0,2).map((v,i)=>Math.max(-.15,Math.min(i?1.8:1.15,v))))}
 function l3Zeichner(cv){
-  const gl=cv.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"low-power"});if(!gl)return null;
+  const gl=cv.getContext("webgl2",{antialias:true,alpha:true,premultipliedAlpha:true,powerPreference:"low-power"});if(!gl)return null;
   const prog=(v,f)=>{const p=gl.createProgram();[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].forEach(([t,s])=>{const h=gl.createShader(t);gl.shaderSource(h,"#version 300 es\nprecision highp float;precision highp int;"+s);gl.compileShader(h);gl.attachShader(p,h)});
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("3D: "+gl.getProgramInfoLog(p));const u={};return {p,u:n=>n in u?u[n]:(u[n]=gl.getUniformLocation(p,n))}};
   const P=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;layout(location=2) in vec4 a;layout(location=3) in float z;layout(location=4) in vec2 bh;layout(location=5) in float t;layout(location=6) in uint f;
@@ -3576,18 +3600,40 @@ function l3Zeichner(cv){
     const i=Math.min(n-1,g)*20,u16=o2=>dv.getUint16(i+o2,true)/100,te=dv.getFloat32(i+12,true),l=Math.hypot(u16(4)-u16(0),u16(6)-u16(2));const an=g?Math.max(dv.getFloat32(i-(g<n?20:0)+12,true),te-Math.max(.05,l/30)):0;
     const s=te>an?Math.max(0,Math.min(1,(t-an)/(te-an))):1;gl.useProgram(D.p);gl.uniformMatrix4fv(D.u("M"),false,M);gl.uniform1f(D.u("Z"),Math.max(.35,Math.min(2,k.weit/230)));
     gl.uniform3f(D.u("O"),u16(0)+(u16(4)-u16(0))*s-rand,u16(2)+(u16(6)-u16(2))*s-rand,u16(8));gl.uniform3f(D.u("B"),...z);gl.bindVertexArray(hotend);gl.drawArrays(gl.TRIANGLES,0,hotN);
-    if(o.modus==="vorschau"){gl.useProgram(P.p);gl.uniform1f(P.u("G"),1);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(bahn);gl.drawArraysInstanced(gl.TRIANGLES,0,18,n);gl.depthMask(true);gl.disable(gl.BLEND)}
+    if(o.modus==="vorschau"){gl.useProgram(P.p);gl.uniform1f(P.u("G"),1);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);gl.bindVertexArray(bahn);gl.drawArraysInstanced(gl.TRIANGLES,0,18,n);gl.depthMask(true);gl.disable(gl.BLEND)}
     gl.bindVertexArray(null);return g?dv.getUint16((g-1)*20+8,true)/100:0}
-  return {k,bett,hotend:hotendSetzen,laden,einpassen,zeichne,da:()=>n>0,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
+  /* Umriss: gedruckte Bahnen mit der eingemessenen Kamera als Maske zeichnen, dann nur deren Rand grün auf das Kamerabild legen.
+     Die Bahnen sind dafür der Länge nach unterteilt, sonst bleiben lange Wände im Fischauge gerade. */
+  let U=null;const umrissBauen=()=>{const V=prog(`layout(location=0) in vec3 q;layout(location=2) in vec4 a;layout(location=3) in float z;layout(location=4) in vec2 bh;layout(location=6) in uint g;flat out float I;
+      uniform mat3 R;uniform vec3 K;uniform vec2 f;uniform vec4 B;uniform float V,H,asp;
+      void main(){vec4 A=a*.01-V;vec2 d=A.zw-A.xy;float l=length(d);vec2 u=l>0.?d/l:vec2(1,0),s=vec2(-u.y,u.x);float b=bh.x*.01;
+        vec3 w=vec3(mix(A.xy-u*b*.3,A.zw+u*b*.3,q.x)+s*q.y*b,z*.01+(q.z-1.)*bh.y*.01-H),e=R*(w-K);float m=max(length(e.xy),1e-6),t=atan(m,e.z);
+        if(t>1.4){gl_Position=vec4(3,3,3,1);return;}vec2 i=vec2(.5)+e.xy/m*f.x*t*(1.+f.y*t*t)*vec2(1,asp);i=B.xy+i*B.zw;I=float((g>>1u)+1u)/255.;gl_Position=vec4(i.x*2.-1.,1.-i.y*2.,min(length(e)/1500.,1.)*2.-1.,1);}`,`flat in float I;out vec4 o;void main(){o=vec4(I);}`);
+    const E=prog(`void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,`uniform sampler2D S;uniform float D;out vec4 o;
+      float ring(ivec2 c,float r,float t){float m=0.;for(int i=0;i<12;i++){float w=float(i)*.5236;m+=step(.002,abs(t-texelFetch(S,clamp(c+ivec2(round(vec2(cos(w),sin(w))*r)),ivec2(0),textureSize(S,0)-1),0).r));}return m;}
+      void main(){ivec2 c=ivec2(gl_FragCoord.xy);float i=texelFetch(S,c,0).r;bool r=ring(c,1.3*D,i)>0.,s=ring(c,2.5*D,i)>0.;o=r?vec4(.19,.95,.40,1):s?vec4(0,0,0,.45):i>.001?vec4(.019,.095,.04,.10):vec4(0);}`);
+    const v=[],n=8;for(let i=0;i<n;i++)for(let j=0;j<Q.length;j+=6)v.push((i+Q[j])/n,Q[j+1],Q[j+2]);
+    U={V,E,vao:gl.createVertexArray(),leer:gl.createVertexArray(),form:puf(new Float32Array(v)),ecken:v.length/3,fb:gl.createFramebuffer(),tiefe:gl.createRenderbuffer(),tex:gl.createTexture(),w:0,h:0,bb:null}};
+  function umriss(t,c,kasten){const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(!w||!h||gl.isContextLost()||!n)return 0;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+    if(!U)umrissBauen();if(U.w!==w||U.h!==h){U.w=w;U.h=h;gl.bindTexture(gl.TEXTURE_2D,U.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,U.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,U.tex,0);gl.bindRenderbuffer(gl.RENDERBUFFER,U.tiefe);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,U.tiefe)}
+    if(U.bb!==bb){U.bb=bb;gl.bindVertexArray(U.vao);gl.bindBuffer(gl.ARRAY_BUFFER,U.form);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);gl.bindBuffer(gl.ARRAY_BUFFER,bb);
+      [[2,4,gl.UNSIGNED_SHORT,0],[3,1,gl.UNSIGNED_SHORT,8],[4,2,gl.UNSIGNED_BYTE,10]].forEach(([i,m,a,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,m,a,false,20,o);gl.vertexAttribDivisor(i,1)});gl.enableVertexAttribArray(6);gl.vertexAttribIPointer(6,1,gl.UNSIGNED_BYTE,20,17);gl.vertexAttribDivisor(6,1)}
+    const g=finden(t),z=g?dv.getUint16((g-1)*20+8,true)/100:0;gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,U.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    if(c&&g){const R=l3Dreh(c.p),u=U.V.u;gl.useProgram(U.V.p);gl.uniformMatrix3fv(u("R"),true,R.flat());gl.uniform3f(u("K"),c.p[0],c.p[1],c.p[2]);gl.uniform2f(u("f"),c.p[6],c.p[7]);gl.uniform4f(u("B"),...kasten.b);gl.uniform1f(u("asp"),kasten.asp);gl.uniform1f(u("V"),rand);gl.uniform1f(u("H"),z);
+      gl.bindVertexArray(U.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,U.ecken,g)}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(U.E.p);gl.bindTexture(gl.TEXTURE_2D,U.tex);gl.uniform1f(U.E.u("D"),dpr);gl.bindVertexArray(U.leer);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null);return z}
+  return {k,bett,umriss,hotend:hotendSetzen,laden,einpassen,zeichne,da:()=>n>0,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
 function l3Neu(d){
   const el=document.createElement("div");el.className="dl-3d";el.dataset.k3=d.key;
   el.innerHTML=`<div class="jseg" role="group" aria-label="Darstellung">${L3MODI.map(([v,t])=>`<button type="button" data-l3m="${v}" aria-pressed="${l3Modus()===v}">${t}</button>`).join("")}</div>
     <div class="l3-platz"><div class="l3-b"><div class="l3-h l3-szene"><canvas aria-label="3D-Ansicht des laufenden Drucks auf ${esc(d.name)}"></canvas><span class="l3-lade" role="status">3D-Ansicht wird geladen …</span></div>
       <div class="l3-h l3-kam"><div class="dl-kam" data-pre="${esc(d.pre)}"><img alt="Kamera ${esc(d.name)}"><span class="dl-klade">Kamera …</span></div></div>
+      <div class="l3-me" hidden><svg aria-hidden="true"></svg>${["vorne links","vorne rechts","hinten rechts","hinten links"].map((t,i)=>`<button type="button" class="l3-e" data-l3e="${i}" aria-label="Ecke ${t} der Platte (ziehen oder Pfeiltasten)"><span>${t}</span></button>`).join("")}</div>
       <span class="l3-s" hidden></span><button type="button" class="l3-t" aria-label="Kamera und 3D-Ansicht tauschen" title="Tauschen">${ICON_TAUSCH}</button>
       <button type="button" class="l3-v" aria-label="Vollbild" title="Vollbild">${ICON_VOLL}</button></div></div>
     <div class="l3-l"><span class="l3-fl"></span><button type="button" class="l3-fb" data-l3f="linie" aria-expanded="false" aria-label="Farbe der aktuellen Linie ändern" title="Farbe der aktuellen Linie"><i class="l3-a"></i><span>gerade gedruckt</span></button><span class="l3-n">Düse innerhalb der Schicht geschätzt</span></div>
-    <div class="l3-w" hidden></div>`;
+    <div class="l3-mk" hidden></div><div class="l3-w" hidden></div>`;
   const $=s=>el.querySelector(s),b=$(".l3-b"),cv=$("canvas"),lade=$(".l3-lade"),schild=$(".l3-s"),kam=$(".dl-kam");
   const basis=()=>SRV.url()+"/api/live3d/"+encodeURIComponent(d.pre),frage=p=>{const t=SRV.token();return basis()+p+(t?"?token="+encodeURIComponent(t):"")};
   let Z=null,id="",bis=0,st=null,seit=0,holt=false,fragt=false,tot=false,raf=0,letzteZ=0,dreckig=true,sicht=true,zeigT=null,farben=new Float32Array(48).fill(.86),akzent=null,auff=[1,.2,.16],voll3=null,eingepasst="",naechste=0;
@@ -3623,6 +3669,38 @@ function l3Neu(d){
   el.addEventListener("click",e=>{const a=e.target.closest("[data-l3f]"),c=e.target.closest("[data-l3c]");
     if(a){const i=a.dataset.l3f==="linie"?"linie":+a.dataset.l3f;wahl=wahl===i?null:i;filAlt="";filZeigen()}else if(c&&wahl!=null)farbeSetzen(wahl,c.dataset.l3c)});
   el.addEventListener("change",e=>{if(e.target.type==="color"&&wahl!=null){const v=e.target.value;e.target.blur();farbeSetzen(wahl,v)}});
+  /* Kamera + Umriss: Einmessen mit den vier Plattenecken, die Werte liegen je Drucker auf dem Server */
+  let mess=null,mkAlt="",hoehe=0;const kimg=kam.querySelector("img");
+  const umrissAn=()=>l3Modus()==="umriss"&&!!st&&st.umriss!==false;
+  const kasten=()=>{const W=cv.clientWidth||1,H=cv.clientHeight||1,asp=kimg.naturalWidth>1?kimg.naturalWidth/kimg.naturalHeight:16/9,w=Math.min(W,H*asp),h=w/asp;return {asp,w,h,x:(W-w)/2,y:(H-h)/2,b:[(W-w)/2/W,(H-h)/2/H,w/W,h/H]}};
+  function umrissStand(){const an=umrissAn(),sb=el.querySelector('[data-l3m="umriss"]');sb.hidden=!!st&&st.umriss===false;b.classList.toggle("umriss",an);b.classList.toggle("mess",an&&!!mess);if(an)b.classList.remove("tausch");else mess=null;
+    el.querySelector(".l3-l").hidden=an;$(".l3-me").hidden=!(an&&mess);const m=$(".l3-mk");m.hidden=!an;if(!an){mkAlt="";return}
+    const h=mess?`<p>Zieh die vier Punkte auf die Ecken der Druckplatte, auch wenn eine Ecke außerhalb des Bildes liegt. Dann nachrücken, bis der grüne Umriss auf den gedruckten Teilen sitzt.</p>
+      <label class="l3-wo">Wölbung<input type="range" min="-25" max="25" step="1" value="${Math.round(mess.w*100)}" aria-label="Wölbung des Kamerabilds"></label>
+      <div class="l3-wf"><button type="button" class="btn sm primary" data-l3k="sichern">Speichern</button><button type="button" class="btn sm" data-l3k="ab">Abbrechen</button><button type="button" class="btn sm" data-l3k="neu">Zurück auf Anfang</button></div>`
+      :st.kamera?`<div class="l3-wf"><span class="l3-mt"><i></i>So müsste es laut Druckdatei aussehen</span><button type="button" class="btn sm" data-l3k="mess">Neu einmessen</button></div>`
+      :`<div class="l3-wf"><span class="l3-mt">Die Kamera muss einmal eingemessen werden. Am besten geht das am Anfang eines Drucks, solange die Platte noch oben steht.</span><button type="button" class="btn sm primary" data-l3k="mess">Einmessen</button></div>`;
+    if(h!==mkAlt&&!(mess&&mkAlt.startsWith("<p>"))){mkAlt=h;m.innerHTML=h}}
+  const mH2=()=>/^(h2|x2)/.test(st.modell||"");
+  function messRechnen(){const a=kasten();const r=l3Einmessen(mess.e,st.bett,mess.h,a.asp,mess.w,mess.c&&mess.c.p);mess.c=r;messMalen()}
+  function messMalen(){const a=kasten(),px=p=>[a.x+p[0]*a.w,a.y+p[1]*a.h],W=cv.clientWidth,H=cv.clientHeight,ox=cv.offsetParent.offsetLeft,oy=cv.offsetParent.offsetTop,s=$(".l3-me svg"),R=l3Dreh(mess.c.p),[X,Y]=st.bett;
+    const zug=(p,q)=>{let d="",an=false;for(let i=0;i<=16;i++){const f=i/16,b=l3Bildpunkt(mess.c.p,R,a.asp,[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,-mess.h]);if(!b[2]){an=false;continue}const c=px(b);d+=(an?"L":"M")+(c[0]+ox).toFixed(1)+" "+(c[1]+oy).toFixed(1);an=true}return d};
+    let g="";for(let i=1;i<5;i++)g+=zug([X*i/5,0],[X*i/5,Y])+zug([0,Y*i/5],[X,Y*i/5]);
+    s.innerHTML=`<path d="${g}" class="g"/><path d="${zug([0,0],[X,0])+zug([X,0],[X,Y])+zug([X,Y],[0,Y])+zug([0,Y],[0,0])}"/>`;
+    b.querySelectorAll(".l3-e").forEach((k,i)=>{const c=px(mess.e[i]);k.style.left=c[0]+ox+"px";k.style.top=c[1]+oy+"px"});dreckig=true}
+  const messStart=frisch=>{const a=kasten(),k=!frisch&&st.kamera;mess={h:hoehe,w:k?k.p[7]:-.1,c:k?{p:k.p}:null,e:null};
+    if(k){const R=l3Dreh(k.p),[X,Y]=st.bett;mess.e=[[0,0],[X,0],[X,Y],[0,Y]].map(c=>l3Bildpunkt(k.p,R,a.asp,[...c,-hoehe]).slice(0,2))}else mess.e=l3Start(mH2(),st.bett,hoehe,a.asp);
+    mkAlt="";umrissStand();messRechnen()};
+  const eSetzen=(i,x,y)=>{mess.e[i]=[Math.max(-.15,Math.min(1.15,x)),Math.max(-.15,Math.min(1.8,y))];messRechnen()};
+  b.querySelectorAll(".l3-e").forEach((k,i)=>{let z=null;k.addEventListener("pointerdown",e=>{if(!mess)return;e.preventDefault();k.focus();k.setPointerCapture(e.pointerId);z={x:e.clientX,y:e.clientY,e:mess.e[i].slice()}});
+    k.addEventListener("pointermove",e=>{if(!z||!mess)return;const a=kasten();eSetzen(i,z.e[0]+(e.clientX-z.x)/a.w,z.e[1]+(e.clientY-z.y)/a.h)});["pointerup","pointercancel"].forEach(n=>k.addEventListener(n,()=>{z=null}));
+    k.addEventListener("keydown",e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d||!mess)return;e.preventDefault();const s=e.shiftKey?.02:.003;eSetzen(i,mess.e[i][0]+d[0]*s,mess.e[i][1]+d[1]*s)})});
+  el.addEventListener("input",e=>{if(e.target.closest(".l3-wo")&&mess){mess.w=+e.target.value/100;messRechnen()}});
+  el.addEventListener("click",async e=>{const k=e.target.closest("[data-l3k]");if(!k||!st)return;const a=k.dataset.l3k;
+    if(a==="mess"||a==="neu"){if(!(kimg.naturalWidth>1)){if(typeof toast==="function")toast("Noch kein Kamerabild da");return}messStart(a==="neu")}
+    else if(a==="ab"){mess=null;mkAlt="";umrissStand();dreckig=true}
+    else if(a==="sichern"){const p=mess.c.p;k.disabled=true;try{await SRV.req("POST","/api/live3d/"+encodeURIComponent(d.pre)+"/kamera",{p});st.kamera={p};mess=null;mkAlt="";umrissStand();dreckig=true;if(typeof toast==="function")toast("Kamera eingemessen")}
+      catch(x){k.disabled=false;if(typeof toast==="function")toast("Nicht gespeichert: "+(x.message||x))}}});
   async function bahnen(neuId){if(holt||!Z)return;holt=true;try{const r=await fetch(frage("/bahnen"),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const buf=await r.arrayBuffer();if(tot||!Z||!st)return;
       const kl=new DataView(buf).getUint32(0,true),kopf=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,kl)));Z.bett(st.bett[0],st.bett[1]);Z.laden(buf,4+kl,kopf.n,st.rand);id=neuId;bis=kopf.bis;
       const druck=neuId.split("-")[0];if(eingepasst!==druck){Z.einpassen();eingepasst=druck;zeigT=null}melde("");dreckig=true}
@@ -3630,15 +3708,15 @@ function l3Neu(d){
   async function fragen(){if(fragt||tot||!Z)return;fragt=true;try{const r=await SRV.req("GET","/api/live3d/"+encodeURIComponent(d.pre));if(tot)return;
       if(!r||!r.da){st=null;id="";schild.hidden=true;melde((r&&r.grund)||"3D-Ansicht nicht verfügbar");naechste=Date.now()+(r&&r.laedt?1500:8000);return}
       st=r;seit=performance.now();naechste=Date.now()+2500;
-      farbenNeu();Z.hotend(r.duese||"");
+      farbenNeu();Z.hotend(r.duese||"");umrissStand();
       if(r.id!==id||(bis&&r.schicht>=bis))bahnen(r.id);dreckig=true}
     catch(e){naechste=Date.now()+8000;if(!id)melde(e&&e.status===404?"Braucht Server-Version 3.58.0.":"Server antwortet nicht")}finally{fragt=false}}
   function bild(jetzt){if(tot)return;raf=requestAnimationFrame(bild);if(!el.isConnected&&!voll3||document.hidden||!sicht||!Z)return;
-    if(Date.now()>naechste&&!fragt)fragen();if(!st||!Z.da())return;if(!dreckig&&jetzt-letzteZ<(st.tempo?80:400))return;letzteZ=jetzt;dreckig=false;
+    if(Date.now()>naechste&&!fragt)fragen();if(!st||!Z.da())return;const um=umrissAn();if(!dreckig&&jetzt-letzteZ<(um?1500:st.tempo?80:400))return;letzteZ=jetzt;dreckig=false;
     /* geschätzte Stelle weiterlaufen lassen; kleine Abweichungen sanft nachziehen, bei großen springen */
     const soll=Math.min(st.grenze,st.t+(performance.now()-seit)/1000*st.tempo);zeigT=zeigT==null||Math.abs(soll-zeigT)>20||!st.tempo?soll:Math.max(zeigT,zeigT+(soll-zeigT)*.35);
-    const h=Z.zeichne(zeigT,{modus:l3Modus(),frisch:Math.max(4,Math.min(25,(st.grenze-st.t)*.5+6)),farben,akzent});
-    const t=`Schicht ${N0.format(st.schicht)} / ${N0.format(st.schichten)}${h?` · ${N1.format(h)} mm`:""}${st.duese?` · Düse ${st.duese==="L"?"links":"rechts"}`:""}${st.pause?" · Pause":""}`;if(schild.textContent!==t)schild.textContent=t;schild.hidden=false}
+    const h=um?Z.umriss(zeigT,mess?mess.c:st.kamera,kasten()):Z.zeichne(zeigT,{modus:l3Modus(),frisch:Math.max(4,Math.min(25,(st.grenze-st.t)*.5+6)),farben,akzent});
+    const t=`Schicht ${N0.format(st.schicht)} / ${N0.format(st.schichten)}${h?` · ${N1.format(h)} mm`:""}${st.duese?` · Düse ${st.duese==="L"?"links":"rechts"}`:""}${st.pause?" · Pause":""}`;if(schild.textContent!==t)schild.textContent=t;schild.hidden=false;hoehe=h}
   /* Drehen mit einem Finger, Zoomen und Schieben mit zweien; in der Karte bleibt senkrechtes Wischen zum Blättern */
   const F=new Map();const mitte=()=>{const a=[...F.values()];return a.length<2?null:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,l:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}};
   const schieben=(dx,dy)=>{const k=Z.k,m=k.weit*.75/(cv.clientHeight||300),c=Math.cos(k.dreh),s=Math.sin(k.dreh);k.ziel[0]-=(dx*c+dy*s)*m;k.ziel[1]-=(dx*s-dy*c)*m};
@@ -3653,8 +3731,8 @@ function l3Neu(d){
   const auf=()=>{voll3=document.createElement("div");voll3.className="l3-voll";voll3.setAttribute("role","dialog");voll3.setAttribute("aria-modal","true");voll3.setAttribute("aria-label","3D-Ansicht "+d.name);document.body.appendChild(voll3);voll3.appendChild(b);const v=b.querySelector(".l3-v");v.innerHTML=ICON.x;v.setAttribute("aria-label","Vollbild schließen");v.title="Schließen";v.focus();dreckig=true};
   const kamAn=()=>{if(kam.isConnected&&!LAUF.has(kam)&&!document.hidden)kStart(kam)};
   b.addEventListener("click",e=>{if(e.target.closest(".l3-v")){voll3?zu():auf();kamAn();return}
-    if(e.target.closest(".l3-t")||e.target.closest(b.classList.contains("tausch")?".l3-szene":".l3-kam")){b.classList.toggle("tausch");dreckig=true}});
-  el.addEventListener("click",e=>{const t=e.target.closest("[data-l3m]");if(!t)return;try{localStorage.setItem(L3M,t.dataset.l3m)}catch(x){}el.querySelectorAll("[data-l3m]").forEach(x=>x.setAttribute("aria-pressed",String(x===t)));dreckig=true});
+    if(umrissAn())return;if(e.target.closest(".l3-t")||e.target.closest(b.classList.contains("tausch")?".l3-szene":".l3-kam")){b.classList.toggle("tausch");dreckig=true}});
+  el.addEventListener("click",e=>{const t=e.target.closest("[data-l3m]");if(!t)return;try{localStorage.setItem(L3M,t.dataset.l3m)}catch(x){}el.querySelectorAll("[data-l3m]").forEach(x=>x.setAttribute("aria-pressed",String(x===t)));umrissStand();dreckig=true});
   const esc3=e=>{if(e.key==="Escape"&&voll3){e.preventDefault();zu()}};document.addEventListener("keydown",esc3);
   const io=window.IntersectionObserver?new IntersectionObserver(l=>{sicht=l[l.length-1].isIntersecting;dreckig=true}):null;if(io)io.observe(b);
   raf=requestAnimationFrame(bild);
@@ -3776,9 +3854,17 @@ window.DLIVE={html,after,liste:()=>{try{return quelle().l}catch(e){return []}},a
 .l3-wf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.l3-c{width:34px;height:34px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(127,127,127,.55)}
 .l3-c[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}.l3-echt,.l3-mehr{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer;position:relative}
 .l3-echt i{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(127,127,127,.5)}.l3-echt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}.l3-mehr input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.l3-b.umriss{aspect-ratio:16/9}.l3-b.umriss .l3-kam,.l3-b.umriss .l3-szene{inset:0;width:auto;height:auto;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;cursor:auto}.l3-b.umriss .l3-kam{z-index:0}.l3-b.umriss .l3-szene{z-index:1;background:none;pointer-events:none}
+.l3-b.umriss .l3-kam .dl-kam img{object-fit:contain}.l3-b.umriss .l3-t{display:none}.l3-l[hidden],.jseg [data-l3m][hidden]{display:none}
+.l3-b.mess{aspect-ratio:1/1;max-width:640px}.l3-b.mess .l3-kam,.l3-b.mess .l3-szene{inset:11% 13% auto;aspect-ratio:16/9}.l3-b.mess .l3-v{display:none}.l3-me{position:absolute;inset:0;z-index:3;touch-action:none}.l3-me[hidden],.l3-mk[hidden]{display:none}
+.l3-me svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.l3-me path{fill:none;stroke:#ffd60a;stroke-width:2}.l3-me path.g{stroke-width:1;opacity:.45}
+.l3-e{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:grab;touch-action:none}.l3-e::before{content:"";position:absolute;inset:13px;border-radius:50%;border:2.5px solid #ffd60a;background:rgba(0,0,0,.25)}.l3-e:focus-visible{outline:2px solid var(--accent);border-radius:50%}
+.l3-e span{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);white-space:nowrap;font-size:11px;color:#fff;background:rgba(0,0,0,.65);border-radius:6px;padding:1px 6px;pointer-events:none}
+.l3-mk p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--fg-2)}.l3-mt{flex:1 1 200px;font-size:12.5px;line-height:1.4;color:var(--fg-2)}.l3-mt i{display:inline-block;width:14px;height:3px;border-radius:2px;background:#30d158;margin-right:7px;vertical-align:middle}
+.l3-wo{display:flex;align-items:center;gap:12px;font-size:13px;margin-bottom:10px}.l3-wo input{flex:1;max-width:320px;accent-color:var(--accent)}
 .l3-voll{position:fixed;inset:0;z-index:70;background:#14171b;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 .l3-voll .l3-b{height:100%;aspect-ratio:auto;border:0;border-radius:0}.l3-voll canvas{touch-action:none}
-@media (max-width:760px){.l3-b{aspect-ratio:1/1}.l3-b .l3-kam,.l3-b.tausch .l3-szene{width:34%}.l3-t{left:calc(34% + 18px)}}
+@media (max-width:760px){.l3-b:not(.umriss){aspect-ratio:1/1}.dl-3d>.jseg{max-width:100%;overflow-x:auto}.dl-3d>.jseg button{white-space:nowrap}.l3-b:not(.umriss) .l3-kam,.l3-b.tausch .l3-szene{width:34%}.l3-b:not(.umriss).tausch .l3-kam{width:auto}.l3-t{left:calc(34% + 18px)}}
 
 /* ---- Druckerkarten (Reiter „Drucker“) ---- */
 

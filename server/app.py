@@ -32,7 +32,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/alexa/personen            Personen aus Home Assistant (für „nur ansagen, wenn jemand daheim ist“)
   POST /api/rolle/vergessen {uid,id}  gemerkte (herausgenommene) Rolle vergessen
   GET  /api/druck/vorschau?pre=…     Vorschaubild des laufenden Drucks (Bambu-Cloud) → Adresse fürs Bild
-  GET  /api/live3d/<präfix>           Live-3D: Stelle der Düse im laufenden Druck · …/bahnen die Bahnen (gepackt, siehe live3d.py) · POST …/farbe eigene Farbe {i, farbe}
+  GET  /api/live3d/<präfix>           Live-3D: Stelle der Düse im laufenden Druck · …/bahnen die Bahnen (gepackt, siehe live3d.py) · POST …/farbe eigene Farbe {i, farbe} · POST …/kamera eingemessene Kamera {p}
   GET  /api/druck/vorschaubild?pre=… das Bild selbst (vom Server vorgehalten)
   GET  /api/modelbrowser/datei?pfad=/f/… 3MF aus dem ModelBrowser (Freigabelink) für den Rechner
   POST /api/alexa/probe               Probe-Ansage {art} mit dem laufenden Druck (sonst Beispielwerten)
@@ -93,7 +93,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.60.0"
+VERSION = "3.61.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1063,12 +1063,25 @@ class Handler(BaseHTTPRequestHandler):
             if not dr or not dr.live_farbe(i, farbe):
                 raise Fehler(409, "Es läuft gerade kein Druck")
             return self._json(200, {"ok": True, "filamente": live3d.filamente(dr, live3d_lager(dr))})
+        if len(teile) == 3 and teile[0] == "live3d" and teile[2] == "kamera" and methode == "POST":
+            # Kamera + Umriss: eingemessene Kamera je Drucker merken
+            b = self._json_rumpf()
+            p, dr = live3d.kamera_pruefen(b.get("p") if isinstance(b, dict) else None), eigener_drucker(teile[1])
+            if not dr:
+                raise Fehler(404, "Drucker unbekannt")
+            if not p:
+                raise Fehler(400, "Kamerawerte unvollständig")
+            alle = daten_lesen("_live3d_kamera")[0] or {}
+            alle[dr.serial] = p
+            daten_schreiben("_live3d_kamera", alle)
+            return self._json(200, {"ok": True})
         if len(teile) in (2, 3) and teile[0] == "live3d" and methode == "GET":
             dr = eigener_drucker(teile[1])
             if not dr or getattr(dr, "snapmaker", False):
                 return self._json(200, {"da": False, "grund": "Die 3D-Ansicht gibt es nur für Bambu-Drucker, die SchichtLohn selbst verbindet"})
             if len(teile) == 2:
-                return self._json(200, live3d.stand(dr, drucker_mod.LAUFEND, drucker_mod.modell_von(dr.d), lager=live3d_lager(dr)))
+                return self._json(200, live3d.stand(dr, drucker_mod.LAUFEND, drucker_mod.modell_von(dr.d), lager=live3d_lager(dr),
+                                                     kamera=(daten_lesen("_live3d_kamera")[0] or {}).get(dr.serial)))
             if teile[2] != "bahnen":
                 raise Fehler(404, "Pfad unbekannt")
             roh = live3d.paket(dr)

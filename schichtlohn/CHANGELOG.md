@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.61.0 – 19.12.2026
+
+- Live-3D, neu „Kamera + Umriss“: Über dem Kamerabild liegt grün, wo die Teile laut Druckdatei stehen müssen. Ist eins umgefallen, verrutscht oder fehlt, siehst du es sofort.
+- Jeder Drucker wird dafür einmal eingemessen: vier Punkte auf die Ecken der Druckplatte ziehen, bis der Umriss auf den Teilen sitzt, dann speichern. Am besten am Anfang eines Drucks.
+- Gibt es für X1C, P1, H2S, H2C und H2D. Beim A1 und A1 mini nicht, weil sich dort die Platte unter der Kamera bewegt.
+
 ## 3.60.0 – 18.12.2026
 
 - Live-3D: Die Düse ist jetzt im SchichtLohn-Look gezeichnet, dunkel mit grünen Schichten.
