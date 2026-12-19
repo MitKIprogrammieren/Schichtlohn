@@ -7618,6 +7618,16 @@ def cults_vergleich(o, liste):
         da.add(d["name"].lower())
         if d["name"].lower().endswith(".zip"):
             da.update(n.lower() for n in zip_namen(os.path.join(o, "Daten", d["name"])))
+    for x in info_lesen(o).get("nas") or []:  # mit der NAS verknüpfte Dateien zählen mit (z. B. 3DModelle/Matmire Makes/…zip)
+        da.add((x.get("name") or "").lower())
+        da.update(n.rsplit("/", 1)[-1].lower() for n in x.get("inhalt") or [] if isinstance(n, str))
+        try:
+            lokal = LokalNas()._p(x.get("pfad") or "")
+            if lokal.lower().endswith(".zip") and os.path.isfile(lokal):
+                da.update(n.lower() for n in zip_namen(lokal))
+        except Exception:
+            pass
+    da.discard("")
     da_stamm = {ohne_version(n) for n in da}
     fehlt, anders = [], []
     for a in liste:

@@ -1358,6 +1358,12 @@ assert s.allgemeine_datei("MMM__Tool_ConnectorHelper_v01.stl") and s.allgemeine_
 de = os.path.join(pgm, "Deer"); os.makedirs(os.path.join(de, "Daten")); open(os.path.join(de, "Daten", "MMM__Tool_ConnectorHelper_v01.stl"), "wb").write(b"x")
 s.hilfsdatei_aufraeumen()
 assert not os.listdir(os.path.join(de, "Daten")) and s.info_lesen(de)["platzhalter"]
+eb = os.path.join(pgm, "PolarBear"); os.makedirs(os.path.join(eb, "Daten"))
+nz = os.path.join(s.SAMMLUNG_LOKAL, "Matmire Makes"); os.makedirs(nz, exist_ok=True)
+with zf.ZipFile(os.path.join(nz, "MMM_PolarBear_v02.zip"), "w") as z:
+    z.writestr("MMM_PolarBear_Body_v02.stl", "x")
+s.info_setzen(eb, nas=[{"name": "MMM_PolarBear_v02.zip", "pfad": "/3DModelle/Matmire Makes/MMM_PolarBear_v02.zip"}])
+assert s.cults_vergleich(eb, [{"name": "MMM_PolarBear_v02c.zip", "inhalt": ["MMM_PolarBear_Body_v02.stl"]}])["status"] == "vollständig"
 print("CLAUDE OK")
 """
 
@@ -1367,7 +1373,7 @@ def modelbrowser_claude_pruefen():
     tmp = tempfile.mkdtemp()
     try:
         e = subprocess.run([sys.executable, "-B", "-c", CLAUDE_TEST], cwd=os.path.join(REPO, "modelbrowser"), capture_output=True, text=True, timeout=120,
-                           env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche")))
+                           env=dict(os.environ, DATEN=os.path.join(tmp, "daten"), SUCHE_LOKAL=os.path.join(tmp, "suche"), SAMMLUNG_LOKAL=os.path.join(tmp, "samml")))
         pruefe("ModelBrowser: Schnittstelle für Claude", "CLAUDE OK" in e.stdout, e.stdout[-300:] + e.stderr[-800:])
         code = ("import importlib.util,sys;sp=importlib.util.spec_from_file_location('m',%r);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)\n"
                 "class S: WERKZEUGE=[]; W_NACH_NAME={}\n"
