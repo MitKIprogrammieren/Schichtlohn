@@ -881,6 +881,43 @@ print(gut)
     pruefe("Fern-LXCs: in dateien.txt eingetragen", "erweiterungen/fern.py" in liste, liste)
 
 
+def mcpserver_pruefen():
+    """mcpserver: startet, schützt /mcp mit dem Schlüssel und meldet seine Proxmox-Werkzeuge an."""
+    print("mcpserver")
+    port = frei()
+    env = dict(os.environ, PORT=str(port), MCP_SCHLUESSEL="testschluessel", PVE_TOKEN="", SELBST_VMID="108")
+    proc = subprocess.Popen([sys.executable, os.path.join(REPO, "mcpserver", "server.py")], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        basis = "http://127.0.0.1:%d" % port
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(basis + "/gesund", timeout=1).read()
+                break
+            except Exception:
+                time.sleep(0.1)
+        def post(pfad, rumpf):
+            req = urllib.request.Request(basis + pfad, data=json.dumps(rumpf).encode(), method="POST",
+                                         headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, json.loads(r.read() or b"null")
+            except urllib.error.HTTPError as e:
+                return e.code, None
+        code, _ = post("/mcp/falsch", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        pruefe("mcpserver: falscher Schlüssel wird abgewiesen", code == 404, code)
+        code, d = post("/mcp/testschluessel", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        namen = {t["name"] for t in (d or {}).get("result", {}).get("tools", [])}
+        pruefe("mcpserver: Werkzeuge angemeldet", {"gaeste_liste", "gast_aktion", "werke_neustart", "host_status"} <= namen, namen)
+        code, d = post("/mcp/testschluessel", {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                               "params": {"name": "gast_aktion", "arguments": {"vmid": 108, "aktion": "stop"}}})
+        erg = (d or {}).get("result", {})
+        pruefe("mcpserver: ohne Token sauberer Fehler statt Absturz", erg.get("isError") is True, erg)
+    finally:
+        proc.terminate()
+        proc.wait(5)
+
+
 def duesenwerk_pruefen():
     """Düsenwerk: Python übersetzbar, Oberfläche ohne Syntaxfehler, Profile mit Vererbung und Vorlagen auflösbar."""
     print("Düsenwerk")
@@ -1460,6 +1497,7 @@ def main():
     modelbrowser_entpacken_pruefen()
     modelbrowser_claude_pruefen()
     werke_fern_pruefen()
+    mcpserver_pruefen()
     studio_profile_pruefen()
     druckdatei_name_pruefen()
     live3d_pruefen()
