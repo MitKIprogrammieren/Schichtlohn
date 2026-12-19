@@ -7900,6 +7900,10 @@ def cults_dateien_abgleich(nur=None):
 def cults_abgleich_schleife():
     time.sleep(90)  # erst NAS-Verzeichnis
     try:
+        bonus_aufbauen()
+    except Exception as ex:
+        print("Bonus:", ex, flush=True)
+    try:
         patreon_cults_verknuepfen()
     except Exception as ex:
         print("Patreon → Cults:", ex, flush=True)
@@ -7909,6 +7913,169 @@ def cults_abgleich_schleife():
         except Exception as e:
             print("Cults-Abgleich:", e, flush=True)
         time.sleep(86400)
+
+
+# ------------------------------------------------------------------ Matmire-Bonus (Welcome Pack) neu aufbauen
+# Liste im Repo: modelbrowser/bonus_liste.txt „Name|Version|Drive-ID|bisherige Ordner“ (aus Matmires Patreon-Beitrag).
+# Je Bonus-Teil ein Modell mit sauberem Namen, Doppel zusammengelegt, aktuelle Datei direkt von Google Drive.
+BONUS_SAMMEL = ["BonusFiles", "BonusFiles Keychains", "BonusFiles Magnets Part 1", "BonusFiles Magnets Part 2"]
+
+
+def bonus_liste_laden():
+    sha = open(os.path.join(DATEN, ".code", "STAND")).read().strip() or "main"
+    req = urllib.request.Request(f"https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@{sha}/modelbrowser/bonus_liste.txt",
+                                 headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        t = r.read().decode("utf-8")
+    erg = []
+    for z in t.splitlines():
+        teile = z.split("|")
+        if z.startswith("#") or len(teile) < 3:
+            continue
+        erg.append({"name": teile[0].strip(), "version": teile[1].strip(), "id": teile[2].strip(),
+                    "alt": [x.strip() for x in (teile[3] if len(teile) > 3 else "").split(";") if x.strip()]})
+    return erg
+
+
+def gdr_datei_laden(fid, ordner):
+    """Eine einzelne Google-Drive-Datei in den Ordner laden; Name aus dem Download. Gibt den Dateinamen zurück."""
+    tmp = os.path.join(ordner, f".gdr-{fid}.teil")
+    name = {}
+    url = "https://drive.usercontent.google.com/download?" + urllib.parse.urlencode({"id": fid, "export": "download", "confirm": "t"})
+    import html as h
+    for _ in range(3):
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=180) as r:
+            if "text/html" in (r.headers.get("Content-Type") or ""):
+                seite = r.read(2_000_000).decode("utf-8", "replace")
+                form = re.search(r'<form[^>]*action="([^"]+)"(.*?)</form>', seite, re.S)
+                ziel_url = h.unescape(form.group(1)) if form else ""
+                if not ziel_url.startswith(("https://drive.usercontent.google.com/", "https://drive.google.com/")):
+                    raise ValueError("Google Drive gibt diese Datei gerade nicht heraus")
+                felder = {k: h.unescape(v) for k, v in re.findall(r'name="([^"]+)"\s+value="([^"]*)"', form.group(2))}
+                url = ziel_url + "?" + urllib.parse.urlencode(felder)
+                continue
+            cd = r.headers.get("Content-Disposition") or ""
+            m = re.search(r"filename\*=UTF-8''([^;]+)", cd) or re.search(r'filename="?([^";]+)"?', cd)
+            name["n"] = os.path.basename(urllib.parse.unquote(m.group(1))) if m else f"{fid}.zip"
+            with open(tmp, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+            break
+    else:
+        raise ValueError("Google Drive gibt diese Datei gerade nicht heraus")
+    z = freier_platz_name(ordner, name["n"], os.path.getsize(tmp))
+    if z:
+        os.replace(tmp, z)
+    else:
+        os.remove(tmp)  # liegt schon da
+    return name["n"]
+
+
+def bonus_einlegen(g, haupt, o):
+    """Modell o in haupt einlegen (Dateien, eigene Fotos, Notizen, NAS-Verknüpfungen) und in den Papierkorb."""
+    for unter in ("Daten", "Bilder"):
+        q = os.path.join(o, unter)
+        if not os.path.isdir(q):
+            continue
+        os.makedirs(os.path.join(haupt, unter), exist_ok=True)
+        hat_fotos = any(x["name"].startswith(("0web_", "eigen_")) for x in dateien(os.path.join(haupt, "Bilder")))
+        for x in dateien(q):
+            if unter == "Bilder" and hat_fotos and not x["name"].startswith("eigen_"):
+                continue
+            z = freier_platz_name(os.path.join(haupt, unter), x["name"], x["groesse"])
+            if z:
+                shutil.move(os.path.join(q, x["name"]), z)
+    i, hi = info_lesen(o), info_lesen(haupt)
+    werte = {f: i[f] for f in ("status", "notiz", "bewertung", "filament") if i.get(f) and not hi.get(f)}
+    for f in ("tagebuch", "sammlungen", "nas"):
+        if i.get(f):
+            werte[f] = (hi.get(f) or []) + [x for x in i[f] if x not in (hi.get(f) or [])]
+    if werte:
+        info_setzen(haupt, **werte)
+    m = os.path.basename(o)
+    zd = os.path.join(DATEN, ".zuordnung.json")
+    zu = json_lesen(zd) or {}
+    if isinstance(zu, dict):
+        neu_z = {a: [g, os.path.basename(haupt)] if v == [g, m] else v for a, v in zu.items()}
+        neu_z.update({e["pfad"]: [g, os.path.basename(haupt)] for e in i.get("nas") or [] if e.get("pfad")})
+        if neu_z != zu:
+            json_schreiben(zd, neu_z)
+    os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
+    shutil.move(o, os.path.join(DATEN, ".papierkorb", f"{g} – {m} – Bonus neu – {int(time.time())}"))
+
+
+def bonus_umbenennen(g, o, neu):
+    """Ordner umbenennen und feste NAS-Zuordnungen mitziehen."""
+    alt = os.path.basename(o)
+    ziel = os.path.join(os.path.dirname(o), neu)
+    if alt == neu or os.path.exists(ziel):
+        return o
+    os.rename(o, ziel)
+    zd = os.path.join(DATEN, ".zuordnung.json")
+    zu = json_lesen(zd) or {}
+    if isinstance(zu, dict) and any(v == [g, alt] for v in zu.values()):
+        json_schreiben(zd, {a: [g, neu] if v == [g, alt] else v for a, v in zu.items()})
+    return ziel
+
+
+def bonus_aufbauen(g="Matmire Makes"):
+    pg = os.path.join(DATEN, g)
+    if not os.path.isdir(pg):
+        return
+    try:
+        liste = bonus_liste_laden()
+    except Exception as e:
+        print("Bonus-Liste nicht geladen:", e, flush=True)
+        return
+    geladen = fehler = 0
+    for b in liste:
+        ordner = sauber(b["name"])
+        kandidaten = [os.path.join(pg, x) for x in [ordner] + b["alt"] if os.path.isdir(os.path.join(pg, x))]
+        kandidaten = list(dict.fromkeys(kandidaten))
+        if kandidaten:
+            haupt = max(kandidaten, key=lambda o: (len(dateien(os.path.join(o, "Daten"))), os.path.basename(o) == ordner))
+            for o in kandidaten:
+                if o != haupt:
+                    bonus_einlegen(g, haupt, o)
+                    print(f"Bonus: „{os.path.basename(o)}“ in „{os.path.basename(haupt)}“ eingelegt", flush=True)
+            haupt = bonus_umbenennen(g, haupt, ordner)
+        else:
+            haupt = os.path.join(pg, ordner)
+            os.makedirs(os.path.join(haupt, "Daten"), exist_ok=True)
+            print(f"Bonus: {ordner} neu angelegt", flush=True)
+        i = info_lesen(haupt)
+        bd = i.get("bonus") or {}
+        d = os.path.join(haupt, "Daten")
+        os.makedirs(d, exist_ok=True)
+        if bd.get("id") != b["id"] or not os.path.exists(os.path.join(d, bd.get("datei") or "-")):
+            try:
+                datei = gdr_datei_laden(b["id"], d)
+                bd = {"id": b["id"], "datei": datei, "version": b["version"]}
+                geladen += 1
+                time.sleep(2)
+            except Exception as e:
+                fehler += 1
+                print(f"Bonus: {b['name']} – Google Drive: {e}", flush=True)
+        werte = {"titel": b["name"], "autor": g, "bonus": bd, "platzhalter": None if dateien(d) else True}
+        if not i.get("quelle"):
+            werte["quelle"] = "Patreon Bonus"
+        if bd.get("datei"):
+            werte["cults_abgleich"] = cults_vergleich(haupt, [{"name": bd["datei"], "inhalt": []}])
+            werte["cults_dateien"] = [{"name": bd["datei"], "inhalt": []}]
+        info_setzen(haupt, **werte)
+    # Die Sammel-Modelle aus dem Drive-Ordner sind jetzt aufgeteilt – in den Papierkorb, wenn alles geladen ist
+    if not fehler:
+        for m in BONUS_SAMMEL:
+            o = os.path.join(pg, m)
+            if os.path.isdir(o):
+                os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
+                shutil.move(o, os.path.join(DATEN, ".papierkorb", f"{g} – {m} – Bonus aufgeteilt – {int(time.time())}"))
+                print(f"Bonus: Sammel-Modell „{m}“ in den Papierkorb (Teile haben jetzt eigene Modelle)", flush=True)
+    BAUM_ZWISCHEN["veraltet"] = True
+    print(f"Bonus: {len(liste)} Teile, {geladen} von Google Drive geladen, {fehler} Fehler", flush=True)
+    try:
+        designer_patreon_fotos(g)
+    except Exception as e:
+        print("Bonus-Fotos:", e, flush=True)
 
 
 DL_FALSCH = [("Flexi Factory", "Foot", "Foot.stl"), ("Flexi Factory", "Skeleton", "Skeleton.stl"), ("Flexi Factory", "Hand", "hand.step"),

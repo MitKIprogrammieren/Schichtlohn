@@ -1375,6 +1375,23 @@ ms = os.path.join(pgm, "MMMini Sloth mini sloth santa"); os.makedirs(ms); s.info
 s.PATREON_KAMPAGNE["Matmire Makes"] = "1"
 s.patreon_beitraege = lambda k: [{"text": '<p>-<a href="https://cults3d.com/en/3d-model/art/mmmini-sloth?ref=x" rel="nofollow">MMMini Sloth + Santa Hat (v02)</a> (w/3mf)</p>'}]
 assert s.patreon_cults_verknuepfen() == 1 and s.info_lesen(ms)["cults_url"] == "https://cults3d.com/en/3d-model/art/mmmini-sloth"
+for n_, z_ in (("Axolotl magnet 75 10x2", "alt.stl"), ("BonusFiles", "MMM_Bonus.zip")):
+    os.makedirs(os.path.join(pgm, n_, "Daten"), exist_ok=True); open(os.path.join(pgm, n_, "Daten", z_), "wb").write(b"x")
+os.makedirs(os.path.join(pgm, "Axolotl magnet 10x2 b", "Daten")); open(os.path.join(pgm, "Axolotl magnet 10x2 b", "Daten", "b.stl"), "wb").write(b"y")
+s.bonus_liste_laden = lambda: [{"name": "Axolotl Magnet", "version": "v05", "id": "ID1", "alt": ["Axolotl magnet 75 10x2", "Axolotl magnet 10x2 b"]},
+                               {"name": "MMMini Jackalopes", "version": "v01", "id": "ID2", "alt": []}]
+def _gdr(fid, ordner):
+    n = {"ID1": "MMM_Axolotl_Magnet_v05.zip", "ID2": "MMMini_Jackalopes_v01.zip"}[fid]; open(os.path.join(ordner, n), "wb").write(b"z"); return n
+s.gdr_datei_laden = _gdr
+s.designer_patreon_fotos = lambda g=None: None
+s.bonus_aufbauen()
+am = os.path.join(pgm, "Axolotl Magnet")
+assert sorted(os.listdir(os.path.join(am, "Daten"))) == ["MMM_Axolotl_Magnet_v05.zip", "alt.stl", "b.stl"], os.listdir(os.path.join(am, "Daten"))
+assert not os.path.exists(os.path.join(pgm, "Axolotl magnet 75 10x2")) and not os.path.exists(os.path.join(pgm, "BonusFiles"))
+ia = s.info_lesen(am); assert ia["titel"] == "Axolotl Magnet" and ia["bonus"]["datei"] == "MMM_Axolotl_Magnet_v05.zip" and ia["cults_abgleich"]["anzeige"] == "ok"
+assert os.listdir(os.path.join(pgm, "MMMini Jackalopes", "Daten")) == ["MMMini_Jackalopes_v01.zip"]
+s.gdr_datei_laden = lambda fid, o: (_ for _ in ()).throw(SystemExit("nicht nochmal laden"))
+s.bonus_aufbauen()
 print("CLAUDE OK")
 """
 
