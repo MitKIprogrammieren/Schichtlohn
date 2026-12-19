@@ -7561,6 +7561,28 @@ def cults_dateiliste_lesen(html_text):
     return erg
 
 
+CULTS_INHALT = {}
+
+
+def cults_inhalt_laden():
+    """ZIP-Inhalte laut Cults-Seite (über Chrome geholt, im Repo: modelbrowser/cults_inhalt.txt, „Modell=Datei|Datei“)."""
+    try:
+        sha = open(os.path.join(DATEN, ".code", "STAND")).read().strip() or "main"
+        req = urllib.request.Request(f"https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@{sha}/modelbrowser/cults_inhalt.txt",
+                                     headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            t = r.read().decode("utf-8")
+    except Exception as e:
+        print("Cults-Inhalte nicht geladen:", e, flush=True)
+        return CULTS_INHALT
+    CULTS_INHALT.clear()
+    for z in t.splitlines():
+        if "=" in z:
+            m, l = z.split("=", 1)
+            CULTS_INHALT[m.strip()] = [x for x in l.split("|") if x]
+    return CULTS_INHALT
+
+
 def cults_dateien_api(url):
     """Dateinamen über die Cults-Schnittstelle (ZIP-Name, ohne Inhalt); die Webseite selbst blockt Cloudflare."""
     slug = urllib.parse.urlparse(url).path.rstrip("/").rsplit("/", 1)[-1]
@@ -7600,7 +7622,14 @@ def cults_vergleich(o, liste):
     fehlt, anders = [], []
     for a in liste:
         n = a["name"]
-        if n.lower() in da or a["inhalt"] and all(x.lower() in da for x in a["inhalt"] if not x.lower().endswith(".pdf")):
+        if n.lower() in da:
+            continue
+        innen = [x for x in a["inhalt"] if not x.lower().endswith(".pdf")]
+        if innen:  # ZIP-Inhalt laut Cults-Seite bekannt: Datei für Datei prüfen
+            for x in innen:
+                if x.lower() in da:
+                    continue
+                (anders if ohne_version(x) in da_stamm else fehlt).append(x)
             continue
         # Gleiche Dateien unter anderem ZIP-Namen (MMM_DairyCow_p.zip statt MMM_DairyCow_v02c.zip):
         # zählt, wenn Dateien desselben Modells mit derselben oder neuerer Version da sind
@@ -7627,7 +7656,8 @@ def cults_nas_holen(o, liste, vergl):
     n = 0
     d = os.path.join(o, "Daten")
     for a in liste:
-        if a["name"] not in vergl["fehlt"] + vergl["anders"]:
+        offen = vergl["fehlt"] + vergl["anders"]
+        if a["name"] not in offen and not any(x in offen for x in a["inhalt"]):
             continue
         namen = [a["name"]]
         if not any(x for x in SUCH_INDEX["namen"].get(a["name"].lower(), []) if "#recycle" not in x):
@@ -7655,6 +7685,7 @@ def cults_dateien_abgleich(nur=None):
     """Alle Designer-Modelle mit Cults-Link: Dateiliste holen (alle 14 Tage neu), vergleichen, Fehlendes von der NAS."""
     zahl = {}
     print("Cults-Abgleich: startet", flush=True)
+    inhalt = cults_inhalt_laden()
     for g in sorted(DESIGNER_CULTS, key=lambda x: x != "Matmire Makes"):
         gelesen = leer = 0
         pg = os.path.join(DATEN, g)
@@ -7679,6 +7710,8 @@ def cults_dateien_abgleich(nur=None):
             if not liste:
                 leer += 1
                 continue
+            if inhalt.get(m) and len(liste) == 1 and not liste[0]["inhalt"]:
+                liste = [{"name": liste[0]["name"], "inhalt": inhalt[m]}]
             v = cults_vergleich(o, liste)
             if g == "Matmire Makes" and (v["fehlt"] or v["anders"]) and SUCH_INDEX["liste"]:
                 k = cults_nas_holen(o, liste, v)
@@ -7884,10 +7917,69 @@ def designer_cults():
                 except Exception as ex:
                     print(f"{g}: {m} – Cults nicht lesbar: {ex}", flush=True)
         try:
+            cults_verknuepfen(g, pg, liste)
+        except Exception as ex:
+            print("Cults verknüpfen:", ex, flush=True)
+        try:
             platzhalter_anlegen(g, pg, liste)
         except Exception as ex:
             print("Platzhalter:", ex, flush=True)
         designer_patreon()
+
+
+def cults_verknuepfen(g, pg, liste):
+    """Cults-Modelle, die schon als Modell da sind, aber auf MyMiniFactory/Patreon zeigen (z. B. Tarantula, Rat):
+    Name, Fotos und Beschreibung von Cults übernehmen. Der alte Link bleibt als url_vorher erhalten."""
+    modelle = {}
+    for m in os.listdir(pg):
+        o = os.path.join(pg, m)
+        i = info_lesen(o)
+        if i and not m.startswith("."):
+            modelle[m] = (o, i)
+    urls = {i.get("url") for _, i in modelle.values()} | {i.get("cults_url") for _, i in modelle.values()}
+    n = 0
+    for c in liste:
+        if not c.get("url") or c["url"] in urls:
+            continue
+        kandidaten = []
+        for m, (o, i) in modelle.items():
+            if "cults3d.com" in (i.get("url") or "") or i.get("platzhalter"):
+                continue
+            if cults_treffer(i.get("titel") or m, [c]) or cults_treffer(anzeige_titel(m, g), [c]):
+                kandidaten.append((not dateien(os.path.join(o, "Daten")), len(wort_set(i.get("titel") or m)), m))
+        if not kandidaten:
+            continue
+        m = sorted(kandidaten)[0][2]
+        o, i = modelle[m]
+        bo = os.path.join(o, "Bilder")
+        alt = os.path.join(bo, ".vor_cults")
+        os.makedirs(alt, exist_ok=True)
+        for d in dateien(bo):
+            if d["name"].startswith("0web_"):
+                os.replace(os.path.join(bo, d["name"]), os.path.join(alt, d["name"]))
+        try:
+            k = cults_anreichern(o, c)
+        except Exception as ex:
+            k = 0
+            print(f"{g}: {m} – Cults nicht lesbar: {ex}", flush=True)
+        for d in os.listdir(alt):  # ohne Cults-Fotos die alten zurück, sonst weg
+            if k:
+                os.remove(os.path.join(alt, d))
+            else:
+                os.replace(os.path.join(alt, d), os.path.join(bo, d))
+        os.rmdir(alt)
+        werte = {"cults_url": c["url"], "quelle_bilder": "Cults" if k else i.get("quelle_bilder")}
+        if i.get("url") and "cults3d.com" not in i["url"]:
+            werte["url_vorher"] = i["url"]
+        if not k:
+            werte["url"] = i.get("url") or c["url"]
+        info_setzen(o, **werte)
+        urls.add(c["url"])
+        n += 1
+        print(f"{g}: {m} mit Cults verknüpft ({c.get('name')}) – {k} Fotos", flush=True)
+    if n:
+        BAUM_ZWISCHEN["veraltet"] = True
+    return n
 
 
 def platzhalter_anlegen(g, pg, liste):

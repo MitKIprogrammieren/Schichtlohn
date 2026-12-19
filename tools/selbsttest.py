@@ -1322,7 +1322,7 @@ import zipfile as zf
 with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v00b.zip"), "w") as z:
     z.writestr("MMM_GuineaPig_Body_v00.stl", "x")
 v = s.cults_vergleich(gp, li)
-assert v["status"] == "andere Version" and v["anders"] == ["MMM_GuineaPig_v01c.zip"], v
+assert v["status"] == "andere Dateien" and v["anders"] == ["MMM_GuineaPig_Body_v01.stl"] and v["fehlt"] == ["MMM_GuineaPig_6Color_v01_prusa.3mf"], v
 os.makedirs(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "gp"), exist_ok=True)
 open(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "gp", "MMM_GuineaPig_v01c.zip"), "wb").write(b"PKneu")
 s.such_index_bauen(); time.sleep(0.3)
@@ -1337,6 +1337,23 @@ with zf.ZipFile(os.path.join(kuh, "Daten", "MMM_DairyCow_p.zip"), "w") as z:
     z.writestr("_Multicolor3MF_Prusa/MMM_DairyCow_Multicolor_v02_prusa.3mf", "x"); z.writestr("MMM_DairyCow_Body_v02.stl", "x")
 assert s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v02c.zip", "inhalt": []}])["status"] == "vollständig"
 assert s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v03c.zip", "inhalt": []}])["status"] == "andere Version"
+pgm = os.path.join(s.DATEN, "Matmire Makes")
+ta = os.path.join(pgm, "Tarantula"); os.makedirs(os.path.join(ta, "Bilder")); os.makedirs(os.path.join(ta, "Daten"))
+s.info_setzen(ta, titel="Tarantula", url="https://www.myminifactory.com/object/tarantula")
+open(os.path.join(ta, "Bilder", "0web_01.jpg"), "wb").write(b"alt")
+tm = os.path.join(pgm, "Tarantula Magnet"); os.makedirs(tm); s.info_setzen(tm, titel="Tarantula Magnet", url="https://patreon.com/x")
+def _anr(o, c):
+    open(os.path.join(o, "Bilder", "0web_01.jpg"), "wb").write(b"cults"); s.info_setzen(o, url=c["url"], titel="Tarantula", beschreibung="<p>Text</p>"); return 1
+s.cults_anreichern = _anr
+c_ = [{"nameEn": "Tarantula, articulated figure, snap fit", "name": "Vogelspinne", "url": "https://cults3d.com/de/modell-3d/kunst/tarantula"}]
+assert s.cults_verknuepfen("Matmire Makes", pgm, c_) == 1
+i_ = s.info_lesen(ta)
+assert i_["url"].startswith("https://cults3d") and i_["url_vorher"].endswith("tarantula") and i_["beschreibung"]
+assert open(os.path.join(ta, "Bilder", "0web_01.jpg"), "rb").read() == b"cults" and not os.path.exists(os.path.join(ta, "Bilder", ".vor_cults"))
+assert "cults_url" not in s.info_lesen(tm)  # Magnet bleibt
+assert s.cults_verknuepfen("Matmire Makes", pgm, c_) == 0  # nur einmal
+v_ = s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v02c.zip", "inhalt": ["MMM_DairyCow_Body_v02.stl", "MMM_DairyCow_Tail_v02.stl", "Guide.pdf"]}])
+assert v_["fehlt"] == ["MMM_DairyCow_Tail_v02.stl"], v_
 print("CLAUDE OK")
 """
 
