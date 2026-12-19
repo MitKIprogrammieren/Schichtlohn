@@ -7651,6 +7651,28 @@ def cults_vergleich(o, liste):
     return {"status": status, "fehlt": fehlt, "anders": anders}
 
 
+def allgemeine_datei(n):
+    """Dateien, die in vielen ZIPs eines Designers gleich heißen (Werkzeug, Testteile, Lizenz) – kein Hinweis aufs Modell."""
+    return bool(re.match(r"(mmm__|_|test_|tolerance_|z_magnet)", n.lower())) or "license" in n.lower()
+
+
+def hilfsdatei_aufraeumen():
+    """Einmalig: am 19.12. hat der Abgleich nur die Hilfsdatei MMM__Tool_ConnectorHelper in leere Modelle kopiert."""
+    pg = os.path.join(DATEN, "Matmire Makes")
+    marke = os.path.join(pg, ".hilfsdatei-1")
+    if os.path.exists(marke) or not os.path.isdir(pg):
+        return
+    for m in os.listdir(pg):
+        o = os.path.join(pg, m)
+        d = dateien(os.path.join(o, "Daten")) if os.path.isdir(o) else []
+        if len(d) == 1 and d[0]["name"] == "MMM__Tool_ConnectorHelper_v01.stl":
+            os.remove(os.path.join(o, "Daten", d[0]["name"]))
+            info_setzen(o, platzhalter=True)
+            print(f"Hilfsdatei entfernt: Matmire Makes/{m}", flush=True)
+    open(marke, "w").close()
+    BAUM_ZWISCHEN["veraltet"] = True
+
+
 def cults_nas_holen(o, liste, vergl):
     """Fehlende Dateien mit genau gleichem Namen von der NAS ins Modell kopieren (erst die ZIP, sonst ihr Inhalt)."""
     n = 0
@@ -7661,7 +7683,7 @@ def cults_nas_holen(o, liste, vergl):
             continue
         namen = [a["name"]]
         if not any(x for x in SUCH_INDEX["namen"].get(a["name"].lower(), []) if "#recycle" not in x):
-            namen = [x for x in a["inhalt"] if not x.lower().endswith(".pdf")]
+            namen = [x for x in a["inhalt"] if not x.lower().endswith(".pdf") and not allgemeine_datei(x)]
         for name in namen:
             quellen = [x for x in SUCH_INDEX["namen"].get(name.lower(), []) if "#recycle" not in x]
             if not quellen:
@@ -7685,6 +7707,10 @@ def cults_dateien_abgleich(nur=None):
     """Alle Designer-Modelle mit Cults-Link: Dateiliste holen (alle 14 Tage neu), vergleichen, Fehlendes von der NAS."""
     zahl = {}
     print("Cults-Abgleich: startet", flush=True)
+    try:
+        hilfsdatei_aufraeumen()
+    except Exception as e:
+        print("Hilfsdatei:", e, flush=True)
     inhalt = cults_inhalt_laden()
     for g in sorted(DESIGNER_CULTS, key=lambda x: x != "Matmire Makes"):
         gelesen = leer = 0

@@ -1354,6 +1354,10 @@ assert "cults_url" not in s.info_lesen(tm)  # Magnet bleibt
 assert s.cults_verknuepfen("Matmire Makes", pgm, c_) == 0  # nur einmal
 v_ = s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v02c.zip", "inhalt": ["MMM_DairyCow_Body_v02.stl", "MMM_DairyCow_Tail_v02.stl", "Guide.pdf"]}])
 assert v_["fehlt"] == ["MMM_DairyCow_Tail_v02.stl"], v_
+assert s.allgemeine_datei("MMM__Tool_ConnectorHelper_v01.stl") and s.allgemeine_datei("_MMM_License_.pdf") and not s.allgemeine_datei("MMM_Deer_Body_v01.stl")
+de = os.path.join(pgm, "Deer"); os.makedirs(os.path.join(de, "Daten")); open(os.path.join(de, "Daten", "MMM__Tool_ConnectorHelper_v01.stl"), "wb").write(b"x")
+s.hilfsdatei_aufraeumen()
+assert not os.listdir(os.path.join(de, "Daten")) and s.info_lesen(de)["platzhalter"]
 print("CLAUDE OK")
 """
 
