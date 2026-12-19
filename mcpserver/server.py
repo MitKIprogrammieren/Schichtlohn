@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PORT = int(os.environ.get("PORT", "8099"))
 PVE_URL = os.environ.get("PVE_URL", "https://192.168.1.5:8006").rstrip("/")
 PVE_NODE = os.environ.get("PVE_NODE", "pve10")
@@ -184,11 +184,15 @@ def w_verlauf(a):
     vmid = int(a["vmid"])
     art = art_von(vmid)
     z = a.get("zeitraum") or "hour"
-    pkt = anfrage("GET", N + "/" + art + "/" + str(vmid) + "/rrddata?timeframe=" + z) or []
+    pkt = [p for p in anfrage("GET", N + "/" + art + "/" + str(vmid) + "/rrddata?timeframe=" + z) or [] if p.get("mem") is not None]
+    n = max(1, int(a.get("punkte") or 72))
+    schritt = max(1, -(-len(pkt) // n))
+    gruppen = [pkt[i:i + schritt] for i in range(0, len(pkt), schritt)]
     return {"vmid": vmid, "zeitraum": z, "punkte": [
-        {"zeit": time.strftime("%d.%m. %H:%M", time.localtime(p.get("time") or 0)),
-         "cpu_prozent": round((p.get("cpu") or 0) * 100, 1), "ram_mb": int((p.get("mem") or 0) / 1048576)}
-        for p in pkt if p.get("mem") is not None][-60:]}
+        {"zeit": time.strftime("%d.%m. %H:%M", time.localtime(g[0].get("time") or 0)),
+         "cpu_prozent": round(max((p.get("cpu") or 0) for p in g) * 100, 1),
+         "ram_mb": int(max((p.get("mem") or 0) for p in g) / 1048576),
+         "swap_mb": int(max((p.get("swap") or 0) for p in g) / 1048576)} for g in gruppen]}
 
 
 VMID = {"type": "integer", "description": "ID des Gasts, z. B. 110"}
@@ -197,7 +201,8 @@ WERKZEUGE = [
     ("gaeste_liste", "Alle LXCs und VMs mit Zustand, RAM (auch in Prozent), Swap, CPU und Tags.", {}, [], True, w_gaeste),
     ("gast_konfig", "Konfiguration eines Gasts (Netz, Mounts, RAM) und bei LXC die IP-Adressen.", {"vmid": VMID}, ["vmid"], True, w_konfig),
     ("gast_verlauf", "CPU- und RAM-Verlauf eines Gasts (z. B. um zu sehen, wann er volllief).",
-     {"vmid": VMID, "zeitraum": {"type": "string", "enum": ["hour", "day", "week"]}}, ["vmid"], True, w_verlauf),
+     {"vmid": VMID, "zeitraum": {"type": "string", "enum": ["hour", "day", "week"]},
+      "punkte": {"type": "integer", "description": "Anzahl Punkte über den ganzen Zeitraum (Höchstwerte je Abschnitt), Standard 72"}}, ["vmid"], True, w_verlauf),
     ("gast_aktion", "Gast starten, herunterfahren (shutdown), hart stoppen (stop) oder neu starten (reboot).",
      {"vmid": VMID, "aktion": {"type": "string", "enum": ["start", "shutdown", "stop", "reboot"]},
       "bestaetigt": {"type": "boolean", "description": "nur für den mcpserver selbst nötig"}}, ["vmid", "aktion"], False, w_aktion),

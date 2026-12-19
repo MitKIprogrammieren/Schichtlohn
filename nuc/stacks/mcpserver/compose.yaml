@@ -1,0 +1,45 @@
+# mcpserver – Claude-Schnittstelle für Proxmox, unabhängig von Werke (eigener LXC 108, 192.168.1.154)
+# Der Dienst wird bei jedem Start frisch aus dem Schichtlohn-Repo (mcpserver/server.py) geholt;
+# ohne Internet läuft der zuletzt geladene Stand. PVE_TOKEN kommt aus der Kopie der Werke-.env.
+services:
+  server:
+    image: python:3.12-slim
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 256m
+    command:
+      - sh
+      - -c
+      - |
+        python3 -c 'import sys,urllib.request; d=urllib.request.urlopen(sys.argv[1], timeout=20).read(); assert b"mcpserver" in d; open("/daten/server.py","wb").write(d)' https://raw.githubusercontent.com/MitKIprogrammieren/Schichtlohn/main/mcpserver/server.py || echo "Kein Internet – nehme letzten Stand"
+        exec python3 -u /daten/server.py
+    env_file:
+      - ./werke-kopie/werke/.env
+    environment:
+      - PORT=8099
+      - TZ=Europe/Berlin
+      - PVE_URL=https://192.168.1.5:8006
+      - PVE_NODE=pve10
+      - MCP_SCHLUESSEL=${MCPSERVER_SCHLUESSEL}
+      - SELBST_VMID=108
+      - WERKE_VMID=110
+    volumes:
+      - ./daten:/daten
+
+  tailscale:
+    # Eigener Start statt containerboot: der wartet beim ersten Anmelden nicht und startet ständig neu (neuer Link jede Minute).
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
+    network_mode: host
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale --socket=/tmp/ts.sock &
+        sleep 3
+        T="tailscale --socket=/tmp/ts.sock"
+        $$T up --hostname=nuc-mcp
+        $$T funnel --bg 8099
+        $$T funnel status
+        wait
+    volumes:
+      - ./tailscale:/var/lib/tailscale
