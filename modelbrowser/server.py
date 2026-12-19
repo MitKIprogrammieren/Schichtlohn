@@ -7156,7 +7156,7 @@ def patreon_beitraege(kampagne):
 
 
 from html import unescape as html_unescape
-CULTS_LINK_RE = re.compile(r'<a[^>]+href="(https?://(?:www\.)?cults3d\.com/[^"]*?/(?:modell-3d|3d-model|modele-3d)/[^"]+)"[^>]*>(.*?)</a>', re.S)
+CULTS_LINK_RE = re.compile(r'<a[^>]+href="(https?://(?:www\.)?cults3d\.com/[^"]+)"[^>]*>(.*?)</a>', re.S)
 TITEL_FUELL = {"santa", "hat", "version", "with", "w", "3mf", "v", "included", "currently", "vaulted", "the"}
 
 
@@ -7176,7 +7176,11 @@ def patreon_cults_verknuepfen(g="Matmire Makes"):
     if not k or not os.path.isdir(pg):
         return 0
     links = {}
-    for p in patreon_beitraege(k):
+    beitr = patreon_beitraege(k)
+    mit = [p for p in beitr if "cults3d" in (p.get("text") or "")]
+    print(f"Patreon → Cults: {len(beitr)} Beiträge, {sum(1 for p in beitr if p.get('text'))} mit Text, {len(mit)} mit Cults-Link"
+          + (": " + " | ".join(re.findall(r'cults3d\.com[^"<\s]{0,80}', mit[0]["text"])[:3]) if mit else ""), flush=True)
+    for p in beitr:
         for u, t in CULTS_LINK_RE.findall(p.get("text") or ""):
             kern = titel_kern(t, g)
             if kern and kern not in links:
