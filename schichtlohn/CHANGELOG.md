@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.61.2 – 19.12.2026
+
+- Kamera von H2, X1 und P2S läuft flüssiger: acht statt zwei Bilder pro Sekunde. Beim A1, A1 mini und P1 liefert der Drucker selbst nur etwa ein Bild pro Sekunde.
+- Kamera + Umriss: Im Kamerabild wählbar zwischen „Umriss“ und „Körper“. Der Körper wächst Schicht für Schicht auf der echten Platte, in deiner Filamentfarbe.
+- Einmessen geht jetzt auch direkt an den gedruckten Teilen, das ist genauer als an den Plattenecken. Beim H2 passt die Vorgabe schon fast.
+
 ## 3.61.1 – 19.12.2026
 
 - Meldet der Drucker während des Drucks eine Warnung oder einen Fehler, bleiben Würfel-Knopf, 3D-Ansicht, Fortschritt und Restzeit sichtbar.

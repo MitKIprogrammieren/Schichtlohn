@@ -2,7 +2,7 @@
 
 Zwei Wege, je nach Modell (beide brauchen IP-Adresse und Zugangscode aus den SchichtLohn-Einstellungen):
   A1, A1 mini, P1P, P1S – Einzelbilder (JPEG) über TLS auf Port 6000, etwa eins pro Sekunde
-  X1, H2, P2S           – Videostrom RTSPS auf Port 322; ffmpeg macht daraus zwei Bilder pro Sekunde
+  X1, H2, P2S           – Videostrom RTSPS auf Port 322; ffmpeg macht daraus BILDER_JE_S Bilder pro Sekunde
                           (am Drucker muss „LAN-Modus Liveansicht“ an sein, bei X1 sonst kein Bild)
 
 Die Verbindung läuft nur, solange jemand Bilder abholt; 90 s nach der letzten Anfrage wird sie getrennt,
@@ -21,6 +21,7 @@ import urllib.request
 
 PORT6000 = ("a1", "a1mini", "p1p", "p1s")
 LEERLAUF = 90
+BILDER_JE_S = 8  # X1/H2/P2S; langsame Leitungen überspringen Bilder (naechstes() liefert immer das neueste)
 SOI, EOI = b"\xff\xd8", b"\xff\xd9"
 
 
@@ -196,7 +197,7 @@ class Kamera:
         # kurze Anlaufprüfung (sonst dauert das erste Bild oft 5–10 s), wenig Puffer
         proc = self.proc = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp", "-timeout", "10000000",
                                              "-fflags", "nobuffer", "-flags", "low_delay", "-probesize", "500000", "-analyzeduration", "1000000",
-                                             "-i", url, "-an", "-vf", "fps=2", "-q:v", "5", "-f", "image2pipe", "-c:v", "mjpeg", "-"],
+                                             "-i", url, "-an", "-vf", f"fps={BILDER_JE_S}", "-q:v", "6", "-f", "image2pipe", "-c:v", "mjpeg", "-"],
                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
         # Fehlerausgabe laufend mitlesen – bleibt sie liegen, läuft die Leitung voll und ffmpeg hängt (Bild friert ein)
         fehler = collections.deque(maxlen=20)
