@@ -7602,6 +7602,18 @@ def cults_vergleich(o, liste):
         n = a["name"]
         if n.lower() in da or a["inhalt"] and all(x.lower() in da for x in a["inhalt"] if not x.lower().endswith(".pdf")):
             continue
+        # Gleiche Dateien unter anderem ZIP-Namen (MMM_DairyCow_p.zip statt MMM_DairyCow_v02c.zip):
+        # zählt, wenn Dateien desselben Modells mit derselben oder neuerer Version da sind
+        mv = re.match(r"(.+?)[_\- ]v(\d+)", n.lower())
+        if mv:
+            stamm, soll = mv.group(1), int(mv.group(2))
+            ist = [int(x.group(1)) for d in da if d.startswith(stamm + "_") or d.startswith(stamm + ".")
+                   for x in [re.search(r"[_\- ]v(\d+)", d[len(stamm):])] if x]
+            if ist and max(ist) >= soll:
+                continue
+            if ist:
+                anders.append(n)
+                continue
         if ohne_version(n) in da_stamm:
             anders.append(n)  # gleiche Datei, andere Version (v01b statt v01c)
         else:

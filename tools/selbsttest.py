@@ -1319,19 +1319,24 @@ assert li == [{"name": "MMM_GuineaPig_v01c.zip", "inhalt": ["MMM_GuineaPig_6Colo
 gp = os.path.join(s.DATEN, "Matmire Makes", "Guinea Pig"); os.makedirs(os.path.join(gp, "Daten"))
 assert s.cults_vergleich(gp, li)["status"] == "leer"
 import zipfile as zf
-with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v01b.zip"), "w") as z:
-    z.writestr("MMM_GuineaPig_Body_v01.stl", "x")
+with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v00b.zip"), "w") as z:
+    z.writestr("MMM_GuineaPig_Body_v00.stl", "x")
 v = s.cults_vergleich(gp, li)
 assert v["status"] == "andere Version" and v["anders"] == ["MMM_GuineaPig_v01c.zip"], v
 os.makedirs(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "gp"), exist_ok=True)
 open(os.path.join(s.SUCHE_LOKAL, "DsCLoud-Downloads", "gp", "MMM_GuineaPig_v01c.zip"), "wb").write(b"PKneu")
 s.such_index_bauen(); time.sleep(0.3)
 assert s.cults_nas_holen(gp, li, v) == 1 and s.cults_vergleich(gp, li)["status"] == "vollständig"
-with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v01b.zip"), "a") as z:
+with zf.ZipFile(os.path.join(gp, "Daten", "MMM_GuineaPig_v00b.zip"), "a") as z:
     z.writestr("MMM_GuineaPig_6Color_v01_prusa.3mf", "y")
 s.cults_abfrage = lambda q, z=None: {"creation": {"blueprints": [{"fileName": "MMM_X_v02.zip", "position": 2}, {"fileName": "MMM_X_v01.zip", "position": 1}]}} if 'slug:"x-flexi"' in q else {}
 s.time.sleep = lambda t: None
 assert [x["name"] for x in s.cults_dateien_api("https://cults3d.com/de/modell-3d/spiel/x-flexi")] == ["MMM_X_v01.zip", "MMM_X_v02.zip"]
+kuh = os.path.join(s.DATEN, "Matmire Makes", "Dairy Cow"); os.makedirs(os.path.join(kuh, "Daten"))
+with zf.ZipFile(os.path.join(kuh, "Daten", "MMM_DairyCow_p.zip"), "w") as z:
+    z.writestr("_Multicolor3MF_Prusa/MMM_DairyCow_Multicolor_v02_prusa.3mf", "x"); z.writestr("MMM_DairyCow_Body_v02.stl", "x")
+assert s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v02c.zip", "inhalt": []}])["status"] == "vollständig"
+assert s.cults_vergleich(kuh, [{"name": "MMM_DairyCow_v03c.zip", "inhalt": []}])["status"] == "andere Version"
 print("CLAUDE OK")
 """
 
