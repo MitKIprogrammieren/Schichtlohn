@@ -7855,6 +7855,7 @@ def cults_dateien_abgleich(nur=None):
                 z = [x for x in dat if x.lower().endswith((".zip", ".7z", ".rar"))]
                 liste = [{"name": z[0] if z else sl0, "inhalt": [x for x in dat if x not in z]}]
                 info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
+                i = dict(i, cults_dateien_zeit=int(time.time()))
             if not liste or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
                 try:
                     liste = cults_dateien_api(i["url"])
@@ -7864,8 +7865,10 @@ def cults_dateien_abgleich(nur=None):
                         z = [x for x in dat if x.lower().endswith((".zip", ".7z", ".rar"))]
                         liste = [{"name": z[0] if z else sl, "inhalt": [x for x in dat if x not in z]}]
                 except Exception as e:
-                    print(f"Cults-Abgleich: {g}/{m}: Seite nicht lesbar ({e})", flush=True)
-                    continue
+                    if not liste:
+                        print(f"Cults-Abgleich: {g}/{m}: Seite nicht lesbar ({e})", flush=True)
+                        continue
+                    liste = liste  # Schnittstelle bremst: mit der gespeicherten Liste weiter
                 info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
                 gelesen += 1
                 if gelesen <= 2 or not liste and leer < 2:
