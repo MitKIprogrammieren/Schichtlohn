@@ -425,6 +425,29 @@ function setzeSort(s){SORT=s;localStorageSet('mbSort',s);zeichneBaum()}
 function sterne(n){return n?'<span class="sterne">'+'★'.repeat(n)+'</span>':''}
 function marken(m){return (m.update?'<span class="marke up">Update</span>':'')+(m.status==='gedruckt'?'<span class="marke ok">✓</span>':m.status==='will'?'<span class="marke will">◷</span>':'')+sterne(m.bewertung)}
 function sucheTipp(){if(KLEIN()&&(AKT||TGSEITE||NASSEITE))start();else zeichneBaum()}
+// Ruhig neu zeichnen: nur geänderte Teile ersetzen, Bilder bleiben stehen (kein Dunkelwerden beim 15-s-Abgleich)
+function schluessel(n){return n.nodeType===1&&n.dataset&&n.dataset.m!==undefined?n.dataset.p+'\u0001'+n.dataset.m:null}
+function gleichArt(x,y){return x.nodeType===y.nodeType&&x.nodeName===y.nodeName&&schluessel(x)===schluessel(y)&&(x.nodeName!=='IMG'||x.getAttribute('src')===y.getAttribute('src'))}
+function angleichen(a,b){
+ const alt=new Map();for(const x of a.children){const k=schluessel(x);if(k)alt.set(k,x)}
+ let pos=0;
+ for(const y of [...b.childNodes]){
+  const k=schluessel(y);let x=a.childNodes[pos];
+  if(k&&alt.has(k)){const v=alt.get(k);alt.delete(k);if(v!==x)a.insertBefore(v,x||null);x=v}
+  if(!x){a.appendChild(y);pos++;continue}
+  if(!gleichArt(x,y)||/^(SELECT|INPUT|TEXTAREA)$/.test(x.nodeName)){a.replaceChild(y,x);pos++;continue}
+  if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;pos++;continue}
+  if(!x.isEqualNode(y)){
+   for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+   for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
+   angleichen(x,y);
+  }
+  pos++;
+ }
+ while(a.childNodes.length>pos)a.removeChild(a.lastChild);
+}
+function setzeHtml(el,h){if(!el.firstChild){el.innerHTML=h;return}const t=document.createElement(el.tagName);t.innerHTML=h;angleichen(el,t)}
+const RUHIG={set innerHTML(h){setzeHtml($('haupt'),h)}};
 function zeichneBaum(){
  const s=$('suche').value.trim().toLowerCase();
  const passt=m=>(!s||m.name.toLowerCase().includes(s)||(m.such||'').includes(s))&&(!FILTER||(FILTER.startsWith('s:')?(m.sammlungen||[]).includes(FILTER.slice(2)):FILTER==='update'?m.update:m.status===FILTER));
@@ -448,7 +471,7 @@ function zeichneBaum(){
  }
  if(!BAUM_JSON)h='<div class="leerseite">Übersicht wird geladen …</div>';else if(!BAUM.length)h='<div class="leerseite">Noch keine Modelle.<br><br><button class="haupt" onclick="dlgAuf(\'dImport\')">Ersten Link importieren</button></div>';
  else if(!treffer)h+='<div class="leerseite">Nichts gefunden.</div>';
- $('baum').innerHTML=h;
+ setzeHtml($('baum'),h);
  if(!AKT)zeichneStart(passt,sortiere);
 }
 let ANSICHT=null;
@@ -474,15 +497,15 @@ function zeichneStart(passt=()=>true,sortiere=l=>l){
  const s=$('suche').value.trim(),pl=ANSICHT&&BAUM.find(p=>p.name===ANSICHT);
  if(pl){const hat=m=>PLF==='alle'||(PLF==='habe'?m.dateien>0:PLF==='fehlt'?!m.dateien:m.status==='gedruckt');
   const mods=sortiere(pl.modelle.filter(m=>passt(m)&&hat(m))).map(m=>({...m,p:pl.name}));
-  $('haupt').innerHTML=`<div class="kopf"><button class="zurueck klein" onclick="start()" aria-label="Übersicht">‹<span class="zt"> Übersicht</span></button><div class="ktitel"><h1>${esc(pl.name)}</h1><div class="unter">${mods.length}${mods.length!==pl.modelle.length?' von '+pl.modelle.length:''} Modelle</div></div><button class="klein" style="order:9;margin-left:auto;align-self:center" data-p="${esc(pl.name)}" onclick="sammlungUmbenennen(this.dataset.p)">Umbenennen</button></div>
+  RUHIG.innerHTML=`<div class="kopf"><button class="zurueck klein" onclick="start()" aria-label="Übersicht">‹<span class="zt"> Übersicht</span></button><div class="ktitel"><h1>${esc(pl.name)}</h1><div class="unter">${mods.length}${mods.length!==pl.modelle.length?' von '+pl.modelle.length:''} Modelle</div></div><button class="klein" style="order:9;margin-left:auto;align-self:center" data-p="${esc(pl.name)}" onclick="sammlungUmbenennen(this.dataset.p)">Umbenennen</button></div>
    <div class="plf">${[['alle','Alle'],['habe','Habe ich'],['fehlt','Fehlt'],['gedruckt','Gedruckt']].map(([k,t])=>`<button class="${PLF===k?'an':''}" onclick="setzePlf('${k}')">${t}</button>`).join('')}${FILTER?`<button onclick="setzeFilter(FILTER)">Filter aus ✕</button>`:''}</div>`+
    (mods.length?gruppenRaster(mods):'<div class="leerseite">Nichts gefunden.</div>');return}
  ANSICHT=null;
  const alle=BAUM.flatMap(p=>p.modelle.map(m=>({...m,p:p.name}))).sort((a,b)=>b.zeit-a.zeit);
  if(!BAUM_JSON){$('haupt').innerHTML='<div class="leerseite">Übersicht wird geladen …</div>';return}
  if(s||FILTER){const t=sortiere(alle.filter(passt));
-  $('haupt').innerHTML=`<div class="nurklein">${FILTERHTML}</div><div class="kopf"><div class="ktitel"><h1>Treffer</h1><div class="unter">${t.length} Modelle${t.length>200?' – die ersten 200':''}</div></div></div>${t.length?`<div class="raster">${t.slice(0,200).map(m=>karteHtml(m,true)).join('')}</div>`:'<div class="leerseite">Nichts gefunden.</div>'}`;return}
- $('haupt').innerHTML=`<div class="startseite"><div class="nurklein">${FILTERHTML}</div>${alle.length?`<h2>Sammlungen</h2><div class="ordr">${BAUM.filter(p=>p.modelle.length).map(p=>{const b=[...p.modelle].sort((a,b)=>b.zeit-a.zeit).filter(m=>m.titelbild).slice(0,4);return `<div class="or" data-p="${esc(p.name)}" onclick="plattformZeigen(this.dataset.p)"><div class="mo">${[0,1,2,3].map(k=>b[k]?`<img loading="lazy" src="${durl(p.name,b[k].name,'Bilder',b[k].titelbild)}?klein=1" alt="">`:'<i></i>').join('')}</div><b>${esc(p.name)}</b><small>${p.modelle.length} ${p.modelle.length===1?'Modell':'Modelle'}</small></div>`}).join('')}</div>`:'<div class="leerseite">Füge oben einen Link von MakerWorld, Printables oder Cults 3D ein.</div>'}
+  RUHIG.innerHTML=`<div class="nurklein">${FILTERHTML}</div><div class="kopf"><div class="ktitel"><h1>Treffer</h1><div class="unter">${t.length} Modelle${t.length>200?' – die ersten 200':''}</div></div></div>${t.length?`<div class="raster">${t.slice(0,200).map(m=>karteHtml(m,true)).join('')}</div>`:'<div class="leerseite">Nichts gefunden.</div>'}`;return}
+ RUHIG.innerHTML=`<div class="startseite"><div class="nurklein">${FILTERHTML}</div>${alle.length?`<h2>Sammlungen</h2><div class="ordr">${BAUM.filter(p=>p.modelle.length).map(p=>{const b=[...p.modelle].sort((a,b)=>b.zeit-a.zeit).filter(m=>m.titelbild).slice(0,4);return `<div class="or" data-p="${esc(p.name)}" onclick="plattformZeigen(this.dataset.p)"><div class="mo">${[0,1,2,3].map(k=>b[k]?`<img loading="lazy" src="${durl(p.name,b[k].name,'Bilder',b[k].titelbild)}?klein=1" alt="">`:'<i></i>').join('')}</div><b>${esc(p.name)}</b><small>${p.modelle.length} ${p.modelle.length===1?'Modell':'Modelle'}</small></div>`}).join('')}</div>`:'<div class="leerseite">Füge oben einen Link von MakerWorld, Printables oder Cults 3D ein.</div>'}
  <h2>Meine NAS</h2><div class="nask"><button onclick="nasAuf('DsCLoud')">${NAS_SVG}<span><b>DsCLoud</b><small>DS718+</small></span></button><button onclick="nasAuf('DS1819')">${NAS_SVG}<span><b>DS1819</b><small>DS1819+</small></span></button>${KONTEN&&KONTEN.dropbox&&KONTEN.dropbox.links.length?`<button onclick="nasAuf('dbx')">${ORDNER_SVG}<span><b>Dropbox</b><small>${KONTEN.dropbox.links.length} Ordner</small></span></button>`:''}${KONTEN&&KONTEN.gdrive&&KONTEN.gdrive.links.length?`<button onclick="nasAuf('gdr')">${ORDNER_SVG}<span><b>Google Drive</b><small>${KONTEN.gdrive.links.length} Ordner</small></span></button>`:''}</div>
  ${alle.length?`<h2>Zuletzt geändert</h2><div class="rei">${alle.slice(0,20).map(m=>`<div data-p="${esc(m.p)}" data-m="${esc(m.name)}" onclick="oeffne(this.dataset.p,this.dataset.m)">${m.titelbild?`<img loading="lazy" src="${durl(m.p,m.name,'Bilder',m.titelbild)}?klein=1" alt="">`:'<i></i>'}<b>${esc(m.name)}</b></div>`).join('')}</div>`:''}</div>`;
 }
