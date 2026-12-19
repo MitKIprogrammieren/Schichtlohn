@@ -3607,24 +3607,24 @@ function l3Zeichner(cv){
     gl.bindVertexArray(null);return g?dv.getUint16((g-1)*20+8,true)/100:0}
   /* Umriss: gedruckte Bahnen mit der eingemessenen Kamera als Maske zeichnen, dann nur deren Rand grün auf das Kamerabild legen.
      Die Bahnen sind dafür der Länge nach unterteilt, sonst bleiben lange Wände im Fischauge gerade. */
-  let U=null;const umrissBauen=()=>{const V=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;layout(location=2) in vec4 a;layout(location=3) in float z;layout(location=4) in vec2 bh;layout(location=6) in uvec2 g;flat out float I;flat out vec3 C;out vec3 N;uniform vec3 F[16];
+  let U=null;const umrissBauen=()=>{const V=prog(`layout(location=0) in vec3 q;layout(location=1) in vec3 n;layout(location=2) in vec4 a;layout(location=3) in float z;layout(location=4) in vec2 bh;layout(location=5) in float t0;layout(location=6) in uvec2 g;flat out float I;flat out vec3 C;out vec3 N;out float neu;uniform vec3 F[16];uniform float T,Y;
       uniform mat3 R;uniform vec3 K;uniform vec2 f;uniform vec4 B;uniform float V,H,asp;
-      void main(){vec4 A=a*.01-V;vec2 d=A.zw-A.xy;float l=length(d);vec2 u=l>0.?d/l:vec2(1,0),s=vec2(-u.y,u.x);float b=bh.x*.01;
-        vec3 w=vec3(mix(A.xy-u*b*.3,A.zw+u*b*.3,q.x)+s*q.y*b,z*.01+(q.z-1.)*bh.y*.01-H),e=R*(w-K);float m=max(length(e.xy),1e-6),t=atan(m,e.z);
-        if(t>1.4){gl_Position=vec4(3,3,3,1);return;}vec2 i=vec2(.5)+e.xy/m*f.x*t*(1.+f.y*t*t)*vec2(1,asp);i=B.xy+i*B.zw;I=float((g.y>>1u)+1u)/255.;C=F[min(g.x,15u)];N=vec3(s*n.y,n.z);gl_Position=vec4(i.x*2.-1.,1.-i.y*2.,min(length(e)/1500.,1.)*2.-1.,1);}`,`flat in float I;flat in vec3 C;in vec3 N;uniform float Y;out vec4 o;void main(){if(Y<.5){o=vec4(I);return;}
-      vec3 m=normalize(N);float l=.50+.42*max(dot(m,normalize(vec3(-.35,-.6,.75))),0.)+.16*max(dot(m,normalize(vec3(.8,.2,.3))),0.);o=vec4(C*l,1);}`);
+      void main(){vec4 A=a*.01-V;vec2 d=A.zw-A.xy;float l=length(d);vec2 u=l>0.?d/l:vec2(1,0),s=vec2(-u.y,u.x);float fr=Y>.5?1.-smoothstep(2.,12.,T-t0):0.,b=bh.x*.01*(1.+1.6*fr);
+        vec3 w=vec3(mix(A.xy-u*b*.3,A.zw+u*b*.3,q.x)+s*q.y*b,z*.01+(q.z-1.)*bh.y*.01-H+.25*fr),e=R*(w-K);float m=max(length(e.xy),1e-6),t=atan(m,e.z);
+        if(t>1.4){gl_Position=vec4(3,3,3,1);return;}vec2 i=vec2(.5)+e.xy/m*f.x*t*(1.+f.y*t*t)*vec2(1,asp);i=B.xy+i*B.zw;I=float((g.y>>1u)+1u)/255.;C=F[min(g.x,15u)];neu=T-t0;N=vec3(s*n.y,n.z);gl_Position=vec4(i.x*2.-1.,1.-i.y*2.,min(length(e)/1500.,1.)*2.-1.,1);}`,`flat in float I;flat in vec3 C;in vec3 N;in float neu;uniform float Y;uniform vec3 A;out vec4 o;void main(){if(Y<.5){o=vec4(I);return;}
+      vec3 m=normalize(N);float l=.50+.42*max(dot(m,normalize(vec3(-.35,-.6,.75))),0.)+.16*max(dot(m,normalize(vec3(.8,.2,.3))),0.);o=vec4(mix(C*l,A,1.-smoothstep(2.,12.,neu)),1);}`);
     const E=prog(`void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,`uniform sampler2D S;uniform float D;out vec4 o;
       float ring(ivec2 c,float r,float t){float m=0.;for(int i=0;i<12;i++){float w=float(i)*.5236;m+=step(.002,abs(t-texelFetch(S,clamp(c+ivec2(round(vec2(cos(w),sin(w))*r)),ivec2(0),textureSize(S,0)-1),0).r));}return m;}
       void main(){ivec2 c=ivec2(gl_FragCoord.xy);float i=texelFetch(S,c,0).r;bool r=ring(c,1.3*D,i)>0.,s=ring(c,2.5*D,i)>0.;o=r?vec4(.19,.95,.40,1):s?vec4(0,0,0,.45):i>.001?vec4(.019,.095,.04,.10):vec4(0);}`);
     const v=[],n=8;for(let i=0;i<n;i++)for(let j=0;j<Q.length;j+=6)v.push((i+Q[j])/n,Q[j+1],Q[j+2],Q[j+3],Q[j+4],Q[j+5]);
     U={V,E,vao:gl.createVertexArray(),leer:gl.createVertexArray(),form:puf(new Float32Array(v)),ecken:v.length/6,fb:gl.createFramebuffer(),tiefe:gl.createRenderbuffer(),tex:gl.createTexture(),w:0,h:0,bb:null}};
-  function umriss(t,c,kasten,koerper){const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(!w||!h||gl.isContextLost()||!n)return 0;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  function umriss(t,c,kasten,koerper,leucht){const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(!w||!h||gl.isContextLost()||!n)return 0;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
     if(!U)umrissBauen();if(U.w!==w||U.h!==h){U.w=w;U.h=h;gl.bindTexture(gl.TEXTURE_2D,U.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER,U.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,U.tex,0);gl.bindRenderbuffer(gl.RENDERBUFFER,U.tiefe);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,U.tiefe)}
     if(U.bb!==bb){U.bb=bb;gl.bindVertexArray(U.vao);gl.bindBuffer(gl.ARRAY_BUFFER,U.form);[0,1].forEach(i=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)});gl.bindBuffer(gl.ARRAY_BUFFER,bb);
-      [[2,4,gl.UNSIGNED_SHORT,0],[3,1,gl.UNSIGNED_SHORT,8],[4,2,gl.UNSIGNED_BYTE,10]].forEach(([i,m,a,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,m,a,false,20,o);gl.vertexAttribDivisor(i,1)});gl.enableVertexAttribArray(6);gl.vertexAttribIPointer(6,2,gl.UNSIGNED_BYTE,20,16);gl.vertexAttribDivisor(6,1)}
+      [[2,4,gl.UNSIGNED_SHORT,0],[3,1,gl.UNSIGNED_SHORT,8],[4,2,gl.UNSIGNED_BYTE,10],[5,1,gl.FLOAT,12]].forEach(([i,m,a,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,m,a,false,20,o);gl.vertexAttribDivisor(i,1)});gl.enableVertexAttribArray(6);gl.vertexAttribIPointer(6,2,gl.UNSIGNED_BYTE,20,16);gl.vertexAttribDivisor(6,1)}
     const g=finden(t),z=g?dv.getUint16((g-1)*20+8,true)/100:0;gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,koerper?null:U.fb);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    if(c&&g){const R=l3Dreh(c.p),u=U.V.u;gl.useProgram(U.V.p);gl.uniformMatrix3fv(u("R"),true,R.flat());gl.uniform3f(u("K"),c.p[0],c.p[1],c.p[2]);gl.uniform2f(u("f"),c.p[6],c.p[7]);gl.uniform4f(u("B"),...kasten.b);gl.uniform1f(u("asp"),kasten.asp);gl.uniform1f(u("V"),rand);gl.uniform1f(u("H"),z);gl.uniform1f(u("Y"),koerper?1:0);gl.uniform3fv(u("F[0]"),koerper||new Float32Array(48));
+    if(c&&g){const R=l3Dreh(c.p),u=U.V.u;gl.useProgram(U.V.p);gl.uniformMatrix3fv(u("R"),true,R.flat());gl.uniform3f(u("K"),c.p[0],c.p[1],c.p[2]);gl.uniform2f(u("f"),c.p[6],c.p[7]);gl.uniform4f(u("B"),...kasten.b);gl.uniform1f(u("asp"),kasten.asp);gl.uniform1f(u("V"),rand);gl.uniform1f(u("H"),z);gl.uniform1f(u("Y"),koerper?1:0);gl.uniform1f(u("T"),t);gl.uniform3f(u("A"),...(leucht||[0,0,0]));gl.uniform3fv(u("F[0]"),koerper||new Float32Array(48));
       gl.bindVertexArray(U.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,U.ecken,g)}
     if(koerper){gl.bindVertexArray(null);return z}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(U.E.p);gl.bindTexture(gl.TEXTURE_2D,U.tex);gl.uniform1f(U.E.u("D"),dpr);gl.bindVertexArray(U.leer);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null);return z}
@@ -3632,7 +3632,7 @@ function l3Zeichner(cv){
   function anker(t){const g=finden(t);if(!g)return null;const s=dv.getUint16((g-1)*20+18,true),b=[-1e9,-1e9,-1e9,-1e9],p=[];
     for(let i=g-1;i>=0;i--){const o=i*20;if(dv.getUint16(o+18,true)<s-1)break;const x=dv.getUint16(o+4,true)/100-rand,y=dv.getUint16(o+6,true)/100-rand,z=dv.getUint16(o+8,true)/100;
       [-x-y,x-y,x+y,y-x].forEach((v,j)=>{if(v>b[j]){b[j]=v;p[j]=[x,y,z]}})}return p}
-  return {k,bett,umriss,anker,hotend:hotendSetzen,laden,einpassen,zeichne,da:()=>n>0,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
+  return {k,bett,umriss,anker,hotend:hotendSetzen,laden,einpassen,zeichne,da:()=>n>0,viele:()=>n>120000,ende(){const x=gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()}}}
 function l3Neu(d){
   const el=document.createElement("div");el.className="dl-3d";el.dataset.k3=d.key;
   el.innerHTML=`<div class="jseg" role="group" aria-label="Darstellung">${L3MODI.map(([v,t])=>`<button type="button" data-l3m="${v}" aria-pressed="${l3Modus()===v}">${t}</button>`).join("")}</div>
@@ -3729,10 +3729,10 @@ function l3Neu(d){
       if(r.id!==id||(bis&&r.schicht>=bis))bahnen(r.id);dreckig=true}
     catch(e){naechste=Date.now()+8000;if(!id)melde(e&&e.status===404?"Braucht Server-Version 3.58.0.":"Server antwortet nicht")}finally{fragt=false}}
   function bild(jetzt){if(tot)return;raf=requestAnimationFrame(bild);if(!el.isConnected&&!voll3||document.hidden||!sicht||!Z)return;
-    if(Date.now()>naechste&&!fragt)fragen();if(!st||!Z.da())return;const um=umrissAn();if(!dreckig&&jetzt-letzteZ<(um?(kKoerper()&&!mess?400:1500):st.tempo?80:400))return;letzteZ=jetzt;dreckig=false;
+    if(Date.now()>naechste&&!fragt)fragen();if(!st||!Z.da())return;const um=umrissAn();if(!dreckig&&jetzt-letzteZ<(um?(kKoerper()&&!mess?(Z.viele()?900:250):1500):st.tempo?80:400))return;letzteZ=jetzt;dreckig=false;
     /* geschätzte Stelle weiterlaufen lassen; kleine Abweichungen sanft nachziehen, bei großen springen */
     const soll=Math.min(st.grenze,st.t+(performance.now()-seit)/1000*st.tempo);zeigT=zeigT==null||Math.abs(soll-zeigT)>20||!st.tempo?soll:Math.max(zeigT,zeigT+(soll-zeigT)*.35);
-    const h=um?Z.umriss(zeigT,mess?mess.c:st.kamera,kasten(),kKoerper()&&!mess?farben:null):Z.zeichne(zeigT,{modus:l3Modus(),frisch:Math.max(4,Math.min(25,(st.grenze-st.t)*.5+6)),farben,akzent});
+    const h=um?Z.umriss(zeigT,mess?mess.c:st.kamera,kasten(),kKoerper()&&!mess?farben:null,akzent||auff):Z.zeichne(zeigT,{modus:l3Modus(),frisch:Math.max(4,Math.min(25,(st.grenze-st.t)*.5+6)),farben,akzent});
     const t=`Schicht ${N0.format(st.schicht)} / ${N0.format(st.schichten)}${h?` · ${N1.format(h)} mm`:""}${st.duese?` · Düse ${st.duese==="L"?"links":"rechts"}`:""}${st.pause?" · Pause":""}`;if(schild.textContent!==t)schild.textContent=t;schild.hidden=false;hoehe=h}
   /* Drehen mit einem Finger, Zoomen und Schieben mit zweien; in der Karte bleibt senkrechtes Wischen zum Blättern */
   const F=new Map();const mitte=()=>{const a=[...F.values()];return a.length<2?null:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,l:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}};

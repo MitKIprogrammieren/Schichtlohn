@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.61.3 – 19.12.2026
+
+- Körper im Kamerabild: Die Bahn, die gerade gedruckt wird, leuchtet. So sieht man das Teil wachsen.
+
 ## 3.61.2 – 19.12.2026
 
 - Kamera von H2, X1 und P2S läuft flüssiger: acht statt zwei Bilder pro Sekunde. Beim A1, A1 mini und P1 liefert der Drucker selbst nur etwa ein Bild pro Sekunde.
