@@ -247,6 +247,7 @@ def such_index_bauen():
             ordner.update(such_wort(t) for t in os.path.relpath(os.path.dirname(voll), SUCHE_LOKAL).split(os.sep)[1:])
         SUCH_INDEX.update(liste=liste, pfade={x[0] for x in liste}, namen=namen, ordner=ordner, zeit=time.time(), fehler="")
         print(f"NAS-Suche: {len(liste)} Dateien im Verzeichnis", flush=True)
+        speicher_melden("NAS-Verzeichnis")
         threading.Thread(target=downloads_zuordnen, daemon=True, name="downloads").start()
     except OSError as e:
         SUCH_INDEX.update(fehler="NAS nicht lesbar: " + str(e), zeit=time.time())
@@ -7897,21 +7898,62 @@ def cults_dateien_abgleich(nur=None):
     return zahl
 
 
+# ------------------------------------------------------------------ Speicher-Wächter
+# Am 19.12. lief der Werke-LXC voll (7,7 GB). Damit sich zeigt, ob und wann der ModelBrowser wächst:
+# alle 10 Minuten und nach jedem großen Arbeitsschritt den eigenen Speicher ins Protokoll; über SPEICHER_GRENZE_MB
+# brechen die Hintergrund-Abgleiche ab, statt den Rechner zu blockieren.
+SPEICHER_GRENZE_MB = int(os.environ.get("SPEICHER_GRENZE_MB", "1500") or 1500)
+
+
+def speicher_mb():
+    try:
+        with open("/proc/self/status") as f:
+            for z in f:
+                if z.startswith("VmRSS:"):
+                    return int(z.split()[1]) // 1024
+    except OSError:
+        pass
+    return 0
+
+
+def speicher_melden(schritt):
+    mb = speicher_mb()
+    print(f"Speicher nach {schritt}: {mb} MB" + (" – ÜBER DER GRENZE" if mb > SPEICHER_GRENZE_MB else ""), flush=True)
+    return mb
+
+
+def speicher_zu_voll():
+    return speicher_mb() > SPEICHER_GRENZE_MB
+
+
+def speicher_waechter():
+    while True:
+        time.sleep(600)
+        speicher_melden("10 Minuten")
+
+
 def cults_abgleich_schleife():
     time.sleep(90)  # erst NAS-Verzeichnis
+    speicher_melden("Start und NAS-Verzeichnis")
     try:
         bonus_aufbauen()
     except Exception as ex:
         print("Bonus:", ex, flush=True)
+    speicher_melden("Bonus")
     try:
         patreon_cults_verknuepfen()
     except Exception as ex:
         print("Patreon → Cults:", ex, flush=True)
+    speicher_melden("Patreon → Cults")
     while True:
-        try:
-            cults_dateien_abgleich()
-        except Exception as e:
-            print("Cults-Abgleich:", e, flush=True)
+        if speicher_zu_voll():
+            print("Cults-Abgleich: ausgelassen, Speicher zu voll", flush=True)
+        else:
+            try:
+                cults_dateien_abgleich()
+            except Exception as e:
+                print("Cults-Abgleich:", e, flush=True)
+            speicher_melden("Cults-Abgleich")
         time.sleep(86400)
 
 
@@ -8365,5 +8407,6 @@ if __name__ == "__main__":
     threading.Thread(target=nas_wache, daemon=True).start()
     threading.Thread(target=designer_sammlungen, daemon=True, name="designer").start()
     threading.Thread(target=cults_abgleich_schleife, daemon=True, name="cults-dateien").start()
+    threading.Thread(target=speicher_waechter, daemon=True, name="speicher").start()
     print(f"ModelBrowser läuft auf Port {PORT}, Ablage {DATEN}", flush=True)
     StillerServer(("0.0.0.0", PORT), H).serve_forever()

@@ -1429,6 +1429,14 @@ ia = s.info_lesen(am); assert ia["titel"] == "Axolotl Magnet" and ia["bonus"]["d
 assert os.listdir(os.path.join(pgm, "MMMini Jackalopes", "Daten")) == ["MMMini_Jackalopes_v01.zip"]
 s.gdr_datei_laden = lambda fid, o: (_ for _ in ()).throw(SystemExit("nicht nochmal laden"))
 s.bonus_aufbauen()
+assert 0 < s.speicher_mb() < s.SPEICHER_GRENZE_MB and not s.speicher_zu_voll()
+s.SPEICHER_GRENZE_MB = 1
+assert s.speicher_zu_voll()
+s.cults_dateien_abgleich = lambda: (_ for _ in ()).throw(SystemExit("Abgleich trotz vollem Speicher"))
+s.time.sleep = lambda t: (_ for _ in ()).throw(KeyboardInterrupt()) if t == 86400 else None
+s.bonus_aufbauen = s.patreon_cults_verknuepfen = lambda: None
+try: s.cults_abgleich_schleife()
+except KeyboardInterrupt: pass
 print("CLAUDE OK")
 """
 
