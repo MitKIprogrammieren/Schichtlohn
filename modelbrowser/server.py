@@ -7176,6 +7176,19 @@ def patreon_cults_verknuepfen(g="Matmire Makes"):
     if not k or not os.path.isdir(pg):
         return 0
     links = {}
+    try:  # Links aus dem Repo (Patreon-Beitrag ist nur für Mitglieder lesbar)
+        sha = open(os.path.join(DATEN, ".code", "STAND")).read().strip() or "main"
+        req = urllib.request.Request(f"https://cdn.jsdelivr.net/gh/MitKIprogrammieren/Schichtlohn@{sha}/modelbrowser/cults_links.txt",
+                                     headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            for z in r.read().decode("utf-8").splitlines():
+                if "=" in z and not z.startswith("#"):
+                    t, u = z.split("=", 1)
+                    kern = titel_kern(t, g)
+                    if kern and kern not in links:
+                        links[kern] = u.strip()
+    except Exception as e:
+        print("Cults-Links nicht geladen:", e, flush=True)
     beitr = patreon_beitraege(k)
     for p in beitr:  # die Übersicht liefert keinen Text – einzeln nachladen (nur öffentliche Beiträge)
         if p.get("text") or not p.get("id"):
@@ -7839,6 +7852,11 @@ def cults_dateien_abgleich(nur=None):
             if not liste or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
                 try:
                     liste = cults_dateien_api(i["url"])
+                    sl = urllib.parse.urlparse(i["url"]).path.rstrip("/").rsplit("/", 1)[-1]
+                    if not liste and (CULTS_INHALT or cults_inhalt_laden()).get(sl):
+                        dat = CULTS_INHALT[sl]
+                        z = [x for x in dat if x.lower().endswith((".zip", ".7z", ".rar"))]
+                        liste = [{"name": z[0] if z else sl, "inhalt": [x for x in dat if x not in z]}]
                 except Exception as e:
                     print(f"Cults-Abgleich: {g}/{m}: Seite nicht lesbar ({e})", flush=True)
                     continue
@@ -7851,7 +7869,7 @@ def cults_dateien_abgleich(nur=None):
                 continue
             slug = urllib.parse.urlparse(i.get("cults_url") or i["url"]).path.rstrip("/").rsplit("/", 1)[-1]
             if inhalt.get(slug) and len(liste) == 1 and not liste[0]["inhalt"]:
-                liste = [{"name": liste[0]["name"], "inhalt": inhalt[slug]}]
+                liste = [{"name": liste[0]["name"], "inhalt": [x for x in inhalt[slug] if not x.lower().endswith((".zip", ".7z", ".rar"))]}]
             v = cults_vergleich(o, liste)
             if g == "Matmire Makes" and (v["fehlt"] or v["anders"]) and SUCH_INDEX["liste"]:
                 k = cults_nas_holen(o, liste, v)
