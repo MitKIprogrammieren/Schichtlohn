@@ -7577,7 +7577,7 @@ def cults_inhalt_laden():
         return CULTS_INHALT
     CULTS_INHALT.clear()
     for z in t.splitlines():
-        if "=" in z:
+        if "=" in z and not z.startswith("#"):
             m, l = z.split("=", 1)
             CULTS_INHALT[m.strip()] = [x for x in l.split("|") if x]
     return CULTS_INHALT
@@ -7694,8 +7694,10 @@ def cults_dateien_abgleich(nur=None):
         for m in sorted(os.listdir(pg)):
             o = os.path.join(pg, m)
             i = info_lesen(o)
-            if m.startswith(".") or not i or "cults3d.com" not in (i.get("url") or ""):
+            if m.startswith(".") or not i or "cults3d.com" not in (i.get("url") or "") + (i.get("cults_url") or ""):
                 continue
+            if "cults3d.com" not in (i.get("url") or ""):
+                i = dict(i, url=i["cults_url"])
             liste = i.get("cults_dateien")
             if not liste or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
                 try:
@@ -7710,8 +7712,9 @@ def cults_dateien_abgleich(nur=None):
             if not liste:
                 leer += 1
                 continue
-            if inhalt.get(m) and len(liste) == 1 and not liste[0]["inhalt"]:
-                liste = [{"name": liste[0]["name"], "inhalt": inhalt[m]}]
+            slug = urllib.parse.urlparse(i.get("cults_url") or i["url"]).path.rstrip("/").rsplit("/", 1)[-1]
+            if inhalt.get(slug) and len(liste) == 1 and not liste[0]["inhalt"]:
+                liste = [{"name": liste[0]["name"], "inhalt": inhalt[slug]}]
             v = cults_vergleich(o, liste)
             if g == "Matmire Makes" and (v["fehlt"] or v["anders"]) and SUCH_INDEX["liste"]:
                 k = cults_nas_holen(o, liste, v)
