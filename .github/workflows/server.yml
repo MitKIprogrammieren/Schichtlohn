@@ -47,6 +47,9 @@ jobs:
           context: server
           platforms: linux/amd64,linux/arm64
           push: true
+          # fertige Schichten (ffmpeg, Python-Pakete, Modelle) zwischen den Läufen behalten – sonst dauert jede kleine Änderung rund 15 Minuten
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
           tags: |
             ghcr.io/mitkiprogrammieren/schichtlohn-server:latest
             ghcr.io/mitkiprogrammieren/schichtlohn-server:${{ steps.v.outputs.version }}
