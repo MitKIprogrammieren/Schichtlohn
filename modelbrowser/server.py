@@ -7849,6 +7849,12 @@ def cults_dateien_abgleich(nur=None):
             if "cults3d.com" not in (i.get("url") or ""):
                 i = dict(i, url=i["cults_url"])
             liste = i.get("cults_dateien")
+            sl0 = urllib.parse.urlparse(i["url"]).path.rstrip("/").rsplit("/", 1)[-1]
+            if inhalt.get(sl0) and not liste:  # Dateiliste schon bekannt (cults_inhalt.txt): ohne Schnittstelle
+                dat = inhalt[sl0]
+                z = [x for x in dat if x.lower().endswith((".zip", ".7z", ".rar"))]
+                liste = [{"name": z[0] if z else sl0, "inhalt": [x for x in dat if x not in z]}]
+                info_setzen(o, cults_dateien=liste, cults_dateien_zeit=int(time.time()))
             if not liste or time.time() - (i.get("cults_dateien_zeit") or 0) > CULTS_DATEIEN_ALTER:
                 try:
                     liste = cults_dateien_api(i["url"])
