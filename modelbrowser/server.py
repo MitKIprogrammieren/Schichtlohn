@@ -7177,6 +7177,17 @@ def patreon_cults_verknuepfen(g="Matmire Makes"):
         return 0
     links = {}
     beitr = patreon_beitraege(k)
+    for p in beitr:  # die Übersicht liefert keinen Text – einzeln nachladen (nur öffentliche Beiträge)
+        if p.get("text") or not p.get("id"):
+            continue
+        try:
+            req = urllib.request.Request(f"https://www.patreon.com/api/posts/{p['id']}?fields[post]=content",
+                                         headers={"User-Agent": BROWSER_UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                p["text"] = ((json.loads(r.read()).get("data") or {}).get("attributes") or {}).get("content") or ""
+        except Exception:
+            pass
+        time.sleep(0.3)
     mit = [p for p in beitr if "cults3d" in (p.get("text") or "")]
     print(f"Patreon → Cults: {len(beitr)} Beiträge, {sum(1 for p in beitr if p.get('text'))} mit Text, {len(mit)} mit Cults-Link"
           + (": " + " | ".join(re.findall(r'cults3d\.com[^"<\s]{0,80}', mit[0]["text"])[:3]) if mit else ""), flush=True)
