@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.61.4 – 19.12.2026
+
+- Kamera einmessen geht nur noch, während der Drucker druckt. In der Pause steht die Platte anders, danach saß der Körper im Kamerabild falsch.
+
 ## 3.61.3 – 19.12.2026
 
 - Körper im Kamerabild: Die Bahn, die gerade gedruckt wird, leuchtet. So sieht man das Teil wachsen.

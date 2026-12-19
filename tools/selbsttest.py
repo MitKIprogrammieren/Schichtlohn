@@ -803,6 +803,8 @@ def live3d_pruefen():
     du = [live3d.aktive_duese({"device": {"extruder": {"state": s}}}, m) for s, m in ((0x102, "h2c"), (0x012, "h2c"), (0x002, "h2d"), (0x012, "h2s"), (None, "h2c"))]
     pruefe("Live-3D: arbeitende Düse links oder rechts", du == ["R", "L", "R", "", ""] and live3d.aktive_duese({}, "h2c") == "", du)
     ok = [1, 2, 3, .9, .2, 0, .66, -.1]
+    seite = open(os.path.join(REPO, "app", "index.html"), encoding="utf-8").read()
+    pruefe("Live-3D: Einmessen in der Pause gesperrt", 'a==="sichern"){if(st.pause)' in seite and seite.count('data-l3k="mess"${st.pause?" disabled":""}') == 2, "")
     pruefe("Live-3D: Kamera-Einmessung geprüft, Umriss nicht beim A1", live3d.kamera_pruefen(ok) == ok and not any(live3d.kamera_pruefen(x) for x in (None, ok[:7], ok[:7] + ["x"], ok[:6] + [0, 0], ok[:7] + [float("nan")]))
            and live3d.umriss_geht("h2c") and live3d.umriss_geht("x1c") and not live3d.umriss_geht("a1mini"), "")
     import drucker as dm
