@@ -5,12 +5,13 @@ services:
     build:
       context: .
       dockerfile_inline: |
+        # single-file-cli fest auf 2.37.0: mit 2.38.x bricht der Import ab („SET_PAGE_DATA_FUNCTION_NAME is not a function“, 20.12.2026)
         FROM python:3.12-alpine
         RUN apk add --no-cache chromium nodejs npm font-noto font-noto-emoji ttf-dejavu 7zip libarchive-tools \
-         && npm install -g single-file-cli \
+         && npm install -g single-file-cli@2.37.0 \
          && ln -sf "$$(command -v chromium || command -v chromium-browser)" /usr/local/bin/chrome \
          && pip install --no-cache-dir pillow telethon
-    image: modelbrowser:lokal4
+    image: modelbrowser:lokal5
     command: ["python", "-u", "/srv/start.py"]
     ports:
       - "8091:8091"
