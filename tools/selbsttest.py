@@ -1520,6 +1520,12 @@ assert zr["plattform"] == "MRPAULM" and not os.path.exists(za) and not os.path.e
 assert os.path.exists(os.path.join(zo, "Daten", "guide.pdf")) and os.path.exists(os.path.join(zo, "seite.html"))
 assert not os.path.exists(os.path.join(zo, "Bilder", "nas_01.jpg")) and zi_["url"].startswith("https://cults3d") and not zi_.get("platzhalter")
 assert s.json_lesen(os.path.join(s.DATEN, ".zuordnung.json"))["/RC-Modelle/3DSets/lambo.zip"] == ["MRPAULM", "RC Car Lambo"]
+with zf.ZipFile(os.path.join(zo, "Daten", "lambo tg.zip"), "w") as z:
+    z.writestr("Chassis/Box.stl", "solid b")
+zi2 = s.claude_api("zip_inhalt", {"plattform": "MRPAULM", "modell": "RC Car Lambo", "datei": "lambo tg.zip"})
+assert zi2["anzahl"] == 1 and zi2["inhalt"][0]["name"] == "Box.stl", zi2
+assert s.claude_api("datei_weg", {"plattform": "MRPAULM", "modell": "RC Car Lambo", "datei": "lambo tg.zip"})["ok"]
+assert not os.path.exists(os.path.join(zo, "Daten", "lambo tg.zip"))
 os.makedirs(os.path.join(s.DATEN, ".tmp"), exist_ok=True)
 tz = os.path.join(s.DATEN, ".tmp", "kb-zip")
 with zf.ZipFile(tz, "w") as z:
@@ -1557,7 +1563,7 @@ def modelbrowser_claude_pruefen():
                 "class S: WERKZEUGE=[]; W_NACH_NAME={}\n"
                 "print(m.erweitern(S), sorted(S.W_NACH_NAME))" % os.path.join(REPO, "werke", "server", "erweiterungen", "modelbrowser.py"))
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("10 ") and "mb_zusammenlegen" in r.stdout, r.stdout + r.stderr[-500:])
+        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("11 ") and "mb_befehl" in r.stdout, r.stdout + r.stderr[-500:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

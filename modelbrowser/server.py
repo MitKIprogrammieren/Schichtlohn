@@ -6143,6 +6143,31 @@ def claude_api(w, a):
                 "auftraege": [{k: v for k, v in x.items() if k in ("id", "status", "schritt", "url", "text")} for x in list(AUFTRAEGE.values())[-20:]]}
     if w == "modelle":
         return {"modelle": claude_modelle(a.get("text", ""), a.get("plattform", ""))}
+    if w == "zip_inhalt":  # Inhalt eines Archivs im Modell (datei) oder auf der NAS (nas_pfad wie in info.nas)
+        if a.get("nas_pfad"):
+            f = LokalNas()._p(a["nas_pfad"])
+        else:
+            f = os.path.join(pfad(a.get("plattform", ""), a.get("modell", "")), "Daten", sauber(a.get("datei", "")))
+        if not os.path.isfile(f):
+            raise ValueError("Archiv nicht gefunden")
+        m = archiv_mitglieder(f)
+        return {"datei": os.path.basename(f), "groesse": os.path.getsize(f), "anzahl": len(m),
+                "inhalt": [{"name": n, "groesse": g} for n, g, _ in m]}
+    if w == "ausgepackt_entfernen":  # ausgepackte Einzeldateien wieder weg, die Archive bleiben
+        o = pfad(a.get("plattform", ""), a.get("modell", ""))
+        n = auspacken_rueckgaengig_modell(o)
+        BAUM_ZWISCHEN["veraltet"] = True
+        return {"ok": True, "entfernt": n}
+    if w == "datei_weg":  # eine Datei des Modells in den Papierkorb
+        o = pfad(a.get("plattform", ""), a.get("modell", ""))
+        f = os.path.join(o, "Daten", sauber(a.get("datei", "")))
+        if not os.path.isfile(f):
+            raise ValueError("Datei nicht gefunden")
+        pk = os.path.join(DATEN, ".papierkorb", f"{os.path.basename(os.path.dirname(o))} – {os.path.basename(o)} – Datei – {int(time.time())}")
+        os.makedirs(pk, exist_ok=True)
+        shutil.move(f, os.path.join(pk, os.path.basename(f)))
+        BAUM_ZWISCHEN["veraltet"] = True
+        return {"ok": True, "papierkorb": os.path.basename(pk)}
     if w == "zusammenlegen":
         return modell_zusammenlegen(a.get("von_plattform", ""), a.get("von_modell", ""), a.get("ziel_plattform", ""),
                                     a.get("ziel_modell", ""), a.get("neu_plattform") or None, a.get("neu_modell") or None)
