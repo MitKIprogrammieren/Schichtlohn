@@ -20,6 +20,7 @@ i.fa.fa-refresh::before{content:""!important;display:inline-block;width:1.1em;he
 
 /* SL-Formen: Kacheln wie die Karten der SL-App, Symbole in grauen Kästchen, fette Beschriftung */
 rs-iconlist.home-grid rs-icon a{border-radius:16px!important;background:#2c2c2e!important}
-rs-iconlist.home-grid rs-icon a .rsicon{border-radius:14px!important;background:#3a3a3c!important}
+rs-iconlist.home-grid rs-icon a .rsicon{background:none!important;box-shadow:none!important;border:0!important}
+rs-iconlist.home-grid rs-icon a .rsicon i{font-size:52px!important;line-height:1!important}
 rs-iconlist.home-grid rs-icon a h3{font-weight:600!important;color:#f5f5f7!important}
 rs-iconlist.home-grid rs-icon a .rsicon i{color:#30d158!important}
