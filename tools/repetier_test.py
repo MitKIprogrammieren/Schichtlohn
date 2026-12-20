@@ -13,8 +13,10 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._j({"data": [{"name": "Prusa BEAR BMG MosQuito", "slug": "Prusa_BEAR_BMG_MosQuito", "online": 0, "job": "none", "active": True}, e]})
         if "a=stateList" in self.path:
             return self._j({"Prusa_BEAR": {"activeExtruder": 0, "extruder": [{"tempRead": 215.2, "tempSet": 215}], "heatedBeds": [{"tempRead": 60.1, "tempSet": 60}], "layer": 12}})
-        if "a=listJobs" in self.path:
-            return self._j({"data": [{"id": 1, "name": "Halter", "printTime": 1805.3, "volumeTotal": 2214.76, "volumeUsage": [2214.76, 0, 0]}]})
+        if "a=jobInfo" in self.path:  # wie in der Repetier-Doku: manchmal nur Länge, kein Volumen
+            return self._j({"id": 1, "name": "Halter", "printTime": 1805.3, "volumeTotal": 0, "volumeUsage": [0, 0], "extruderUsage": [920.790254, 0], "filamentTotal": 920.790254})
+        if "a=listJobs" in self.path:  # laufender Druck fehlt ohne includeRunning
+            return self._j({"data": []})
         if self.path.startswith("/dyn/render_image"):
             b = b"\x89PNG\r\n\x1a\nxx"; self.send_response(200); self.end_headers(); self.wfile.write(b); return
         self.send_response(404); self.end_headers()
@@ -41,7 +43,7 @@ t = dm.temperaturen(dr.p, "repetier"); assert t["duesen"][0]["temp"] == 215 and 
 ZUST.update(done=100); time.sleep(2.5); ZUST.update(job="none", done=0); time.sleep(4.5)
 assert ENDE, "kein Druckende"
 po = ENDE[0]["posten"][0]
-erwartet = round(2214.76 / 1000 * 1.27, 2)
+erwartet = round(920.790254 * 3.14159265 * 0.875 ** 2 / 1000 * 1.27, 2)
 print(ENDE[0]["anlass"], po["gramm"], erwartet, po["ort"], po["fid"], ENDE[0]["_vorschau"] is not None)
 print("ende", ENDE[0]["anlass"] == "Druck fertig" and abs(po["gramm"] - erwartet) < 0.01 and po["ort"] == "Kopf 1" and po["fid"] == "GFG99")
 dr.beenden()

@@ -29,6 +29,7 @@ FAECHER_KEY = "_repetier_faecher"  # {serie: {kopf (0-basiert): {fid, farbe, typ
 DICHTE = {"PLA": 1.24, "PETG": 1.27, "PCTG": 1.23, "PET": 1.38, "ABS": 1.04, "ASA": 1.07, "TPU": 1.21, "PC": 1.20,
           "PA": 1.14, "PVA": 1.23, "HIPS": 1.04, "PP": 0.90, "PPS": 1.35}
 STD_DICHTE = 1.24
+QUERSCHNITT = 3.14159265 * (1.75 / 2) ** 2  # mm² bei 1,75-mm-Filament
 
 
 def ist_repetier(d):
@@ -116,6 +117,10 @@ def job_filamente(job, faecher_lager, dichten=None):
     vol = job.get("volumeUsage") if isinstance(job.get("volumeUsage"), list) else []
     if not any(_zahl(v) > 0 for v in vol) and _zahl(job.get("volumeTotal")) > 0:
         vol = [job.get("volumeTotal")]
+    if not any(_zahl(v) > 0 for v in vol):
+        # Ohne Volumen (Repetier kennt den Durchmesser nicht): Länge je Extruder (mm) × Querschnitt 1,75-mm-Filament
+        laenge = job.get("extruderUsage") if isinstance(job.get("extruderUsage"), list) else [job.get("filamentTotal")]
+        vol = [_zahl(x) * QUERSCHNITT for x in laenge]
     out = []
     for i, v in enumerate(vol):
         v = _zahl(v)
@@ -268,10 +273,19 @@ class RepetierDrucker(drucker_mod.Drucker):
 
     # ---- Druckdatei
     def _job_lesen(self, jid, name=""):
-        """Angaben zur laufenden Druckdatei (Volumen je Extruder, geplante Zeit) aus der Warteschlange bzw. den Modellen."""
-        for aktion in ("listJobs", "listModels"):
+        """Angaben zur laufenden Druckdatei (Volumen je Extruder, geplante Zeit): erst jobInfo, sonst Warteschlange bzw. Modelle."""
+        if jid:
             try:
-                daten = (self._api(aktion) or {}).get("data") or []
+                j = self._api("jobInfo", daten={"id": int(jid)})
+                if isinstance(j, dict) and isinstance(j.get("data"), dict):
+                    j = j["data"]
+                if isinstance(j, dict) and (j.get("volumeUsage") or j.get("extruderUsage") or j.get("volumeTotal")):
+                    return dict(j, _quelle="jobs")
+            except Exception as ex:
+                self.wirt.log(f"Repetier {self.serial}: jobInfo nicht lesbar: {ex}")
+        for aktion, daten_ in (("listJobs", {"includeRunning": True}), ("listModels", None)):
+            try:
+                daten = (self._api(aktion, daten=daten_) or {}).get("data") or []
             except Exception as ex:
                 self.wirt.log(f"Repetier {self.serial}: {aktion} nicht lesbar: {ex}")
                 continue

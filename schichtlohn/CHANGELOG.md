@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.1 – 20.12.2026
+
+- Repetier: Die Angaben zum laufenden Druck kommen jetzt direkt vom Auftrag – Gramm stimmen auch, wenn der Druck aus der Warteschlange läuft. Fehlt Repetier das Volumen, rechnet SchichtLohn es aus der Filamentlänge (1,75 mm).
+
 ## 3.63.0 – 20.12.2026
 
 - Neu: Drucker am Repetier-Server (z. B. Prusa BEAR am Raspberry Pi) einbinden – Einstellungen → Drucker → „Prusa / Repetier“. SchichtLohn zeigt Status, Fortschritt, Restzeit und Temperaturen.
