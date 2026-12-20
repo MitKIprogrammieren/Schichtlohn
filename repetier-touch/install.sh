@@ -7,13 +7,20 @@
 set -euo pipefail
 SL="${SL:-http://192.168.1.30:8093}"
 QUELLE="https://raw.githubusercontent.com/MitKIprogrammieren/schichtlohn/main/repetier-touch"
-DB=/var/lib/RepetierServer/database
-XML="$DB/RepetierServer.xml"
-SHADOW=/var/lib/RepetierServer/sl-look
-SICHERUNG=/var/lib/RepetierServer/sl-look-sicherung
-
 [ "$(id -u)" = 0 ] || { echo "Bitte mit sudo starten."; exit 1; }
-[ -f "$XML" ] || { echo "Repetier-Einstellungen nicht gefunden ($XML)."; exit 1; }
+# Einstellungsdatei suchen – je nach Installation liegt sie woanders (z. B. /var/lib/Repetier-Server/…)
+XML=""
+for k in /var/lib/RepetierServer/database/RepetierServer.xml /var/lib/Repetier-Server/database/RepetierServer.xml \
+         /usr/local/Repetier-Server/database/RepetierServer.xml /opt/Repetier-Server/database/RepetierServer.xml; do
+  [ -f "$k" ] && { XML="$k"; break; }
+done
+[ -n "$XML" ] || XML=$(find /var/lib /usr/local /opt /home /etc -name RepetierServer.xml -not -path '*sl-look*' 2>/dev/null | head -n1)
+[ -n "$XML" ] && [ -f "$XML" ] || { echo "Repetier-Einstellungen (RepetierServer.xml) nicht gefunden."; exit 1; }
+DB=$(dirname "$XML")
+SPEICHER=$(dirname "$DB")
+SHADOW="$SPEICHER/sl-look"
+SICHERUNG="$SPEICHER/sl-look-sicherung"
+echo "Repetier-Einstellungen: $XML"
 DIENST=$(systemctl list-unit-files --type=service 2>/dev/null | awk 'tolower($1) ~ /repetierserver/ {print $1; exit}')
 DIENST="${DIENST:-RepetierServer.service}"
 
@@ -40,7 +47,7 @@ mkdir -p "$SICHERUNG/$STEMPEL"; cp -a "$DB/." "$SICHERUNG/$STEMPEL/"
 echo "Sicherung angelegt: $SICHERUNG/$STEMPEL"
 
 # 2. Installierte Oberfläche finden (Originale, nicht unser Shadow-Ordner)
-APP=$(find /usr/local /opt /var/lib/RepetierServer -path "$SHADOW" -prune -o -path '*modules/front2/app/app.html' -print 2>/dev/null | head -n1)
+APP=$(find /usr/local /opt "$SPEICHER" -path "$SHADOW" -prune -o -path '*modules/front2/app/app.html' -print 2>/dev/null | head -n1)
 [ -n "$APP" ] || { echo "Touch-Oberfläche (modules/front2/app/app.html) nicht gefunden."; exit 1; }
 WWW="${APP%/modules/front2/app/app.html}"
 echo "Repetier-Oberfläche: $WWW"
