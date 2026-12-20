@@ -24,6 +24,7 @@ import drucker as drucker_mod
 import kern
 
 TAKT = 2.0
+STD_PORT = 3344  # Standard-Port des Repetier-Servers
 FAECHER_KEY = "_repetier_faecher"  # {serie: {kopf (0-basiert): {fid, farbe, typ, name}}}
 # g/cm³ – reicht für die Abbuchung; eigene Werte je Sorte („dichte“) haben Vorrang
 DICHTE = {"PLA": 1.24, "PETG": 1.27, "PCTG": 1.23, "PET": 1.38, "ABS": 1.04, "ASA": 1.07, "TPU": 1.21, "PC": 1.20,
@@ -202,7 +203,10 @@ class RepetierDrucker(drucker_mod.Drucker):
         ip = str(self.d.get("ip") or "").strip().rstrip("/")
         if not ip:
             raise RuntimeError("IP-Adresse fehlt")
-        return ip if ip.startswith("http") else "http://" + ip
+        basis = ip if ip.startswith("http") else "http://" + ip
+        if not re.search(r":\d+$", basis.split("//", 1)[-1]):
+            basis += ":" + str(STD_PORT)  # nur IP eingetragen (iPhone-Zahlentastatur hat keinen Doppelpunkt): Repetier-Port
+        return basis
 
     def _anfrage(self, pfad, timeout=10, roh=False):
         url = self._basis() + pfad

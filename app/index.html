@@ -810,7 +810,7 @@ const SRV=window.SRV=(()=>{
   function repModal(i,d){const prof=d.profil||"";
     modal(i!=null?"Repetier-Drucker bearbeiten":"Prusa / Repetier hinzufügen",`<div class="stack" style="gap:10px">
       <label class="field"><span>Name</span><input type="text" id="dr_name" value="${esc(d.name||"")}" placeholder="z. B. Prusa BEAR"></label>
-      <div class="g2"><label class="field"><span>IP-Adresse</span><input type="text" id="dr_ip" value="${esc(d.ip||"")}" placeholder="192.168.1.156" inputmode="decimal"></label>
+      <div class="g2"><label class="field"><span>IP-Adresse</span><input type="text" id="dr_ip" value="${esc(d.ip||"")}" placeholder="192.168.1.156 (Port 3344 automatisch)" inputmode="decimal"></label>
       <label class="field"><span>API-Schlüssel <span class="chip">optional</span></span><input type="text" id="dr_code" value="${esc(d.code||"")}" placeholder="leer lassen (im Heimnetz nicht nötig)" autocomplete="off" spellcheck="false"></label></div>
       <label class="field"><span>Druckerprofil</span><select id="dr_profil"><option value="">Automatisch – das, das gerade verbunden ist</option>${prof?`<option value="${esc(prof)}" selected>${esc(prof)}</option>`:""}</select></label>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-act="srvDrLanPruefen" data-typ="repetier" type="button">Verbindung prüfen</button><span class="hint" id="dr_lan_msg" role="status"></span></div>
