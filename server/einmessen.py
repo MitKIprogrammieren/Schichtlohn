@@ -95,7 +95,7 @@ def teile(b, schicht, bett, rand, hoechstens=14):
     hoehe = float(b["z"][b["schicht"] == b["schicht"].max()].max()) / 100
     nx, ny = int((bett[0] + 2 * rand) / RASTER), int((bett[1] + 2 * rand) / RASTER)
     nummern = np.unique(b["schicht"])
-    nummern = nummern[np.unique(np.rint(np.linspace(0, len(nummern) - 1, min(len(nummern), 14))).astype(int))]
+    nummern = nummern[np.unique(np.rint(np.linspace(0, len(nummern) - 1, min(len(nummern), 28))).astype(int))]
     lagen, grund = [], np.zeros((ny, nx), np.uint8)
     for s in nummern:
         x = b[b["schicht"] == s]
@@ -308,13 +308,22 @@ def stand(dr):
     return {k: v for k, v in e.items() if not k.startswith("_")} if e else None
 
 
-def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=print, dauer=DAUER, anzahl=BILDER):
+def nachmessen_faellig(dr, bahnen, schicht):
+    """Früh im Druck gemessen, passt es oben an hohen Teilen noch nicht ganz: im selben Druck noch einmal, wenn er deutlich höher ist."""
+    m = getattr(dr, "einmess_bei", None)
+    if not m or not schicht or m[0] is not dr.auftrag or (stand(dr) or {}).get("prozent") is not None:
+        return False
+    h = bahnen["z"][bahnen["schicht"] == schicht]
+    return len(h) > 0 and float(h.max()) / 100 >= max(2 * m[1], m[1] + 10)
+
+
+def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=print, dauer=DAUER, anzahl=BILDER, nach=False):
     """Bilder sammeln, einmessen, bei sicherem Ergebnis merken(p) → False, wenn es schon läuft.
     bahnen() liefert die Druckbahnen, laeuft() die aktuelle Schicht oder 0, wenn der Drucker gerade nicht druckt."""
     with _LOCK:
         if (stand(dr) or {}).get("prozent") is not None:
             return False
-        dr.einmessen = {"prozent": 0}
+        dr.einmessen = {"prozent": 0, "nach": nach}
     auftrag = dr.auftrag
 
     def lauf():
@@ -330,7 +339,7 @@ def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=prin
                     b = cv2.resize(b, (BREITE, round(BREITE * b.shape[0] / b.shape[1])), interpolation=cv2.INTER_AREA)
                     if not bilder or b.shape == bilder[0].shape:
                         bilder.append(b)
-                        dr.einmessen = {"prozent": min(95, round(95 * len(bilder) / anzahl))}
+                        dr.einmessen = {"prozent": min(95, round(95 * len(bilder) / anzahl)), "nach": nach}
             time.sleep(max(0.0, t0 + dauer * len(bilder) / anzahl - time.time()) if bilder else 0.2)
         if len(bilder) < min(8, anzahl):
             return False, "Es kam kein Kamerabild vom Drucker."
@@ -341,9 +350,13 @@ def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=prin
         log(f"Kamera einmessen {modell}: {e}")
         if e.get("grund"):
             return False, e["grund"]
+        if e["sicher"] or nach:
+            dr.einmess_bei = (auftrag, e["hoehe"])
         if not e["sicher"]:
             return False, "Die Teile waren im Bild nicht sicher zu erkennen. Es wurde nichts geändert. Besser klappt es etwas später im Druck oder mit einer Farbe, die sich von der Platte abhebt."
         merken(e["p"])
+        if nach:
+            return True, "Nachgemessen: Jetzt passt es auch weiter oben."
         if e["teile"] == 1:
             return True, "Fertig. Es liegt nur ein Teil auf der Platte, genau dort passt es. Mit mehreren verteilten Teilen wird es überall genau."
         return True, f"Fertig: {e['gefunden']} von {e['teile']} Teilen erkannt und gespeichert." + ("" if (modell or "").startswith(("h2", "x2")) else " Bitte kurz prüfen, ob der Umriss auf den Teilen sitzt.")
@@ -354,6 +367,8 @@ def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=prin
         except Exception as e:
             ok, text = False, "Das hat nicht geklappt. Bitte noch einmal versuchen."
             log(f"Kamera einmessen: {type(e).__name__}: {e}")
+        if nach and not ok:
+            text = ""  # die bisherige Einmessung gilt weiter
         dr.einmessen = {"ok": ok, "text": text, "t": round(time.time(), 1)}
     threading.Thread(target=rahmen, daemon=True, name="einmessen").start()
     return True

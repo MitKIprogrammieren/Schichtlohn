@@ -450,7 +450,7 @@ def live3d_kamera_merken(serial, p):
         daten_schreiben("_live3d_kamera", alle)
 
 
-def live3d_einmessen(dr):
+def live3d_einmessen(dr, nach=False):
     """Kamera von selbst einmessen: startet im Hintergrund, der Stand kommt mit /api/live3d/<präfix>."""
     modell = drucker_mod.modell_von(dr.d) if dr else ""
     if not dr or getattr(dr, "snapmaker", False) or not live3d.umriss_geht(modell):
@@ -469,8 +469,18 @@ def live3d_einmessen(dr):
         dr, kam, modell, lambda: live3d.ohne_uebersprungene(g, live3d._skip(a)), g["bett"] or live3d.BETT.get(modell, (256, 256)), live3d.RAND,
         [einmessen.vorgabe(modell)] + ([alt] if alt else []),
         lambda: (dr.takt.schicht or 0) if str(dr.p.get("gcode_state") or "").upper() == "RUNNING" else 0,
-        lambda p: live3d_kamera_merken(dr.serial, p), dr.wirt.log)
+        lambda p: live3d_kamera_merken(dr.serial, p), dr.wirt.log, nach=nach)
     return {"ok": True, "gestartet": neu, "einmessen": einmessen.stand(dr)}
+
+
+def live3d_nachmessen(dr):
+    """Solange jemand die Ansicht offen hat: nach einem automatischen Einmessen von selbst nachmessen, wenn der Druck gewachsen ist."""
+    g = (dr.auftrag or {}).get("live")
+    if g and str(dr.p.get("gcode_state") or "").upper() == "RUNNING" and einmessen.nachmessen_faellig(dr, g["b"], dr.takt.schicht):
+        try:
+            live3d_einmessen(dr, nach=True)
+        except Fehler:
+            pass
 
 
 def _schaetzungen_verteilen(liste, sorten):

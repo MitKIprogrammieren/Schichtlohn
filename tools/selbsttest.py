@@ -794,6 +794,13 @@ def einmessen_pruefen(np, live3d):
     w = np.array([[x, y, 0.2 - h] for x in (50, 170, 280) for y in (50, 160, 270)])
     ab = 100 * np.abs(em.bildpunkte(p[0], w, 16 / 9)[0] - em.bildpunkte(wahr, w, 16 / 9)[0]).max() if p else 99
     pruefe("Live-3D: Kamera misst sich selbst ein, Druckkopf stört nicht", st.get("ok") is True and len(tt) == 5 and ab < 0.6, (st, ab))
+    dr = types.SimpleNamespace(auftrag={})
+    dr.einmess_bei = (dr.auftrag, 0.6)
+    hoch = b.copy()
+    hoch["z"] = hoch["z"] * 10
+    alt = types.SimpleNamespace(auftrag={}, einmess_bei=({}, 0.6))
+    pruefe("Live-3D: Nachmessen nur im selben Druck und wenn er deutlich höher ist", em.nachmessen_faellig(dr, hoch, 10) and not em.nachmessen_faellig(dr, b, 10)
+           and not em.nachmessen_faellig(alt, hoch, 10) and not em.nachmessen_faellig(types.SimpleNamespace(auftrag={}), hoch, 10), "")
     p, st = messen(lambda: 0)
     pruefe("Live-3D: in der Pause wird nichts eingemessen", not p and st.get("ok") is False, st)
 

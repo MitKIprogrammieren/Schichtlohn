@@ -94,7 +94,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.62.0"
+VERSION = "3.62.1"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1082,6 +1082,7 @@ class Handler(BaseHTTPRequestHandler):
             if not dr or getattr(dr, "snapmaker", False):
                 return self._json(200, {"da": False, "grund": "Die 3D-Ansicht gibt es nur für Bambu-Drucker, die SchichtLohn selbst verbindet"})
             if len(teile) == 2:
+                live3d_nachmessen(dr)
                 return self._json(200, live3d.stand(dr, drucker_mod.LAUFEND, drucker_mod.modell_von(dr.d), lager=live3d_lager(dr),
                                                      kamera=(daten_lesen("_live3d_kamera")[0] or {}).get(dr.serial)))
             if teile[2] != "bahnen":

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.62.1 – 20.12.2026
+
+- Kamera einmessen: Wird ein Druck deutlich höher, misst SL bei offener Kamera-Ansicht von selbst nach. So passt der Körper auch oben an hohen Teilen.
+
 ## 3.62.0 – 20.12.2026
 
 - Kamera misst sich selbst ein: Bei „Kamera + Umriss“ auf „Automatisch einmessen“ tippen. SL sucht die gedruckten Teile im Kamerabild und speichert die Lage, das dauert rund eine Minute. Von Hand geht es weiterhin.
