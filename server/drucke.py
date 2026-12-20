@@ -25,6 +25,7 @@ import platte as platte_mod
 import produktbilder
 import schichtfotos as schichtfotos_mod
 import snapmaker as snapmaker_mod
+import repetier as repetier_mod
 import sicherungen as sicherungen_mod
 from kern import *  # noqa: F401,F403
 from einstellungen import *  # noqa: F401,F403
@@ -54,7 +55,7 @@ def _chip(tag):
 def bambu_fm_soll(modus):
     if modus not in ("ams", "lager"):
         return []
-    drucker = {drucker_mod.praefix(d): d for d in einstellungen().get("drucker") or [] if d.get("serial") and not snapmaker_mod.ist_snapmaker(d)}
+    drucker = {drucker_mod.praefix(d): d for d in einstellungen().get("drucker") or [] if d.get("serial") and not snapmaker_mod.ist_snapmaker(d) and not repetier_mod.ist_repetier(d)}
     ams_mod = {}  # AMS-Seriennummern/-Typen je Drucker (zum Binden an ein Fach im Filament Manager)
     for dr in BAMBU.drucker.values():
         try:
@@ -210,6 +211,15 @@ def sorte_fuer(fid, col, key=None):
             beste, abst = (it, d), dist
     if im_fach:
         return im_fach, ""
+    if key and not (beste and abst <= drucker_mod.FARB_TOL):
+        # Sorte ohne Bambu-ID (z. B. am Prusa über Repetier): die im Fach eingetragene Sorte gilt, wenn die Farbe passt
+        for it in liste_lesen(ENT):
+            d = _desc(it)
+            if it["status"] == "completed" or str(d.get("bambu_id") or "").strip() or int(_zahl(d.get("spulen"))) <= 0:
+                continue
+            if isinstance(d.get("faecher"), dict) and key in d["faecher"] and \
+                    (not col or drucker_mod.farbunterschied(d.get("hex") or "#888888", col) <= drucker_mod.FARB_TOL):
+                return (it, d), ""
     if beste and abst <= drucker_mod.FARB_TOL:
         return beste, ""
     if beste:
@@ -600,6 +610,8 @@ def kamera_grund(pre):
     dr = eigener_drucker(pre)
     if not dr:
         return "Drucker ist nicht direkt im SchichtLohn-Server eingetragen (Einstellungen → Drucker)"
+    if getattr(dr, "repetier", False):
+        return "Die Webcam am Repetier-Server zeigt SchichtLohn noch nicht – Bild in der Repetier-Oberfläche"
     if getattr(dr, "snapmaker", False):
         k = dr.kamera
         return (k.fehler + " – " if k and k.fehler else "") + f"Snapmaker {dr.d.get('ip')} schickt kein Kamerabild – Kamera am Drucker an?"
@@ -995,6 +1007,8 @@ def eigener_drucker(pre):
 def drucker_kamera(dr):
     """Kamera eines eigenen Druckers (braucht IP und Zugangscode) – wird beim ersten Abruf angelegt."""
     ip, code = dr.d.get("ip"), dr.d.get("code")
+    if getattr(dr, "repetier", False):
+        return None  # Webcam am Repetier-Server: noch nicht angebunden
     if getattr(dr, "snapmaker", False):
         code = code or "-"  # Snapmaker: Kamerabild per HTTP, ohne Zugangscode
     if not (ip and code):
@@ -1660,7 +1674,7 @@ def fach_belegen(k):
     dr = next((d for d in BAMBU.drucker.values() if d.serial == name or (d.info().get("name") or "") == name), None)
     if not dr:
         raise Fehler(404, "Drucker nicht verbunden")
-    if getattr(dr, "snapmaker", False):
+    if getattr(dr, "snapmaker", False) and not getattr(dr, "repetier", False):
         raise Fehler(409, "Beim Snapmaker U1 das Filament bitte am Drucker-Display einstellen (oder die Spule mit RFID-Chip einlegen).")
     if dr.d.get("modus") == "cloud":
         # Neuere Firmware (Autorisierungskontrolle) lehnt unsignierte Schreibbefehle ab – auch über die IP – und zeigt
@@ -1686,6 +1700,8 @@ def fach_belegen(k):
         raise Fehler(409, str(e))
     # Ab jetzt bucht dieses Fach bei genau dieser Sorte ab (wichtig, wenn es sie z. B. als 1- und 2-kg-Rolle gibt)
     fach_sorte_setzen(it["uid"], name, str(k.get("ort") or fach["ort"]))  # gleicher Schlüssel wie im Rollen-Fenster
+    if getattr(dr, "repetier", False):  # Repetier kennt kein Material: Sortenname im Fach anzeigen
+        dr.fach_name(fach["fach"], it["summary"])
     return {"ok": True, "ort": fach["ort"], "sorte": it["summary"], "tray_info_idx": fid, "typ": b["tray_type"], "farbe": b["tray_color"],
             "duese": [tmin, tmax], "eigene_id": bool(str(d.get("bambu_id") or "").strip())}
 
@@ -1859,8 +1875,8 @@ def speicher_abrufen(anlass="automatisch"):
                 continue
             vorher = alt.get(serial) or {}
             name = d.get("name") or drucker_mod.MODELL_NAMEN.get(d.get("modell") or "", serial)
-            if snapmaker_mod.ist_snapmaker(d):
-                continue  # Snapmaker: Gramm kommen direkt aus der G-Code-Datei beim Druck
+            if snapmaker_mod.ist_snapmaker(d) or repetier_mod.ist_repetier(d):
+                continue  # Snapmaker/Repetier: Gramm kommen direkt aus der Druckdatei beim Druck
             if not (d.get("ip") and d.get("code")):
                 neu[serial] = {"drucker": name, "stand": vorher.get("stand"), "fehler": "Keine IP-Adresse eingetragen",
                                "dateien": vorher.get("dateien") or []}
@@ -2084,7 +2100,7 @@ def fach_ort(eid):
         return ""
     if m.group(1):
         a = int(m.group(1))
-        if eid.split(".", 1)[-1].startswith("u1_"):  # Snapmaker U1: Druckköpfe statt AMS
+        if eid.split(".", 1)[-1].startswith(("u1_", "repetier_")):  # Snapmaker U1 / Repetier: Druckköpfe statt AMS
             return f"Kopf {m.group(2)}"
         return f"AMS HT {a - 127}" if a >= 128 else f"AMS {a} Fach {m.group(2)}"
     return "Externe Spule 2" if m.group(3) == "2" else "Externe Spule"

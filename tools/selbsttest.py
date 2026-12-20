@@ -143,6 +143,17 @@ def signale_pruefen():
     pruefe("Lager-Änderung löst Filament-Manager- und Leerspulen-Signal aus", r.stdout.strip() == "True True", r.stdout + r.stderr[-800:])
 
 
+def repetier_pruefen():
+    """Repetier-Server (Prusa): Profil finden, Druck verfolgen, Gramm aus dem Volumen, Abbuchung ohne Bambu-ID."""
+    print("Repetier")
+    tmp = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "repetier_test.py"), os.path.join(REPO, "server")], capture_output=True,
+                       text=True, env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp, timeout=90)
+    z = r.stdout.strip().splitlines()
+    pruefe("Repetier: Druck fertig, Gramm aus der Druckdatei, Abbuchung an die eingetragene Sorte",
+           len(z) >= 2 and z[-2].endswith("True") and z[-1] == "True", r.stdout[-600:] + r.stderr[-800:])
+
+
 def leerspulen_pruefen():
     """Neue Standard-Leerspulen (z. B. Filaxix) kommen einmalig auch in eine schon gespeicherte Liste."""
     print("Leerspulen")
@@ -1598,6 +1609,7 @@ def main():
     aufteilung_pruefen()
     signale_pruefen()
     leerspulen_pruefen()
+    repetier_pruefen()
     waage_ui_pruefen()
     schichtfotos_pruefen()
     abbruch_pruefen()

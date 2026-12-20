@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.63.0 – 20.12.2026
+
+- Neu: Drucker am Repetier-Server (z. B. Prusa BEAR am Raspberry Pi) einbinden – Einstellungen → Drucker → „Prusa / Repetier“. SchichtLohn zeigt Status, Fortschritt, Restzeit und Temperaturen.
+- Der Extruder erscheint als „Kopf 1“: Rolle aus dem Lager eintragen, dann bucht SchichtLohn nach jedem Druck ab – Menge aus der Druckdatei, Gramm über die Dichte des Materials. Auch Sorten ohne Bambu-ID werden so abgebucht.
+- Mehrere Repetier-Profile für dieselbe Maschine: SchichtLohn folgt automatisch dem, das gerade verbunden ist oder druckt.
+
 ## 3.62.3 – 20.12.2026
 
 - Kamera einmessen: Klappt jetzt auch, wenn mehrere Teile unten durch einen Rand verbunden sind.

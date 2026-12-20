@@ -86,6 +86,7 @@ import aktualisieren as aktualisieren_mod
 import web
 import kamera as kamera_mod
 import snapmaker as snapmaker_mod
+import repetier as repetier_mod
 import platte as platte_mod
 import schichtfotos as schichtfotos_mod
 import einmessen
@@ -94,7 +95,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.62.3"
+VERSION = "3.63.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -138,6 +139,10 @@ def einstellungen_setzen(neu):
                 # Snapmaker U1: keine Seriennummer nötig – eine feste Kennung reicht (sie steckt in den Fach-Namen im Lager)
                 d["typ"], d["modell"], d["modus"] = "snapmaker", "u1", "lokal"
                 d["serial"] = d.get("serial") or vorher.get("serial") or ("U1" + uuid.uuid4().hex[:8].upper())
+            if repetier_mod.ist_repetier(d):
+                # Repetier-Server (z. B. Prusa am Raspberry Pi): eigene Kennung statt Seriennummer, Profil optional
+                d["typ"], d["modell"], d["modus"] = "repetier", "repetier", "lokal"
+                d["serial"] = d.get("serial") or vorher.get("serial") or ("RP" + uuid.uuid4().hex[:8].upper())
             if d.get("serial"):
                 d["serial"] = d["serial"].upper()
                 if not d.get("modell"):
@@ -478,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(403, f"Nur für die Werke ({', '.join(erlaubt_ips)}) – Anfrage kam von {ip}")
         aus = []
         for d in einstellungen()["drucker"]:
-            if d.get("typ") == "snapmaker":
+            if d.get("typ") in ("snapmaker", "repetier"):
                 continue
             m = d.get("modell") or drucker_mod.modell_aus_serie(d.get("serial"))
             aus.append({"name": d.get("name") or drucker_mod.MODELL_NAMEN.get(m, "Drucker"), "modell": drucker_mod.MODELL_NAMEN.get(m, m),
@@ -1338,6 +1343,15 @@ class Handler(BaseHTTPRequestHandler):
         if teile == ["drucker", "lan"] and methode == "POST":
             # Heimnetz zusätzlich zur Cloud: Druckerspeicher prüfen oder die IP suchen (für die genaue Abbuchung aus der Druckdatei)
             b = self._json_rumpf()
+            if str(b.get("typ") or "") == "repetier":
+                ip = str(b.get("ip") or "").strip()
+                if not ip:
+                    raise Fehler(400, "IP-Adresse fehlt – die Adresse, unter der die Repetier-Oberfläche im Browser läuft")
+                schl = str(b.get("code") or "").strip()
+                if schl == MASKE:
+                    schl = next((d.get("code") or "" for d in einstellungen()["drucker"] if str(d.get("serial") or "").upper() == str(b.get("serial") or "").upper()), "")
+                ok, text, profile = repetier_mod.pruefen(ip, schl)
+                return self._json(200, {"ok": ok, "ip": ip if ok else "", "text": text, "profile": profile})
             if str(b.get("typ") or "") == "snapmaker":
                 ip = str(b.get("ip") or "").strip()
                 if not ip:

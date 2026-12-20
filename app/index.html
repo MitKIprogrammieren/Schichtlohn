@@ -670,10 +670,10 @@ const SRV=window.SRV=(()=>{
   async function drLaden(){bfmLaden();const el=document.getElementById("srv_drliste");if(!el)return;
     try{E=await req("GET","/api/einstellungen");const l=await req("GET","/api/drucker");DR=l.drucker||[]}catch(e){el.textContent="Braucht Server-Version 3.0 ("+(e.message||e)+").";return}
     const zeilen=(E.drucker||[]).map((d,i)=>{const live=DR.find(x=>x.serial===d.serial)||{};const st=d.aktiv===false?"aus":live.online?"ok":live.fehler?"err":"warte";
-      return `<div class="srvdr"><span class="srvdot ${st}"></span><div class="srvdrt"><b>${esc(d.name||d.serial)}</b><small>${d.typ==="snapmaker"?"Snapmaker · Heimnetz "+esc(d.ip||""):d.modus==="cloud"?(d.ip?"Bambu-Cloud + Heimnetz "+esc(d.ip):"Bambu-Cloud"):"Heimnetz "+esc(d.ip||"")} · ${d.aktiv===false?"ausgeschaltet":drStatus(live)}</small></div><button class="btn sm ghost" data-act="srvDrEdit" data-i="${i}">Bearbeiten</button></div>`}).join("");
+      return `<div class="srvdr"><span class="srvdot ${st}"></span><div class="srvdrt"><b>${esc(d.name||d.serial)}</b><small>${d.typ==="snapmaker"?"Snapmaker · Heimnetz "+esc(d.ip||""):d.typ==="repetier"?"Repetier · Heimnetz "+esc(d.ip||"")+(d.profil?" · Profil "+esc(d.profil):""):d.modus==="cloud"?(d.ip?"Bambu-Cloud + Heimnetz "+esc(d.ip):"Bambu-Cloud"):"Heimnetz "+esc(d.ip||"")} · ${d.aktiv===false?"ausgeschaltet":drStatus(live)}</small></div><button class="btn sm ghost" data-act="srvDrEdit" data-i="${i}">Bearbeiten</button></div>`}).join("");
     const bc=!!bambuKonto();const ab=document.getElementById("srv_abb");if(ab)ab.checked=E.abbuchung!==false;
-    el.innerHTML=`${zeilen||`<p>Noch kein Drucker. Der Server verbindet sich direkt mit deinen Bambu-Druckern (und dem Snapmaker U1) und bucht nach jedem Druck das Filament im Lager ab.</p>`}
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm${bc&&!zeilen?" pri":""}" data-act="srvDrCloud">Aus Bambu-Cloud übernehmen</button><button class="btn sm ghost" data-act="srvDrNeu">${ICON.plus||"+"} Von Hand</button><button class="btn sm ghost" data-act="srvDrSnap">${ICON.plus||"+"} Snapmaker U1</button></div>
+    el.innerHTML=`${zeilen||`<p>Noch kein Drucker. Der Server verbindet sich direkt mit deinen Bambu-Druckern (und dem Snapmaker U1 oder einem Drucker am Repetier-Server) und bucht nach jedem Druck das Filament im Lager ab.</p>`}
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm${bc&&!zeilen?" pri":""}" data-act="srvDrCloud">Aus Bambu-Cloud übernehmen</button><button class="btn sm ghost" data-act="srvDrNeu">${ICON.plus||"+"} Von Hand</button><button class="btn sm ghost" data-act="srvDrSnap">${ICON.plus||"+"} Snapmaker U1</button><button class="btn sm ghost" data-act="srvDrRep">${ICON.plus||"+"} Prusa / Repetier</button></div>
       ${bc?"":`<p>Für „Aus Bambu-Cloud übernehmen“ und Drucker über die Cloud erst oben unter <b>Bambu-Cloud</b> anmelden.</p>`}${E.abbuchung!==false&&(E.drucker||[]).length?`<p>Schalte in Home Assistant die Automation „FilamentLager – Abbuchung nach Druckende“ aus, sonst kommen Meldungen doppelt.</p>`:""}`;
     const h=E.ha||{};const hf=document.getElementById("srv_haform");
     if(hf)hf.innerHTML=`<div class="g2"${(S.srvInfo||{}).ha_app?" hidden":""} style="margin-bottom:8px"><label class="field"><span>Adresse</span><input type="text" id="srv_haurl" value="${esc(h.url||"")}" placeholder="http://192.168.1.66:8123" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -781,6 +781,7 @@ const SRV=window.SRV=(()=>{
   const MOD=[["","automatisch (aus der Seriennummer)"],["h2c","H2C"],["h2d","H2D"],["h2s","H2S"],["x1c","X1C"],["x1e","X1E"],["p1s","P1S"],["p1p","P1P"],["p2s","P2S"],["a1","A1"],["a1mini","A1 mini"]];
   function drModal(i,vorlage){const d=Object.assign({modus:"lokal",aktiv:true},i!=null?E.drucker[i]:vorlage||{});
     if(d.typ==="snapmaker")return snapModal(i,d);
+    if(d.typ==="repetier")return repModal(i,d);
     modal(i!=null?"Drucker bearbeiten":"Drucker hinzufügen",`<div class="stack" style="gap:10px">
       <label class="field"><span>Name</span><input type="text" id="dr_name" value="${esc(d.name||"")}" placeholder="z. B. H2C"></label>
       <label class="field"><span>Seriennummer</span><input type="text" id="dr_serial" value="${esc(d.serial||"")}" placeholder="am Drucker unter Einstellungen → Gerät" autocapitalize="characters" spellcheck="false"></label>
@@ -806,6 +807,17 @@ const SRV=window.SRV=(()=>{
       <input type="hidden" id="dr_serial" value="${esc(d.serial||"")}"><input type="hidden" id="dr_typ" value="snapmaker">
       <div class="hint">Der Server liest den U1 direkt im Heimnetz (Moonraker, wie Fluidd im Browser) – keine Cloud nötig. Die vier Druckköpfe erscheinen im Lager als <b>Kopf 1–4</b>, Material und Farbe kommen vom RFID-Chip der Spule bzw. aus der Auswahl am Display. Die Gramm je Filament liest der Server nach dem Druck aus der G-Code-Datei (Snapmaker Orca). Am besten dem U1 in der FritzBox immer dieselbe IP geben.</div></div>`,
       `${i!=null?`<button class="btn ghost" data-act="srvDrWeg" data-i="${i}" style="color:var(--bad)">Entfernen</button>`:""}<span class="sp" style="flex:1"></span><button class="btn ghost" data-act="close">Abbrechen</button><button class="btn pri" data-act="srvDrOk" data-i="${i!=null?i:""}">Speichern</button>`)}
+  function repModal(i,d){const prof=d.profil||"";
+    modal(i!=null?"Repetier-Drucker bearbeiten":"Prusa / Repetier hinzufügen",`<div class="stack" style="gap:10px">
+      <label class="field"><span>Name</span><input type="text" id="dr_name" value="${esc(d.name||"")}" placeholder="z. B. Prusa BEAR"></label>
+      <div class="g2"><label class="field"><span>IP-Adresse</span><input type="text" id="dr_ip" value="${esc(d.ip||"")}" placeholder="192.168.1.156" inputmode="decimal"></label>
+      <label class="field"><span>API-Schlüssel <span class="chip">optional</span></span><input type="text" id="dr_code" value="${esc(d.code||"")}" placeholder="leer lassen (im Heimnetz nicht nötig)" autocomplete="off" spellcheck="false"></label></div>
+      <label class="field"><span>Druckerprofil</span><select id="dr_profil"><option value="">Automatisch – das, das gerade verbunden ist</option>${prof?`<option value="${esc(prof)}" selected>${esc(prof)}</option>`:""}</select></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-act="srvDrLanPruefen" data-typ="repetier" type="button">Verbindung prüfen</button><span class="hint" id="dr_lan_msg" role="status"></span></div>
+      <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="dr_aktiv"${d.aktiv!==false?" checked":""}> <span>Verbindung an</span></label>
+      <input type="hidden" id="dr_serial" value="${esc(d.serial||"")}"><input type="hidden" id="dr_typ" value="repetier">
+      <div class="hint">Der Server liest den Drucker über den Repetier-Server im Heimnetz (z. B. Prusa am Raspberry Pi) – die IP ist die Adresse, unter der die Repetier-Oberfläche im Browser läuft. Der Extruder erscheint als <b>Kopf 1</b>: dort die Rolle aus dem Lager eintragen, dann bucht SchichtLohn nach jedem Druck ab. Die Menge kommt aus der Druckdatei (Repetier rechnet das Volumen aus), die Gramm über die Dichte des Materials. Hat der Repetier-Server mehrere Profile für dieselbe Maschine, folgt SchichtLohn bei „Automatisch“ dem, das gerade verbunden ist oder druckt.</div></div>`,
+      `${i!=null?`<button class="btn ghost" data-act="srvDrWeg" data-i="${i}" style="color:var(--bad)">Entfernen</button>`:""}<span class="sp" style="flex:1"></span><button class="btn ghost" data-act="close">Abbrechen</button><button class="btn pri" data-act="srvDrOk" data-i="${i!=null?i:""}">Speichern</button>`)}
   const drLanText=`<b>Zusätzlich übers Heimnetz</b> <span class="chip">optional</span><div class="hint">Der Drucker bleibt über die Cloud verbunden. Mit der IP holt der Server außerdem die Druckdatei vom Drucker – dann werden übersprungene Teile und Abbrüche genau abgebucht.</div>`;
   function bambuKonto(){try{const v=JSON.parse(localStorage.getItem("schichtlohn_bambu")||"null");return v&&v.token?v:null}catch(e){return null}}
   const msg=t=>{const m=document.getElementById("srv_msg");if(m)m.innerHTML=t;if((!m||!m.offsetParent)&&window.toast&&t)toast(String(t).replace(/<[^>]+>/g,""))};
@@ -827,16 +839,19 @@ const SRV=window.SRV=(()=>{
       const such=a==="srvDrLanSuchen";const ip=v("dr_ip");if(!such&&!ip){m2.textContent="Erst eine IP-Adresse eintragen oder „IP suchen“ antippen.";return}
       m2.textContent=such?"Suche im Heimnetz … (bis zu einer halben Minute)":"Prüfe …";b.disabled=true;
       try{const r=await req("POST","/api/drucker/lan",{serial:v("dr_serial").toUpperCase(),ip,code:v("dr_code"),suchen:such,typ:b.dataset.typ||""});
-        if(r.ok&&r.ip){document.getElementById("dr_ip").value=r.ip}m2.innerHTML=`<span style="color:var(--${r.ok?"good":"bad"})">${r.ok?"✓ ":""}${esc(r.text)}</span>${r.ok&&such?" – jetzt speichern.":""}`}
+        if(r.ok&&r.ip){document.getElementById("dr_ip").value=r.ip}
+        const ps=document.getElementById("dr_profil");if(ps&&Array.isArray(r.profile)){const w=ps.value;ps.innerHTML=`<option value="">Automatisch – das, das gerade verbunden ist</option>`+r.profile.map(p=>`<option value="${esc(p.slug)}"${p.slug===w?" selected":""}>${esc(p.name)}${p.online?" (verbunden)":""}</option>`).join("")}m2.innerHTML=`<span style="color:var(--${r.ok?"good":"bad"})">${r.ok?"✓ ":""}${esc(r.text)}</span>${r.ok&&such?" – jetzt speichern.":""}`}
       catch(x){m2.innerHTML=`<span style="color:var(--bad)">${esc(x.message)}</span>`}b.disabled=false;return}
     if(a==="srvDrNeu"){drModal(null);return}
     if(a==="srvDrSnap"){drModal(null,{typ:"snapmaker"});return}
+    if(a==="srvDrRep"){drModal(null,{typ:"repetier"});return}
     if(a==="srvDrEdit"){drModal(+b.dataset.i);return}
     if(a==="srvDrWeg"){const weg=((E&&E.drucker)||[])[+b.dataset.i];if(!weg)return;let l;try{l=(await druckerFrisch()).filter(x=>(weg.id?x.id!==weg.id:x.serial!==weg.serial))}catch(x){msg(`<span style="color:var(--bad)">${esc(x.message)}</span>`);return}
       closeModal();einstSpeichern({drucker:l,drucker_leeren:!l.length},"Drucker entfernt.");return}
     if(a==="srvDrOk"){const v=id=>((document.getElementById(id)||{}).value||"").trim();
-      const snap=v("dr_typ")==="snapmaker";
-      const d=snap?{name:v("dr_name")||"Snapmaker U1",serial:v("dr_serial").toUpperCase(),typ:"snapmaker",modell:"u1",modus:"lokal",ip:v("dr_ip"),code:v("dr_code"),aktiv:document.getElementById("dr_aktiv").checked}
+      const rep=v("dr_typ")==="repetier",snap=rep||v("dr_typ")==="snapmaker";
+      const d=rep?{name:v("dr_name")||"Prusa",serial:v("dr_serial").toUpperCase(),typ:"repetier",modell:"repetier",modus:"lokal",ip:v("dr_ip"),code:v("dr_code"),profil:v("dr_profil"),aktiv:document.getElementById("dr_aktiv").checked}
+        :snap?{name:v("dr_name")||"Snapmaker U1",serial:v("dr_serial").toUpperCase(),typ:"snapmaker",modell:"u1",modus:"lokal",ip:v("dr_ip"),code:v("dr_code"),aktiv:document.getElementById("dr_aktiv").checked}
         :{name:v("dr_name"),serial:v("dr_serial").toUpperCase(),modus:v("dr_modus"),ip:v("dr_ip"),code:v("dr_code"),modell:v("dr_modell"),aktiv:document.getElementById("dr_aktiv").checked};
       if(snap&&!d.ip){toast("IP-Adresse fehlt");return}
       if(!snap&&!d.serial){toast("Seriennummer fehlt");return}if(!snap&&d.modus==="lokal"&&(!d.ip||!d.code)){toast("IP-Adresse und Zugangscode fehlen");return}
@@ -3266,7 +3281,7 @@ function amsDaten(pre){const Z=zustaende(),re=new RegExp("^sensor\\."+pre.replac
     const sort=ext?(fach>1?"Externe Spule "+fach:"Externe Spule"):ams>=128?"AMS HT "+(ams-127):"AMS "+ams+" Fach "+fach;
     (gr[g]=gr[g]||{o,l:[]}).l.push({fach:ams>=128?ams-127:fach,ht:ams>=128,a,sort});if(!gr[g].typ&&a.ams_typ)gr[g].typ=Number(a.ams_typ);if(!a.empty)n++}
   const namen=Object.keys(gr).sort((x,y)=>gr[x].o-gr[y].o);namen.forEach(g=>gr[g].l.sort((x,y)=>x.fach-y.fach));
-  const mod0=String(pre).split("_")[0],lite=/^a1/i.test(mod0),kopfU1=/^u1/i.test(mod0);namen.forEach(g=>{if(!gr[g].typ)gr[g].typ=kopfU1||g==="Extern"?-1:g==="AMS HT"?4:lite?2:0});
+  const mod0=String(pre).split("_")[0],lite=/^a1/i.test(mod0),kopfU1=/^(u1|repetier)$/i.test(mod0);namen.forEach(g=>{if(!gr[g].typ)gr[g].typ=kopfU1||g==="Extern"?-1:g==="AMS HT"?4:lite?2:0});
   namen.forEach(g=>{const m=g.match(/^AMS (\d+)$/);if(!m)return;const h=Z["sensor."+pre+"_ams_"+m[1]+"_luftfeuchtigkeit"];const v=h?Number(h.state):NaN;if(v>0&&v<=100)gr[g].hum=Math.round(v)});return {gr,namen,n}}
 /* Bild je AMS-Modell: Originalfoto aus dem Bambu-Store (lädt der eigene Server und hält es vor), sonst eine Zeichnung */
 const AMS_MOD={1:"AMS",2:"AMS lite",3:"AMS 2 Pro",4:"AMS HT"};
@@ -3506,7 +3521,7 @@ const D3=new Set(),D3EL=new Map(),L3M="sl_l3_modus",L3MODI=[["linien","Linien"],
 const L3L="sl_l3_linie",l3Linie=()=>{try{const v=localStorage.getItem(L3L)||"";return v==="auto"||/^#[0-9a-f]{6}$/.test(v)?v:""}catch(e){return ""}};
 const L3FARBEN=[["#ffffff","Weiß"],["#161616","Schwarz"],["#8e9089","Grau"],["#e4002b","Rot"],["#ff6a13","Orange"],["#f4c430","Gelb"],["#00a651","Grün"],["#0a5c36","Dunkelgrün"],["#00a0d7","Hellblau"],["#0b3fa8","Blau"],["#6b3fa0","Lila"],["#f48fb1","Rosa"],["#7a4a2b","Braun"],["#d8c3a5","Beige"],["#c9a227","Gold"],["#b8bcc2","Silber"]];
 const l3Modus=()=>{try{const v=localStorage.getItem(L3M);return L3MODI.some(m=>m[0]===v)?v:"koerper"}catch(e){return "koerper"}};
-const l3Geht=(d,lauf)=>lauf&&d.pre&&S.srv&&window.SRV&&!!SRV.url()&&!String(d.pre).startsWith("u1");
+const l3Geht=(d,lauf)=>lauf&&d.pre&&S.srv&&window.SRV&&!!SRV.url()&&!/^(u1|repetier)/.test(String(d.pre));
 const ICON_TAUSCH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>';
 const l3Hex=h=>{const m=/^#?([0-9a-f]{6})/i.exec(String(h||""));const n=m?parseInt(m[1],16):0xdcdcdc;let c=[n>>16&255,n>>8&255,n&255].map(v=>v/255);
   /* sehr dunkles Filament auf der dunklen Bühne aufhellen, sonst sieht man nichts */

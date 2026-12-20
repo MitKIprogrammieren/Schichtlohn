@@ -58,7 +58,7 @@ KOPF = {
 MODELLE = [("00M", "x1c"), ("00W", "x1"), ("03W", "x1e"), ("01S", "p1p"), ("01P", "p1s"), ("22E", "p2s"),
            ("030", "a1mini"), ("039", "a1"), ("094", "h2d"), ("239", "h2d"), ("093", "h2s"), ("31B", "h2c")]
 MODELL_NAMEN = {"x1c": "X1C", "x1": "X1", "x1e": "X1E", "p1p": "P1P", "p1s": "P1S", "p2s": "P2S", "a1mini": "A1 mini",
-                "a1": "A1", "h2d": "H2D", "h2s": "H2S", "h2c": "H2C", "u1": "Snapmaker U1"}
+                "a1": "A1", "h2d": "H2D", "h2s": "H2S", "h2c": "H2C", "u1": "Snapmaker U1", "repetier": "Repetier-Drucker"}
 LAUFEND = ("RUNNING", "PAUSE", "PREPARE", "SLICING")
 
 # Wartungs-/Kalibrierläufe der Drucker (z. B. Kamera-Kalibrierung beim H2). Sie laufen wie ein Druck durch
@@ -1596,13 +1596,16 @@ class Bambu:
                 dr.beenden()
             self.drucker = {}
             import snapmaker
+            import repetier
             if mqtt is None:
                 self.wirt.log("paho-mqtt fehlt – Bambu-Anbindung aus")
             for d in self.wirt.einstellungen().get("drucker") or []:
                 if d.get("aktiv", True) and d.get("serial"):
-                    if mqtt is None and not snapmaker.ist_snapmaker(d):
+                    if mqtt is None and not snapmaker.ist_snapmaker(d) and not repetier.ist_repetier(d):
                         continue
-                    dr = (snapmaker.SnapmakerDrucker if snapmaker.ist_snapmaker(d) else Drucker)(dict(d), self.wirt)
+                    klasse = snapmaker.SnapmakerDrucker if snapmaker.ist_snapmaker(d) else \
+                        repetier.RepetierDrucker if repetier.ist_repetier(d) else Drucker
+                    dr = klasse(dict(d), self.wirt)
                     self.drucker[dr.serial] = dr
                     dr.starten()
 
