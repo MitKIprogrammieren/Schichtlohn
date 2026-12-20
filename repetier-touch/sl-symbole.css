@@ -25,3 +25,5 @@ rs-iconlist.home-grid rs-icon a .rsicon{background:none!important;box-shadow:non
 rs-iconlist.home-grid rs-icon a .rsicon i{font-size:52px!important;line-height:1!important}
 rs-iconlist.home-grid rs-icon a h3{font-weight:600!important;color:#f5f5f7!important}
 rs-iconlist.home-grid rs-icon a .rsicon i{color:#30d158!important}
+/* Leiste links ohne Hintergrund */
+.sidemenu{background:#000!important;background-image:none!important;border-right:0!important;box-shadow:none!important}
