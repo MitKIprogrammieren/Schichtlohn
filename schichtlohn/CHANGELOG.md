@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.63.3 – 21.12.2026
+
+- Jayo-Pappspulen sind jetzt mit 125 g Leergewicht hinterlegt: Alle Jayo-Sorten rechnen an der Waage und im Lager automatisch mit diesem Gewicht, und „Jayo Pappspule“ steht in der Auswahl beim Wiegen. Selbst gewogene Werte bleiben erhalten.
+- Das Leergewicht einer Sorte lässt sich jetzt auch über Claude ändern.
+
 ## 3.63.2 – 20.12.2026
 
 - Neu: SL-Look für das Repetier-Touch-Display am Prusa – SchichtLohn-Farben und eine Kachel mit der Rolle aus dem Lager, dem letzten Druck und „Rolle tauschen“ direkt am Display. Installation per Befehl auf dem Pi (siehe repetier-touch/install.sh).

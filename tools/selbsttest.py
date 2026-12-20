@@ -187,12 +187,14 @@ def leerspulen_pruefen():
         "w._werte_setzen(leer_hersteller={'Polymaker': 140})\n"
         "a = w.leerspulen_nachtragen(); b = w.leerspulen_nachtragen()\n"
         "f = [x for x in w.leerspulen_liste() if x['name'] == 'Filaxix Pappspule']\n"
-        "print(a == ['Filaxix Pappspule'] and b == [] and len(f) == 1 and f[0]['g'] == 146 and w.leer_tabelle().get('filaxix') == 146)\n"
+        "j = [x for x in w.leerspulen_liste() if x['name'] == 'Jayo Pappspule']\n"
+        "print(a == ['Filaxix Pappspule', 'Jayo Pappspule'] and b == [] and len(f) == 1 and f[0]['g'] == 146 and w.leer_tabelle().get('filaxix') == 146\n"
+        "      and len(j) == 1 and j[0]['g'] == 125 and w.leer_tabelle().get('jayo') == 125)\n"
         % os.path.join(REPO, "server"))
     tmp = tempfile.mkdtemp()
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                        env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
-    pruefe("Filaxix-Pappspule (146 g) wird einmalig nachgetragen", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
+    pruefe("Filaxix- (146 g) und Jayo-Pappspule (125 g) werden einmalig nachgetragen", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
 
 
 def nachtrag_pruefen():

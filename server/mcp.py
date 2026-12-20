@@ -24,9 +24,10 @@ FELDER = {
     "kammer": "Kammertemperatur °C", "schwund": "Schwund in %", "td": "TD-Wert (HueForge)", "k": "Pressure Advance",
     "bambu_id": "Filament-ID aus Bambu Studio (z. B. GFG02 oder P…)", "codes": "EAN-Codes, Liste", "fcode": "Herstellercode",
     "sku": "Artikelnummer", "ams_farben": "gelernte AMS-Farben, Liste #rrggbb", "notiz": "freie Notiz",
+    "leer_g": "Leergewicht der leeren Spule in g (eigener Wert; sonst kommt er aus der Tabelle je Hersteller)",
 }
 ZAHLEN = {"gewicht", "spulen", "refills", "durchmesser", "preis", "duese_min", "duese_max", "bett_min", "bett_max", "trocknen_c",
-          "trocknen_h", "flow", "mvs", "kammer", "schwund", "td", "k"}
+          "trocknen_h", "flow", "mvs", "kammer", "schwund", "td", "k", "leer_g"}
 LISTEN = {"besonderheiten", "reste", "codes", "ams_farben"}
 
 
