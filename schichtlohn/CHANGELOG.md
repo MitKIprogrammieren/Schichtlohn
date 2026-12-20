@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.63.2 – 20.12.2026
+
+- Neu: SL-Look für das Repetier-Touch-Display am Prusa – SchichtLohn-Farben und eine Kachel mit der Rolle aus dem Lager, dem letzten Druck und „Rolle tauschen“ direkt am Display. Installation per Befehl auf dem Pi (siehe repetier-touch/install.sh).
+- Mehrere Drucker am selben Repetier-Server: jeden einzeln mit seinem Profil eintragen; die Kachel zeigt den Drucker, der am Display gerade gewählt ist.
+
 ## 3.63.1 – 20.12.2026
 
 - Repetier: Die Angaben zum laufenden Druck kommen jetzt direkt vom Auftrag – Gramm stimmen auch, wenn der Druck aus der Warteschlange läuft. Fehlt Repetier das Volumen, rechnet SchichtLohn es aus der Filamentlänge (1,75 mm).

@@ -2373,3 +2373,65 @@ def faecher_schleife():
         except Exception as ex:
             fehler_log("Fächer:", ex)
         time.sleep(FACH_TAKT)
+
+
+# ---------------------------------------------------------------- Kachel im Repetier-Display (SL-Look am Prusa)
+# Das Touch-Display am Repetier-Server fragt hier nach der Rolle je Kopf und dem letzten Druck. Welcher Drucker gemeint
+# ist, erkennt der Server an der Adresse des Pis (sie steht als IP in den Druckereinstellungen) – sonst der erste.
+
+def _repetier_drucker(client_ip="", name="", profil=""):
+    """Drucker zur Kachel: per Name, sonst per Repetier-Profil (das gerade in der Touch-Oberfläche gewählte),
+    sonst der erste Repetier-Drucker mit der IP des anfragenden Pis."""
+    drs = [d for d in BAMBU.drucker.values() if getattr(d, "repetier", False)]
+    if name:
+        return next((d for d in drs if (d.d.get("name") or d.serial) == name), None)
+    host = lambda d: re.sub(r"^https?://", "", str(d.d.get("ip") or "")).split("/")[0].split(":")[0]  # noqa: E731
+    am_pi = [d for d in drs if client_ip and host(d) == client_ip] or drs
+    if profil:
+        slug = re.sub(r"\s+", "_", profil.strip())
+        t = next((d for d in am_pi if slug in (d.d.get("profil"), getattr(d, "slug", "")) or (d.d.get("name") or "") == profil), None)
+        if t:
+            return t
+    return am_pi[0] if am_pi else None
+
+
+def repetier_kachel(client_ip="", name="", profil=""):
+    dr = _repetier_drucker(client_ip, name, profil)
+    if not dr:
+        return {"ok": False, "grund": "In SchichtLohn ist noch kein Repetier-Drucker eingetragen"}
+    dname = dr.d.get("name") or dr.serial
+    sorten = {it["uid"]: _desc(it) for it in liste_lesen(ENT)}
+    rl = {x["ort"]: x for x in rollen_liste() if x["drucker"] == dname}
+    koepfe = []
+    for f in drucker_mod.faecher(dr.p):
+        x = rl.get(f["ort"]) or {}
+        d = sorten.get(x.get("uid") or "") or {}
+        g = (x.get("rolle") or {}).get("g") if isinstance(x.get("rolle"), dict) else None
+        if g is None:
+            g = x.get("schaetzung")
+        koepfe.append({"ort": f["ort"], "uid": x.get("uid") or "", "sorte": x.get("sorte") or ("" if f["leer"] else f["name"]),
+                       "hex": d.get("hex") or f["farbe"] or "", "material": d.get("material") or f["typ"] or "",
+                       "g": int(round(g)) if isinstance(g, (int, float)) else None, "preis": _zahl(d.get("preis")) or None})
+    letzter = None
+    alt, _ = daten_lesen(DRUCKE_KEY)
+    for e in alt if isinstance(alt, list) else []:
+        if isinstance(e, dict) and e.get("serial") == dr.serial:
+            preis = next((k["preis"] for k in koepfe if k.get("preis")), None)
+            letzter = {"titel": e.get("titel") or "", "gramm": e.get("gramm") or 0, "ende": e.get("ende") or "",
+                       "abgebrochen": bool(e.get("abgebrochen")),
+                       "kosten": round((e.get("gramm") or 0) / 1000 * preis, 2) if preis else None}
+            break
+    return {"ok": True, "drucker": dname, "online": dr.online, "koepfe": koepfe, "letzter": letzter}
+
+
+def repetier_sorten():
+    """Sorten mit Bestand für die Auswahl am Display."""
+    out = []
+    for it in liste_lesen(ENT):
+        if it["status"] == "completed":
+            continue
+        d = _desc(it)
+        if int(_zahl(d.get("spulen"))) <= 0 or str(it["summary"]).startswith("⚠"):
+            continue
+        out.append({"uid": it["uid"], "name": it["summary"], "hex": d.get("hex") or "", "material": d.get("material") or ""})
+    return sorted(out, key=lambda x: (drucker_mod.grundmaterial(x["material"]) or "~", x["name"].lower()))

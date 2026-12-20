@@ -154,6 +154,29 @@ def repetier_pruefen():
            len(z) >= 2 and z[-2].endswith("True") and z[-1] == "True", r.stdout[-600:] + r.stderr[-800:])
 
 
+def repetier_touch_pruefen():
+    """SL-Look für Repetier Touch: Kachel-Skript gültig, Umfärben und Einbinden klappen, Installationsskript ohne Syntaxfehler."""
+    print("Repetier Touch")
+    d = os.path.join(REPO, "repetier-touch")
+    tmp = tempfile.mkdtemp()
+    www = os.path.join(tmp, "www")
+    os.makedirs(os.path.join(www, "modules/front2/www/css"))
+    os.makedirs(os.path.join(www, "modules/front2/app"))
+    with open(os.path.join(www, "modules/front2/www/css/ui.css"), "w") as f:
+        f.write("a{color:#c89b4d;background:rgba(200, 155, 77,.16);border-color:#26262b}" * 60)
+    with open(os.path.join(www, "modules/front2/app/app.html"), "w") as f:
+        f.write('<html><head><link rel="stylesheet" href="/modules/front2/www/css/ui.css?v=n1"></head><body></body></html>')
+    r = subprocess.run([sys.executable, os.path.join(d, "sl_look.py"), www, os.path.join(tmp, "sl"), "http://192.168.1.30:8093", d], capture_output=True, text=True)
+    app = open(os.path.join(tmp, "sl/modules/front2/app/app.html")).read() if r.returncode == 0 else ""
+    css = open(os.path.join(tmp, "sl/modules/front2/www/css/ui.css")).read() if r.returncode == 0 else ""
+    pruefe("Repetier Touch: SL-Farben und Kachel eingebunden", "sl-kachel.js" in app and "ui.css?v=n1sl" in app and "#c89b4d" not in css
+           and os.path.exists(os.path.join(tmp, "sl/modules/front2/app/sl-kachel.js")), r.stdout + r.stderr[-600:])
+    r = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(process.argv[1],'utf8'))", os.path.join(d, "sl-kachel.js")], capture_output=True, text=True)
+    pruefe("Repetier Touch: Kachel-Skript ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+    r = subprocess.run(["bash", "-n", os.path.join(d, "install.sh")], capture_output=True, text=True)
+    pruefe("Repetier Touch: Installationsskript ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+
+
 def leerspulen_pruefen():
     """Neue Standard-Leerspulen (z. B. Filaxix) kommen einmalig auch in eine schon gespeicherte Liste."""
     print("Leerspulen")
@@ -396,6 +419,10 @@ def server_pruefen(basis, nas):
     anfrage(basis, "PUT", "/api/daten/cfg", {"wert": alt if isinstance(alt, dict) else {}})
     c, d = anfrage(basis, "GET", "/api/drucker/code?serial=GIBTSNICHT")
     pruefe("Zugangscode anzeigen: unbekannter Drucker → 404", c == 404, (c, d))
+    c, d = anfrage(basis, "GET", "/api/repetier/kachel")
+    pruefe("Repetier-Kachel ohne Repetier-Drucker: klare Meldung", c == 200 and d.get("ok") is False and "Repetier" in str(d.get("grund")), (c, d))
+    c, d = anfrage(basis, "GET", "/api/repetier/sorten")
+    pruefe("Repetier-Kachel: Sortenliste abrufbar", c == 200 and isinstance(d.get("sorten"), list), (c, d))
     c, d = anfrage(basis, "GET", "/waage-ui/gibtsnicht/")
     pruefe("Unbekannte Waage im Durchreichen → 404", c == 404, (c, d))
     # Rundgang: jede Adresse einmal aufrufen – ohne Drucker und Home Assistant darf etwas fehlen (4xx), aber nie abstürzen (5xx)
@@ -1610,6 +1637,7 @@ def main():
     signale_pruefen()
     leerspulen_pruefen()
     repetier_pruefen()
+    repetier_touch_pruefen()
     waage_ui_pruefen()
     schichtfotos_pruefen()
     abbruch_pruefen()

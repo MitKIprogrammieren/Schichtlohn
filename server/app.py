@@ -95,7 +95,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.63.1"
+VERSION = "3.63.2"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -691,6 +691,12 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(b, dict):
                 raise Fehler(400, "JSON-Objekt erwartet")
             return self._json(200, bambu_chip_anlegen(b))
+        if teile == ["repetier", "kachel"] and methode == "GET":
+            ip = self.client_address[0] if self.client_address else ""
+            ip = ip[7:] if ip.startswith("::ffff:") else ip
+            return self._json(200, repetier_kachel(ip, (q.get("drucker") or [""])[0], (q.get("profil") or [""])[0]))
+        if teile == ["repetier", "sorten"] and methode == "GET":
+            return self._json(200, {"sorten": repetier_sorten()})
         if teile == ["rollen"] and methode == "GET":
             return self._json(200, {"rollen": rollen_liste()})
         if teile == ["nachbuchen"] and methode == "POST":
