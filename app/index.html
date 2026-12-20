@@ -3255,7 +3255,7 @@ function zeile(d){const k=art(d),lauf=LAEUFT.has(d.status)||d.status==="pause",Z
     <div class="dl-akt">${licht!=null?`<button type="button" class="btn icon dl-lbtn${licht?" an":""}" data-dli="${esc(d.pre)}" data-an="${licht?0:1}" aria-pressed="${licht}" aria-label="Licht ${esc(d.name)} ${licht?"ausschalten":"einschalten"}" title="Licht ${licht?"aus":"an"}">${ICON_LICHT}</button>`:""}
     ${window.SRV&&S.srv?`<button type="button" class="btn icon dl-nabtn${lauf?" lauf":""}" data-na="${esc(d.name)}" aria-label="Notaus ${esc(d.name)}" title="Notaus">${window.NOTAUS?NOTAUS.ICON:""}</button>`:""}
     ${l3Geht(d,lauf)?`<button type="button" class="btn icon dl-kbtn" data-d3="${esc(d.key)}" aria-pressed="${D3.has(d.key)}" aria-label="3D-Ansicht ${esc(d.name)}" title="Live-3D">${ICON.cube}</button>`:""}
-    ${k!=="aus"&&d.pre&&!/^repetier_/.test(d.pre)?`<button type="button" class="btn icon dl-kbtn" data-dk="${esc(d.key)}" aria-pressed="${OFFEN.has(d.key)}" aria-label="Kamera ${esc(d.name)}" title="Kamera">${ICON_KAM}</button>`:""}</div></div>
+    ${k!=="aus"&&d.pre?`<button type="button" class="btn icon dl-kbtn" data-dk="${esc(d.key)}" aria-pressed="${OFFEN.has(d.key)}" aria-label="Kamera ${esc(d.name)}" title="Kamera">${ICON_KAM}</button>`:""}</div></div>
     ${k!=="aus"&&d.pre?dfKasten(Z,d.pre):""}${fort}${D3.has(d.key)&&l3Geht(d,lauf)?`<div class="dl-3d" data-k3="${esc(d.key)}"></div>`:""}${k!=="aus"&&d.pre?unten(d,lauf):""}</section>`}
 /* Licht an/aus: SchichtLohn-Server (eigene Drucker oder über HA), sonst direkt über Home Assistant */
 document.addEventListener("click",async e=>{const t=e.target.closest("[data-dli]");if(!t)return;e.preventDefault();const pre=t.dataset.dli,an=t.dataset.an==="1";

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.7 – 21.12.2026
+
+- Prusa am Repetier-Server: Die Webcam läuft jetzt auch in SchichtLohn (Kamera-Taste beim Drucker). Hat ein Drucker im Repetier-Server keine Webcam, sagt SchichtLohn das, statt ein leeres Bild zu zeigen.
+
 ## 3.63.6 – 21.12.2026
 
 - Prusa am Repetier-Server: Statt „AMS“ steht jetzt „Druckkopf“ (beim Snapmaker „Druckköpfe“); ist noch keine Rolle eingetragen, steht das dort. Die Kamera-Taste ist beim Prusa ausgeblendet, bis das Repetier-Kamerabild angebunden ist.

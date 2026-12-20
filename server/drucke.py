@@ -610,8 +610,12 @@ def kamera_grund(pre):
     dr = eigener_drucker(pre)
     if not dr:
         return "Drucker ist nicht direkt im SchichtLohn-Server eingetragen (Einstellungen → Drucker)"
+    if getattr(dr, "repetier", False) and not (getattr(dr, "slug", "") or dr.d.get("profil")):
+        return "Repetier-Server noch nicht erreicht – Kamerabild folgt, sobald der Drucker verbunden ist"
     if getattr(dr, "repetier", False):
-        return "Die Webcam am Repetier-Server zeigt SchichtLohn noch nicht – Bild in der Repetier-Oberfläche"
+        k = dr.kamera
+        return (k.fehler if k and k.fehler else "Repetier-Server schickt kein Kamerabild") + \
+            " – Webcam im Repetier-Server bei diesem Drucker eingerichtet?"
     if getattr(dr, "snapmaker", False):
         k = dr.kamera
         return (k.fehler + " – " if k and k.fehler else "") + f"Snapmaker {dr.d.get('ip')} schickt kein Kamerabild – Kamera am Drucker an?"
@@ -1008,7 +1012,17 @@ def drucker_kamera(dr):
     """Kamera eines eigenen Druckers (braucht IP und Zugangscode) – wird beim ersten Abruf angelegt."""
     ip, code = dr.d.get("ip"), dr.d.get("code")
     if getattr(dr, "repetier", False):
-        return None  # Webcam am Repetier-Server: noch nicht angebunden
+        # Webcam am Repetier-Server: Bild über dessen Schnittstelle, Profil und Kameranummer statt Zugangscode
+        slug = getattr(dr, "slug", "") or dr.d.get("profil") or ""
+        if not slug:
+            return None
+        ip, code = dr._basis(), f"{slug}|{int(_zahl(dr.d.get('kamera')))}"
+        k = dr.kamera
+        if k is None or k.ip != ip or k.code != code:
+            if k:
+                k.beenden()
+            k = dr.kamera = kamera_mod.Kamera(ip, code, "repetier", lambda t: print(t, flush=True))
+        return k
     if getattr(dr, "snapmaker", False):
         code = code or "-"  # Snapmaker: Kamerabild per HTTP, ohne Zugangscode
     if not (ip and code):

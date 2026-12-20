@@ -54,3 +54,18 @@ kern.liste_aendern("todo.filament", "add_item", {"item": "Extrudr PETG Rot", "de
 t, grund = drucke.sorte_fuer("GFG99", "#ff0000", "BEAR|Kopf 1")
 t2, _ = drucke.sorte_fuer("GFG99", "#ff0000", "Anderer|Kopf 1")
 print(bool(t) and t[0]["summary"] == "Extrudr PETG Rot" and t2 is None)
+# Webcam über den Repetier-Server: echtes Bild wird geholt, das „keine Kamera“-Bild gilt als Fehler
+import kamera
+LEER = b"\xff\xd8" + b"L" * 900 + b"\xff\xd9"
+ECHT = b"\xff\xd8" + b"E" * 900 + b"\xff\xd9"
+class K(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        b = ECHT if self.path.endswith("cam=0") and "MosQuito" in self.path else LEER
+        self.send_response(200); self.send_header("Content-Type", "image/jpeg"); self.end_headers(); self.wfile.write(b)
+ks = http.server.ThreadingHTTPServer(("127.0.0.1", 0), K); threading.Thread(target=ks.serve_forever, daemon=True).start()
+kb = "http://127.0.0.1:%d" % ks.server_port
+k1 = kamera.Kamera(kb, "Prusa_BEAR_BMG_MosQuito|0", "repetier", lambda t: None)
+k2 = kamera.Kamera(kb, "Prusa_BEAR|0", "repetier", lambda t: None)
+print("kamera", k1.holen(warten=5) == ECHT and k2.holen(warten=4) is None and "keine Webcam" in k2.fehler)
+k1.beenden(); k2.beenden()

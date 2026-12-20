@@ -118,7 +118,8 @@ class Kamera:
         fehlversuche = 0
         while not self._leerlauf():
             try:
-                (self._http if self.modell == "u1" else self._port6000 if nutzt_port6000(self.modell) else self._rtsp)()
+                (self._repetier if self.modell == "repetier" else self._http if self.modell == "u1"
+                 else self._port6000 if nutzt_port6000(self.modell) else self._rtsp)()
                 fehlversuche = 0
             except Exception as e:
                 fehlversuche += 1
@@ -169,6 +170,24 @@ class Kamera:
                 if fehler >= 2:
                     self._mjpeg(basis + "/webcam/stream.mjpg")
                     fehler = 0
+
+    def _repetier(self):
+        """Webcam am Repetier-Server: Einzelbilder über /printer/camjpg/<Profil>?cam=<Nr>. ip = Adresse mit Port,
+        code = „Profil|Kameranummer“. Liefert Repetier sein „keine Kamera“-Bild (gleich dem Bild einer nicht
+        vorhandenen Kamera), gilt das als Fehler statt als Kamerabild."""
+        slug, _, nr = str(self.code).partition("|")
+        url = f"{self.ip}/printer/camjpg/{urllib.parse.quote(slug)}?cam="
+        with urllib.request.urlopen(url + "99", timeout=8) as r:
+            leer = r.read()
+        while not self._leerlauf():
+            with urllib.request.urlopen(url + (nr or "0"), timeout=8) as r:
+                bild = r.read()
+            if bild[:2] != SOI:
+                raise ConnectionError("kein JPEG vom Repetier-Server")
+            if bild == leer:
+                raise ConnectionError("An diesem Drucker ist im Repetier-Server keine Webcam eingerichtet")
+            self._merken(bild)
+            self.stop.wait(0.5)
 
     def _mjpeg(self, url):
         with urllib.request.urlopen(url, timeout=10) as r:

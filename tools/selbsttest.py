@@ -150,8 +150,8 @@ def repetier_pruefen():
     r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "repetier_test.py"), os.path.join(REPO, "server")], capture_output=True,
                        text=True, env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp, timeout=90)
     z = r.stdout.strip().splitlines()
-    pruefe("Repetier: Druck fertig, Gramm aus der Druckdatei, Abbuchung an die eingetragene Sorte",
-           len(z) >= 2 and z[-2].endswith("True") and z[-1] == "True", r.stdout[-600:] + r.stderr[-800:])
+    pruefe("Repetier: Druck fertig, Gramm aus der Druckdatei, Abbuchung an die eingetragene Sorte, Webcam",
+           len(z) >= 3 and z[-3].endswith("True") and z[-2] == "True" and z[-1] == "kamera True", r.stdout[-600:] + r.stderr[-800:])
 
 
 def repetier_touch_pruefen():
