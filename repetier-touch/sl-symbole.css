@@ -55,3 +55,7 @@ rs-iconlist.home-grid rs-icon a h3{font-size:20px!important;line-height:1.15!imp
 .sidemenu h3{font-size:16px!important}
 span.h1-temps rs-button.h1-temp{font-size:19px!important}
 rs-headline h1{font-size:30px!important}
+/* Schrift: groß, aber ohne Worttrennung mitten im Wort */
+rs-iconlist.home-grid rs-icon a h3{font-size:19px!important;word-break:normal!important;overflow-wrap:normal!important;hyphens:manual!important;letter-spacing:-.2px!important}
+.sidemenu h3{font-size:14px!important;word-break:normal!important}
+span.h1-temps rs-button.h1-temp div,span.h1-temps rs-button.h1-temp span{font-size:18px!important;line-height:1.15!important}
