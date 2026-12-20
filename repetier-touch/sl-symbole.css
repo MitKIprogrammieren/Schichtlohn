@@ -50,3 +50,8 @@ span.h1-temps rs-button.h1-temp i.rs.h1-temp-icon::before{width:30px!important;h
 span.h1-temps rs-button.h1-temp{font-size:16px!important}
 /* Zähler noch größer */
 rs-iconlist.home-grid rs-icon .counter,.sidemenu .counter{font-size:22px!important;min-width:36px!important;height:36px!important;line-height:36px!important;border-radius:18px!important;padding:0 9px!important}
+/* Schrift noch größer */
+rs-iconlist.home-grid rs-icon a h3{font-size:20px!important;line-height:1.15!important}
+.sidemenu h3{font-size:16px!important}
+span.h1-temps rs-button.h1-temp{font-size:19px!important}
+rs-headline h1{font-size:30px!important}
