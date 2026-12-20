@@ -32,7 +32,7 @@ Listen haben dasselbe Format wie die To-do-Listen in Home Assistant
   GET  /api/alexa/personen            Personen aus Home Assistant (für „nur ansagen, wenn jemand daheim ist“)
   POST /api/rolle/vergessen {uid,id}  gemerkte (herausgenommene) Rolle vergessen
   GET  /api/druck/vorschau?pre=…     Vorschaubild des laufenden Drucks (Bambu-Cloud) → Adresse fürs Bild
-  GET  /api/live3d/<präfix>           Live-3D: Stelle der Düse im laufenden Druck · …/bahnen die Bahnen (gepackt, siehe live3d.py) · POST …/farbe eigene Farbe {i, farbe} · POST …/kamera eingemessene Kamera {p}
+  GET  /api/live3d/<präfix>           Live-3D: Stelle der Düse im laufenden Druck · …/bahnen die Bahnen (gepackt, siehe live3d.py) · POST …/farbe eigene Farbe {i, farbe} · POST …/einmessen Kamera von selbst einmessen · POST …/kamera eingemessene Kamera {p}
   GET  /api/druck/vorschaubild?pre=… das Bild selbst (vom Server vorgehalten)
   GET  /api/modelbrowser/datei?pfad=/f/… 3MF aus dem ModelBrowser (Freigabelink) für den Rechner
   POST /api/alexa/probe               Probe-Ansage {art} mit dem laufenden Druck (sonst Beispielwerten)
@@ -88,12 +88,13 @@ import kamera as kamera_mod
 import snapmaker as snapmaker_mod
 import platte as platte_mod
 import schichtfotos as schichtfotos_mod
+import einmessen
 import live3d
 import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.61.4"
+VERSION = "3.62.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1071,10 +1072,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(404, "Drucker unbekannt")
             if not p:
                 raise Fehler(400, "Kamerawerte unvollständig")
-            alle = daten_lesen("_live3d_kamera")[0] or {}
-            alle[dr.serial] = p
-            daten_schreiben("_live3d_kamera", alle)
+            live3d_kamera_merken(dr.serial, p)
             return self._json(200, {"ok": True})
+        if len(teile) == 3 and teile[0] == "live3d" and teile[2] == "einmessen" and methode == "POST":
+            # Kamera + Umriss: von selbst einmessen, läuft rund eine Minute im Hintergrund
+            return self._json(200, live3d_einmessen(eigener_drucker(teile[1])))
         if len(teile) in (2, 3) and teile[0] == "live3d" and methode == "GET":
             dr = eigener_drucker(teile[1])
             if not dr or getattr(dr, "snapmaker", False):

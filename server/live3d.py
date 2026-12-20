@@ -18,6 +18,8 @@ import zipfile
 
 import numpy as np
 
+import einmessen
+
 # x/y/z in 1/100 mm, x/y um RAND verschoben (Spülstellen liegen teils außerhalb der Platte); t = Sekunde, in der die Bahn fertig ist
 RAND = 20
 BAHN = np.dtype([("x0", "<u2"), ("y0", "<u2"), ("x1", "<u2"), ("y1", "<u2"), ("z", "<u2"), ("b", "u1"), ("h", "u1"),
@@ -384,7 +386,7 @@ def stand(dr, laufend, modell, jetzt=None, lager=None, kamera=None):
     farben = {f["i"]: f["farbe"] for f in fil}
     return {"da": True, "id": "%d-%s" % (int(a.get("start") or 0), "_".join(f"{o}.{s}" for o, s in sorted(skip.items()))),
             "schicht": dr.takt.schicht or 0, "schichten": max(g["start"] or {0: 0}), "pause": st == "PAUSE", "duese": aktive_duese(dr.p, modell),
-            "modell": modell or "", "umriss": umriss_geht(modell), "kamera": {"p": kamera} if kamera else None,
+            "modell": modell or "", "umriss": umriss_geht(modell), "kamera": {"p": kamera} if kamera else None, "einmessen": einmessen.stand(dr),
             "t": round(t, 2), "tempo": round(tempo, 3), "grenze": round(grenze, 2), "ende": round(g["ende"], 2),
             "bett": g["bett"] or BETT.get(modell, (256, 256)), "rand": RAND, "filamente": fil,
             "farben": [farben.get(i, "") for i in range(max(farben, default=0) + 1)]}

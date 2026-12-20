@@ -746,6 +746,58 @@ def ohne_kopf_pruefen():
     pruefe("Zeitraffer ohne Druckkopf: Kopf verschwindet", len(aus) == 15 and rest > 140, rest)
 
 
+def einmessen_pruefen(np, live3d):
+    """Kamera misst sich selbst ein: gemalte Teile auf körniger Platte, Druckkopf fährt durchs Bild."""
+    import types
+    import cv2
+    import einmessen as em
+    z = []
+    for s in range(1, 11):
+        for x, y in ((50, 50), (280, 50), (280, 270), (50, 270), (170, 160)):
+            e = [(x - 12, y - 10), (x + 12, y - 10), (x + 12, y + 10), (x - 12, y + 10)]
+            z += [(*a, *b, s * .2, 0, s) for a, b in zip(e, e[1:] + e[:1])] + [(x - 11, v, x + 11, v, s * .2, 1, s) for v in range(y - 9, y + 10, 3)]
+    z, b = np.array(z), np.zeros(len(z), live3d.BAHN)
+    for i, n in enumerate(("x0", "y0", "x1", "y1")):
+        b[n] = np.rint((z[:, i] + 20) * 100)
+    b["z"], b["b"], b["h"], b["art"], b["schicht"] = np.rint(z[:, 4] * 100), 42, 20, z[:, 5], z[:, 6]
+    rng, gr = np.random.default_rng(3), np.array([960., 540.])
+    start = em.vorgabe("h2c")
+    wahr = [v + d for v, d in zip(start, (5, -4, 3, .02, -.025, .015, .008, 0))]
+    tt, h = em.teile(b, 10, (330, 320), 20)
+    platte = np.full((540, 960, 3), (70, 100, 120), np.float32) + cv2.GaussianBlur(rng.normal(0, 60, (540, 960, 3)).astype(np.float32), (0, 0), 1)
+    for t in tt:
+        m, x, y = em.umriss(wahr, t, h, gr)
+        v = np.zeros((540, 960), np.uint8)
+        em._kleben(v, (m, x, y), 1)
+        platte[v > 0] = (45, 60, 160)
+    bilder = []
+    for i in range(12):
+        f = np.clip(platte + rng.normal(0, 5, platte.shape), 0, 255).astype(np.uint8)
+        cv2.rectangle(f, (i * 80, 60), (i * 80 + 200, 420), (35, 35, 35), -1)
+        bilder.append(cv2.imencode(".jpg", f)[1].tobytes())
+
+    class Kam:
+        n = 0
+
+        def naechstes(self, nach, warten=5):
+            self.n += 1
+            return bilder[(self.n - 1) % len(bilder)], float(self.n)
+
+    def messen(laeuft):
+        dr, p = types.SimpleNamespace(auftrag={}), []
+        em.starten(dr, Kam(), "h2c", lambda: b, (330, 320), 20, [start], laeuft, p.append, log=lambda *_: None, dauer=.3, anzahl=12)
+        ende = time.time() + 40
+        while (em.stand(dr) or {}).get("prozent") is not None and time.time() < ende:
+            time.sleep(.05)
+        return p, em.stand(dr)
+    p, st = messen(lambda: 10)
+    w = np.array([[x, y, 0.2 - h] for x in (50, 170, 280) for y in (50, 160, 270)])
+    ab = 100 * np.abs(em.bildpunkte(p[0], w, 16 / 9)[0] - em.bildpunkte(wahr, w, 16 / 9)[0]).max() if p else 99
+    pruefe("Live-3D: Kamera misst sich selbst ein, Druckkopf stört nicht", st.get("ok") is True and len(tt) == 5 and ab < 0.6, (st, ab))
+    p, st = messen(lambda: 0)
+    pruefe("Live-3D: in der Pause wird nichts eingemessen", not p and st.get("ok") is False, st)
+
+
 def live3d_pruefen():
     """Live-3D: Bahnen aus dem G-Code, Ausdünnen großer Drucke, geschätzte Stelle der Düse und Antworten für die App."""
     print("Live-3D")
@@ -804,9 +856,10 @@ def live3d_pruefen():
     pruefe("Live-3D: arbeitende Düse links oder rechts", du == ["R", "L", "R", "", ""] and live3d.aktive_duese({}, "h2c") == "", du)
     ok = [1, 2, 3, .9, .2, 0, .66, -.1]
     seite = open(os.path.join(REPO, "app", "index.html"), encoding="utf-8").read()
-    pruefe("Live-3D: Einmessen in der Pause gesperrt", 'a==="sichern"){if(st.pause)' in seite and seite.count('data-l3k="mess"${st.pause?" disabled":""}') == 2, "")
+    pruefe("Live-3D: Einmessen in der Pause gesperrt", 'a==="sichern"){if(st.pause)' in seite and seite.count('data-l3k="mess"${st.pause?" disabled":""}') == 2 and seite.count('data-l3k="auto"${st.pause?" disabled":""}') == 2, "")
     pruefe("Live-3D: Kamera-Einmessung geprüft, Umriss nicht beim A1", live3d.kamera_pruefen(ok) == ok and not any(live3d.kamera_pruefen(x) for x in (None, ok[:7], ok[:7] + ["x"], ok[:6] + [0, 0], ok[:7] + [float("nan")]))
            and live3d.umriss_geht("h2c") and live3d.umriss_geht("x1c") and not live3d.umriss_geht("a1mini"), "")
+    einmessen_pruefen(np, live3d)
     import drucker as dm
     d2 = dm.Drucker({"serial": "31B1"}, types.SimpleNamespace(log=print))
     d2._auftrag_speichern = lambda sofort=False: None

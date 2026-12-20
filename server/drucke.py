@@ -17,6 +17,8 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 import aktualisieren as aktualisieren_mod
 import bambu_fm
 import drucker as drucker_mod
+import einmessen
+import live3d
 import kamera as kamera_mod
 import mcp as mcp_mod
 import platte as platte_mod
@@ -438,6 +440,37 @@ def live3d_lager(dr):
            for x in rollen_liste() if x["drucker"] == name and x.get("uid")}
     _LIVE_LAGER[name] = (time.time(), out)
     return out
+
+
+def live3d_kamera_merken(serial, p):
+    """Eingemessene Kamera eines Druckers ablegen (Kamera + Umriss)."""
+    with _db_lock:
+        alle = daten_lesen("_live3d_kamera")[0] or {}
+        alle[serial] = p
+        daten_schreiben("_live3d_kamera", alle)
+
+
+def live3d_einmessen(dr):
+    """Kamera von selbst einmessen: startet im Hintergrund, der Stand kommt mit /api/live3d/<präfix>."""
+    modell = drucker_mod.modell_von(dr.d) if dr else ""
+    if not dr or getattr(dr, "snapmaker", False) or not live3d.umriss_geht(modell):
+        raise Fehler(404, "Bei diesem Drucker geht das nicht")
+    a = dr.auftrag
+    if not a or str(dr.p.get("gcode_state") or "").upper() != "RUNNING":
+        raise Fehler(409, "Das geht nur, während er druckt")
+    if not live3d.vorbereiten(a, dr.wirt.log):
+        raise Fehler(409, "Die Druckdatei wird noch gelesen, gleich noch einmal versuchen")
+    kam = drucker_kamera(dr)
+    if not kam:
+        raise Fehler(409, "Kein Kamerabild: IP-Adresse oder Zugangscode fehlt")
+    alt = (daten_lesen("_live3d_kamera")[0] or {}).get(dr.serial)
+    g = a["live"]
+    neu = einmessen.starten(
+        dr, kam, modell, lambda: live3d.ohne_uebersprungene(g, live3d._skip(a)), g["bett"] or live3d.BETT.get(modell, (256, 256)), live3d.RAND,
+        [einmessen.vorgabe(modell)] + ([alt] if alt else []),
+        lambda: (dr.takt.schicht or 0) if str(dr.p.get("gcode_state") or "").upper() == "RUNNING" else 0,
+        lambda p: live3d_kamera_merken(dr.serial, p), dr.wirt.log)
+    return {"ok": True, "gestartet": neu, "einmessen": einmessen.stand(dr)}
 
 
 def _schaetzungen_verteilen(liste, sorten):

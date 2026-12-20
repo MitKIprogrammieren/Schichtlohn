@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.62.0 – 20.12.2026
+
+- Kamera misst sich selbst ein: Bei „Kamera + Umriss“ auf „Automatisch einmessen“ tippen. SL sucht die gedruckten Teile im Kamerabild und speichert die Lage, das dauert rund eine Minute. Von Hand geht es weiterhin.
+
 ## 3.61.4 – 19.12.2026
 
 - Kamera einmessen geht nur noch, während der Drucker druckt. In der Pause steht die Platte anders, danach saß der Körper im Kamerabild falsch.
