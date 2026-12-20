@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.62.3 – 20.12.2026
+
+- Kamera einmessen: Klappt jetzt auch, wenn mehrere Teile unten durch einen Rand verbunden sind.
+
 ## 3.62.2 – 20.12.2026
 
 - Kamera einmessen: Hohe, schlanke Teile werden jetzt zuverlässig erkannt.

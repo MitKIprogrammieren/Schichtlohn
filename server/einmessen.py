@@ -167,9 +167,9 @@ def umriss(p, stuecke, hoehe, gr, boden=0.0):
     return m, int(x0), int(y0)
 
 
-def abschnitte(tt):
+def abschnitte(tt, hoechstens=26):
     """Hohe Teile in Abschnitte teilen: unten steht der Fuß vor der Platte, oben der Rest vor dem Innenraum – als eine Fläche wäre beides
-    schlecht zu erkennen. → [(Stücke, Boden in mm, Nummer des Teils)], der Fuß je Teil zuerst"""
+    schlecht zu erkennen. Was nur unten zusammenhängt (Rand, gemeinsamer Fuß), zählt oben einzeln. → [(Stücke, Boden in mm, Nummer des Teils)]"""
     out = []
     for n, t in enumerate(tt):
         boden = 0.0
@@ -182,6 +182,31 @@ def abschnitte(tt):
             else:
                 out.append((s, boden, n))
             boden = s[-1][1]
+    einzeln = [(i, u, n) for s, u, n in out for i in (_inseln(s) if u else [s])]
+    einzeln.sort(key=lambda x: -sum(cv2.contourArea(c.astype(np.float32)) for c in x[0][0][0]))
+    return einzeln[:hoechstens]
+
+
+def _inseln(stuecke):
+    """Stücke eines Abschnitts nach Inseln trennen; Krümel fallen weg."""
+    alle = np.vstack([c for k, _ in stuecke for c in k])
+    u = alle.min(0) - 5
+    g = np.ceil((alle.max(0) - u + 5) / RASTER).astype(int)
+    m = np.zeros((g[1], g[0]), np.uint8)
+    for k, _ in stuecke:
+        for c in k:
+            cv2.fillPoly(m, [np.rint((c - u) / RASTER).astype(np.int32)], 1)
+    n, lab = cv2.connectedComponents(cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))))
+    out = []
+    for i in range(1, n):
+        if int(m[lab == i].sum()) * RASTER ** 2 < 15:
+            continue
+        s = []
+        for k, z in stuecke:
+            p = [c for c in k if lab[tuple(np.rint((c[0] - u) / RASTER).astype(int)[::-1])] == i]
+            if p:
+                s.append((p, z))
+        out.append(s)
     return out
 
 
@@ -314,11 +339,10 @@ def suchen(bild, b, schicht, bett, rand, start, modell="h2", versuche=5000):
         if best is None or gew @ g > gew @ best[1]:
             best = (p, g)
     p, g = best
-    # Grenzwerte aus Versuchen mit echten Plattenbildern: darunter lag die gefundene Stelle oft daneben. Es zählen die Füße auf der Platte.
-    fuss = [x for x, (_, u, _) in zip(g, tt) if u == 0]
-    gefunden = sum(x >= .35 for x in fuss)
-    sicher = float(np.median(fuss)) >= (1.2 if zahl == 1 else .75) and gefunden >= .7 * zahl
-    return {"p": [round(float(v), 6) for v in p], "sicher": sicher, "teile": zahl, "gefunden": gefunden, "guete": [round(x, 2) for x in g], "hoehe": hoehe}
+    # Grenzwerte aus Versuchen mit echten Kamerabildern: darunter lag die gefundene Stelle oft daneben
+    gefunden = sum(x >= .35 for x in g)
+    sicher = float(np.median(g)) >= (1.2 if len(g) == 1 else .75 if len(g) < 4 else .6) and gefunden >= .7 * len(g)
+    return {"p": [round(float(v), 6) for v in p], "sicher": sicher, "teile": len(g), "gefunden": gefunden, "guete": [round(x, 2) for x in g], "hoehe": hoehe}
 
 
 # ---- Ablauf im Hintergrund
@@ -382,7 +406,7 @@ def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=prin
             return True, "Nachgemessen: Jetzt passt es auch weiter oben."
         if e["teile"] == 1:
             return True, "Fertig. Es liegt nur ein Teil auf der Platte, genau dort passt es. Mit mehreren verteilten Teilen wird es überall genau."
-        return True, f"Fertig: {e['gefunden']} von {e['teile']} Teilen erkannt und gespeichert." + ("" if (modell or "").startswith(("h2", "x2")) else " Bitte kurz prüfen, ob der Umriss auf den Teilen sitzt.")
+        return True, f"Fertig und gespeichert: {e['gefunden']} von {e['teile']} Stellen erkannt." + ("" if (modell or "").startswith(("h2", "x2")) else " Bitte kurz prüfen, ob der Umriss auf den Teilen sitzt.")
 
     def rahmen():
         try:

@@ -801,9 +801,11 @@ def einmessen_pruefen(np, live3d):
     alt = types.SimpleNamespace(auftrag={}, einmess_bei=({}, 0.6))
     pruefe("Live-3D: Nachmessen nur im selben Druck und wenn er deutlich höher ist", em.nachmessen_faellig(dr, hoch, 10) and not em.nachmessen_faellig(dr, b, 10)
            and not em.nachmessen_faellig(alt, hoch, 10) and not em.nachmessen_faellig(types.SimpleNamespace(auftrag={}), hoch, 10), "")
-    lagen = [([np.zeros((4, 2))], z) for z in (1, 8, 14, 20, 45, 46, 99)]
-    ab = em.abschnitte([lagen, lagen[:2], [lagen[6]]])
-    pruefe("Live-3D: hohe Teile in Abschnitte geteilt, Fuß zuerst, nichts verloren", [(len(s), u, n) for s, u, n in ab] == [(3, 0.0, 0), (2, 14, 0), (2, 45, 0), (2, 0.0, 1), (1, 0.0, 2)], ab)
+    def eck(x, w):
+        return np.array([(x - w, 90), (x + w, 90), (x + w, 110), (x - w, 110)], float)
+    lagen = [([eck(100, 60)], 0.2), ([eck(60, 8), eck(140, 8)], 10), ([eck(60, 8), eck(140, 8)], 30), ([eck(60, 8)], 80)]
+    ab = [(round(u, 1), len(s), sum(len(k) for k, _ in s), n) for s, u, n in em.abschnitte([lagen])]
+    pruefe("Live-3D: hohe Teile in Abschnitte geteilt, unten verbundene Stiele oben einzeln", ab == [(0.0, 2, 3, 0), (10, 1, 1, 0), (10, 1, 1, 0), (30, 1, 1, 0)], ab)
     p, st = messen(lambda: 0)
     pruefe("Live-3D: in der Pause wird nichts eingemessen", not p and st.get("ok") is False, st)
 
