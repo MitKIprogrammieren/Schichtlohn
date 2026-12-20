@@ -7,13 +7,13 @@ import re
 import shutil
 import sys
 
-FARBEN = [  # Gold → SchichtLohn-Grün, Grautöne → SL-Töne
-    (r"#c89b4d", "#00ae42"), (r"rgba\(\s*200\s*,\s*155\s*,\s*77\s*,", "rgba(0,174,66,"),
-    (r"rgb\(\s*190\.4\d*\s*,\s*142\.3\d*\s*,\s*58\.8\d*\s*\)", "rgb(0,150,57)"),
-    (r"#9d6c1c", "#00893a"), (r"#ecdcb8", "#c9f2d6"), (r"#cbb083", "#7ee2a2"),
-    (r"#26262b", "#1f2328"), (r"#16161a", "#14171a"), (r"rgba\(\s*22\s*,\s*22\s*,\s*26\s*,", "rgba(20,23,26,"),
-    (r"#1a1a1e", "#1b1f23"), (r"#1d1d22", "#1b1f23"), (r"#1f1f24", "#1b1f23"), (r"#2c2c32", "#24282d"),
-    (r"#3a3a42", "#3a4047"), (r"#44444d", "#4a5058"), (r"#e8e8ea", "#e8eaed"),
+FARBEN = [  # Repetier-Gold → SL-Grün (#30d158), Grautöne → SL-Töne (Schwarz, Karten #2c2c2e), Schrift #f5f5f7
+    (r"#c89b4d", "#30d158"), (r"rgba\(\s*200\s*,\s*155\s*,\s*77\s*,", "rgba(48,209,88,"),
+    (r"rgb\(\s*190\.4\d*\s*,\s*142\.3\d*\s*,\s*58\.8\d*\s*\)", "rgb(40,184,76)"),
+    (r"#9d6c1c", "#248a3d"), (r"#ecdcb8", "#f5f5f7"), (r"#cbb083", "#a1a1a8"),
+    (r"#26262b", "#2c2c2e"), (r"#16161a", "#000000"), (r"rgba\(\s*22\s*,\s*22\s*,\s*26\s*,", "rgba(0,0,0,"),
+    (r"#1a1a1e", "#000000"), (r"#1d1d22", "#1c1c1e"), (r"#1f1f24", "#1c1c1e"), (r"#2c2c32", "#3a3a3c"),
+    (r"#3a3a42", "#48484a"), (r"#44444d", "#545458"), (r"#e8e8ea", "#f5f5f7"), (r"#787878", "#8e8e93"),
 ]
 
 
