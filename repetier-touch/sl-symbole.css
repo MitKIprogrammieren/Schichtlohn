@@ -39,3 +39,5 @@ rs-iconlist.home-grid rs-icon a .rsicon:has(svg.fa-power-off)::before{content:""
 rs-iconlist.home-grid rs-icon a h3{font-size:17px!important;line-height:1.2!important}
 .sidemenu h3{font-size:14px!important}
 .h1-temp-icon{font-size:22px!important}
+/* Zähler (z. B. Warteschlange) größer */
+rs-iconlist.home-grid rs-icon .counter,.sidemenu .counter{font-size:17px!important;min-width:28px!important;height:28px!important;line-height:28px!important;padding:0 7px!important;border-radius:14px!important;font-weight:700!important;background:#ff453a!important;color:#fff!important;text-align:center!important;box-sizing:border-box!important}
