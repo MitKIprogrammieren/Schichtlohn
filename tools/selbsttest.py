@@ -1504,6 +1504,22 @@ s.seite_import_auftrag("kb1", ('<html><head><title>Christmas Star | Printables.c
 assert s.AUFTRAEGE["kb1"]["status"] == "fertig" and s.AUFTRAEGE["kb1"]["plattform"] == "Printables", s.AUFTRAEGE["kb1"]
 assert ("POST", "/api/import_seite") in s.OFFEN and ("PUT", "/api/import_seite") in s.OFFEN
 assert ("PUT", "/api/import_datei") in s.OFFEN
+za = s.pfad("3D Sets", "Lambo Off Road"); zb = s.pfad("Cults 3D", "RC Car Lambo")
+for o_, d_ in ((za, "Daten"), (za, "Bilder"), (zb, "Bilder")):
+    os.makedirs(os.path.join(o_, d_), exist_ok=True)
+open(os.path.join(za, "Daten", "guide.pdf"), "wb").write(b"%PDF")
+open(os.path.join(za, "Bilder", "nas_01.jpg"), "wb").write(b"j")
+open(os.path.join(zb, "Bilder", "0web_01.jpg"), "wb").write(b"w")
+open(os.path.join(zb, "seite.html"), "w").write("<html/>")
+s.info_setzen(za, titel="Lambo", nas=[{"pfad": "/RC-Modelle/3DSets/lambo.zip", "name": "lambo.zip"}])
+s.info_setzen(zb, titel="RC Car Lambo", url="https://cults3d.com/de/modell-3d/lambo", platzhalter=True)
+zr = s.claude_api("zusammenlegen", {"von_plattform": "3D Sets", "von_modell": "Lambo Off Road", "ziel_plattform": "Cults 3D",
+                                    "ziel_modell": "RC Car Lambo", "neu_plattform": "MRPAULM"})
+zo = s.pfad("MRPAULM", "RC Car Lambo"); zi_ = s.info_lesen(zo)
+assert zr["plattform"] == "MRPAULM" and not os.path.exists(za) and not os.path.exists(zb), zr
+assert os.path.exists(os.path.join(zo, "Daten", "guide.pdf")) and os.path.exists(os.path.join(zo, "seite.html"))
+assert not os.path.exists(os.path.join(zo, "Bilder", "nas_01.jpg")) and zi_["url"].startswith("https://cults3d") and not zi_.get("platzhalter")
+assert s.json_lesen(os.path.join(s.DATEN, ".zuordnung.json"))["/RC-Modelle/3DSets/lambo.zip"] == ["MRPAULM", "RC Car Lambo"]
 os.makedirs(os.path.join(s.DATEN, ".tmp"), exist_ok=True)
 tz = os.path.join(s.DATEN, ".tmp", "kb-zip")
 with zf.ZipFile(tz, "w") as z:
@@ -1541,7 +1557,7 @@ def modelbrowser_claude_pruefen():
                 "class S: WERKZEUGE=[]; W_NACH_NAME={}\n"
                 "print(m.erweitern(S), sorted(S.W_NACH_NAME))" % os.path.join(REPO, "werke", "server", "erweiterungen", "modelbrowser.py"))
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("9 ") and "mb_nas_kopieren" in r.stdout, r.stdout + r.stderr[-500:])
+        pruefe("Werke: ModelBrowser-Werkzeuge", r.stdout.startswith("10 ") and "mb_zusammenlegen" in r.stdout, r.stdout + r.stderr[-500:])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

@@ -6143,6 +6143,9 @@ def claude_api(w, a):
                 "auftraege": [{k: v for k, v in x.items() if k in ("id", "status", "schritt", "url", "text")} for x in list(AUFTRAEGE.values())[-20:]]}
     if w == "modelle":
         return {"modelle": claude_modelle(a.get("text", ""), a.get("plattform", ""))}
+    if w == "zusammenlegen":
+        return modell_zusammenlegen(a.get("von_plattform", ""), a.get("von_modell", ""), a.get("ziel_plattform", ""),
+                                    a.get("ziel_modell", ""), a.get("neu_plattform") or None, a.get("neu_modell") or None)
     if w == "modell":
         r = modell(a.get("plattform", ""), a.get("modell", ""))
         if not r:
@@ -7556,6 +7559,72 @@ def doppelte_zusammenfuehren(g):
         BAUM_ZWISCHEN["veraltet"] = True
     return n
 
+
+
+def modell_zusammenlegen(p_von, m_von, p_ziel, m_ziel, np=None, nm=None):
+    """Ein Modell in ein anderes legen – auch über Plattformen hinweg (z. B. Cults-Seite + NAS-ZIP aus 3D Sets).
+    Dateien, Bilder, NAS-Verknüpfungen, Notizen und (falls dem Ziel fehlt) die gespeicherte Seite wandern mit;
+    das leere Modell kommt in den Papierkorb. Mit np/nm wird das Ergebnis danach noch verschoben/umbenannt."""
+    von, ziel = pfad(p_von, m_von), pfad(p_ziel, m_ziel)
+    if von == ziel or not os.path.isdir(von) or not os.path.isdir(ziel):
+        raise ValueError("Beide Modelle müssen existieren und verschieden sein.")
+    vi, zi = info_lesen(von), info_lesen(ziel)
+    ziel_hat_fotos = any(x["name"].startswith(("0web_", "eigen_")) for x in dateien(os.path.join(ziel, "Bilder")))
+    n = 0
+    for unter in ("Daten", "Bilder"):
+        q = os.path.join(von, unter)
+        if not os.path.isdir(q):
+            continue
+        os.makedirs(os.path.join(ziel, unter), exist_ok=True)
+        for x in dateien(q):
+            if unter == "Bilder" and ziel_hat_fotos and not x["name"].startswith("eigen_"):
+                continue
+            z = freier_platz_name(os.path.join(ziel, unter), x["name"], x["groesse"])
+            if z:
+                shutil.move(os.path.join(q, x["name"]), z)
+                n += 1
+    if os.path.exists(os.path.join(von, "seite.html")) and not os.path.exists(os.path.join(ziel, "seite.html")):
+        shutil.move(os.path.join(von, "seite.html"), os.path.join(ziel, "seite.html"))
+    werte = {}
+    for f in ("status", "notiz", "bewertung", "filament", "url", "titel", "beschreibung", "autor", "cults_url"):
+        if vi.get(f) and not zi.get(f):
+            werte[f] = vi[f]
+    for f in ("tagebuch", "sammlungen", "nas"):
+        if vi.get(f):
+            werte[f] = (zi.get(f) or []) + [x for x in vi[f] if x not in (zi.get(f) or [])]
+    if zi.get("platzhalter") and dateien(os.path.join(ziel, "Daten")) + (werte.get("nas") or zi.get("nas") or []):
+        werte["platzhalter"] = None
+    if werte:
+        info_setzen(ziel, **werte)
+    if np or nm:
+        neu = pfad(np or p_ziel, nm or m_ziel)
+        if neu != ziel:
+            if os.path.exists(neu):
+                raise ValueError("Am neuen Platz gibt es schon ein Modell mit dem Namen.")
+            os.makedirs(os.path.dirname(neu), exist_ok=True)
+            shutil.move(ziel, neu)
+            try:
+                os.rmdir(os.path.dirname(ziel))
+            except OSError:
+                pass
+            ziel = neu
+    gz, mz = os.path.basename(os.path.dirname(ziel)), os.path.basename(ziel)
+    zd = os.path.join(DATEN, ".zuordnung.json")  # NAS-Zuordnungen umbiegen, sonst entsteht das Doppel beim Einlesen neu
+    zu = json_lesen(zd) or {}
+    if isinstance(zu, dict):
+        alt = {(p_von, m_von), (p_ziel, m_ziel)}
+        zu = {a: [gz, mz] if isinstance(v, list) and tuple(v) in alt else v for a, v in zu.items()}
+        zu.update({e["pfad"]: [gz, mz] for e in info_lesen(ziel).get("nas") or [] if e.get("pfad")})
+        json_schreiben(zd, zu)
+    os.makedirs(os.path.join(DATEN, ".papierkorb"), exist_ok=True)
+    shutil.move(von, os.path.join(DATEN, ".papierkorb", f"{p_von} – {m_von} – zusammengelegt – {int(time.time())}"))
+    try:
+        os.rmdir(os.path.dirname(von))
+    except OSError:
+        pass
+    BAUM_ZWISCHEN["veraltet"] = True
+    print(f"Zusammengelegt: „{p_von}/{m_von}“ → „{gz}/{mz}“ ({n} Dateien/Bilder)", flush=True)
+    return {"ok": True, "plattform": gz, "modell": mz, "verschoben": n}
 
 DOPPEL_RUECK_AB = 1797616800  # 18.12.2026 19:00 Uhr: an dem Abend wurden über Titel falsche Modelle zusammengelegt
 DOPPEL_RUECK_MARKE = os.path.join(DATEN, ".doppelte-rueckgaengig-1")
