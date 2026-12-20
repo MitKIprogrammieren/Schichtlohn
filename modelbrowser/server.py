@@ -3026,6 +3026,8 @@ def nas_scan(aid=None, mit_vorschau=True):
             rest = []
             for e in gruppen[g]:
                 z = fest.get(e["pfad"])
+                if z == NAS_WEG:  # bewusst ohne eigenes Modell (z. B. Bonus-Sammelarchiv)
+                    continue
                 if z and os.path.isdir(pfad(z[0], z[1])):
                     fest_paare.setdefault((z[0], z[1]), []).append(e)
                 else:
@@ -7961,6 +7963,32 @@ def cults_abgleich_schleife():
 # Liste im Repo: modelbrowser/bonus_liste.txt „Name|Version|Drive-ID|bisherige Ordner“ (aus Matmires Patreon-Beitrag).
 # Je Bonus-Teil ein Modell mit sauberem Namen, Doppel zusammengelegt, aktuelle Datei direkt von Google Drive.
 BONUS_SAMMEL = ["BonusFiles", "BonusFiles Keychains", "BonusFiles Magnets Part 1", "BonusFiles Magnets Part 2"]
+# In .zuordnung.json: diese NAS-Datei bekommt kein eigenes Modell (z. B. die Bonus-Sammelarchive in 3DModelle/Matmire Makes,
+# deren Teile längst eigene Modelle haben – sonst legt das NAS-Einlesen „BonusFiles …“ immer wieder neu an).
+NAS_WEG = ["-", "-"]
+BONUS_SAMMEL_DATEI = re.compile(r"^MMM_BonusFiles\b.*\.(zip|rar|7z)$", re.I)
+
+
+def bonus_sammel_ausblenden(g, sammel_infos=()):
+    """Die Sammelarchive auf der NAS für das NAS-Einlesen dauerhaft ausblenden. Gibt die Zahl neuer Einträge zurück."""
+    pfade = set()
+    for i in sammel_infos:
+        pfade.update(e["pfad"] for e in i.get("nas") or [] if e.get("pfad"))
+    sl = os.path.join(SAMMLUNG_LOKAL, g)
+    for f in os.listdir(sl) if os.path.isdir(sl) else []:
+        if BONUS_SAMMEL_DATEI.match(f):
+            pfade.add(f"{SAMMLUNG_ORDNER}/{g}/{f}")
+    if not pfade:
+        return 0
+    zd = os.path.join(DATEN, ".zuordnung.json")
+    zu = json_lesen(zd) or {}
+    if not isinstance(zu, dict):
+        return 0
+    neu = {x: NAS_WEG for x in pfade if zu.get(x) != NAS_WEG}
+    if neu:
+        zu.update(neu)
+        json_schreiben(zd, zu)
+    return len(neu)
 
 
 def bonus_liste_laden():
@@ -8106,6 +8134,9 @@ def bonus_aufbauen(g="Matmire Makes"):
         info_setzen(haupt, **werte)
     # Die Sammel-Modelle aus dem Drive-Ordner sind jetzt aufgeteilt – in den Papierkorb, wenn alles geladen ist
     if not fehler:
+        k = bonus_sammel_ausblenden(g, [info_lesen(os.path.join(pg, m)) for m in BONUS_SAMMEL])
+        if k:
+            print(f"Bonus: {k} Sammelarchiv(e) auf der NAS ausgeblendet (kein eigenes Modell mehr)", flush=True)
         for m in BONUS_SAMMEL:
             o = os.path.join(pg, m)
             if os.path.isdir(o):

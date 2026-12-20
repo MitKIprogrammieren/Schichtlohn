@@ -1421,7 +1421,11 @@ def _gdr(fid, ordner):
     n = {"ID1": "MMM_Axolotl_Magnet_v05.zip", "ID2": "MMMini_Jackalopes_v01.zip"}[fid]; open(os.path.join(ordner, n), "wb").write(b"z"); return n
 s.gdr_datei_laden = _gdr
 s.designer_patreon_fotos = lambda g=None: None
+open(os.path.join(nz, "MMM_BonusFiles Magnets Part 1.rar"), "wb").write(b"r")
 s.bonus_aufbauen()
+zu_ = s.json_lesen(os.path.join(s.DATEN, ".zuordnung.json")) or {}
+assert zu_.get("/3DModelle/Matmire Makes/MMM_BonusFiles Magnets Part 1.rar") == s.NAS_WEG, zu_
+assert s.bonus_sammel_ausblenden("Matmire Makes") == 0  # schon eingetragen: nichts doppelt
 am = os.path.join(pgm, "Axolotl Magnet")
 assert sorted(os.listdir(os.path.join(am, "Daten"))) == ["MMM_Axolotl_Magnet_v05.zip", "alt.stl", "b.stl"], os.listdir(os.path.join(am, "Daten"))
 assert not os.path.exists(os.path.join(pgm, "Axolotl magnet 75 10x2")) and not os.path.exists(os.path.join(pgm, "BonusFiles"))
