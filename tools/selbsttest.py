@@ -169,7 +169,7 @@ def repetier_touch_pruefen():
     r = subprocess.run([sys.executable, os.path.join(d, "sl_look.py"), www, os.path.join(tmp, "sl"), "http://192.168.1.30:8093", d], capture_output=True, text=True)
     app = open(os.path.join(tmp, "sl/modules/front2/app/app.html")).read() if r.returncode == 0 else ""
     css = open(os.path.join(tmp, "sl/modules/front2/www/css/ui.css")).read() if r.returncode == 0 else ""
-    pruefe("Repetier Touch: SL-Farben und Kachel eingebunden", "sl-kachel.js" in app and "ui.css?v=n1sl" in app and "#c89b4d" not in css
+    pruefe("Repetier Touch: SL-Farben und Kachel eingebunden", "sl-kachel.js" in app and "ui.css?v=n1sl" in app and "#c89b4d" not in css and "rs-queue::before" in css
            and os.path.exists(os.path.join(tmp, "sl/modules/front2/app/sl-kachel.js")), r.stdout + r.stderr[-600:])
     r = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(process.argv[1],'utf8'))", os.path.join(d, "sl-kachel.js")], capture_output=True, text=True)
     pruefe("Repetier Touch: Kachel-Skript ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])

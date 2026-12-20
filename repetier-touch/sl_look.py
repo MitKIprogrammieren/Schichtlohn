@@ -30,6 +30,9 @@ def main(www, ziel, sl, quelle):
         n += k
     if n < 100:
         sys.exit(f"Nur {n} Farben gefunden – die Oberfläche hat sich geändert, SL-Look nicht angewendet")
+    symbole = os.path.join(quelle, "sl-symbole.css")
+    if os.path.isfile(symbole):  # SL-Strich-Symbole statt der Repetier-Symbole
+        css += "\n" + open(symbole, encoding="utf-8").read()
     app = open(app_q, encoding="utf-8").read()
     app = re.sub(r"(ui\.css\?v=)([^\"']*)", r"\1\2sl", app, count=1)  # Browser lädt die neue Stildatei sicher neu
     zusatz = ('<script>window.SL_URL=%r;</script><script src="/modules/front2/app/sl-kachel.js?v=1"></script>' % sl.rstrip("/"))

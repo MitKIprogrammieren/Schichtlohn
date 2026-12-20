@@ -53,6 +53,7 @@ if [ -n "$ALT" ] && [ "$ALT" != "$SHADOW" ]; then echo "Es ist schon ein anderes
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 curl -fsSL "$QUELLE/sl_look.py" -o "$TMP/sl_look.py"
 curl -fsSL "$QUELLE/sl-kachel.js" -o "$TMP/sl-kachel.js"
+curl -fsSL "$QUELLE/sl-symbole.css" -o "$TMP/sl-symbole.css"
 rm -rf "$SHADOW.neu"; mkdir -p "$SHADOW.neu"
 python3 "$TMP/sl_look.py" "$WWW" "$SHADOW.neu" "$SL" "$TMP"
 rm -rf "$SHADOW"; mv "$SHADOW.neu" "$SHADOW"
