@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.62.2 – 20.12.2026
+
+- Kamera einmessen: Hohe, schlanke Teile werden jetzt zuverlässig erkannt.
+
 ## 3.62.1 – 20.12.2026
 
 - Kamera einmessen: Wird ein Druck deutlich höher, misst SL bei offener Kamera-Ansicht von selbst nach. So passt der Körper auch oben an hohen Teilen.

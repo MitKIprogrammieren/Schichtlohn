@@ -19,6 +19,7 @@ SPIEL = {True: np.array([10, 10, 8, .05, .05, .04, .02]), False: np.array([20, 2
 BREITE = 960        # Arbeitsbreite in Pixeln
 RASTER = 0.5        # mm je Pixel beim Lesen der Schichten
 BILDER, DAUER = 45, 60  # so viele Bilder in so vielen Sekunden
+STUFEN_MM = (14, 45, 100)  # Grenzen der Abschnitte bei hohen Teilen
 MIN_HOEHE = 0.5     # mm; darunter sind die Teile im Bild kaum zu sehen
 
 
@@ -131,7 +132,7 @@ def teile(b, schicht, bett, rand, hoechstens=14):
     return [w[2] for w in wahl], hoehe
 
 
-def umriss(p, stuecke, hoehe, gr):
+def umriss(p, stuecke, hoehe, gr, boden=0.0):
     """Sichtbare Form eines Teils im Bild als Maske → (Maske, x, y) oder None, wenn es nicht ganz im Bild ist"""
     asp, alle = gr[0] / gr[1], []
     for k, z in stuecke:
@@ -159,11 +160,29 @@ def umriss(p, stuecke, hoehe, gr):
         m |= lage
     for o, z, c in alle:  # Seitenwände bis zur Lage darunter
         i = zs.index(z)
-        u, _ = bildpunkte(p, np.column_stack([c, np.full(len(c), (zs[i - 1] if i else 0.0) - hoehe)]), asp)
+        u, _ = bildpunkte(p, np.column_stack([c, np.full(len(c), (zs[i - 1] if i else boden) - hoehe)]), asp)
         u = u * gr
         for a, e, f, g in zip(o[:-1], o[1:], u[1:], u[:-1]):
             cv2.fillConvexPoly(m, np.rint((np.array([a, e, f, g]) - (x0, y0)) * 16).astype(np.int32), 1, cv2.LINE_8, 4)
     return m, int(x0), int(y0)
+
+
+def abschnitte(tt):
+    """Hohe Teile in Abschnitte teilen: unten steht der Fuß vor der Platte, oben der Rest vor dem Innenraum – als eine Fläche wäre beides
+    schlecht zu erkennen. → [(Stücke, Boden in mm, Nummer des Teils)], der Fuß je Teil zuerst"""
+    out = []
+    for n, t in enumerate(tt):
+        boden = 0.0
+        for von, bis in zip((0, *STUFEN_MM), (*STUFEN_MM, math.inf)):
+            s = [x for x in t if von < x[1] <= bis]
+            if not s:
+                continue
+            if boden and s[-1][1] - boden < 3:  # zu niedrig für einen eigenen Abschnitt
+                out[-1][0].extend(s)
+            else:
+                out.append((s, boden, n))
+            boden = s[-1][1]
+    return out
 
 
 # ---- Suchen
@@ -205,8 +224,8 @@ def _karte(bild, m, x0, y0, weit, andere):
 
 
 def _masken(p, tt, hoehe, gr):
-    """Je Teil (Maske, x, y, Maske aller anderen) oder None"""
-    roh = [umriss(p, t, hoehe, gr) for t in tt]
+    """Je Abschnitt (Maske, x, y, Maske aller anderen) oder None"""
+    roh = [umriss(p, s, hoehe, gr, boden) for s, boden, _ in tt]
     summe = np.zeros((int(gr[1]), int(gr[0])), np.uint8)
     for r in roh:
         if r:
@@ -253,12 +272,14 @@ def suchen(bild, b, schicht, bett, rand, start, modell="h2", versuche=5000):
     tt, hoehe = teile(b, schicht, bett, rand)
     if not tt or hoehe < MIN_HOEHE:
         return {"grund": "Es ist noch zu wenig gedruckt. Bitte in ein paar Schichten noch einmal versuchen."}
+    zahl, tt = len(tt), abschnitte(tt)
     lab = vorbereiten(bild)
     gr = np.array([lab.shape[1], lab.shape[0]], float)
     asp, best, zufall = gr[0] / gr[1], None, np.random.default_rng(1)
     spiel = SPIEL[(modell or "").startswith(("h2", "x2"))]
     # Passpunkte je Teil: Mitte zwischen Fuß und Oberkante
-    mitte = np.array([np.append((np.vstack(t[0][0]).mean(0) + np.vstack(t[-1][0]).mean(0)) / 2, t[-1][1] / 2 - hoehe) for t in tt])
+    mitte = np.array([np.append((np.vstack(t[0][0]).mean(0) + np.vstack(t[-1][0]).mean(0)) / 2, (u + t[-1][1]) / 2 - hoehe) for t, u, _ in tt])
+    gew = np.array([1.0 if u == 0 else .5 for _, u, _ in tt])  # der Fuß steht sicher vor der Platte, oben stört der Innenraum
     for basis in start:
         basis = np.array(basis, float)
         p = basis.copy()
@@ -276,8 +297,8 @@ def suchen(bild, b, schicht, bett, rand, start, modell="h2", versuche=5000):
 
             def wert(P):
                 d = (_bildpunkte_viele(P, mitte[da], asp) * gr - o0 + weit).astype(np.float32)
-                s = sum(cv2.remap(karten[i], d[:, j, 0:1], d[:, j, 1:2], cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)[:, 0] for j, i in enumerate(da))
-                return s / len(da) - .02 * (((P[:, :7] - basis[:7]) / spiel) ** 2).sum(1)
+                s = sum(gew[i] * cv2.remap(karten[i], d[:, j, 0:1], d[:, j, 1:2], cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)[:, 0] for j, i in enumerate(da))
+                return s / gew[da].sum() - .02 * (((P[:, :7] - basis[:7]) / spiel) ** 2).sum(1)
             mu, sig = p[:7].copy(), spiel * streu
             for runde in range(7):
                 P = np.tile(p, (versuche, 1))
@@ -290,12 +311,14 @@ def suchen(bild, b, schicht, bett, rand, start, modell="h2", versuche=5000):
         g = []
         for r in _masken(p, tt, hoehe, gr):
             g.append(float(_karte(lab, *r[:3], 0, r[3])[0, 0]) if r else 0.0)
-        if best is None or sum(g) > sum(best[1]):
+        if best is None or gew @ g > gew @ best[1]:
             best = (p, g)
     p, g = best
-    # Grenzwerte aus Versuchen mit echten Plattenbildern: darunter lag die gefundene Stelle oft daneben
-    sicher = float(np.median(g)) >= (1.2 if len(tt) == 1 else .75) and sum(x >= .35 for x in g) >= .7 * len(g)
-    return {"p": [round(float(v), 6) for v in p], "sicher": sicher, "teile": len(tt), "gefunden": sum(x >= .35 for x in g), "guete": [round(x, 2) for x in g], "hoehe": hoehe}
+    # Grenzwerte aus Versuchen mit echten Plattenbildern: darunter lag die gefundene Stelle oft daneben. Es zählen die Füße auf der Platte.
+    fuss = [x for x, (_, u, _) in zip(g, tt) if u == 0]
+    gefunden = sum(x >= .35 for x in fuss)
+    sicher = float(np.median(fuss)) >= (1.2 if zahl == 1 else .75) and gefunden >= .7 * zahl
+    return {"p": [round(float(v), 6) for v in p], "sicher": sicher, "teile": zahl, "gefunden": gefunden, "guete": [round(x, 2) for x in g], "hoehe": hoehe}
 
 
 # ---- Ablauf im Hintergrund
@@ -353,7 +376,7 @@ def starten(dr, kam, modell, bahnen, bett, rand, start, laeuft, merken, log=prin
         if e["sicher"] or nach:
             dr.einmess_bei = (auftrag, e["hoehe"])
         if not e["sicher"]:
-            return False, "Die Teile waren im Bild nicht sicher zu erkennen. Es wurde nichts geändert. Besser klappt es etwas später im Druck oder mit einer Farbe, die sich von der Platte abhebt."
+            return False, "Die Teile waren im Bild nicht sicher zu erkennen. Es wurde nichts geändert. Versuch es in ein paar Minuten noch einmal."
         merken(e["p"])
         if nach:
             return True, "Nachgemessen: Jetzt passt es auch weiter oben."
