@@ -177,8 +177,7 @@ def nfc_auftrag_neu(sorte, url, waage=""):
 # Spule eines Herstellers wiegt. Der Server schreibt das als leer_g in jede Sorte dieses Herstellers und merkt sich
 # den Wert in leer_auto. Ein eigener Wert (leer_g ≠ leer_auto, z. B. an der Waage gewogen) bleibt unangetastet.
 # So rechnen Waage, Lager und „Spule erkannt“ ohne eigene Logik mit dem richtigen Gewicht.
-LEER_STANDARD = {"Polymaker": 140, "Filaxix": 146, "Jayo": 125}  # Polymaker: Herstellerangabe 140 ± 7 g · Filaxix: Pappspule selbst gewogen
-# Jayo: Pappspule „Neat Winding Pro“ (1,1 kg), Community-Wägungen 120–128 g
+LEER_STANDARD = {"Polymaker": 140, "Filaxix": 146}  # Polymaker: Herstellerangabe 140 ± 7 g · Filaxix: Pappspule selbst gewogen
 
 
 def leer_tabelle():
@@ -218,8 +217,30 @@ def leer_anwenden():
     return n
 
 
+def jayo_zuruecknehmen():
+    """3.63.3 hatte Jayo (125 g) für alle Jayo-Sorten eingetragen – einmalig wieder herausnehmen.
+    Selbst eingetragene Werte (nicht 125 g bzw. leer_g ≠ leer_auto) bleiben."""
+    _, d = _einst_plus()
+    werte = d.get("werte") or {}
+    if werte.get("leer_jayo_zurueck"):
+        return False
+    neu = {"leer_jayo_zurueck": True}
+    lt = werte.get("leer_hersteller")
+    if isinstance(lt, dict):
+        rein = {k: v for k, v in lt.items() if not (str(k).strip().lower() == "jayo" and _zahl(v) == 125)}
+        if rein != lt:
+            neu["leer_hersteller"] = rein
+    _werte_setzen(**neu)
+    LEER_NEU.set()
+    return "leer_hersteller" in neu
+
+
 def leer_schleife():
     time.sleep(20)
+    try:
+        jayo_zuruecknehmen()
+    except Exception as e:
+        fehler_log("Jayo-Leerspule zurücknehmen:", e)
     try:
         leerspulen_nachtragen()
     except Exception as e:
@@ -242,10 +263,11 @@ def leer_schleife():
 LEERSPULEN_STANDARD = [{"name": "Bambu Lab Mehrwegspule", "g": 250}, {"name": "Bambu Lab HT-Spule (grau)", "g": 216},
                        {"name": "Marswork Mehrwegspule", "g": 200}, {"name": "Polymaker Pappspule", "g": 140},
                        {"name": "Filaxix Pappspule", "g": 146, "hersteller": "Filaxix"},
-                       {"name": "Jayo Pappspule", "g": 125, "hersteller": "Jayo"}]
+                       {"name": "Jayo Pappspule", "g": 125}, {"name": "Jayo Plastikspule", "g": 127}]
+# Jayo nur zur Auswahl, nicht für alle Jayo-Sorten: ältere Rollen auf Pappe, neuere auf Plastik
 # Später dazugekommene Standard-Spulen: werden einmalig in eine schon gespeicherte Liste eingetragen
 # (gemerkt in leerspulen_nachgetragen – wer sie danach löscht, bekommt sie nicht wieder).
-LEERSPULEN_NACHTRAG = ["Filaxix Pappspule", "Jayo Pappspule"]
+LEERSPULEN_NACHTRAG = ["Filaxix Pappspule", "Jayo Pappspule", "Jayo Plastikspule"]
 
 
 def _einst_plus():

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.4 – 21.12.2026
+
+- Zurückgenommen: Die Jayo-Pappspule (125 g) gilt nicht mehr automatisch für alle Jayo-Sorten. Beim Wiegen stehen jetzt „Jayo Pappspule“ (125 g) und „Jayo Plastikspule“ (127 g) zur Auswahl – ältere Jayo-Rollen sind auf Pappe, neuere auf Plastik.
+
 ## 3.63.3 – 21.12.2026
 
 - Jayo-Pappspulen sind jetzt mit 125 g Leergewicht hinterlegt: Alle Jayo-Sorten rechnen an der Waage und im Lager automatisch mit diesem Gewicht, und „Jayo Pappspule“ steht in der Auswahl beim Wiegen. Selbst gewogene Werte bleiben erhalten.
