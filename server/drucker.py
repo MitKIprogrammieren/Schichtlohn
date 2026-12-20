@@ -322,7 +322,8 @@ def zustaende(d, p, online, module=None, skip=None):
     name = d.get("name") or MODELL_NAMEN.get(d.get("modell") or modell_aus_serie(d.get("serial")), "Drucker")
     st = str(p.get("gcode_state") or "unknown").lower() if online else "offline"
     z = {
-        f"sensor.{pre}_druckstatus": (st, {"friendly_name": f"{name} Druckstatus", "drucker_name": name, "quelle": "schichtlohn"}),
+        f"sensor.{pre}_druckstatus": (st, dict({"friendly_name": f"{name} Druckstatus", "drucker_name": name, "quelle": "schichtlohn"},
+                                               **({"teilefarbe": d["teilefarbe"]} if d.get("teilefarbe") else {}))),
         f"sensor.{pre}_druckfortschritt": (str(_int(p.get("mc_percent"), 0)), {"unit_of_measurement": "%", "friendly_name": f"{name} Druckfortschritt"}),
         f"sensor.{pre}_verbleibende_zeit": (str(_int(p.get("mc_remaining_time"), 0)), {"unit_of_measurement": "min", "friendly_name": f"{name} Restzeit"}),
         f"sensor.{pre}_aktuelle_aufgabe": (str(p.get("subtask_name") or ""), {"friendly_name": f"{name} Aufgabe"}),

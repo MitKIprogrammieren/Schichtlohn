@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.8 – 21.12.2026
+
+- Prusa am Repetier-Server hat jetzt ein Druckerbild: ein gezeichneter BEAR. Die Farbe der Druckteile lässt sich je Drucker einstellen (Einstellungen → Drucker), z. B. Orange und Weiß.
+
 ## 3.63.7 – 21.12.2026
 
 - Prusa am Repetier-Server: Die Webcam läuft jetzt auch in SchichtLohn (Kamera-Taste beim Drucker). Hat ein Drucker im Repetier-Server keine Webcam, sagt SchichtLohn das, statt ein leeres Bild zu zeigen.
