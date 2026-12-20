@@ -3744,6 +3744,7 @@ SITZ = os.path.join(DATEN, ".sitzungen.json")
 VERSUCHE = {}
 OFFEN = {("GET", "/"), ("GET", "/index.html"), ("GET", "/gesund"), ("GET", "/api/status"),
          ("POST", "/api/anmelden"), ("POST", "/api/import"), ("POST", "/api/import_seite"), ("PUT", "/api/import_seite"),
+         ("POST", "/api/import_datei"), ("PUT", "/api/import_datei"),
          ("GET", "/icon.svg"), ("GET", "/icon-180.png"), ("GET", "/icon-512.png")}
 
 
@@ -4291,12 +4292,69 @@ def nas_wache():
         time.sleep(120)
 
 
+LETZTER_IMPORT = os.path.join(DATEN, ".letzter_import.json")  # Ziel für „Datei an ModelBrowser“ (Kurzbefehl)
+DATEI_IMPORT_FRIST = 6 * 3600
+
+
+def datei_endung(kopf, zipnamen=None):
+    """Endung aus dem Dateianfang, wenn der Kurzbefehl keinen Namen mitschickt."""
+    if kopf.startswith(b"PK"):
+        return ".3mf" if zipnamen and any(n.lower().startswith("3d/") and n.lower().endswith(".model") for n in zipnamen) else ".zip"
+    if kopf.startswith(b"Rar!"):
+        return ".rar"
+    if kopf.startswith(b"7z\xbc\xaf\x27\x1c"):
+        return ".7z"
+    if kopf.startswith(b"%PDF"):
+        return ".pdf"
+    return ".stl"  # STL hat keine feste Kennung (binär: 80 Byte freier Kopf)
+
+
+def datei_import(datei, name="", p=None, m=None):
+    """Datei ins zuletzt per Kurzbefehl importierte Modell (oder p/m) legen. Gibt (p, m, dateiname) zurück."""
+    if not (p and m):
+        l = json_lesen(LETZTER_IMPORT) or {}
+        if not l.get("p") or time.time() - (l.get("zeit") or 0) > DATEI_IMPORT_FRIST:
+            raise ValueError("Kein Ziel: erst die Modellseite mit „An ModelBrowser senden“ schicken, dann die Datei.")
+        p, m = l["p"], l["m"]
+    o = pfad(p, m)
+    if not os.path.isdir(o):
+        raise ValueError("Das Modell gibt es nicht mehr.")
+    with open(datei, "rb") as f:
+        kopf = f.read(8)
+    namen = None
+    if kopf.startswith(b"PK"):
+        try:
+            with zipfile.ZipFile(datei) as z:
+                namen = z.namelist()
+        except zipfile.BadZipFile:
+            pass
+    endung = datei_endung(kopf, namen)
+    name = sauber(os.path.basename(name or "")) if name else ""
+    if not name or "." not in name:
+        name = sauber((info_lesen(o).get("titel") or m)[:80]) + endung
+    d = os.path.join(o, "Daten")
+    os.makedirs(d, exist_ok=True)
+    z = freier_platz_name(d, name, os.path.getsize(datei))
+    if z:
+        os.replace(datei, z)
+        name = os.path.basename(z)
+    else:
+        os.remove(datei)
+    if info_lesen(o).get("platzhalter"):
+        info_setzen(o, platzhalter=None)
+    if name.lower().endswith(ARCHIV_ENDUNGEN):
+        ENTPACK["jetzt"].set()
+    BAUM_ZWISCHEN["veraltet"] = True
+    return p, m, name
+
+
 def seite_import_auftrag(aid, roh):
     """Vom iPhone-Kurzbefehl geschickte Seite (Safari, also ohne Bot-Sperre wie bei Printables/Cults) einlesen."""
     a = AUFTRAEGE[aid]
     try:
         a["schritt"] = "Seite wird eingelesen …"
         p, m, anz = seite_ablegen(roh)
+        json_schreiben(LETZTER_IMPORT, {"p": p, "m": m, "zeit": int(time.time())})
         a.update(status="fertig", plattform=p, modell=m, schritt=f"{anz} Bilder")
         melden("Import fertig", f"{m}\n{anz} Bilder", "import_ok")
     except Exception as e:
@@ -6264,6 +6322,33 @@ class H(BaseHTTPRequestHandler):
         threading.Thread(target=seite_import_auftrag, args=(aid, roh), daemon=True).start()
         return self.senden(200, {"ok": True, "id": aid, "text": "Seite angekommen, wird eingelesen"})
 
+    def datei_empfangen(self):
+        """Kurzbefehl „Datei an ModelBrowser“: Datei im Hauptteil, landet im zuletzt geschickten Modell."""
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(self.path).query))
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_UPLOAD:
+            return self.senden(400, {"ok": False, "text": "Keine Datei angekommen."})
+        os.makedirs(os.path.join(DATEN, ".tmp"), exist_ok=True)
+        tmp = os.path.join(DATEN, ".tmp", "kurzbefehl-" + uuid.uuid4().hex[:8])
+        rest = n
+        with open(tmp, "wb") as f:
+            while rest:
+                stueck = self.rfile.read(min(rest, 1024 * 1024))
+                if not stueck:
+                    break
+                f.write(stueck)
+                rest -= len(stueck)
+        if rest:
+            os.remove(tmp)
+            return self.senden(400, {"ok": False, "text": "Übertragung abgebrochen."})
+        try:
+            p, m, name = datei_import(tmp, q.get("name", ""), q.get("p"), q.get("m"))
+        except ValueError as e:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            return self.senden(400, {"ok": False, "text": str(e)})
+        return self.senden(200, {"ok": True, "text": f"{name} → {m}", "plattform": p, "modell": m})
+
     def json_body(self):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}") if n < 1_000_000 else {}
@@ -6428,6 +6513,8 @@ class H(BaseHTTPRequestHandler):
             return
         if u.path == "/api/import_seite":
             return self.seite_import()
+        if u.path == "/api/import_datei":
+            return self.datei_empfangen()
         if u.path != "/api/hochladen":
             return self.senden(404, {"ok": False})
         n = int(self.headers.get("Content-Length") or 0)
@@ -6567,6 +6654,8 @@ class H(BaseHTTPRequestHandler):
         BAUM_ZWISCHEN["veraltet"] = True
         if u.path == "/api/import_seite":
             return self.seite_import()
+        if u.path == "/api/import_datei":
+            return self.datei_empfangen()
         try:
             b = self.json_body()
             if u.path == "/api/anmelden":

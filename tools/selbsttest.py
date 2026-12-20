@@ -1438,6 +1438,21 @@ s.seite_import_auftrag("kb1", ('<html><head><title>Christmas Star | Printables.c
     '<link rel="canonical" href="https://www.printables.com/model/334569-christmas-star"></head><body>' + "x" * 600 + '</body></html>').encode())
 assert s.AUFTRAEGE["kb1"]["status"] == "fertig" and s.AUFTRAEGE["kb1"]["plattform"] == "Printables", s.AUFTRAEGE["kb1"]
 assert ("POST", "/api/import_seite") in s.OFFEN and ("PUT", "/api/import_seite") in s.OFFEN
+assert ("PUT", "/api/import_datei") in s.OFFEN
+os.makedirs(os.path.join(s.DATEN, ".tmp"), exist_ok=True)
+tz = os.path.join(s.DATEN, ".tmp", "kb-zip")
+with zf.ZipFile(tz, "w") as z:
+    z.writestr("Star Ray.stl", "solid x")
+p_, m_, n_ = s.datei_import(tz)
+assert (p_, n_) == ("Printables", "Christmas Star.zip") and os.path.exists(os.path.join(s.pfad(p_, m_), "Daten", n_)), (p_, m_, n_)
+t3 = os.path.join(s.DATEN, ".tmp", "kb-3mf")
+with zf.ZipFile(t3, "w") as z:
+    z.writestr("3D/3dmodel.model", "<model/>")
+assert s.datei_import(t3, "Frame.3mf")[2] == "Frame.3mf"
+s.json_schreiben(s.LETZTER_IMPORT, {"p": "Printables", "m": m_, "zeit": 1})
+open(tz, "wb").write(b"solid y")
+try: s.datei_import(tz); assert False, "abgelaufenes Ziel angenommen"
+except ValueError: pass
 assert 0 < s.speicher_mb() < s.SPEICHER_GRENZE_MB and not s.speicher_zu_voll()
 s.SPEICHER_GRENZE_MB = 1
 assert s.speicher_zu_voll()
