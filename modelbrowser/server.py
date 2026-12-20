@@ -3743,7 +3743,7 @@ EINST = os.path.join(DATEN, ".einstellungen.json")
 SITZ = os.path.join(DATEN, ".sitzungen.json")
 VERSUCHE = {}
 OFFEN = {("GET", "/"), ("GET", "/index.html"), ("GET", "/gesund"), ("GET", "/api/status"),
-         ("POST", "/api/anmelden"), ("POST", "/api/import"),
+         ("POST", "/api/anmelden"), ("POST", "/api/import"), ("POST", "/api/import_seite"), ("PUT", "/api/import_seite"),
          ("GET", "/icon.svg"), ("GET", "/icon-180.png"), ("GET", "/icon-512.png")}
 
 
@@ -4289,6 +4289,20 @@ def nas_wache():
                 if stand[name] == 3:
                     melden("NAS nicht erreichbar", f"{name} antwortet seit etwa 5 Minuten nicht.", "nas")
         time.sleep(120)
+
+
+def seite_import_auftrag(aid, roh):
+    """Vom iPhone-Kurzbefehl geschickte Seite (Safari, also ohne Bot-Sperre wie bei Printables/Cults) einlesen."""
+    a = AUFTRAEGE[aid]
+    try:
+        a["schritt"] = "Seite wird eingelesen …"
+        p, m, anz = seite_ablegen(roh)
+        a.update(status="fertig", plattform=p, modell=m, schritt=f"{anz} Bilder")
+        melden("Import fertig", f"{m}\n{anz} Bilder", "import_ok")
+    except Exception as e:
+        a.update(status="fehler", schritt=str(e)[:400])
+        print("Seiten-Import:", e, flush=True)
+        melden("Import fehlgeschlagen", str(e)[:300], "import_fehler")
 
 
 def import_mit_meldung(aid, url, p=None, m=None):
@@ -6238,6 +6252,18 @@ class H(BaseHTTPRequestHandler):
             daten = x.read()
         return self.senden(200, daten, "image/svg+xml" if name.endswith(".svg") else "image/png")
 
+    def seite_import(self):
+        """Kurzbefehl „An ModelBrowser senden“: rohe HTML-Seite im Hauptteil (POST oder PUT), offen wie /api/import."""
+        n = int(self.headers.get("Content-Length") or 0)
+        if n < 500 or n > MAX_UPLOAD:
+            return self.senden(400, {"ok": False, "text": "Keine Seite angekommen – den Kurzbefehl bitte aus Safari starten."})
+        roh = self.rfile.read(n)
+        aid = uuid.uuid4().hex[:10]
+        AUFTRAEGE[aid] = {"id": aid, "url": url_aus_html(roh.decode("utf-8", "replace")) or "Seite vom iPhone", "status": "läuft",
+                          "schritt": "Startet …", "zeit": int(time.time())}
+        threading.Thread(target=seite_import_auftrag, args=(aid, roh), daemon=True).start()
+        return self.senden(200, {"ok": True, "id": aid, "text": "Seite angekommen, wird eingelesen"})
+
     def json_body(self):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}") if n < 1_000_000 else {}
@@ -6400,6 +6426,8 @@ class H(BaseHTTPRequestHandler):
         q = dict(urllib.parse.parse_qsl(u.query))
         if not self.erlaubt("PUT", u.path):
             return
+        if u.path == "/api/import_seite":
+            return self.seite_import()
         if u.path != "/api/hochladen":
             return self.senden(404, {"ok": False})
         n = int(self.headers.get("Content-Length") or 0)
@@ -6537,6 +6565,8 @@ class H(BaseHTTPRequestHandler):
         if not self.erlaubt("POST", u.path):
             return
         BAUM_ZWISCHEN["veraltet"] = True
+        if u.path == "/api/import_seite":
+            return self.seite_import()
         try:
             b = self.json_body()
             if u.path == "/api/anmelden":

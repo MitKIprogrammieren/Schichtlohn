@@ -1433,6 +1433,11 @@ ia = s.info_lesen(am); assert ia["titel"] == "Axolotl Magnet" and ia["bonus"]["d
 assert os.listdir(os.path.join(pgm, "MMMini Jackalopes", "Daten")) == ["MMMini_Jackalopes_v01.zip"]
 s.gdr_datei_laden = lambda fid, o: (_ for _ in ()).throw(SystemExit("nicht nochmal laden"))
 s.bonus_aufbauen()
+s.AUFTRAEGE["kb1"] = {"id": "kb1", "status": "läuft"}
+s.seite_import_auftrag("kb1", ('<html><head><title>Christmas Star | Printables.com</title><meta property="og:title" content="Christmas Star">'
+    '<link rel="canonical" href="https://www.printables.com/model/334569-christmas-star"></head><body>' + "x" * 600 + '</body></html>').encode())
+assert s.AUFTRAEGE["kb1"]["status"] == "fertig" and s.AUFTRAEGE["kb1"]["plattform"] == "Printables", s.AUFTRAEGE["kb1"]
+assert ("POST", "/api/import_seite") in s.OFFEN and ("PUT", "/api/import_seite") in s.OFFEN
 assert 0 < s.speicher_mb() < s.SPEICHER_GRENZE_MB and not s.speicher_zu_voll()
 s.SPEICHER_GRENZE_MB = 1
 assert s.speicher_zu_voll()
