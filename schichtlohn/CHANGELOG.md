@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.6 – 21.12.2026
+
+- Prusa am Repetier-Server: Statt „AMS“ steht jetzt „Druckkopf“ (beim Snapmaker „Druckköpfe“); ist noch keine Rolle eingetragen, steht das dort. Die Kamera-Taste ist beim Prusa ausgeblendet, bis das Repetier-Kamerabild angebunden ist.
+
 ## 3.63.5 – 21.12.2026
 
 - Repetier: Es reicht jetzt die IP-Adresse – SchichtLohn nimmt automatisch den Repetier-Port 3344 (auf der iPhone-Zahlentastatur gibt es keinen Doppelpunkt).
