@@ -88,8 +88,8 @@
       var pis = (d && d.pis) || [];
       /* Das Display öffnet die Seite oft über localhost – dann den Pi mit Repetier-Server nehmen */
       var p = pis.filter(function (x) { return x.host === location.hostname; })[0] ||
-        pis.filter(function (x) { return (x.status || {}).repetier; })[0];
-      sich = p ? {id: p.id, s: p.sicherung || {}, job: !!p.job, ok: (p.status || {}).repetier} : {fehlt: true};
+        pis.filter(function (x) { return (x.status || {}).repetier || x.sicherung; })[0];
+      sich = p ? {id: p.id, s: p.sicherung || {}, job: !!p.job, ok: !!((p.status || {}).repetier || p.sicherung)} : {fehlt: true};
       zeichnen();
     }).catch(function () { sich = null; zeichnen(); });
   }

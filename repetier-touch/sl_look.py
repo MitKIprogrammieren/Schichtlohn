@@ -35,7 +35,7 @@ def main(www, ziel, sl, quelle):
         css += "\n" + open(symbole, encoding="utf-8").read()
     app = open(app_q, encoding="utf-8").read()
     app = re.sub(r"(ui\.css\?v=)([^\"']*)", r"\1\2sl", app, count=1)  # Browser lädt die neue Stildatei sicher neu
-    zusatz = ('<script>window.SL_URL=%r;</script><script src="/modules/front2/app/sl-kachel.js?v=7"></script>' % sl.rstrip("/"))
+    zusatz = ('<script>window.SL_URL=%r;</script><script src="/modules/front2/app/sl-kachel.js?v=8"></script>' % sl.rstrip("/"))
     if "sl-kachel.js" not in app:
         app = app.replace("</body>", zusatz + "\n</body>", 1) if "</body>" in app else app + zusatz
     for pfad, text in ((os.path.join(ziel, "modules/front2/www/css/ui.css"), css),
