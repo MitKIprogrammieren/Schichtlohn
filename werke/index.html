@@ -177,11 +177,9 @@ const WERKE = [
   {g:"Werke", n:"Meldewerk", d:"WhatsApp-Meldungen von SL & HA", lan:"http://192.168.1.43:8077/", ts:"http://nuc-werke.tail293912.ts.net:8077/"},
   {g:"Werke", n:"Paketwerk", d:"Paketverfolgung aus Mails & Rechnungen", lan:"http://192.168.1.43:8079/", ts:"http://nuc-werke.tail293912.ts.net:8079/"},
   {g:"Werke", n:"Netzplatte", d:"Schnelle Arbeitsplatte (Samsung 860)", lan:"http://192.168.1.151/", ts:null},
-  {g:"Werke", n:"Pulswerk", d:"NUC, Netzwerk & aufgerufene Seiten", lan:"http://192.168.1.43:8088/", ts:"http://nuc-werke.tail293912.ts.net:8088/"},
+  {g:"Werke", n:"Pulswerk", d:"NUC, Netzwerk, Pis & Strom", lan:"http://192.168.1.43:8088/", ts:"http://nuc-werke.tail293912.ts.net:8088/"},
   {g:"Werke", n:"Skizze → Zeichnung", l:"Skizze", d:"Skizzen umwandeln", lan:"http://192.168.1.43:8095/", ts:"http://nuc-werke.tail293912.ts.net:8095/"},
   {g:"Werke", n:"ZeichneMichNach", d:"Nachzeichnen", lan:"http://192.168.1.43:8094/", ts:"http://nuc-werke.tail293912.ts.net:8094/"},
-  {g:"Werke", n:"Netzwerk", d:"Datenverkehr & AdGuard-Protokoll", lan:"http://192.168.1.43:8098/", ts:"http://nuc-werke.tail293912.ts.net:8098/"},
-  {g:"Werke", n:"Piwerk", d:"Raspberry Pis: Status & Updates", intern:"pi", lan:"/", ts:"/"},
   {g:"Werke", n:"Tracefinity", d:"Werkzeugumrisse aus Foto (Original)", lan:"http://192.168.1.43:8087/", ts:"http://nuc-werke.tail293912.ts.net:8087/"},
   {g:"Werke", n:"Werkstatt", d:"Modelle am iPad teilen (Blender-Kern)", lan:"http://192.168.1.43:8104/", ts:"http://nuc-werke.tail293912.ts.net:8104/"},
   {g:"Werke", n:"Düsenwerk", d:"Slicen und Drucken vom Handy", lan:"http://192.168.1.43:8102/", ts:"http://nuc-werke.tail293912.ts.net:8102/"},
@@ -198,12 +196,11 @@ const WERKE = [
   {g:"Server & Netz", n:"FRITZ!Box", d:"Router", lan:"http://192.168.1.1/", ts:null},
 ];
 
-// Gruppen: mehrere Werke unter einer Kachel, darin Reiter (Stacks generatorwerk, druckwerk, zeichenwerk, hauswerk)
+// Gruppen: mehrere Werke unter einer Kachel, darin Reiter (Stacks generatorwerk, druckwerk, zeichenwerk)
 const GRUPPEN = [
   {n:"Generatorwerk", d:"Gridfinity, Etiketten, Lampen, Lebkuchen, Lithos", w:["Gridwerk","Etikettwerk","Lichtwerk","Backwerk","Lithowerk","Konturwerk","Tracefinity"]},
   {n:"Druckwerk", d:"Druckvorbereitung, Slicen, Farben, Schnitte", w:["Formwerk","Werkstatt","Düsenwerk","Farbwerk","Schnittwerk"]},
   {n:"Zeichenwerk", d:"CAD, Kräfte, Fräsen, Nachzeichnen", w:["Bauwerk","Kraftwerk","Fräswerk","ZeichneMichNach","Skizze → Zeichnung"]},
-  {n:"Hauswerk", d:"Netz, Pis, NUC, Fernbedienung, Pakete", w:["Netzwerk","Piwerk","Pulswerk","Fernwerk","Paketwerk"]},
 ];
 const IN_GRUPPE = {};
 GRUPPEN.forEach(gr=>gr.w.forEach(n=>IN_GRUPPE[n]=gr.n));
