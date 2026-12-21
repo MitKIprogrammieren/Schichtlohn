@@ -73,7 +73,7 @@ warte_apt
 """
 
 # Touch-Oberfläche am Display neu starten – nimmt den GUI-Befehl aus den Repetier-Befehlen (extcommands.xml),
-# sonst X/Kiosk beenden und die Konsolen-Anmeldung neu starten (das Repetier-Image startet die GUI darüber)
+# sonst nichts anfassen (X beenden + Anmeldung neu starten ließ beim BEAR nur den Login stehen)
 REPETIER_GUI = r"""exec 2>&1
 CMD=""
 for X in /var/lib/Repetier-Server/database/extcommands.xml /var/lib/RepetierServer/database/extcommands.xml; do
@@ -98,16 +98,9 @@ if [ -n "$CMD" ]; then
   sudo -n bash -c "$CMD" && { echo ">> Fertig – Display startet neu"; exit 0; }
   echo ">> Der Befehl ging nicht, versuche es anders …"
 fi
-if pgrep -x xinit >/dev/null || pgrep -x Xorg >/dev/null; then
-  echo ">> Beende die Display-Oberfläche"
-  sudo -n pkill -x xinit; sudo -n pkill -x Xorg; sleep 2
-  echo ">> Starte die Anmeldung am Display neu (startet die GUI wieder)"
-  sudo -n systemctl restart getty@tty1
-  sleep 8
-  pgrep -x xinit >/dev/null || pgrep -x Xorg >/dev/null && echo ">> Fertig – GUI läuft wieder" || echo ">> GUI ist noch nicht wieder da – evtl. Pi neu starten"
-else
-  echo ">> Keine Display-Oberfläche gefunden (läuft hier ein Touch-Display?)"; exit 1
-fi
+echo ">> In Repetier ist kein Befehl zum GUI-Neustart hinterlegt – Display bleibt unangetastet."
+echo ">> Bitte im Display-Menü „GUI restarten“ antippen oder den Pi neu starten."
+exit 1
 """
 
 # Repetier-Server auf den neuesten Stand bringen – macht dasselbe wie der Update-Knopf in der Repetier-Oberfläche
