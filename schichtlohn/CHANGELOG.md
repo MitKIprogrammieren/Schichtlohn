@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.9 – 21.12.2026
+
+- Prusa am Repetier-Server: Beim Druckkopf steht jetzt „Kopf 1“ statt „AMS 1“, die richtige Rolle aus dem Lager (z. B. Jayo PETG statt einer ähnlichen Bambu-Sorte) und wie viel Gramm noch drauf sind.
+
 ## 3.63.8 – 21.12.2026
 
 - Prusa am Repetier-Server hat jetzt ein Druckerbild: ein gezeichneter BEAR. Die Farbe der Druckteile lässt sich je Drucker einstellen (Einstellungen → Drucker), z. B. Orange und Weiß.

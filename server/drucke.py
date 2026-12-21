@@ -410,9 +410,10 @@ def rollen_liste():
     cloud = {str(d.get("name") or d.get("serial") or ""): d.get("modus") == "cloud" for d in einstellungen().get("drucker") or []}
     sorten = {it["uid"]: (it, _desc(it)) for it in liste_lesen(ENT) if it["status"] != "completed"}
     for eid, f in sorted(faecher_sammeln().items()):
-        if f["leer"] or not f["fid"]:
-            continue
         ort = fach_ort(eid)
+        # Ohne Bambu-ID nur an Druckköpfen (Repetier, U1): dort gilt die im Fach eingetragene Sorte
+        if f["leer"] or not (f["fid"] or ort.startswith("Kopf ")):
+            continue
         x = {"drucker": f["drucker"], "ort": ort, "key": fach_key(f["drucker"], ort), "cloud": cloud.get(f["drucker"], False)}
         treffer, _ = sorte_fuer(f["fid"], f["col"], x["key"])
         x["alternativen"] = sorten_gleich(f["fid"], f["col"], treffer[0]["uid"] if treffer else "")
