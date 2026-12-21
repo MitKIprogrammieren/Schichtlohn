@@ -57,7 +57,7 @@ sudo -n -l /usr/bin/apt-get >/dev/null 2>&1 && echo sudo=1 || echo sudo=0
 [ -d /var/lib/Repetier-Server ] && echo repetier=1
 { sudo -n true || { sudo -n -l systemctl stop RepetierServer && sudo -n -l tar -czf - /var/lib; }; } >/dev/null 2>&1 && echo sich_sudo=1
 command -v vcgencmd >/dev/null 2>&1 && echo "drossel=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
-echo "apps=$(for c in ncp-update ncc pihole vcgencmd; do command -v $c >/dev/null 2>&1 && printf '%s,' $c; done)"
+echo "apps=$(for c in ncp-update ncc pihole vcgencmd docker; do command -v $c >/dev/null 2>&1 && printf '%s,' $c; done; [ -d /usr/local/Repetier-Server ] && printf 'repetier,')"
 """
 
 # Wartet, solange apt/dpkg auf dem Pi beschäftigt ist (höchstens 10 Minuten)
@@ -71,6 +71,34 @@ APT_WARTEN = r"""warte_apt() {
 }
 warte_apt
 """
+
+# Repetier-Server auf den neuesten Stand bringen – macht dasselbe wie der Update-Knopf in der Repetier-Oberfläche
+REPETIER_UPDATE = r"""exec 2>&1
+""" + APT_WARTEN + r"""V() { dpkg-query -W -f='${Version}' repetier-server 2>/dev/null || echo unbekannt; }
+VORHER=$(V); echo ">> Repetier-Server jetzt: $VORHER"
+I=/usr/local/Repetier-Server/bin/RepetierInstaller
+if [ -x "$I" ]; then
+  echo ">> Starte den Repetier-Updater"
+  sudo -n "$I" /usr/local/Repetier-Server/etc/RepetierServer.xml
+elif command -v installLatestServer >/dev/null 2>&1; then
+  sudo -n installLatestServer
+else
+  case $(dpkg --print-architecture) in
+    arm64) A=debian-arm64hf;; armhf) A=debian-armhf;; armel) A=debian-armel;; amd64) A=debian-amd64;;
+    *) echo ">> Unbekannte Architektur"; exit 1;;
+  esac
+  cd /tmp && rm -f RepetierServerLatest.deb
+  wget -q "https://download.repetier.com/files/server/$A/RepetierServerLatest.deb" || { echo ">> Download fehlgeschlagen"; exit 1; }
+  sudo -n dpkg -i RepetierServerLatest.deb; rm -f RepetierServerLatest.deb
+fi
+sleep 5
+NACHHER=$(V)
+[ "$VORHER" = "$NACHHER" ] && echo ">> Fertig – Version $NACHHER (war schon aktuell oder Update läuft noch)" || echo ">> Fertig – $VORHER → $NACHHER"
+systemctl is-active --quiet RepetierServer && echo ">> Repetier-Server läuft" || echo ">> Achtung: Repetier-Server läuft nicht"
+"""
+
+# Befehle, die in jedem Pi oben unter „Pi-System“ stehen
+SYSTEM_BEFEHLE = ("sys-update", "sys-pruefen", "sys-container", "sys-neustart")
 
 # Befehle im Knopf „Befehle“: id → (Name, Beschreibung, Skript, nötige App oder None, Rückfrage)
 BEFEHLE = {
@@ -128,6 +156,21 @@ $D image prune -f
 echo ">> Fertig"
 """,
 }
+
+# Pi-System-Befehle (nutzen dieselben Skripte wie die Knöpfe auf der Karte)
+BEFEHLE.update({
+    "sys-update": ("System updaten", "apt update + Updates einspielen", SKRIPTE["update"], None, True),
+    "sys-pruefen": ("Nach Updates suchen", "apt update", SKRIPTE["pruefen"], None, False),
+    "sys-container": ("Container updaten", "docker compose pull + up -d", SKRIPTE["container"], "docker", True),
+    "sys-neustart": ("Pi neu starten", "sudo reboot", SKRIPTE["neustart"], None, True),
+    "rep-update": ("Repetier-Server updaten", "wie der Update-Knopf in der Repetier-Oberfläche", REPETIER_UPDATE, "repetier", True),
+    "rep-neustart": ("Repetier-Server neu starten", "sudo systemctl restart RepetierServer",
+                     "exec 2>&1\nsudo -n systemctl restart RepetierServer && sleep 3\n"
+                     "systemctl is-active RepetierServer && echo '>> Läuft wieder' || echo '>> Startet nicht'\n", "repetier", True),
+    "rep-status": ("Repetier-Status", "Version, Dienst und letzte Meldungen",
+                   "exec 2>&1\necho \">> Version: $(dpkg-query -W -f='${Version}' repetier-server 2>/dev/null)\"\n"
+                   "systemctl status RepetierServer --no-pager -n 15\n", "repetier", False),
+})
 
 sperre = threading.Lock()
 PIS = []
@@ -577,7 +620,8 @@ def liste():
         p["job"] = LAUFEND.get(p["id"]) if job_laeuft(p["id"]) else None
         p["letzter_job"] = LAUFEND.get(p["id"])
         p["sicherung"] = SICHERUNGEN.get(p["id"])
-    befehle = [{"id": k, "name": v[0], "text": v[1], "app": v[3], "frage": v[4]} for k, v in BEFEHLE.items()]
+    befehle = [{"id": k, "name": v[0], "text": v[1], "app": v[3], "frage": v[4], "system": k in SYSTEM_BEFEHLE}
+               for k, v in sorted(BEFEHLE.items(), key=lambda kv: kv[0] not in SYSTEM_BEFEHLE)]
     return {"pis": pis, "befehle": befehle, "zeit": time.time()}
 
 

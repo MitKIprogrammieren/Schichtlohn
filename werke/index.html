@@ -465,13 +465,16 @@ function zeigeListe(p){
 function zeigeBefehle(p){
   const apps=p.status.apps||[], eigene=[...(p.befehle||[])];
   const fertig=(piDaten.befehle||[]).filter(b=>!b.app||apps.includes(b.app));
+  const sys=fertig.filter(b=>b.system&&(p.status.sudo||b.id!=="sys-update")), erk=fertig.filter(b=>!b.system);
   const zeile=(id,name,text,code,weg)=>`<div class="bz"><div><div style="font-weight:500">${esc(name)}</div>
     <div class="v">${code?`<code>${esc(text)}</code>`:esc(text)}</div></div>
     <button class="knopf" data-b="${esc(id)}">Ausführen</button>${weg!=null?`<button class="knopf" data-weg="${weg}" title="Entfernen">✕</button>`:""}</div>`;
   const zeichne=()=>{
     oeffne(`<div class="fkopf"><b>${esc(p.name)} – Befehle</b><button class="knopf" data-zu>✕</button></div>
-      <div class="bkopf" style="margin-top:0">Erkannt auf diesem Pi</div>
-      <div class="pliste">${fertig.map(b=>zeile(b.id,b.name,b.text,false,null)).join("")}</div>
+      ${sys.length?`<div class="bkopf" style="margin-top:0">Pi-System</div>
+      <div class="pliste">${sys.map(b=>zeile(b.id,b.name,b.text,false,null)).join("")}</div>`:""}
+      ${erk.length?`<div class="bkopf"${sys.length?"":' style="margin-top:0"'}>Erkannt auf diesem Pi</div>
+      <div class="pliste">${erk.map(b=>zeile(b.id,b.name,b.text,false,null)).join("")}</div>`:""}
       <div class="bkopf">Eigene Befehle</div>
       ${eigene.length?`<div class="pliste">${eigene.map((b,i)=>zeile("eigen-"+i,b.name||b.cmd,b.cmd,true,i)).join("")}</div>`:`<p class="d" style="margin:0 2px">Noch keine – unten anlegen. Läuft als Benutzer ${esc(p.user)}, mit <code>sudo</code> davor als root.</p>`}
       <div class="knoepfe" style="flex-wrap:nowrap"><input id="b_name" placeholder="Name" style="width:34%"><input id="b_cmd" placeholder="Befehl, z. B. sudo ncc files:scan --all" style="flex:1"><button class="knopf gruen" id="b_neu">＋</button></div>`);

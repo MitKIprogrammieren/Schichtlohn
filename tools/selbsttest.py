@@ -344,6 +344,21 @@ def backwerk_pruefen():
     pruefe("Backwerk baut Lebkuchen ohne Fehler, Vorlage tauscht Name und Jahr", r.stdout.strip().endswith("true"), r.stdout[-600:] + r.stderr[-1200:])
 
 
+def piwerk_befehle_pruefen():
+    """Piwerk: System-Befehle stehen oben, Repetier-Befehle nur bei erkanntem Repetier, Skripte sind gültiges bash."""
+    print("Piwerk Befehle")
+    src = open(os.path.join(REPO, "werke", "piwerk.py"), encoding="utf-8").read().split("\ndef lade_konfig")[0]
+    g = {}
+    exec(compile(src, "piwerk.py", "exec"), g)
+    B = g["BEFEHLE"]
+    pruefe("Piwerk hat Update, Suchen, Neustart und Repetier-Update",
+           all(k in B for k in ("sys-update", "sys-pruefen", "sys-neustart", "rep-update")))
+    pruefe("Repetier-Befehle hängen an der erkannten App „repetier“",
+           all(B[k][3] == "repetier" for k in B if k.startswith("rep-")) and "repetier," in g["STATUS_SKRIPT"])
+    fehler = [k for k, v in B.items() if subprocess.run(["bash", "-n"], input=v[2], text=True, capture_output=True).returncode]
+    pruefe("Alle Piwerk-Befehle sind gültiges bash", not fehler, ", ".join(fehler))
+
+
 def pulswerk_strom_pruefen():
     """Strom-Wächter (Messdienst): Ausfall nur bei Zinto auf Batterie oder Fühler weg + Router da, Herunterfahren
     nur scharf; Pulswerk-Server: Steckdosen-Belegung wird geprüft, Token nie ausgeliefert."""
@@ -1651,6 +1666,7 @@ def main():
     gewicht_pruefen()
     meldewerk_alexa_pruefen()
     pulswerk_strom_pruefen()
+    piwerk_befehle_pruefen()
     kraftwerk_pruefen()
     lichtwerk_pruefen()
     backwerk_pruefen()
