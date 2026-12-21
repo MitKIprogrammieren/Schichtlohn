@@ -768,7 +768,7 @@ class Handler(BaseHTTPRequestHandler):
                 pid = d.get("id")
                 vorhanden = next((p for p in PIS if p["id"] == pid), None)
                 if vorhanden:
-                    vorhanden.update({k: v for k, v in eintrag.items() if v or k in ("url", "host")})
+                    vorhanden.update({k: v for k, v in eintrag.items() if v or k in ("url", "host", "befehle")})
                 else:
                     eintrag["id"] = neue_id(name)
                     PIS.append(eintrag)
