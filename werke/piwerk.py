@@ -72,6 +72,44 @@ APT_WARTEN = r"""warte_apt() {
 warte_apt
 """
 
+# Touch-Oberfläche am Display neu starten – nimmt den GUI-Befehl aus den Repetier-Befehlen (extcommands.xml),
+# sonst X/Kiosk beenden und die Konsolen-Anmeldung neu starten (das Repetier-Image startet die GUI darüber)
+REPETIER_GUI = r"""exec 2>&1
+CMD=""
+for X in /var/lib/Repetier-Server/database/extcommands.xml /var/lib/RepetierServer/database/extcommands.xml; do
+  [ -f "$X" ] || continue
+  CMD=$(python3 - "$X" <<'PY'
+import re, sys, xml.etree.ElementTree as E
+try:
+    r = E.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit()
+for c in r.iter("command"):
+    t = (c.findtext("name") or "") + " " + (c.findtext("execute") or "")
+    if re.search(r"gui|touch|display|oberfl", t, re.I) and re.search(r"restart|neu|reload", t, re.I):
+        print((c.findtext("execute") or "").strip())
+        break
+PY
+)
+  [ -n "$CMD" ] && break
+done
+if [ -n "$CMD" ]; then
+  echo ">> GUI-Befehl aus Repetier: $CMD"
+  sudo -n bash -c "$CMD" && { echo ">> Fertig – Display startet neu"; exit 0; }
+  echo ">> Der Befehl ging nicht, versuche es anders …"
+fi
+if pgrep -x xinit >/dev/null || pgrep -x Xorg >/dev/null; then
+  echo ">> Beende die Display-Oberfläche"
+  sudo -n pkill -x xinit; sudo -n pkill -x Xorg; sleep 2
+  echo ">> Starte die Anmeldung am Display neu (startet die GUI wieder)"
+  sudo -n systemctl restart getty@tty1
+  sleep 8
+  pgrep -x xinit >/dev/null || pgrep -x Xorg >/dev/null && echo ">> Fertig – GUI läuft wieder" || echo ">> GUI ist noch nicht wieder da – evtl. Pi neu starten"
+else
+  echo ">> Keine Display-Oberfläche gefunden (läuft hier ein Touch-Display?)"; exit 1
+fi
+"""
+
 # Repetier-Server auf den neuesten Stand bringen – macht dasselbe wie der Update-Knopf in der Repetier-Oberfläche
 REPETIER_UPDATE = r"""exec 2>&1
 """ + APT_WARTEN + r"""V() { dpkg-query -W -f='${Version}' repetier-server 2>/dev/null || echo unbekannt; }
@@ -167,6 +205,13 @@ BEFEHLE.update({
     "rep-neustart": ("Repetier-Server neu starten", "sudo systemctl restart RepetierServer",
                      "exec 2>&1\nsudo -n systemctl restart RepetierServer && sleep 3\n"
                      "systemctl is-active RepetierServer && echo '>> Läuft wieder' || echo '>> Startet nicht'\n", "repetier", True),
+    "rep-gui": ("Repetier-GUI neu starten", "Touch-Oberfläche am Display neu laden", REPETIER_GUI, "repetier", True),
+    "rep-touch": ("Repetier Touch: SL-Look aktualisieren", "install.sh aus dem Schichtlohn-Repo (Display-Oberfläche)",
+                  "exec 2>&1\ncurl -fsSL https://raw.githubusercontent.com/MitKIprogrammieren/schichtlohn/main/repetier-touch/install.sh"
+                  " | sudo -n bash\n", "repetier", True),
+    "rep-touch-weg": ("Repetier Touch: SL-Look entfernen", "zurück zur normalen Repetier-Oberfläche",
+                      "exec 2>&1\ncurl -fsSL https://raw.githubusercontent.com/MitKIprogrammieren/schichtlohn/main/repetier-touch/install.sh"
+                      " | sudo -n bash -s -- --entfernen\n", "repetier", True),
     "rep-status": ("Repetier-Status", "Version, Dienst und letzte Meldungen",
                    "exec 2>&1\necho \">> Version: $(dpkg-query -W -f='${Version}' repetier-server 2>/dev/null)\"\n"
                    "systemctl status RepetierServer --no-pager -n 15\n", "repetier", False),

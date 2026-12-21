@@ -1065,9 +1065,14 @@ function zeigeBefehle(p){
  const zeile=(id,name,text,code,weg)=>`<div class="bz"><div><div style="font-weight:500">${esc(name)}</div><div class="v">${code?`<code>${esc(text)}</code>`:esc(text)}</div></div>
   <button class="pk gruen" data-b="${esc(id)}">Ausführen</button>${weg!=null?`<button class="pk" data-weg="${weg}" title="Entfernen">✕</button>`:''}</div>`;
  const speichern=async()=>{p.befehle=eigene;await fetch(PIAPI+'/pis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id,name:p.name,host:p.host,user:p.user,url:p.url,befehle:eigene})})};
- const zeichne=()=>{oeffne(fKopf(`${p.name} – Befehle`)+`<div class="bkopf" style="margin-top:0">Erkannt auf diesem Pi</div><div class="pliste">${fertig.map(b=>zeile(b.id,b.name,b.text,false,null)).join('')}</div>
+ const sys=fertig.filter(b=>b.system),erk=fertig.filter(b=>!b.system),sichern=p.status.repetier&&(p.status.sich_sudo||p.sicherung?.letzte_ok);
+ const zeichne=()=>{oeffne(fKopf(`${p.name} – Befehle`)+`${sys.length?`<div class="bkopf" style="margin-top:0">Pi-System</div><div class="pliste">${sys.map(b=>zeile(b.id,b.name,b.text,false,null)).join('')}</div>`:''}
+  ${sichern?`<div class="bkopf">Backup</div><div class="pliste"><div class="bz"><div><div style="font-weight:500">Repetier komplett sichern</div><div class="v">Drucker, Einstellungen, G-Codes → DsCLoud · jede Nacht automatisch, die letzten 14 bleiben</div></div><button class="pk gruen" id="b_sich">💾 Backup</button></div></div>`:''}
+  ${erk.length?`<div class="bkopf"${sys.length||sichern?'':' style="margin-top:0"'}>Erkannt auf diesem Pi</div><div class="pliste">${erk.map(b=>zeile(b.id,b.name,b.text,false,null)).join('')}</div>`:''}
   <div class="bkopf">Eigene Befehle</div>${eigene.length?`<div class="pliste">${eigene.map((b,i)=>zeile('eigen-'+i,b.name||b.cmd,b.cmd,true,i)).join('')}</div>`:`<div class="erkl" style="margin:0 2px">Noch keine – unten anlegen. Läuft als Benutzer ${esc(p.user)}, mit <code>sudo</code> davor als root.</div>`}
   <div class="pw-reihe"><input id="b_name" placeholder="Name" style="width:34%"><input id="b_cmd" placeholder="Befehl, z. B. sudo ncc files:scan --all" style="flex:1"><button class="pk gruen" id="b_neu">＋</button></div>`);
+  if($('b_sich'))$('b_sich').onclick=async()=>{if(!confirm(`Repetier-Server auf ${p.name} jetzt sichern?\nRepetier ist dafür kurz aus – während eines Drucks wird nicht gesichert.`))return;
+   const jid=await piAktion(p.id,'sicherung');if(jid){pwFenster.onclick=null;zeigeLog(jid,`${p.name} – Backup`)}};
   $('b_neu').onclick=async()=>{const name=$('b_name').value.trim(),cmd=$('b_cmd').value.trim();if(!cmd){$('b_cmd').focus();return}eigene.push({name,cmd});await speichern();zeichne()}};
  zeichne();
  pwFenster.onclick=async e=>{

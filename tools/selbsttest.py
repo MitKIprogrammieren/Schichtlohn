@@ -357,6 +357,9 @@ def piwerk_befehle_pruefen():
            all(B[k][3] == "repetier" for k in B if k.startswith("rep-")) and "repetier," in g["STATUS_SKRIPT"])
     fehler = [k for k, v in B.items() if subprocess.run(["bash", "-n"], input=v[2], text=True, capture_output=True).returncode]
     pruefe("Alle Piwerk-Befehle sind gültiges bash", not fehler, ", ".join(fehler))
+    html = open(os.path.join(REPO, "pulswerk", "index.html"), encoding="utf-8").read()
+    pruefe("Pulswerk: Backup-Knopf und Pi-System im Befehle-Fenster", 'id="b_sich"' in html and "Pi-System" in html)
+    pruefe("Repetier Touch installieren und GUI neu starten aus Piwerk", "repetier-touch/install.sh" in B["rep-touch"][2] and "rep-gui" in B)
 
 
 def pulswerk_strom_pruefen():
