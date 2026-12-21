@@ -128,7 +128,22 @@
     var b = e.target.closest && e.target.closest("[data-sl-ort]");
     if (b) { e.preventDefault(); e.stopPropagation(); wahl(b.getAttribute("data-sl-ort")); }
   }, true);
-  new MutationObserver(einhaengen).observe(document.documentElement, {childList: true, subtree: true});
+  /* Lange Namen in der linken Leiste (z. B. „Einstellungen“) so weit verkleinern, dass sie ganz hineinpassen */
+  var passT = null;
+  function passen() {
+    var hs = document.querySelectorAll(".sidemenu h3");
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i];
+      if (h.getAttribute("data-sl-text") === h.textContent) continue;
+      h.setAttribute("data-sl-text", h.textContent);
+      h.style.whiteSpace = "nowrap"; h.style.overflow = "visible"; h.style.textOverflow = "clip";
+      h.style.removeProperty("font-size");
+      var basis = parseFloat(getComputedStyle(h).fontSize) || 14, gr = basis, platz = (h.parentElement || h).clientWidth - 2;
+      while (h.scrollWidth > platz && gr > 9) { gr -= 0.5; h.style.setProperty("font-size", gr + "px", "important"); }
+    }
+  }
+  new MutationObserver(function () { einhaengen(); clearTimeout(passT); passT = setTimeout(passen, 60); })
+    .observe(document.documentElement, {childList: true, subtree: true, characterData: true});
   setInterval(function () { if (document.querySelector(".sl-kachel")) laden(); }, 30000);
   einhaengen();
 })();
