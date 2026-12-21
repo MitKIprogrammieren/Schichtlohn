@@ -55,7 +55,7 @@ LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst
 command -v docker >/dev/null 2>&1 && echo docker=1 || echo docker=0
 sudo -n -l /usr/bin/apt-get >/dev/null 2>&1 && echo sudo=1 || echo sudo=0
 [ -d /var/lib/Repetier-Server ] && echo repetier=1
-sudo -n -l /usr/bin/systemctl stop RepetierServer >/dev/null 2>&1 && sudo -n -l /usr/bin/tar >/dev/null 2>&1 && echo sich_sudo=1
+sudo -n -l systemctl stop RepetierServer >/dev/null 2>&1 && sudo -n -l tar -czf - /var/lib >/dev/null 2>&1 && echo sich_sudo=1
 command -v vcgencmd >/dev/null 2>&1 && echo "drossel=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
 echo "apps=$(for c in ncp-update ncc pihole vcgencmd; do command -v $c >/dev/null 2>&1 && printf '%s,' $c; done)"
 """
