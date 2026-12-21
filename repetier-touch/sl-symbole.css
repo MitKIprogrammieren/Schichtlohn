@@ -90,3 +90,5 @@ rs-headline h1>i,rs-headline h1 .h1-title i{color:#30d158!important}
 .status-tile .st-disc i{font-size:32px!important}
 rs-icon-button i.rs.rs-motor-off::before{width:2em;height:2em}
 .sidemenu a,.sidemenu a *,.sidemenu rs-button>div{background-color:transparent!important;box-shadow:none!important}
+/* Platz für die Scrollleiste immer freihalten – sonst springt der Inhalt nach links, sobald eine Seite länger wird */
+.content-h1.scrollable,.content-h1{scrollbar-gutter:stable!important}
