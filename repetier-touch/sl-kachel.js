@@ -85,8 +85,11 @@
   /* Sicherung des Repetier-Servers (Pulswerk → Piwerk): letzte Sicherung und Knopf „Jetzt sichern“ */
   function sichLaden() {
     fetch(PULS + "/api/pi/pis").then(function (r) { return r.json(); }).then(function (d) {
-      var p = ((d && d.pis) || []).filter(function (x) { return x.host === location.hostname; })[0];
-      sich = p ? {id: p.id, s: p.sicherung || {}, job: !!p.job, ok: (p.status || {}).repetier} : null;
+      var pis = (d && d.pis) || [];
+      /* Das Display öffnet die Seite oft über localhost – dann den Pi mit Repetier-Server nehmen */
+      var p = pis.filter(function (x) { return x.host === location.hostname; })[0] ||
+        pis.filter(function (x) { return (x.status || {}).repetier; })[0];
+      sich = p ? {id: p.id, s: p.sicherung || {}, job: !!p.job, ok: (p.status || {}).repetier} : {fehlt: true};
       zeichnen();
     }).catch(function () { sich = null; zeichnen(); });
   }
@@ -98,7 +101,7 @@
   }
   function sichInhalt() {
     if (!sich) return '<div class="sl-info" style="font-size:17px">Pulswerk ist nicht erreichbar – Sicherung gerade nicht möglich.</div>';
-    if (!sich.ok) return '<div class="sl-info" style="font-size:17px">Dieser Pi ist in Pulswerk noch nicht eingerichtet.</div>';
+    if (sich.fehlt || !sich.ok) return '<div class="sl-info" style="font-size:17px">Dieser Pi ist in Pulswerk noch nicht eingerichtet.</div>';
     var L = sich.s.letzte_ok, f = sich.s.zeit && !sich.s.ok && (!L || sich.s.zeit > L.zeit) ? sich.s.text : "";
     return '<div style="font-size:22px;font-weight:700;margin:6px 0">' + (sich.job ? "Sicherung läuft …" :
         (L ? "Letzte Sicherung " + wann(L.zeit) : "Noch keine Sicherung")) + "</div>" +
@@ -112,7 +115,7 @@
   function sichOeffnen() {
     var w = document.createElement("div");
     w.className = "sl-wahl sl-sichern";
-    w.innerHTML = '<div class="sl-oben"><b>💾 Sicherung</b><button type="button" data-sl-zu="1">Schließen</button></div><div class="sl-sinhalt">' + sichInhalt() + "</div>";
+    w.innerHTML = '<div class="sl-oben"><b><i class="sl-i-sich" style="font-size:26px;color:#30d158;margin-right:8px"></i>Sicherung</b><button type="button" data-sl-zu="1">Schließen</button></div><div class="sl-sinhalt">' + sichInhalt() + "</div>";
     w.addEventListener("click", function (e) {
       var t = e.target.closest("button");
       if (t && t.hasAttribute("data-sl-zu")) { sichFrage = 0; w.remove(); }
@@ -135,7 +138,7 @@
     }
   }
   function sichKnopf() {
-    if (!sich) return;
+    if (!sich || sich.fehlt) return;
     if (!sichFrage) { sichFrage = 1; zeichnen(); clearTimeout(sichT); sichT = setTimeout(function () { sichFrage = 0; zeichnen(); }, 5000); return; }
     sichFrage = 0; clearTimeout(sichT); sich.job = true; zeichnen();
     /* ohne Content-Type: einfache Anfrage, kein Vorab-Check des Browsers nötig */
