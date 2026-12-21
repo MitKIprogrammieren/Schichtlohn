@@ -55,7 +55,7 @@ LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst
 command -v docker >/dev/null 2>&1 && echo docker=1 || echo docker=0
 sudo -n -l /usr/bin/apt-get >/dev/null 2>&1 && echo sudo=1 || echo sudo=0
 [ -d /var/lib/Repetier-Server ] && echo repetier=1
-sudo -n -l systemctl stop RepetierServer >/dev/null 2>&1 && sudo -n -l tar -czf - /var/lib >/dev/null 2>&1 && echo sich_sudo=1
+{ sudo -n true || { sudo -n -l systemctl stop RepetierServer && sudo -n -l tar -czf - /var/lib; }; } >/dev/null 2>&1 && echo sich_sudo=1
 command -v vcgencmd >/dev/null 2>&1 && echo "drossel=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
 echo "apps=$(for c in ncp-update ncc pihole vcgencmd; do command -v $c >/dev/null 2>&1 && printf '%s,' $c; done)"
 """
@@ -510,12 +510,12 @@ def starte_sicherung(pi, auto=False):
 def sicherung_faellig(pi):
     """Nachts einmal am Tag – nur bei Pis mit Repetier-Server und Erlaubnis zum Sichern."""
     s = STATUS.get(pi["id"]) or {}
-    if not (s.get("zustand") == "online" and s.get("repetier") and s.get("sich_sudo")):
+    letzte = SICHERUNGEN.get(pi["id"]) or {}
+    if not (s.get("zustand") == "online" and s.get("repetier") and (s.get("sich_sudo") or letzte.get("letzte_ok"))):
         return False
     jetzt = time.localtime()
     if not SICH_FENSTER[0] <= jetzt.tm_hour < SICH_FENSTER[1]:
         return False
-    letzte = SICHERUNGEN.get(pi["id"]) or {}
     heute = time.strftime("%Y-%m-%d")
     if (letzte.get("letzte_ok") or {}).get("zeit") and \
             time.strftime("%Y-%m-%d", time.localtime(letzte["letzte_ok"]["zeit"])) == heute:
