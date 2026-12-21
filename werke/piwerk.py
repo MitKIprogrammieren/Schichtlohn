@@ -72,35 +72,22 @@ APT_WARTEN = r"""warte_apt() {
 warte_apt
 """
 
-# Touch-Oberfläche am Display neu starten – nimmt den GUI-Befehl aus den Repetier-Befehlen (extcommands.xml),
-# sonst nichts anfassen (X beenden + Anmeldung neu starten ließ beim BEAR nur den Login stehen)
+# Touch-Oberfläche am Display neu starten. Beim Repetier-Image startet repetier_boot.service (runAtBoot) als pi
+# xinit → openbox → Chromium im Kiosk, aber nur wenn kein xinit läuft. Also: X beenden, Dienst neu starten.
+# Anmeldung am Display und WLAN bleiben unangetastet.
 REPETIER_GUI = r"""exec 2>&1
-CMD=""
-for X in /var/lib/Repetier-Server/database/extcommands.xml /var/lib/RepetierServer/database/extcommands.xml; do
-  [ -f "$X" ] || continue
-  CMD=$(python3 - "$X" <<'PY'
-import re, sys, xml.etree.ElementTree as E
-try:
-    r = E.parse(sys.argv[1]).getroot()
-except Exception:
-    sys.exit()
-for c in r.iter("command"):
-    t = (c.findtext("name") or "") + " " + (c.findtext("execute") or "")
-    if re.search(r"gui|touch|display|oberfl", t, re.I) and re.search(r"restart|neu|reload", t, re.I):
-        print((c.findtext("execute") or "").strip())
-        break
-PY
-)
-  [ -n "$CMD" ] && break
-done
-if [ -n "$CMD" ]; then
-  echo ">> GUI-Befehl aus Repetier: $CMD"
-  sudo -n bash -c "$CMD" && { echo ">> Fertig – Display startet neu"; exit 0; }
-  echo ">> Der Befehl ging nicht, versuche es anders …"
-fi
-echo ">> In Repetier ist kein Befehl zum GUI-Neustart hinterlegt – Display bleibt unangetastet."
-echo ">> Bitte im Display-Menü „GUI restarten“ antippen oder den Pi neu starten."
-exit 1
+systemctl cat repetier_boot.service >/dev/null 2>&1 || { echo ">> repetier_boot.service fehlt – hier kein Repetier-Image, nichts geändert"; exit 1; }
+echo ">> Beende die Oberfläche (Chromium und X)"
+pkill -x chromium-browser 2>/dev/null; pkill -x chromium 2>/dev/null
+sudo -n pkill -x xinit 2>/dev/null
+for i in $(seq 1 20); do pgrep -x xinit >/dev/null || pgrep -x Xorg >/dev/null || break; sleep 0.5; done
+pgrep -x Xorg >/dev/null && { sudo -n pkill -x Xorg; sleep 2; }
+echo ">> Starte die Oberfläche neu"
+sudo -n systemctl restart repetier_boot.service || { echo ">> Neustart des Dienstes ging nicht – bitte Pi neu starten"; exit 1; }
+for i in $(seq 1 30); do pgrep -f -- "--kiosk" >/dev/null && break; sleep 1; done
+if pgrep -f -- "--kiosk" >/dev/null; then echo ">> Fertig – Oberfläche läuft wieder"
+elif pgrep -x xinit >/dev/null; then echo ">> X läuft, die Oberfläche lädt noch – kurz warten"
+else echo ">> Oberfläche ist nicht wieder da – bitte Pi neu starten"; exit 1; fi
 """
 
 # Repetier-Server auf den neuesten Stand bringen – macht dasselbe wie der Update-Knopf in der Repetier-Oberfläche
