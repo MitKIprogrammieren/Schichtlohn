@@ -87,3 +87,6 @@ rs-icon-button>div{background:#2c2c2e!important;background-image:none!important;
 rs-icon-button>div i,rs-icon-button>div svg,rs-icon-button>div *{color:#30d158!important;fill:#30d158!important;text-shadow:none!important}
 rs-icon-button:active>div{background:#3a3a3c!important}
 rs-headline h1>i,rs-headline h1 .h1-title i{color:#30d158!important}
+.status-tile .st-disc i{font-size:32px!important}
+rs-icon-button i.rs.rs-motor-off::before{width:2em;height:2em}
+.sidemenu a,.sidemenu a *,.sidemenu rs-button>div{background-color:transparent!important;box-shadow:none!important}
