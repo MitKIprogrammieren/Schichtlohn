@@ -107,6 +107,19 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 .skz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
 .skz>div{background:var(--blech);border-radius:12px;padding:10px 14px}.skz b{display:block;font:600 26px/1.15 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;font-variant-numeric:tabular-nums}
 .zeile button.chip{flex:none}
+/* Eingebettet in Pulswerk (?eingebettet=1#reiter): ohne eigene Leiste, in Pulswerk-Farben */
+[data-stil=pulswerk]{--grund:#232326;--blech:#2c2c30;--falz:#3c3c42;--schrift:#e8e8ea;--schrift2:#a7a7ae;--schrift3:#7c7c84;
+ --gruen:#19d36b;--gelb:#f2b84b;--orange:#f2b84b;--rot:#ff6b5e;--blau:#19d36b;--schalterAus:#38383d;--fuell:#38383d;--leiste:#1b1b1d}
+[data-stil=pulswerk] html,[data-stil=pulswerk] body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+[data-stil=pulswerk] .wahl button.an{background:#00ae42;color:#fff}
+[data-stil=pulswerk] .dienst img{filter:invert(1)}
+[data-stil=pulswerk] .geraetbild{background:#38383d}
+[data-stil=pulswerk] button.haupt{background:#00ae42}
+[data-stil=pulswerk] .anzeige .reihe>div:first-child .z{color:#6aa9ff}
+html.eingebettet body{padding:0 0 24px;min-height:0}
+html.eingebettet .leiste{display:none}
+html.eingebettet .seite>.kopf>h1{font:700 22px/1.2 "Chakra Petch","Segoe UI",-apple-system,sans-serif;margin:4px 4px 0}
+html.eingebettet .meldung{bottom:24px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -282,12 +295,14 @@ const lampe=(farbe,text)=>`<span class="lampe" style="--c:${farbe}">${esc(text)}
 
 const systemDunkel=matchMedia('(prefers-color-scheme: dark)');
 function stil(v){if(!['hell','dunkel','auto'].includes(v))v='auto';try{localStorage.setItem('stil',v)}catch(e){}
- const echt=v==='auto'?(systemDunkel.matches?'dunkel':'hell'):v;document.documentElement.dataset.stil=echt;
+ const echt=v==='auto'?(systemDunkel.matches?'dunkel':'hell'):v;if(!document.documentElement.classList.contains('eingebettet'))document.documentElement.dataset.stil=echt;
  document.querySelector('meta[name=theme-color]').content=echt==='dunkel'?'#000000':'#f2f2f7';
  $('stilWahl').querySelectorAll('button').forEach(b=>b.classList.toggle('an',b.dataset.v===v))}
 wahl('stilWahl',stil);
 let gespeichert='auto';try{gespeichert=new URLSearchParams(location.search).get('stil')||localStorage.getItem('stil')||'auto'}catch(e){}
 stil(gespeichert);
+const EINGEBETTET=new URLSearchParams(location.search).has('eingebettet');
+if(EINGEBETTET){document.documentElement.classList.add('eingebettet');document.documentElement.dataset.stil='pulswerk'}
 systemDunkel.addEventListener('change',()=>{let v='auto';try{v=localStorage.getItem('stil')||'auto'}catch(e){}if(v==='auto')stil('auto')});
 
 let reiter='uebersicht';
@@ -597,4 +612,10 @@ setInterval(liveHolen,2000);
 setInterval(()=>{if(reiter==='geraete'&&!document.hidden)geraeteLaden()},30000);
 setInterval(()=>{if(reiter==='speed'&&!document.hidden&&!spZ?.laeuft)speedLaden()},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&reiter==='uebersicht')uebersichtLaden()});
+
+// Eingebettet: Reiter kommt aus dem Hash (#live, #adguard …), Höhe geht an Pulswerk
+function reiterAusHash(){const r=(location.hash||'').slice(1);const b=document.querySelector('.leiste button[data-s="'+r+'"]');if(b)b.click()}
+if(EINGEBETTET){addEventListener('hashchange',reiterAusHash);reiterAusHash();
+ const melde=()=>{try{parent.postMessage({netzHoehe:document.documentElement.scrollHeight},location.origin)}catch(e){}};
+ new ResizeObserver(melde).observe(document.body);setInterval(melde,1000)}
 </script></body></html>

@@ -1096,8 +1096,15 @@ class H(BaseHTTPRequestHandler):
             return self.senden(code, body, "application/json")
         self.senden(404, b"nicht gefunden", "text/plain")
 
+    def do_DELETE(self):
+        if self.path.startswith("/api/pi/"):
+            return self.senden(*pi_weiter("DELETE", self.path))
+        self.senden(404, b"nicht gefunden", "text/plain")
+
     def do_GET(self):
         pfad = self.path.split("?")[0]
+        if pfad.startswith("/api/pi/terminal/") and "websocket" in (self.headers.get("Upgrade") or "").lower():
+            return pi_terminal_tunnel(self, pfad[len("/api/pi/terminal/"):])
         if pfad.startswith("/api/app/"):
             import urllib.parse
             try:
@@ -1181,6 +1188,48 @@ def pi_weiter(methode, pfad, daten=None):
         return e.code, e.read() or b'{"fehler":"Piwerk lehnt ab"}', "application/json"
     except Exception:
         return 502, json.dumps({"fehler": "Piwerk ist gerade nicht erreichbar"}).encode(), "application/json"
+
+
+def pi_terminal_tunnel(handler, pid):
+    """Reicht das Browser-Terminal (WebSocket) roh an Piwerk durch: /api/pi/terminal/<id> → /api/terminal/<id>."""
+    ziel = urllib.parse.urlparse(PIWERK)
+    try:
+        pi = socket.create_connection((ziel.hostname, ziel.port or 80), timeout=10)
+    except OSError:
+        return handler.senden(502, b'{"fehler":"Piwerk ist gerade nicht erreichbar"}', "application/json")
+    pi.settimeout(None)
+    kopf = f"GET /api/terminal/{urllib.parse.quote(pid, safe='')} HTTP/1.1\r\n"
+    for k, v in handler.headers.items():
+        if k.lower() != "host":
+            kopf += f"{k}: {v}\r\n"
+    kopf += f"Host: {ziel.hostname}:{ziel.port or 80}\r\n\r\n"
+    pi.sendall(kopf.encode("latin-1"))
+    handler.close_connection = True
+    browser = handler.connection
+    browser.settimeout(None)
+    handler.wfile.flush()
+
+    def pumpe(von, nach):
+        try:
+            while True:
+                d = von.recv(65536)
+                if not d:
+                    break
+                nach.sendall(d)
+        except OSError:
+            pass
+        finally:
+            for x in (von, nach):
+                try:
+                    x.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    t = threading.Thread(target=pumpe, args=(pi, browser), daemon=True)
+    t.start()
+    pumpe(browser, pi)
+    t.join(5)
+    pi.close()
 
 
 def netz_weiter(methode, pfad, daten=None):

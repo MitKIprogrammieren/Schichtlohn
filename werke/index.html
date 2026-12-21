@@ -354,7 +354,9 @@ function gb(kb){return (kb/1048576).toFixed(1).replace(".",",")}
 function dauer(s){if(s==null)return "–";const t=Math.floor(s/86400),h=Math.floor(s%86400/3600);
   return t?`${t} T ${h} h`:`${h} h ${Math.floor(s%3600/60)} min`}
 
-async function piLaden(){
+// Die Pi-Verwaltung ist in Pulswerk (Reiter „Pis“) umgezogen – hier nichts mehr anzeigen.
+piBox.hidden=true;
+async function piLaden(){ return;
   try{const r=await fetch(PIAPI+"/pis",{cache:"no-store"}); if(!r.ok) throw 0; piDaten=await r.json();}
   catch(e){piDaten=null}
   piZeichnen();

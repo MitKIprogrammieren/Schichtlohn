@@ -216,6 +216,43 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 .ezeile label{font-size:13px;color:var(--txt2);margin-right:14px;white-space:nowrap}
 .ezeile .weg{float:right;background:none;border:0;color:var(--rot);font:600 13px inherit;cursor:pointer;padding:4px 0}
 .code{display:block;font:12px ui-monospace,Menlo,monospace;background:#00000040;border-radius:8px;padding:8px;margin-top:8px;overflow-wrap:anywhere;user-select:all}
+.nreiter{position:sticky;top:66px;z-index:4;margin:0;box-shadow:0 0 0 6px var(--bg);overflow-x:auto}
+.nreiter button{flex:1 1 0;min-width:0;padding:7px 2px;white-space:nowrap;font-size:12.5px}
+.nrahmen{width:100%;border:0;display:block;min-height:70vh;background:transparent;color-scheme:dark}
+.pi-leiste{display:flex;gap:6px;margin-top:12px}
+#piListe{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.pi-leiste>*{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;background:var(--fl2);border:1px solid var(--rand);color:var(--txt);border-radius:12px;padding:9px 4px;font:600 11.5px "IBM Plex Sans",-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;text-decoration:none}
+.pi-leiste>*:disabled{opacity:.35;cursor:default}
+.pi-leiste svg{width:20px;height:20px;fill:none;stroke:var(--gruen2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.knopf.zweit{background:var(--fl2);color:var(--txt);border:1px solid var(--rand)}
+.pw-zwei{display:flex;gap:8px}.pw-zwei .knopf{margin-top:0;flex:1;width:auto}
+.pw-link{display:block;margin:6px auto 0;background:none;border:0;color:var(--gruen2);font:600 13px inherit;cursor:pointer}
+.pw-schicht{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px}
+.pw-schicht[hidden]{display:none}
+.pw-fenster{background:var(--fl);border:1px solid var(--rand);border-radius:18px;padding:16px;width:min(640px,100%);max-height:90vh;overflow:auto}
+.pw-fenster.gross{width:min(1400px,100%);height:min(900px,92vh);display:flex;flex-direction:column;overflow:hidden}
+.fkopf{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.pk{background:var(--fl2);border:1px solid var(--rand);color:var(--txt);border-radius:10px;padding:7px 12px;font:600 13px inherit;cursor:pointer;white-space:nowrap}
+.pk.gruen{background:var(--gruen);border-color:var(--gruen);color:#fff}.pk.rot{color:var(--rot)}.pk.an{background:var(--gruen);color:#fff}
+.marke{font-size:11.5px;padding:2px 8px;border-radius:8px;background:#4c4c5340;color:var(--txt2);white-space:nowrap}
+.marke.on{background:#00ae4226;color:var(--gruen2)}.marke.off{background:#ff6b5e22;color:var(--rot)}
+.pw-fenster pre{background:#1b1b1d;border:1px solid var(--rand);border-radius:12px;padding:10px;height:50vh;overflow:auto;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;margin:0 0 8px}
+.pw-fenster label{display:block;font-size:12.5px;color:var(--txt3);margin:10px 0 4px}
+.pw-fenster input,.pw-fenster textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--rand);background:#1b1b1d;color:var(--txt);font:inherit;outline:none}
+.pw-fenster input:focus{border-color:var(--gruen)}
+.pw-fenster textarea{font:12px/1.4 ui-monospace,Menlo,monospace;height:120px;resize:vertical}
+.pw-fenster ol{margin:6px 0;padding-left:20px;color:var(--txt2);font-size:13px}
+.pw-reihe{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.pliste{border:1px solid var(--rand);border-radius:12px;max-height:55vh;overflow:auto}
+.pz,.bz{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 11px;border-bottom:1px solid var(--rand);font-size:13px}
+.pz:last-child,.bz:last-child{border-bottom:0}.bz>div{flex:1;min-width:0}
+.pz .v{color:var(--txt3);font:12px ui-monospace,Menlo,monospace;text-align:right;word-break:break-all}
+.bz .v{color:var(--txt3);font-size:12px;overflow-wrap:anywhere}.bz code{font:12px ui-monospace,Menlo,monospace}
+.sich{font-size:11px;margin-left:6px;padding:1px 6px;border-radius:6px;background:#ff6b5e22;color:var(--rot)}
+.bkopf{font-size:12.5px;color:var(--txt3);margin:14px 2px 6px}
+.tbox{flex:1;min-height:0;background:#16161a;border:1px solid var(--rand);border-radius:12px;overflow:hidden}
+.tbox .xterm{height:100%;padding:8px 4px 8px 10px}.tbox .xterm-viewport{background:#16161a!important}
+.tasten .pk{padding:6px 10px;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -275,6 +312,9 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 </section>
 
 <section id="s-netz" hidden>
+<div class="tabs nreiter" id="nReiter"><button data-r="" class="an">Verkehr</button><button data-r="live">Live</button><button data-r="adguard">AdGuard</button><button data-r="skripte">Skripte</button><button data-r="geraete">Geräte</button><button data-r="speed">Speedtest</button></div>
+<iframe id="nRahmen" class="nrahmen" title="Netzwerk" hidden></iframe>
+<div id="nVerkehr">
 <div class="karte zustand"><div class="ampel" id="nAmpel">✓</div><div><b id="nTitel">–</b><span id="nText"></span></div></div>
 <div class="fragen">
  <div class="karte frage"><div class="q">Wie viel los?</div><div class="a" id="nLos">–</div><div class="d" id="nLosD"></div><div class="skala"><i id="sNetz"></i></div></div>
@@ -290,6 +330,7 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 <div class="karte"><h2>Wer braucht heute am meisten?</h2><div id="nTop"></div><div class="erkl">Ein Kästchen mehr heißt etwa doppelt so viel.</div></div>
 <div class="karte"><h2>Diesen Monat</h2><div id="nMon"></div><a class="link" href="api/netz/export.csv">Stundenwerte als Tabelle (CSV) laden</a></div>
 <div class="karte"><h2>Meldungen</h2><div id="nWarn"></div><div class="erkl" id="nGrenze"></div></div>
+</div>
 </section>
 
 <section id="s-plan" hidden>
@@ -410,10 +451,12 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 </section>
 <section id="s-pis" hidden>
 <div class="karte zustand"><div class="ampel" id="piAmpel">✓</div><div><b id="piTitel">Pis werden geladen …</b><span id="piText"></span></div></div>
+<div class="pw-zwei"><button class="knopf" data-a="alle">Alle Pis aktualisieren</button><button class="knopf zweit" data-a="neu">＋ Pi hinzufügen</button></div>
 <div id="piListe"></div>
-<div class="karte"><div class="erkl" style="margin:0">Neue Pis trägst du in Werke unter Piwerk ein. Dort gibt es auch Terminal und eigene Befehle.</div></div>
+<div class="karte"><div class="erkl" style="margin:0">Ein neuer Pi braucht einmal den Pulswerk-Schlüssel. „Pi hinzufügen“ zeigt dir den Befehl zum Kopieren.</div></div>
 </section>
 </main>
+<div class="pw-schicht" id="pwSchicht" hidden><div class="pw-fenster" id="pwFenster"></div></div>
 <nav class="unten">
  <button data-s="nuc" class="an"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>NUC</button>
  <button data-s="netz"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2"/></svg>Netzwerk</button>
@@ -925,30 +968,37 @@ async function stHolen(){if(SEITE!=='nuc'&&ST)return;try{ST=await (await fetch('
 stHolen();setInterval(()=>{if(ST_LAUF||Date.now()%30000<5000)stHolen()},5000);
 addEventListener('resize',()=>{if(ST&&ST.verlauf)stKurve(ST.verlauf)});
 
-// ---------- Raspberry Pis (aus Piwerk): Zustand, Unterspannung, Updates ----------
-var PI_DATEN=null;
+// ---------- Raspberry Pis (über Piwerk): Zustand, Updates, Terminal, Befehle, Pis anlegen ----------
+var PI_DATEN=null,piSchluessel='',logTimer=null,tSitzung=null;
+const PIAPI='api/pi';
 const piGB=kb=>z(kb/1048576,kb>=10485760?0:1)+' GB';
 function piDauer(sek){if(!sek)return '';const t=Math.floor(sek/86400),h=Math.floor(sek%86400/3600);return t?`läuft seit ${t} Tag${t>1?'en':''}`:`läuft seit ${h} Std`}
+const PI_IC={terminal:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9l3 3-3 3M12 15h5"/>',befehle:'<path d="M5 6h14M5 12h14M5 18h9"/>',
+ neustart:'<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',einst:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+ log:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>',container:'<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ pruefen:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',web:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'};
+const piKn=(a,t,dis)=>`<button data-a="${a}"${dis?' disabled':''}><svg viewBox="0 0 24 24">${PI_IC[a]}</svg>${t}</button>`;
 async function piHolen(){
- try{const r=await fetch('api/pi/pis');PI_DATEN=await r.json();if(!r.ok)throw 0}catch(e){PI_DATEN=null}
- piZeichnen()}
+ try{const r=await fetch(PIAPI+'/pis',{cache:'no-store'});PI_DATEN=await r.json();if(!r.ok)throw 0}catch(e){PI_DATEN=null}
+ if($('pwSchicht').hidden)piZeichnen()}
 function piZeichnen(){
  const F={gut:'var(--gruen2)',mittel:'var(--gelb)',hoch:'var(--rot)',aus:'var(--txt3)'};
  if(!PI_DATEN||!PI_DATEN.pis){$('piAmpel').style.setProperty('--f',F.mittel);$('piAmpel').textContent='!';
-  $('piTitel').textContent='Piwerk nicht erreichbar';$('piText').textContent='Der Dienst für die Pis antwortet gerade nicht.';$('piListe').innerHTML='';return}
+  $('piTitel').textContent='Pis nicht erreichbar';$('piText').textContent='Der Dienst für die Pis antwortet gerade nicht.';$('piListe').innerHTML='';return}
  let probleme=0,strom=0,upd=0;
  $('piListe').innerHTML=PI_DATEN.pis.map(p=>{const s=p.status||{},on=s.zustand==='online';
   const st=s.strom||null,jetzt=st&&(st.jetzt_unterspannung||st.jetzt_gedrosselt),frueher=st&&(st.frueher_unterspannung||st.frueher_gedrosselt);
   let f=on?(jetzt?'hoch':frueher||(s.temp||0)>=75?'mittel':'gut'):(s.zustand==='ohne_ip'?'aus':'hoch');
   if(f==='hoch'||f==='mittel')probleme++;if(jetzt||frueher)strom++;if(on&&s.updates)upd++;
-  const zust={online:s.modell||'online',offline:'nicht erreichbar',kein_zugang:'erreichbar, aber kein Zugang – in Werke einrichten',ohne_ip:'keine Adresse eingetragen',unbekannt:'wird abgefragt …'}[s.zustand]||s.zustand;
+  const modell=(s.modell||'').replace(/ Rev [\d.]+/,'').replace(/ Model /,' ');
+  const zust={online:modell||'online',offline:'nicht erreichbar',kein_zugang:'erreichbar, aber noch nicht eingerichtet',ohne_ip:'keine Adresse eingetragen',unbekannt:'wird abgefragt …'}[s.zustand]||s.zustand;
   let werte='';
-  if(on)werte=`<div class="pi-werte"><div><small>Beschäftigt</small><b>${s.cpu??'–'} %</b></div><div><small>Warm</small><b>${s.temp!=null?z(s.temp,0)+' °C':'–'}</b></div><div><small>Speicher</small><b>${s.ram?Math.round(100*s.ram[0]/s.ram[1])+' %':'–'}</b></div><div><small>Karte</small><b>${s.disk?piGB(s.disk[0])+' / '+piGB(s.disk[1]):'–'}</b></div></div>`;
+  if(on)werte=`<div class="pi-werte"><div><small>Beschäftigt</small><b>${s.cpu??'–'} %</b></div><div><small>Warm</small><b>${s.temp!=null?z(s.temp,0)+' °C':'–'}</b></div><div><small>Speicher</small><b>${s.ram?Math.round(100*s.ram[0]/s.ram[1])+' %':'–'}</b></div><div><small>Karte</small><b>${s.disk?Math.round(100*s.disk[0]/s.disk[1])+' %':'–'}</b></div></div>`;
+  else if(s.zustand==='offline'&&s.zuletzt)werte=`<div class="erkl" style="margin:0">Zuletzt gesehen ${new Date(s.zuletzt*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</div>`;
   let sw='';
   if(on&&st){if(st.jetzt_unterspannung)sw=`<div class="pi-strom" style="--f:var(--rot)">⚡ Unterspannung – gerade jetzt<span>Das Netzteil liefert zu wenig. USB-Geräte können abbrechen. Netzteil oder Kabel prüfen, Hub mit eigenem Netzteil nutzen.</span></div>`;
    else if(st.jetzt_gedrosselt)sw=`<div class="pi-strom" style="--f:var(--gelb)">🐢 Gerade gedrosselt<span>Der Pi bremst sich, weil er zu warm ist oder zu wenig Strom hat.</span></div>`;
    else if(frueher)sw=`<div class="pi-strom" style="--f:var(--gelb)">⚡ Seit dem Start ${st.frueher_unterspannung?'Unterspannung':'Drosselung'} gehabt<span>Jetzt ist alles gut, aber es ist schon passiert. Nach einem Neustart sieht man, ob es wiederkommt.</span></div>`}
-  const updK=on&&s.updates?`<button class="knopf" onclick="piUpdate('${esc(p.id)}',this)"${p.job||!s.sudo?' disabled':''}>${p.job?'Update läuft …':s.sudo?`${s.updates} Update${s.updates>1?'s':''} einspielen${s.sicherheit?` (${s.sicherheit} wichtig)`:''}`:`${s.updates} Updates – in Werke einrichten`}</button>`:'';
   let sich='';
   if(on&&s.repetier){const S0=p.sicherung||{},L=S0.letzte_ok;
    const wann=t=>{const d=new Date(t*1000),h=new Date();const tag=d.toDateString()===h.toDateString()?'heute':new Date(h-864e5).toDateString()===d.toDateString()?'gestern':d.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'});return tag+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
@@ -956,18 +1006,159 @@ function piZeichnen(){
    const warn=S0.zeit&&!S0.ok&&(!L||S0.zeit>L.zeit)?`<span style="color:var(--${S0.verschoben?'gelb':'rot'})">${esc(S0.text||'Sicherung fehlgeschlagen')}</span>`:'';
    sich=`<div class="pi-strom" style="--f:var(--gruen2)">💾 ${zeile}<span>${warn||(s.sich_sudo?'Jede Nacht automatisch, wenn nicht gedruckt wird. Die letzten 14 bleiben.':'Für die Sicherung fehlt noch die Erlaubnis auf dem Pi (Einrichtungsbefehl).')}</span></div>`+
     (s.sich_sudo?`<button class="mehr" onclick="piSichern('${esc(p.id)}',this)"${p.job?' disabled':''}>${p.job?'Läuft gerade …':'Jetzt sichern'}</button>`:'')}
-  return `<div class="karte pi-k"><div class="kopf"><i class="punkt" style="--f:${F[f]}"></i><div><b>${esc(p.name)}</b><small>${p.host?esc(p.host)+' · ':''}${esc(zust)}${on&&s.uptime?' · '+piDauer(s.uptime):''}</small></div></div>${werte}${sw}${sich}${updK}${on&&s.neustart?'<div class="erkl">Nach den Updates braucht der Pi einen Neustart.</div>':''}</div>`}).join('');
+  let haupt='';
+  if(p.job)haupt=`<button class="knopf zweit" data-a="log">Läuft gerade – Protokoll ansehen</button>`;
+  else if(on&&!s.sudo||s.zustand==='kein_zugang')haupt=`<button class="knopf" data-a="einst">Einrichten</button>`;
+  else if(on&&s.updates)haupt=`<button class="knopf" data-a="update">${s.updates} Update${s.updates>1?'s':''} einspielen${s.sicherheit?` (${s.sicherheit} wichtig)`:''}</button><button class="pw-link" data-a="liste">Welche Updates? ›</button>`;
+  else if(on&&s.neustart)haupt=`<div class="erkl">Nach den Updates ist ein Neustart nötig.</div>`;
+  const kn=[piKn('terminal','Terminal',!on),piKn('befehle','Befehle',!on||!!p.job)];
+  if(on&&s.docker&&s.sudo)kn.push(piKn('container','Container',!!p.job));
+  kn.push(piKn('neustart','Neustart',!on||!s.sudo||!!p.job));
+  if(on&&s.sudo&&!s.updates)kn.push(piKn('pruefen','Prüfen',!!p.job));
+  if(p.letzter_job&&!p.job)kn.push(piKn('log','Protokoll'));
+  if(p.url)kn.push(`<a href="${esc(p.url)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24">${PI_IC.web}</svg>Öffnen</a>`);
+  kn.push(piKn('einst','Einstellen'));
+  return `<div class="karte pi-k" data-id="${esc(p.id)}"><div class="kopf"><i class="punkt" style="--f:${F[f]}"></i><div><b>${esc(p.name)}</b><small>${p.host?esc(p.host)+' · ':''}${esc(zust)}${on&&s.uptime?' · '+piDauer(s.uptime):''}</small></div></div>${werte}${sw}${sich}${haupt}<div class="pi-leiste">${kn.join('')}</div></div>`}).join('');
  const ges=probleme?(PI_DATEN.pis.some(p=>(p.status||{}).strom?.jetzt_unterspannung||['offline','kein_zugang'].includes((p.status||{}).zustand))?'hoch':'mittel'):'gut';
  $('piAmpel').style.setProperty('--f',F[ges]);$('piAmpel').textContent={gut:'✓',mittel:'!',hoch:'!!'}[ges];
- $('piTitel').textContent=ges==='gut'?'Allen Pis geht es gut':probleme===1?'Ein Pi braucht Aufmerksamkeit':probleme+' Pis brauchen Aufmerksamkeit';
+ $('piTitel').textContent=!PI_DATEN.pis.length?'Noch keine Pis eingetragen':ges==='gut'?'Allen Pis geht es gut':probleme===1?'Ein Pi braucht Aufmerksamkeit':probleme+' Pis brauchen Aufmerksamkeit';
  $('piText').textContent=[PI_DATEN.pis.length+' Pis',strom?strom+'× Stromprobleme':'',upd?upd+'× Updates da':''].filter(Boolean).join(' · ')}
 async function piSichern(id,k){k.disabled=true;k.textContent='Sicherung läuft – Repetier ist kurz aus …';
  try{const r=await fetch('api/pi/pis/'+encodeURIComponent(id)+'/sicherung',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw 0}catch(e){k.textContent='Sicherung ging nicht – nochmal versuchen';k.disabled=false;return}
  setTimeout(piHolen,2000)}
-async function piUpdate(id,k){k.disabled=true;k.textContent='Update startet …';
- try{const r=await fetch('api/pi/pis/'+encodeURIComponent(id)+'/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw 0}catch(e){k.textContent='Update ging nicht – nochmal versuchen';k.disabled=false;return}
- setTimeout(piHolen,1500)}
-setInterval(()=>{if(SEITE==='pis')piHolen()},5000);
+
+// Fenster über der Seite (Protokoll, Befehle, Terminal, Einstellungen)
+const pwSchicht=$('pwSchicht'),pwFenster=$('pwFenster');
+function oeffne(html){pwFenster.innerHTML=html;pwSchicht.hidden=false}
+function schliesse(){pwSchicht.hidden=true;pwFenster.innerHTML='';pwFenster.onclick=null;pwFenster.classList.remove('gross');
+ if(logTimer){clearInterval(logTimer);logTimer=null}if(tSitzung){tSitzung.ende();tSitzung=null}piZeichnen()}
+pwSchicht.addEventListener('click',e=>{if(e.target===pwSchicht||e.target.closest('[data-zu]'))schliesse()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pwSchicht.hidden&&!tSitzung)schliesse()});
+const fKopf=t=>`<div class="fkopf"><b>${esc(t)}</b><button class="pk" data-zu>✕</button></div>`;
+
+async function piAktion(id,art){
+ const r=await fetch(`${PIAPI}/pis/${encodeURIComponent(id)}/${art}`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok||!j.job){alert(j.fehler||'Das hat nicht geklappt.');return}
+ piHolen();return j.job}
+function zeigeLog(jid,titel){
+ if(logTimer){clearInterval(logTimer);logTimer=null}
+ oeffne(fKopf(titel)+`<pre id="logtext"></pre><div class="erkl" id="logstand">läuft …</div>`);
+ const pre=$('logtext');let ab=0;
+ const hol=async()=>{try{const j=await (await fetch(`${PIAPI}/job/${jid}?ab=${ab}`,{cache:'no-store'})).json();
+  if(j.fehler){$('logstand').textContent=j.fehler;clearInterval(logTimer);logTimer=null;return}
+  const unten=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-30;
+  pre.textContent+=j.zeilen.map(x=>x+'\n').join('');ab=j.anzahl;if(unten)pre.scrollTop=pre.scrollHeight;
+  $('logstand').textContent=j.fertig?(j.ok?'Fertig':'Mit Fehler beendet – siehe Protokoll'):'läuft …';
+  if(j.fertig){clearInterval(logTimer);logTimer=null;piHolen()}}catch(e){}};
+ hol();logTimer=setInterval(hol,1000)}
+function zeigeListe(p){
+ const pk=[...(p.status.pakete||[])].sort((a,b)=>(b.sicherheit-a.sicherheit)||a.name.localeCompare(b.name));
+ const zeile=x=>`<div class="pz"><span><b style="font-weight:500">${esc(x.name)}</b>${x.sicherheit?'<span class="sich">wichtig</span>':''}</span><span class="v">${x.alt?esc(x.alt)+' → ':''}${esc(x.neu)}</span></div>`;
+ oeffne(fKopf(`${p.name} – ${pk.length} Update${pk.length==1?'':'s'}`)+`<input id="l_such" placeholder="Paket suchen …" style="margin-bottom:10px"><div class="pliste" id="l_liste">${pk.map(zeile).join('')}</div>
+  ${p.status.sudo&&!p.job?'<button class="knopf" id="l_up">Jetzt einspielen</button>':''}`);
+ $('l_such').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();$('l_liste').innerHTML=pk.filter(x=>x.name.toLowerCase().includes(q)).map(zeile).join('')||'<div class="erkl">Nichts gefunden.</div>'});
+ const up=$('l_up');if(up)up.onclick=async()=>{const jid=await piAktion(p.id,'update');if(jid)zeigeLog(jid,`${p.name} – Update`)}}
+function zeigeBefehle(p){
+ const apps=p.status.apps||[],eigene=[...(p.befehle||[])];
+ const fertig=(PI_DATEN.befehle||[]).filter(b=>!b.app||apps.includes(b.app));
+ const zeile=(id,name,text,code,weg)=>`<div class="bz"><div><div style="font-weight:500">${esc(name)}</div><div class="v">${code?`<code>${esc(text)}</code>`:esc(text)}</div></div>
+  <button class="pk gruen" data-b="${esc(id)}">Ausführen</button>${weg!=null?`<button class="pk" data-weg="${weg}" title="Entfernen">✕</button>`:''}</div>`;
+ const speichern=async()=>{p.befehle=eigene;await fetch(PIAPI+'/pis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id,name:p.name,host:p.host,user:p.user,url:p.url,befehle:eigene})})};
+ const zeichne=()=>{oeffne(fKopf(`${p.name} – Befehle`)+`<div class="bkopf" style="margin-top:0">Erkannt auf diesem Pi</div><div class="pliste">${fertig.map(b=>zeile(b.id,b.name,b.text,false,null)).join('')}</div>
+  <div class="bkopf">Eigene Befehle</div>${eigene.length?`<div class="pliste">${eigene.map((b,i)=>zeile('eigen-'+i,b.name||b.cmd,b.cmd,true,i)).join('')}</div>`:`<div class="erkl" style="margin:0 2px">Noch keine – unten anlegen. Läuft als Benutzer ${esc(p.user)}, mit <code>sudo</code> davor als root.</div>`}
+  <div class="pw-reihe"><input id="b_name" placeholder="Name" style="width:34%"><input id="b_cmd" placeholder="Befehl, z. B. sudo ncc files:scan --all" style="flex:1"><button class="pk gruen" id="b_neu">＋</button></div>`);
+  $('b_neu').onclick=async()=>{const name=$('b_name').value.trim(),cmd=$('b_cmd').value.trim();if(!cmd){$('b_cmd').focus();return}eigene.push({name,cmd});await speichern();zeichne()}};
+ zeichne();
+ pwFenster.onclick=async e=>{
+  const w=e.target.closest('[data-weg]');if(w){if(!confirm('Befehl entfernen?'))return;eigene.splice(+w.dataset.weg,1);await speichern();return zeichne()}
+  const b=e.target.closest('[data-b]');if(!b)return;
+  const id=b.dataset.b,f=fertig.find(x=>x.id===id),name=f?f.name:(eigene[+id.slice(6)]?.name||eigene[+id.slice(6)]?.cmd);
+  if((f?f.frage:true)&&!confirm(`„${name}“ auf ${p.name} ausführen?`))return;
+  const r=await fetch(`${PIAPI}/pis/${encodeURIComponent(p.id)}/befehl/${encodeURIComponent(id)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const j=await r.json().catch(()=>({}));if(!j.job)return alert(j.fehler||'Das hat nicht geklappt.');
+  pwFenster.onclick=null;zeigeLog(j.job,`${p.name} – ${name}`);piHolen()}}
+// Terminal im Browser (xterm.js), Verbindung läuft über Pulswerk zu Piwerk
+const XTERM='https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0',XFIT='https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0';
+const ladeSkript=src=>new Promise((ok,nein)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=nein;document.head.appendChild(s)});
+async function xtermLaden(){if(window.Terminal&&window.FitAddon)return;
+ const l=document.createElement('link');l.rel='stylesheet';l.href=XTERM+'/css/xterm.css';document.head.appendChild(l);
+ await ladeSkript(XTERM+'/lib/xterm.js');await ladeSkript(XFIT+'/lib/addon-fit.js')}
+const TASTEN={'Esc':'\x1b','Tab':'\t','↑':'\x1b[A','↓':'\x1b[B','←':'\x1b[D','→':'\x1b[C','|':'|','~':'~','/':'/'};
+async function zeigeTerminal(p){
+ oeffne(`<div class="fkopf"><b>${esc(p.name)} – Terminal</b><span class="marke" id="t_st">verbinde …</span><span style="flex:1"></span><button class="pk" id="t_neu">Neu verbinden</button><button class="pk" data-zu>✕</button></div>
+  <div class="tbox" id="t_box"></div><div class="pw-reihe tasten"><button class="pk" data-k="Strg">Strg</button>${Object.keys(TASTEN).map(k=>`<button class="pk" data-k="${k}">${k}</button>`).join('')}</div>`);
+ pwFenster.classList.add('gross');const st=$('t_st');
+ try{await xtermLaden()}catch(e){st.textContent='Terminal-Baustein nicht ladbar';st.className='marke off';return}
+ if(pwSchicht.hidden)return;
+ const term=new Terminal({fontSize:13,fontFamily:'ui-monospace,Menlo,Consolas,monospace',cursorBlink:true,scrollback:5000,
+  theme:{background:'#16161a',foreground:'#e8e8ea',cursor:'#19d36b',selectionBackground:'#00ae4255',green:'#19d36b',brightGreen:'#3ee88a'}});
+ const fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open($('t_box'));
+ let ws=null,strg=false;const strgK=pwFenster.querySelector('[data-k="Strg"]');
+ const senden=d=>{if(ws&&ws.readyState===1)ws.send('0'+d)};
+ const groesse=()=>{try{fit.fit()}catch(e){}if(ws&&ws.readyState===1)ws.send('1'+JSON.stringify({c:term.cols,r:term.rows}))};
+ term.onData(d=>{if(strg&&d.length===1){const c=d.toUpperCase().charCodeAt(0);if(c>=64&&c<=95)d=String.fromCharCode(c-64);strg=false;strgK.classList.remove('an')}senden(d)});
+ function verbinde(){if(ws){ws.onclose=null;ws.close()}st.textContent='verbinde …';st.className='marke';
+  const basis=location.pathname.replace(/[^/]*$/,'');
+  ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}${basis}${PIAPI}/terminal/${encodeURIComponent(p.id)}`);ws.binaryType='arraybuffer';
+  ws.onopen=()=>{st.textContent='verbunden';st.className='marke on';groesse();term.focus()};
+  ws.onmessage=e=>term.write(typeof e.data==='string'?e.data:new Uint8Array(e.data));
+  ws.onclose=()=>{st.textContent='getrennt';st.className='marke off';term.write('\r\n\x1b[90m[Verbindung beendet – „Neu verbinden“ drücken]\x1b[0m\r\n')}}
+ const beob=new ResizeObserver(()=>groesse());beob.observe($('t_box'));
+ $('t_neu').onclick=()=>{term.reset();verbinde()};
+ pwFenster.querySelector('.tasten').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;
+  if(k==='Strg'){strg=!strg;strgK.classList.toggle('an',strg)}else senden(TASTEN[k]);term.focus()});
+ tSitzung={ende(){beob.disconnect();if(ws){ws.onclose=null;ws.close()}term.dispose()}};
+ setTimeout(()=>{groesse();verbinde()},50)}
+function einrichtBefehl(){const k=piSchluessel;
+ return `mkdir -p ~/.ssh && chmod 700 ~/.ssh && (grep -qF '${k}' ~/.ssh/authorized_keys 2>/dev/null || echo '${k}' >> ~/.ssh/authorized_keys) && chmod 600 ~/.ssh/authorized_keys && echo "$(whoami) ALL=(root) NOPASSWD:SETENV: /usr/bin/apt-get, /usr/bin/systemctl reboot, /usr/bin/docker" > /tmp/piwerk.sudo && sudo visudo -cf /tmp/piwerk.sudo && sudo install -m 440 -o root -g root /tmp/piwerk.sudo /etc/sudoers.d/piwerk && rm /tmp/piwerk.sudo && echo "Pi eingerichtet"`}
+async function zeigeEinst(p){
+ if(!piSchluessel){try{piSchluessel=(await (await fetch(PIAPI+'/schluessel')).json()).schluessel}catch(e){}}
+ const n=p||{name:'',host:'',user:'pi',url:''};
+ oeffne(fKopf(p?p.name:'Pi hinzufügen')+`<label>Name</label><input id="f_name" value="${esc(n.name)}" placeholder="Immich">
+  <label>IP-Adresse</label><input id="f_host" value="${esc(n.host)}" placeholder="192.168.1.150" inputmode="decimal">
+  <label>Benutzer auf dem Pi</label><input id="f_user" value="${esc(n.user)}" placeholder="pi">
+  <label>Weboberfläche (optional)</label><input id="f_url" value="${esc(n.url)}" placeholder="http://192.168.1.150/">
+  <label>Einrichten – einmal auf dem Pi ausführen</label>
+  <ol><li>Im Terminal am Mac: <code id="f_ssh"></code></li><li>Diesen Befehl einfügen (fragt einmal nach dem Pi-Passwort):</li></ol>
+  <textarea id="f_cmd" readonly>${esc(piSchluessel?einrichtBefehl():'Schlüssel nicht verfügbar – Pi-Dienst erreichbar?')}</textarea>
+  <div class="pw-reihe" style="justify-content:space-between"><span style="display:flex;gap:6px"><button class="pk" id="f_kopie">Befehl kopieren</button>${p?'<button class="pk rot" id="f_weg">Entfernen</button>':''}</span><button class="pk gruen" id="f_ok">Speichern</button></div>`);
+ const ssh=()=>{$('f_ssh').textContent=`ssh ${$('f_user').value||'pi'}@${$('f_host').value||'IP'}`};
+ ssh();['f_user','f_host'].forEach(i=>$(i).addEventListener('input',ssh));
+ $('f_kopie').onclick=async e=>{const ta=$('f_cmd');try{await navigator.clipboard.writeText(ta.value)}catch(x){ta.select();document.execCommand('copy')}e.target.textContent='Kopiert'};
+ $('f_ok').onclick=async()=>{const d={id:p?.id,...Object.fromEntries(['name','host','user','url'].map(k=>[k,$('f_'+k).value.trim()]))};
+  if(!d.name){$('f_name').focus();return}
+  const r=await fetch(PIAPI+'/pis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  if(!r.ok){alert('Speichern hat nicht geklappt.');return}schliesse();piHolen();setTimeout(piHolen,8000)};
+ if(p)$('f_weg').onclick=async()=>{if(!confirm(`${p.name} aus der Liste entfernen?`))return;
+  await fetch(`${PIAPI}/pis/${encodeURIComponent(p.id)}`,{method:'DELETE'});schliesse();piHolen()}}
+$('s-pis').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+ const a=b.dataset.a,id=b.closest('.pi-k')?.dataset.id,p=PI_DATEN?.pis.find(x=>x.id===id);
+ if(a==='neu')return zeigeEinst(null);
+ if(a==='alle'){if(!PI_DATEN)return;const bereit=PI_DATEN.pis.filter(x=>x.status.zustand==='online'&&x.status.sudo&&!x.job);
+  if(!bereit.length)return alert('Kein Pi ist gerade bereit für ein Update.');
+  if(!confirm(`${bereit.map(x=>x.name).join(', ')} jetzt aktualisieren?`))return;
+  await fetch(PIAPI+'/alle',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});return piHolen()}
+ if(!p)return;
+ if(a==='einst')return zeigeEinst(p);if(a==='liste')return zeigeListe(p);if(a==='terminal')return zeigeTerminal(p);
+ if(a==='befehle')return zeigeBefehle(p);if(a==='log')return zeigeLog(p.job||p.letzter_job,`${p.name} – Protokoll`);
+ if(a==='neustart'&&!confirm(`${p.name} jetzt neu starten?`))return;
+ if(a==='container'&&!confirm(`Alle Docker-Container auf ${p.name} aktualisieren?`))return;
+ const jid=await piAktion(id,a);
+ if(jid&&a!=='neustart')zeigeLog(jid,`${p.name} – ${{update:'Update',container:'Container',pruefen:'Prüfen'}[a]}`)});
+setInterval(()=>{if(SEITE==='pis'&&pwSchicht.hidden)piHolen()},5000);
+
+// ---------- Netzwerk-Reiter: Live, AdGuard, Skripte, Geräte, Speedtest aus der Netzwerk-App ----------
+(function(){const rahmen=$('nRahmen'),verkehr=$('nVerkehr');
+ function wahl(r){document.querySelectorAll('#nReiter button').forEach(b=>b.classList.toggle('an',b.dataset.r===r));
+  try{localStorage.setItem('puls_nreiter',r)}catch(e){}
+  verkehr.hidden=!!r;rahmen.hidden=!r;
+  if(r){if(!rahmen.src)rahmen.src='netzwerk?eingebettet=1#'+r;else rahmen.contentWindow.location.hash=r}
+  scrollTo(0,0)}
+ document.querySelectorAll('#nReiter button').forEach(b=>b.onclick=()=>wahl(b.dataset.r));
+ addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.netzHoehe)rahmen.style.height=Math.max(e.data.netzHoehe,400)+'px'});
+ let r='';try{r=localStorage.getItem('puls_nreiter')||''}catch(e){}wahl(r)})();
 </script>
 </body>
 </html>
