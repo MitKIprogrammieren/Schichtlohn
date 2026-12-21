@@ -210,6 +210,7 @@
     for (var i = 0; i < hs.length; i++) {
       var h = hs[i];
       if (h.getAttribute("data-sl-text") === h.textContent) continue;
+      if (h.clientWidth < 40) continue;   /* noch nicht fertig aufgebaut – beim nächsten Mal */
       h.setAttribute("data-sl-text", h.textContent);
       var leiste = !!(h.closest && h.closest(".sidemenu"));
       /* linke Leiste: eine Zeile; Kacheln: Umbruch zwischen Wörtern erlaubt, nur ein zu langes Wort verkleinert */
@@ -220,7 +221,7 @@
       while (h.scrollWidth > platz && gr > 9) { gr -= 0.5; h.style.setProperty("font-size", gr + "px", "important"); }
     }
   }
-  new MutationObserver(function () { einhaengen(); clearTimeout(passT); passT = setTimeout(passen, 60); })
+  new MutationObserver(function () { einhaengen(); clearTimeout(passT); passT = setTimeout(function () { passen(); setTimeout(passen, 700); }, 60); })
     .observe(document.documentElement, {childList: true, subtree: true, characterData: true});
   setInterval(function () { if (document.querySelector(".sl-kachel")) laden(); if (document.querySelector(".sl-sichern")) sichLaden(); }, 30000);
   einhaengen();
