@@ -54,6 +54,7 @@ LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst
 [ -f /var/run/reboot-required ] && echo neustart=1 || echo neustart=0
 command -v docker >/dev/null 2>&1 && echo docker=1 || echo docker=0
 sudo -n -l /usr/bin/apt-get >/dev/null 2>&1 && echo sudo=1 || echo sudo=0
+command -v vcgencmd >/dev/null 2>&1 && echo "drossel=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
 echo "apps=$(for c in ncp-update ncc pihole vcgencmd; do command -v $c >/dev/null 2>&1 && printf '%s,' $c; done)"
 """
 
@@ -311,6 +312,16 @@ def paket_lesen(zeile):
             "sicherheit": "security" in m.group(4).lower()}
 
 
+def drossel_lesen(wert):
+    """vcgencmd get_throttled (z. B. 0x50005) in Klartext: Unterspannung/Drosselung jetzt oder seit dem Start."""
+    try:
+        b = int(str(wert).strip(), 16)
+    except (TypeError, ValueError):
+        return None
+    return {"roh": hex(b), "jetzt_unterspannung": bool(b & 0x1), "jetzt_gedrosselt": bool(b & 0x6),
+            "frueher_unterspannung": bool(b & 0x10000), "frueher_gedrosselt": bool(b & 0x60000)}
+
+
 def frage_ab(pi):
     """Status eines Pis abfragen und in STATUS ablegen."""
     alt = STATUS.get(pi["id"], {})
@@ -350,6 +361,7 @@ def frage_ab(pi):
         "docker": w.get("docker") == "1",
         "sudo": w.get("sudo") == "1",
         "apps": [a for a in w.get("apps", "").split(",") if a],
+        "strom": drossel_lesen(w.get("drossel")),
     }
     # Paketlisten ab und zu im Hintergrund auffrischen, damit die Update-Zahl stimmt
     if STATUS[pi["id"]]["sudo"] and time.time() - APT_ZULETZT.get(pi["id"], START) > APT_INTERVALL \

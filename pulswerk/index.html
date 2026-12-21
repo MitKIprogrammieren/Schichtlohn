@@ -86,6 +86,15 @@ h3.unter{font-size:13px;font-weight:600;color:var(--txt2);margin:18px 0 4px}
 
 main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 main>section{display:grid;gap:14px}main>section[hidden]{display:none}
+.pi-k .kopf{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.pi-k .kopf b{font-size:17px}.pi-k .kopf small{display:block;color:var(--txt3);font-size:12px;font-weight:400}
+.pi-k .punkt{width:12px;height:12px;border-radius:50%;flex:none;background:var(--f)}
+.pi-werte{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pi-werte div{background:var(--fl2);border-radius:12px;padding:10px}
+.pi-werte small{display:block;color:var(--txt3);font-size:12px}.pi-werte b{font-size:18px}
+.pi-strom{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--f) 16%,transparent);color:var(--f)}
+.pi-strom span{display:block;color:var(--txt2);font-weight:400;font-size:13px;margin-top:2px}
+@media(max-width:520px){.pi-werte{grid-template-columns:repeat(2,minmax(0,1fr))}}
 nav.unten{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:#1b1b1d;border-top:1px solid var(--rand);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 nav.unten button{flex:1;background:none;border:0;color:var(--txt3);font:600 12px "IBM Plex Sans",-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;cursor:pointer;position:relative}
 nav.unten svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -399,11 +408,17 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 </div>
 <datalist id="sZ2m"></datalist>
 </section>
+<section id="s-pis" hidden>
+<div class="karte zustand"><div class="ampel" id="piAmpel">✓</div><div><b id="piTitel">Pis werden geladen …</b><span id="piText"></span></div></div>
+<div id="piListe"></div>
+<div class="karte"><div class="erkl" style="margin:0">Neue Pis trägst du in Werke unter Piwerk ein. Dort gibt es auch Terminal und eigene Befehle.</div></div>
+</section>
 </main>
 <nav class="unten">
  <button data-s="nuc" class="an"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>NUC</button>
  <button data-s="netz"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2"/></svg>Netzwerk</button>
  <button data-s="plan"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.2"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.2"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/></svg>Plan</button>
+ <button data-s="pis"><svg viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="6.5"/><path d="M6.5 3.5c3 0 5 1.5 5.5 4.5-3 0-5-1.5-5.5-4.5zM17.5 3.5c-3 0-5 1.5-5.5 4.5 3 0 5-1.5 5.5-4.5z"/></svg>Pis</button>
  <button data-s="strom"><svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg>Strom</button>
  <button data-s="prot"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Protokoll</button>
 </nav>
@@ -552,7 +567,7 @@ verlaufHolen();setInterval(()=>{if(BEREICH==='1h'||Date.now()%60000<10000)verlau
 
 // ================= Netzwerk & Protokoll =================
 let SEITE='nuc',NETZD=null,pFilter='',pAnsicht='',monAlle=false;
-const UNTER={nuc:"So geht's dem NUC",netz:'Heimnetz & Internet',plan:'Plan vom Heimnetz',strom:'USVs, Steckdosen & Verbrauch',prot:'Aufgerufene Seiten'};
+const UNTER={nuc:"So geht's dem NUC",netz:'Heimnetz & Internet',plan:'Plan vom Heimnetz',strom:'USVs, Steckdosen & Verbrauch',prot:'Aufgerufene Seiten',pis:'Raspberry Pis'};
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const FARB=['#6aa9ff','#19d36b','#c58bff','#f2b84b','#ff8a6b'];
 const farbe=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))|0;return FARB[Math.abs(h)%FARB.length]};
@@ -560,9 +575,9 @@ const gross=b=>b>=1e9?z(b/1e9,1)+' GB':b>=1e6?z(b/1e6,0)+' MB':z(b/1e3,0)+' kB';
 const mbitS=b=>{const v=b/1e6;return v>=100?z(v,0)+' Mbit/s':v>=1?z(v,1)+' Mbit/s':z(b/1e3,0)+' kbit/s'};
 function kurzN(n){n=String(n||'');if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(n))return 'Gerät '+n.slice(0,4);if(/^100\.\d+\.\d+\.\d+$/.test(n))return 'Unterwegs ·'+n.split('.').pop();return n}
 const anfang=n=>(kurzN(n).replace(/^[^A-Za-zÄÖÜäöü0-9]+/,'')[0]||'?').toUpperCase();
-function seite(s){SEITE=s;['nuc','netz','plan','strom','prot'].forEach(k=>$('s-'+k).hidden=k!==s);
+function seite(s){SEITE=s;['nuc','netz','plan','strom','prot','pis'].forEach(k=>$('s-'+k).hidden=k!==s);
  document.querySelectorAll('nav.unten button').forEach(b=>b.classList.toggle('an',b.dataset.s===s));
- $('unterzeile').textContent=UNTER[s];scrollTo(0,0);if(s==='plan')planHolen();else if(s==='strom'){stromHolen();stromVerlauf()}else if(s!=='nuc')netzHolen();else{zeichnen();netzZeichnen()}
+ $('unterzeile').textContent=UNTER[s];scrollTo(0,0);if(s==='plan')planHolen();else if(s==='pis')piHolen();else if(s==='strom'){stromHolen();stromVerlauf()}else if(s!=='nuc')netzHolen();else{zeichnen();netzZeichnen()}
  try{localStorage.setItem('pw_seite',s)}catch(e){}}
 document.querySelectorAll('nav.unten button').forEach(b=>b.onclick=()=>seite(b.dataset.s));
 function kaestchen(b,max){const n=b<=0?0:Math.max(1,Math.min(5,5-Math.round(Math.log2(max/b))));return `<div class="stufe">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'an b':''}"></i>`).join('')}</div>`}
@@ -909,6 +924,40 @@ async function stAktion(b){try{const r=await (await fetch('api/stress',{method:'
 async function stHolen(){if(SEITE!=='nuc'&&ST)return;try{ST=await (await fetch('api/stress',{cache:'no-store'})).json()}catch(e){ST={ok:false,text:'Pulswerk nicht erreichbar.'}}ST_LAUF=!!ST.laeuft;stZeigen()}
 stHolen();setInterval(()=>{if(ST_LAUF||Date.now()%30000<5000)stHolen()},5000);
 addEventListener('resize',()=>{if(ST&&ST.verlauf)stKurve(ST.verlauf)});
+
+// ---------- Raspberry Pis (aus Piwerk): Zustand, Unterspannung, Updates ----------
+var PI_DATEN=null;
+const piGB=kb=>z(kb/1048576,kb>=10485760?0:1)+' GB';
+function piDauer(sek){if(!sek)return '';const t=Math.floor(sek/86400),h=Math.floor(sek%86400/3600);return t?`läuft seit ${t} Tag${t>1?'en':''}`:`läuft seit ${h} Std`}
+async function piHolen(){
+ try{const r=await fetch('api/pi/pis');PI_DATEN=await r.json();if(!r.ok)throw 0}catch(e){PI_DATEN=null}
+ piZeichnen()}
+function piZeichnen(){
+ const F={gut:'var(--gruen2)',mittel:'var(--gelb)',hoch:'var(--rot)',aus:'var(--txt3)'};
+ if(!PI_DATEN||!PI_DATEN.pis){$('piAmpel').style.setProperty('--f',F.mittel);$('piAmpel').textContent='!';
+  $('piTitel').textContent='Piwerk nicht erreichbar';$('piText').textContent='Der Dienst für die Pis antwortet gerade nicht.';$('piListe').innerHTML='';return}
+ let probleme=0,strom=0,upd=0;
+ $('piListe').innerHTML=PI_DATEN.pis.map(p=>{const s=p.status||{},on=s.zustand==='online';
+  const st=s.strom||null,jetzt=st&&(st.jetzt_unterspannung||st.jetzt_gedrosselt),frueher=st&&(st.frueher_unterspannung||st.frueher_gedrosselt);
+  let f=on?(jetzt?'hoch':frueher||(s.temp||0)>=75?'mittel':'gut'):(s.zustand==='ohne_ip'?'aus':'hoch');
+  if(f==='hoch'||f==='mittel')probleme++;if(jetzt||frueher)strom++;if(on&&s.updates)upd++;
+  const zust={online:s.modell||'online',offline:'nicht erreichbar',kein_zugang:'erreichbar, aber kein Zugang – in Werke einrichten',ohne_ip:'keine Adresse eingetragen',unbekannt:'wird abgefragt …'}[s.zustand]||s.zustand;
+  let werte='';
+  if(on)werte=`<div class="pi-werte"><div><small>Beschäftigt</small><b>${s.cpu??'–'} %</b></div><div><small>Warm</small><b>${s.temp!=null?z(s.temp,0)+' °C':'–'}</b></div><div><small>Speicher</small><b>${s.ram?Math.round(100*s.ram[0]/s.ram[1])+' %':'–'}</b></div><div><small>Karte</small><b>${s.disk?piGB(s.disk[0])+' / '+piGB(s.disk[1]):'–'}</b></div></div>`;
+  let sw='';
+  if(on&&st){if(st.jetzt_unterspannung)sw=`<div class="pi-strom" style="--f:var(--rot)">⚡ Unterspannung – gerade jetzt<span>Das Netzteil liefert zu wenig. USB-Geräte können abbrechen. Netzteil oder Kabel prüfen, Hub mit eigenem Netzteil nutzen.</span></div>`;
+   else if(st.jetzt_gedrosselt)sw=`<div class="pi-strom" style="--f:var(--gelb)">🐢 Gerade gedrosselt<span>Der Pi bremst sich, weil er zu warm ist oder zu wenig Strom hat.</span></div>`;
+   else if(frueher)sw=`<div class="pi-strom" style="--f:var(--gelb)">⚡ Seit dem Start ${st.frueher_unterspannung?'Unterspannung':'Drosselung'} gehabt<span>Jetzt ist alles gut, aber es ist schon passiert. Nach einem Neustart sieht man, ob es wiederkommt.</span></div>`}
+  const updK=on&&s.updates?`<button class="knopf" onclick="piUpdate('${esc(p.id)}',this)"${p.job||!s.sudo?' disabled':''}>${p.job?'Update läuft …':s.sudo?`${s.updates} Update${s.updates>1?'s':''} einspielen${s.sicherheit?` (${s.sicherheit} wichtig)`:''}`:`${s.updates} Updates – in Werke einrichten`}</button>`:'';
+  return `<div class="karte pi-k"><div class="kopf"><i class="punkt" style="--f:${F[f]}"></i><div><b>${esc(p.name)}</b><small>${p.host?esc(p.host)+' · ':''}${esc(zust)}${on&&s.uptime?' · '+piDauer(s.uptime):''}</small></div></div>${werte}${sw}${updK}${on&&s.neustart?'<div class="erkl">Nach den Updates braucht der Pi einen Neustart.</div>':''}</div>`}).join('');
+ const ges=probleme?(PI_DATEN.pis.some(p=>(p.status||{}).strom?.jetzt_unterspannung||['offline','kein_zugang'].includes((p.status||{}).zustand))?'hoch':'mittel'):'gut';
+ $('piAmpel').style.setProperty('--f',F[ges]);$('piAmpel').textContent={gut:'✓',mittel:'!',hoch:'!!'}[ges];
+ $('piTitel').textContent=ges==='gut'?'Allen Pis geht es gut':probleme===1?'Ein Pi braucht Aufmerksamkeit':probleme+' Pis brauchen Aufmerksamkeit';
+ $('piText').textContent=[PI_DATEN.pis.length+' Pis',strom?strom+'× Stromprobleme':'',upd?upd+'× Updates da':''].filter(Boolean).join(' · ')}
+async function piUpdate(id,k){k.disabled=true;k.textContent='Update startet …';
+ try{const r=await fetch('api/pi/pis/'+encodeURIComponent(id)+'/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw 0}catch(e){k.textContent='Update ging nicht – nochmal versuchen';k.disabled=false;return}
+ setTimeout(piHolen,1500)}
+setInterval(()=>{if(SEITE==='pis')piHolen()},5000);
 </script>
 </body>
 </html>

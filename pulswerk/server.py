@@ -21,6 +21,7 @@ HTML = os.environ.get("HTML", os.path.join(os.path.dirname(os.path.abspath(__fil
 CG = os.environ.get("CG", "/cg")
 SOCK = "/var/run/docker.sock"
 NETZ = os.environ.get("NETZ", "http://127.0.0.1:8098").rstrip("/")
+PIWERK = os.environ.get("PIWERK", "http://127.0.0.1:8085").rstrip("/")
 NAMEN = {"zeit": 0, "namen": {}}
 ALT = {}
 SPERRE = threading.Lock()
@@ -1063,6 +1064,9 @@ class H(BaseHTTPRequestHandler):
             if erg is None:
                 return self.senden(404, b'{"ok":false}', "application/json")
             return self.senden(200, json.dumps(erg).encode(), "application/json")
+        if self.path.startswith("/api/pi/"):
+            n = int(self.headers.get("Content-Length") or 0)
+            return self.senden(*pi_weiter("POST", self.path, self.rfile.read(n) if n else b"{}"))
         if self.path.startswith("/api/netz/"):
             n = int(self.headers.get("Content-Length") or 0)
             return self.senden(*netz_weiter("POST", self.path, self.rfile.read(min(n, 10000))))
@@ -1107,6 +1111,8 @@ class H(BaseHTTPRequestHandler):
             return self.senden(200, json.dumps(erg).encode(), "application/json")
         if pfad.startswith("/api/netz/"):
             return self.senden(*netz_weiter("GET", self.path))
+        if pfad.startswith("/api/pi/"):
+            return self.senden(*pi_weiter("GET", self.path))
         if pfad == "/api/verlauf":
             b = (self.path.split("bereich=")[1].split("&")[0] if "bereich=" in self.path else "1h")
             self.senden(200, json.dumps(verlauf(b)).encode(), "application/json")
@@ -1162,6 +1168,19 @@ def stress_weiter(methode, daten=None):
         return e.code, e.read() or json.dumps({"ok": False, "text": "Messdienst lehnt ab"}).encode()
     except Exception:
         return 502, json.dumps({"ok": False, "text": "Messdienst nicht erreichbar"}).encode()
+
+
+def pi_weiter(methode, pfad, daten=None):
+    """Reicht /api/pi/* an Piwerk (Raspberry Pis: Status, Updates) weiter."""
+    req = urllib.request.Request(PIWERK + "/api/" + pfad[len("/api/pi/"):], data=daten, method=methode,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read(), "application/json"
+    except urllib.error.HTTPError as e:
+        return e.code, e.read() or b'{"fehler":"Piwerk lehnt ab"}', "application/json"
+    except Exception:
+        return 502, json.dumps({"fehler": "Piwerk ist gerade nicht erreichbar"}).encode(), "application/json"
 
 
 def netz_weiter(methode, pfad, daten=None):
