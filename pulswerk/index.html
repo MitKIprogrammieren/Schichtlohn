@@ -216,9 +216,8 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 .ezeile label{font-size:13px;color:var(--txt2);margin-right:14px;white-space:nowrap}
 .ezeile .weg{float:right;background:none;border:0;color:var(--rot);font:600 13px inherit;cursor:pointer;padding:4px 0}
 .code{display:block;font:12px ui-monospace,Menlo,monospace;background:#00000040;border-radius:8px;padding:8px;margin-top:8px;overflow-wrap:anywhere;user-select:all}
-.nreiter{position:sticky;top:66px;z-index:4;margin:0;box-shadow:0 0 0 6px var(--bg);overflow-x:auto}
-.nreiter button{flex:1 1 0;min-width:0;padding:7px 2px;white-space:nowrap;font-size:12.5px}
-.nrahmen{width:100%;border:0;display:block;min-height:70vh;background:transparent;color-scheme:dark}
+.nzwisch{margin:10px 4px 0}
+.nrahmen{width:100%;border:0;display:block;min-height:200px;background:transparent;color-scheme:dark}
 .pi-leiste{display:flex;gap:6px;margin-top:12px}
 #piListe{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .pi-leiste>*{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;background:var(--fl2);border:1px solid var(--rand);color:var(--txt);border-radius:12px;padding:9px 4px;font:600 11.5px "IBM Plex Sans",-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;text-decoration:none}
@@ -253,6 +252,7 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 .tbox{flex:1;min-height:0;background:#16161a;border:1px solid var(--rand);border-radius:12px;overflow:hidden}
 .tbox .xterm{height:100%;padding:8px 4px 8px 10px}.tbox .xterm-viewport{background:#16161a!important}
 .tasten .pk{padding:6px 10px;font-size:12.5px}
+nav.unten button{font-size:10.5px}nav.unten svg{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -312,9 +312,6 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 </section>
 
 <section id="s-netz" hidden>
-<div class="tabs nreiter" id="nReiter"><button data-r="" class="an">Verkehr</button><button data-r="live">Live</button><button data-r="adguard">AdGuard</button><button data-r="skripte">Skripte</button><button data-r="geraete">Geräte</button><button data-r="speed">Speedtest</button></div>
-<iframe id="nRahmen" class="nrahmen" title="Netzwerk" hidden></iframe>
-<div id="nVerkehr">
 <div class="karte zustand"><div class="ampel" id="nAmpel">✓</div><div><b id="nTitel">–</b><span id="nText"></span></div></div>
 <div class="fragen">
  <div class="karte frage"><div class="q">Wie viel los?</div><div class="a" id="nLos">–</div><div class="d" id="nLosD"></div><div class="skala"><i id="sNetz"></i></div></div>
@@ -330,8 +327,19 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 <div class="karte"><h2>Wer braucht heute am meisten?</h2><div id="nTop"></div><div class="erkl">Ein Kästchen mehr heißt etwa doppelt so viel.</div></div>
 <div class="karte"><h2>Diesen Monat</h2><div id="nMon"></div><a class="link" href="api/netz/export.csv">Stundenwerte als Tabelle (CSV) laden</a></div>
 <div class="karte"><h2>Meldungen</h2><div id="nWarn"></div><div class="erkl" id="nGrenze"></div></div>
-</div>
+<h2 class="nzwisch">Speedtest</h2>
+<iframe id="nSpeed" class="nrahmen" title="Speedtest"></iframe>
 </section>
+<section id="s-live" hidden></section>
+<section id="s-ag" hidden>
+<div class="karte" id="pAg" hidden>
+ <h2>AdGuard verbinden</h2>
+ <div class="erkl" style="margin:-6px 0 10px">Damit hier die aufgerufenen Seiten erscheinen.</div>
+ <input id="pAgU" class="feld" placeholder="Benutzername" autocomplete="off"><input id="pAgP" class="feld" type="password" placeholder="Passwort">
+ <button class="knopf" id="pAgOk">Verbinden</button><div class="erkl" id="pAgMsg"></div>
+</section>
+<section id="s-ger" hidden></section>
+<iframe id="nRahmen" class="nrahmen" title="Netzwerk" hidden></iframe>
 
 <section id="s-plan" hidden>
 <div class="karte zustand"><div class="ampel" id="plAmpel">✓</div><div><b id="plTitel">Plan wird geladen …</b><span id="plText"></span></div></div>
@@ -370,11 +378,6 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
  <div class="tabs" id="pTabs"><button data-a="" class="an">Alle <span id="pAlle"></span></button><button data-a="b">Blockiert <span id="pBlock"></span></button></div>
  <div id="pLog" class="log"></div>
 </div>
-<div class="karte" id="pAg" hidden>
- <h2>AdGuard verbinden</h2>
- <div class="erkl" style="margin:-6px 0 10px">Damit hier die aufgerufenen Seiten erscheinen.</div>
- <input id="pAgU" class="feld" placeholder="Benutzername" autocomplete="off"><input id="pAgP" class="feld" type="password" placeholder="Passwort">
- <button class="knopf" id="pAgOk">Verbinden</button><div class="erkl" id="pAgMsg"></div>
 </div>
 <div class="karte">
  <h2>Geräte benennen</h2>
@@ -459,11 +462,13 @@ a.zeile2 .zn::after{content:" ↗";color:var(--txt3);font-weight:400;font-size:1
 <div class="pw-schicht" id="pwSchicht" hidden><div class="pw-fenster" id="pwFenster"></div></div>
 <nav class="unten">
  <button data-s="nuc" class="an"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>NUC</button>
- <button data-s="netz"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2"/></svg>Netzwerk</button>
+ <button data-s="netz"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2"/></svg>Netz</button>
+ <button data-s="live"><svg viewBox="0 0 24 24"><path d="M2.5 12h4l2.5-6 4 12 3-8 1.5 2h4"/></svg>Live</button>
+ <button data-s="ag"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/></svg>AdGuard</button>
+ <button data-s="ger"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h16"/><rect x="18" y="8" width="4" height="10" rx="1"/></svg>Geräte</button>
  <button data-s="plan"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.2"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.2"/><path d="M12 7.5v4.5M5.5 16.5V12h13v4.5"/></svg>Plan</button>
  <button data-s="pis"><svg viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="6.5"/><path d="M6.5 3.5c3 0 5 1.5 5.5 4.5-3 0-5-1.5-5.5-4.5zM17.5 3.5c-3 0-5 1.5-5.5 4.5 3 0 5-1.5 5.5-4.5z"/></svg>Pis</button>
  <button data-s="strom"><svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg>Strom</button>
- <button data-s="prot"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Protokoll</button>
 </nav>
 <script>
 const $=id=>document.getElementById(id);
@@ -610,7 +615,7 @@ verlaufHolen();setInterval(()=>{if(BEREICH==='1h'||Date.now()%60000<10000)verlau
 
 // ================= Netzwerk & Protokoll =================
 let SEITE='nuc',NETZD=null,pFilter='',pAnsicht='',monAlle=false;
-const UNTER={nuc:"So geht's dem NUC",netz:'Heimnetz & Internet',plan:'Plan vom Heimnetz',strom:'USVs, Steckdosen & Verbrauch',prot:'Aufgerufene Seiten',pis:'Raspberry Pis'};
+const UNTER={nuc:"So geht's dem NUC",netz:'Heimnetz & Internet',plan:'Plan vom Heimnetz',strom:'USVs, Steckdosen & Verbrauch',prot:'Aufgerufene Seiten',pis:'Raspberry Pis',live:'Live im Netz',ag:'AdGuard & Skripte',ger:'Geräte im Netz'};
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const FARB=['#6aa9ff','#19d36b','#c58bff','#f2b84b','#ff8a6b'];
 const farbe=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))|0;return FARB[Math.abs(h)%FARB.length]};
@@ -618,9 +623,9 @@ const gross=b=>b>=1e9?z(b/1e9,1)+' GB':b>=1e6?z(b/1e6,0)+' MB':z(b/1e3,0)+' kB';
 const mbitS=b=>{const v=b/1e6;return v>=100?z(v,0)+' Mbit/s':v>=1?z(v,1)+' Mbit/s':z(b/1e3,0)+' kbit/s'};
 function kurzN(n){n=String(n||'');if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(n))return 'Gerät '+n.slice(0,4);if(/^100\.\d+\.\d+\.\d+$/.test(n))return 'Unterwegs ·'+n.split('.').pop();return n}
 const anfang=n=>(kurzN(n).replace(/^[^A-Za-zÄÖÜäöü0-9]+/,'')[0]||'?').toUpperCase();
-function seite(s){SEITE=s;['nuc','netz','plan','strom','prot','pis'].forEach(k=>$('s-'+k).hidden=k!==s);
+function seite(s){if(s==='prot')s='live';if(s==='netz')setTimeout(speedLadenRahmen,0);SEITE=s;['nuc','netz','plan','strom','prot','pis','live','ag','ger'].forEach(k=>$('s-'+k).hidden=k!==s);rahmenZeigen(s);
  document.querySelectorAll('nav.unten button').forEach(b=>b.classList.toggle('an',b.dataset.s===s));
- $('unterzeile').textContent=UNTER[s];scrollTo(0,0);if(s==='plan')planHolen();else if(s==='pis')piHolen();else if(s==='strom'){stromHolen();stromVerlauf()}else if(s!=='nuc')netzHolen();else{zeichnen();netzZeichnen()}
+ $('unterzeile').textContent=UNTER[s];scrollTo(0,0);if(s==='plan')planHolen();else if(s==='pis')piHolen();else if(s==='strom'){stromHolen();stromVerlauf()}else if(s==='live'||s==='ger'){}else if(s!=='nuc')netzHolen();else{zeichnen();netzZeichnen()}
  try{localStorage.setItem('pw_seite',s)}catch(e){}}
 document.querySelectorAll('nav.unten button').forEach(b=>b.onclick=()=>seite(b.dataset.s));
 function kaestchen(b,max){const n=b<=0?0:Math.max(1,Math.min(5,5-Math.round(Math.log2(max/b))));return `<div class="stufe">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'an b':''}"></i>`).join('')}</div>`}
@@ -676,7 +681,7 @@ function netzZeigen(d){
  const fs=$('pFilter');if(fs.options.length-1!==d.geraete.length){fs.innerHTML='<option value="">Alle Geräte</option>'+opts;fs.value=pFilter}
  const ns=$('pIp');if(ns.options.length!==d.geraete.length){const alt=ns.value;ns.innerHTML=opts;if(alt)ns.value=alt}
 }
-async function netzHolen(){if(SEITE!=='netz'&&SEITE!=='prot')return;
+async function netzHolen(){if(SEITE!=='netz'&&SEITE!=='prot'&&SEITE!=='ag')return;
  try{NETZD=await (await fetch('api/netz/stand?ip='+encodeURIComponent(pFilter),{cache:'no-store'})).json();netzZeigen(NETZD)}
  catch(e){$('nTitel').textContent='Netzwerk-App nicht erreichbar';$('nAmpel').style.setProperty('--f',F.hoch)}}
 document.querySelectorAll('#pTabs button').forEach(b=>b.onclick=()=>{pAnsicht=b.dataset.a;document.querySelectorAll('#pTabs button').forEach(x=>x.classList.toggle('an',x===b));if(NETZD)$('pLog').innerHTML=protokoll(NETZD)});
@@ -783,7 +788,7 @@ async function planHolen(){if(SEITE!=='plan')return;
  catch(e){$('plTitel').textContent='Plan nicht erreichbar';$('plAmpel').style.setProperty('--f',F.hoch)}}
 setInterval(planHolen,15000);
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-ip]');if(!a||a.getAttribute('href')!=='#prot')return;e.preventDefault();
- const ip=a.dataset.ip.trim();pFilter=ip;const f=$('pFilter');if(ip&&![...f.options].some(o=>o.value===ip))f.add(new Option(ip,ip));f.value=ip;seite('prot');netzHolen()});
+ const ip=a.dataset.ip.trim();pFilter=ip;const f=$('pFilter');if(ip&&![...f.options].some(o=>o.value===ip))f.add(new Option(ip,ip));f.value=ip;seite('live')});
 
 // ================= Strom =================
 var STROMD=null,sBereich='24h',sSel=null,sVerl=[],sEdit=null;
@@ -1154,16 +1159,16 @@ $('s-pis').addEventListener('click',async e=>{
  if(jid&&a!=='neustart')zeigeLog(jid,`${p.name} – ${{update:'Update',container:'Container',pruefen:'Prüfen'}[a]}`)});
 setInterval(()=>{if(SEITE==='pis'&&pwSchicht.hidden)piHolen()},5000);
 
-// ---------- Netzwerk-Reiter: Live, AdGuard, Skripte, Geräte, Speedtest aus der Netzwerk-App ----------
-(function(){const rahmen=$('nRahmen'),verkehr=$('nVerkehr');
- function wahl(r){document.querySelectorAll('#nReiter button').forEach(b=>b.classList.toggle('an',b.dataset.r===r));
-  try{localStorage.setItem('puls_nreiter',r)}catch(e){}
-  verkehr.hidden=!!r;rahmen.hidden=!r;
-  if(r){if(!rahmen.src)rahmen.src='netzwerk?eingebettet=1#'+r;else rahmen.contentWindow.location.hash=r}
-  scrollTo(0,0)}
- document.querySelectorAll('#nReiter button').forEach(b=>b.onclick=()=>wahl(b.dataset.r));
- addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.netzHoehe)rahmen.style.height=Math.max(e.data.netzHoehe,400)+'px'});
- let r='';try{r=localStorage.getItem('puls_nreiter')||''}catch(e){}wahl(r)})();
+// ---------- Live, AdGuard (mit Skripte), Geräte und Speedtest kommen aus der Netzwerk-App (eingebettet) ----------
+function rahmenZeigen(s){const r=$('nRahmen'),ziel={live:'live',ag:'adguard',ger:'geraete'}[s];
+ if(!ziel){r.hidden=true;return}
+ $('s-'+s).appendChild(r);r.hidden=false;
+ if(!r.src)r.src='netzwerk?eingebettet=1#'+ziel;else{try{r.contentWindow.location.hash=ziel}catch(e){}}
+ if(s==='netz')return}
+function speedLadenRahmen(){const sp=$('nSpeed');if(!sp.src)sp.src='netzwerk?eingebettet=1#speed'}
+addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.netzHoehe)return;
+ for(const f of [$('nRahmen'),$('nSpeed')])if(f.contentWindow===e.source)f.style.height=Math.max(e.data.netzHoehe,f.id==='nSpeed'?200:400)+'px'});
+if(SEITE==='netz')speedLadenRahmen();
 </script>
 </body>
 </html>

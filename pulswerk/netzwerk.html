@@ -107,19 +107,56 @@ svg.kurve{display:block;width:100%;margin:12px 0 4px;color:var(--schrift2)}
 .skz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
 .skz>div{background:var(--blech);border-radius:12px;padding:10px 14px}.skz b{display:block;font:600 26px/1.15 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;font-variant-numeric:tabular-nums}
 .zeile button.chip{flex:none}
-/* Eingebettet in Pulswerk (?eingebettet=1#reiter): ohne eigene Leiste, in Pulswerk-Farben */
+/* Eingebettet in Pulswerk (?eingebettet=1#reiter): ohne eigene Leiste, im Pulswerk-Aussehen (Karten, grün) */
 [data-stil=pulswerk]{--grund:#232326;--blech:#2c2c30;--falz:#3c3c42;--schrift:#e8e8ea;--schrift2:#a7a7ae;--schrift3:#7c7c84;
- --gruen:#19d36b;--gelb:#f2b84b;--orange:#f2b84b;--rot:#ff6b5e;--blau:#19d36b;--schalterAus:#38383d;--fuell:#38383d;--leiste:#1b1b1d}
-[data-stil=pulswerk] html,[data-stil=pulswerk] body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-[data-stil=pulswerk] .wahl button.an{background:#00ae42;color:#fff}
-[data-stil=pulswerk] .dienst img{filter:invert(1)}
-[data-stil=pulswerk] .geraetbild{background:#38383d}
-[data-stil=pulswerk] button.haupt{background:#00ae42}
-[data-stil=pulswerk] .anzeige .reihe>div:first-child .z{color:#6aa9ff}
+ --gruen:#19d36b;--gelb:#f2b84b;--orange:#f2b84b;--rot:#ff6b5e;--blau:#19d36b;--schalterAus:#4a4a50;--fuell:#38383d;--leiste:#1b1b1d}
+html.eingebettet,html.eingebettet body{font:15px/1.45 "IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:0}
 html.eingebettet body{padding:0 0 24px;min-height:0}
 html.eingebettet .leiste{display:none}
-html.eingebettet .seite>.kopf>h1{font:700 22px/1.2 "Chakra Petch","Segoe UI",-apple-system,sans-serif;margin:4px 4px 0}
-html.eingebettet .meldung{bottom:24px}
+/* Seitenkopf: kleine Zeile statt großer iPhone-Überschrift */
+html.eingebettet .seite>.kopf{align-items:center;min-height:0}
+html.eingebettet .seite>.kopf>h1{display:none}
+html.eingebettet .seite>.kopf small{margin:0 2px 8px;font-size:13px;color:var(--schrift3)}
+html.eingebettet .seite>.kopf>button{margin:0 0 8px auto}
+html.eingebettet .leuchten{margin:0 2px 12px;font-size:13px}
+/* Gruppen wie Pulswerk-Karten */
+html.eingebettet .feld{background:var(--blech);border:1px solid var(--falz);border-radius:18px;padding:4px 0 4px 18px}
+html.eingebettet .zeile{border-top:1px solid var(--falz);padding:12px 18px 12px 0;min-height:48px}
+html.eingebettet .zeile:first-child{border-top:0}
+html.eingebettet .etikett{font:700 16px/1.3 "IBM Plex Sans",-apple-system,sans-serif;text-transform:none;color:var(--schrift);margin:22px 4px 10px}
+html.eingebettet .etikett.erst{margin-top:4px}
+html.eingebettet .gruppe{text-transform:none;font-weight:600;color:var(--schrift2);margin:16px 4px 8px}
+html.eingebettet .klein{font-size:12.5px;color:var(--schrift3)}
+html.eingebettet .anzeige{border:1px solid var(--falz);border-radius:18px;padding:18px}
+html.eingebettet .anzeige .z{font-family:"IBM Plex Sans",-apple-system,sans-serif;font-weight:700}
+html.eingebettet .anzeige .reihe>div:first-child .z{color:#6aa9ff}
+html.eingebettet .skz>div{border:1px solid var(--falz);border-radius:14px}
+html.eingebettet .skz b{font-family:"IBM Plex Sans",-apple-system,sans-serif;font-weight:700;font-size:22px}
+html.eingebettet .dienst{border:1px solid var(--falz);border-radius:14px}
+html.eingebettet .dienst img{filter:invert(1)}
+html.eingebettet .geraetbild{background:#38383d}
+/* Schalter: Pulswerk-Grün */
+html.eingebettet .kipp input:checked+i{background:#00ae42}
+/* Knöpfe wie in Pulswerk statt blauer iPhone-Links */
+html.eingebettet button{font:600 14px "IBM Plex Sans",-apple-system,sans-serif;color:var(--schrift)}
+html.eingebettet .zeile button,html.eingebettet .such button,html.eingebettet .tasten button,html.eingebettet button.chip,html.eingebettet .kopf>button{background:#38383d;border:1px solid var(--falz);border-radius:10px;padding:8px 12px;color:var(--schrift)}
+html.eingebettet .zeile>button[style*="padding:0"]{padding:8px 12px!important}
+html.eingebettet button.rot{color:var(--rot)}
+html.eingebettet button.haupt{background:#00ae42;color:#fff;border:0;border-radius:12px;padding:12px;font-size:14px}
+html.eingebettet .tasten{gap:8px}
+/* Umschalter wie die Pulswerk-Reiter */
+html.eingebettet .wahl{background:#38383d;border-radius:12px;padding:3px;gap:4px}
+html.eingebettet .wahl button{border-radius:9px;color:var(--schrift2);font-size:13px;font-weight:500;padding:7px 4px;background:none;border:0}
+html.eingebettet .wahl button.an{background:#00ae42;color:#fff;font-weight:600;box-shadow:none}
+/* Eingaben wie in Pulswerk */
+html.eingebettet input,html.eingebettet select{font:15px "IBM Plex Sans",-apple-system,sans-serif;background:#1b1b1d;border:1px solid var(--falz);border-radius:10px;padding:9px 11px}
+html.eingebettet input:focus,html.eingebettet select:focus{border-color:#00ae42}
+html.eingebettet textarea{font:12.5px/1.45 ui-monospace,Menlo,monospace}
+html.eingebettet #s-skripte.unter{margin-top:30px}
+html.eingebettet #s-skripte.unter::before{content:"Skripte – Sperre pro Gerät";display:block;font:700 18px/1.3 "IBM Plex Sans",-apple-system,sans-serif;color:var(--schrift);margin:0 4px 10px;padding-top:18px;border-top:1px solid var(--falz)}
+html.eingebettet .meldung{bottom:24px;background:#38383d;border:1px solid var(--falz)}
+html.eingebettet .blatt>div{background:#2c2c30;border:1px solid var(--falz)}
+html.eingebettet .blatt>div>button{background:#38383d}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -606,7 +643,7 @@ function skStreng(an){if(!an)return skAktion({aktion:'streng',an:false},'Strenge
  $('skStreng').checked=false;
  blatt(`<div class="etikett erst">Strenger Modus</div><p>Auf diesem Gerät ist dann jede Domain gesperrt, die du nicht freigibst – auch in Apps. Apple-Dienste, iCloud, Heimnetz und Tailscale bleiben frei. Neue Seiten gibst du hier im Reiter frei.</p><button class="haupt" style="background:var(--rot)" onclick="blattZu();skAktion({aktion:'streng',an:true},'Strenger Modus an')">Einschalten</button><button onclick="blattZu()">Abbrechen</button>`)}
 function skNeu(a){const d=$('skNeu').value.trim().toLowerCase();if(!d)return;$('skNeu').value='';skAktion({aktion:a,domain:d},d+(a==='sperren'?' gesperrt':' freigegeben'))}
-setInterval(()=>{if(reiter==='skripte'&&!document.hidden&&!$('blatt').classList.contains('an'))skLaden()},3000);
+setInterval(()=>{if((reiter==='skripte'||(reiter==='adguard'&&EINGEBETTET))&&!document.hidden&&!$('blatt').classList.contains('an'))skLaden()},3000);
 setInterval(()=>{if(reiter==='uebersicht'&&!document.hidden)uebersichtLaden()},15000);
 setInterval(liveHolen,2000);
 setInterval(()=>{if(reiter==='geraete'&&!document.hidden)geraeteLaden()},30000);
@@ -614,7 +651,9 @@ setInterval(()=>{if(reiter==='speed'&&!document.hidden&&!spZ?.laeuft)speedLaden(
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&reiter==='uebersicht')uebersichtLaden()});
 
 // Eingebettet: Reiter kommt aus dem Hash (#live, #adguard …), Höhe geht an Pulswerk
-function reiterAusHash(){const r=(location.hash||'').slice(1);const b=document.querySelector('.leiste button[data-s="'+r+'"]');if(b)b.click()}
+function reiterAusHash(){const r=(location.hash||'').slice(1);const b=document.querySelector('.leiste button[data-s="'+r+'"]');if(b)b.click();
+ // In Pulswerk gehören die Skripte (Sperre pro Gerät) mit auf die AdGuard-Seite
+ const sk=$('s-skripte');if(r==='adguard'){sk.classList.add('an','unter');skLaden()}else sk.classList.remove('unter')}
 if(EINGEBETTET){addEventListener('hashchange',reiterAusHash);reiterAusHash();
  const melde=()=>{try{parent.postMessage({netzHoehe:document.documentElement.scrollHeight},location.origin)}catch(e){}};
  new ResizeObserver(melde).observe(document.body);setInterval(melde,1000)}
