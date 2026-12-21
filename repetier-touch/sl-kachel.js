@@ -96,15 +96,43 @@
       d.toLocaleDateString("de-DE", {day: "numeric", month: "numeric"});
     return tag + " " + d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
   }
-  function sichZeile() {
-    if (!sich || !sich.ok) return "";
+  function sichInhalt() {
+    if (!sich) return '<div class="sl-info" style="font-size:17px">Pulswerk ist nicht erreichbar – Sicherung gerade nicht möglich.</div>';
+    if (!sich.ok) return '<div class="sl-info" style="font-size:17px">Dieser Pi ist in Pulswerk noch nicht eingerichtet.</div>';
     var L = sich.s.letzte_ok, f = sich.s.zeit && !sich.s.ok && (!L || sich.s.zeit > L.zeit) ? sich.s.text : "";
-    var txt = sich.job ? "Sicherung läuft – Repetier ist gleich wieder da" :
-      (L ? "Letzte Sicherung " + wann(L.zeit) + " · " + Math.round(L.groesse / 1e6) + " MB auf der DsCLoud" : "Noch keine Sicherung") +
-      (f ? '<div class="sl-info" style="color:#ff9f0a">' + esc(f) + "</div>" : '<div class="sl-info">Jede Nacht automatisch, wenn nicht gedruckt wird</div>');
-    var knopf = sich.job ? "" : '<button type="button" data-sl-sich="1"' + (sichFrage ? ' class="frage"' : "") + ">" +
-      (sichFrage ? "Repetier 1 Min. aus – nochmal tippen" : "Jetzt sichern") + "</button>";
-    return '<div class="sl-sich"><span style="font-size:26px">💾</span><div class="sl-txt">' + txt + "</div>" + knopf + "</div>";
+    return '<div style="font-size:22px;font-weight:700;margin:6px 0">' + (sich.job ? "Sicherung läuft …" :
+        (L ? "Letzte Sicherung " + wann(L.zeit) : "Noch keine Sicherung")) + "</div>" +
+      (L && !sich.job ? '<div class="sl-info" style="font-size:16px">' + Math.round(L.groesse / 1e6) + " MB auf der DsCLoud (Backup/Repetier) · die letzten 14 bleiben</div>" : "") +
+      (f ? '<div class="sl-info" style="font-size:16px;color:#ff9f0a;margin-top:6px">' + esc(f) + "</div>" : "") +
+      '<div class="sl-info" style="font-size:16px;margin-top:6px">Jede Nacht zwischen 3 und 5 Uhr automatisch, wenn nicht gedruckt wird. ' +
+      "Repetier ist dabei etwa eine Minute aus.</div>" +
+      (sich.job ? "" : '<div style="margin-top:18px"><button type="button" data-sl-sich="1"' + (sichFrage ? ' style="background:#ff9f0a!important;color:#000!important"' : "") + ">" +
+        (sichFrage ? "Repetier 1 Min. aus – nochmal tippen" : "Jetzt sichern") + "</button></div>");
+  }
+  function sichOeffnen() {
+    var w = document.createElement("div");
+    w.className = "sl-wahl sl-sichern";
+    w.innerHTML = '<div class="sl-oben"><b>💾 Sicherung</b><button type="button" data-sl-zu="1">Schließen</button></div><div class="sl-sinhalt">' + sichInhalt() + "</div>";
+    w.addEventListener("click", function (e) {
+      var t = e.target.closest("button");
+      if (t && t.hasAttribute("data-sl-zu")) { sichFrage = 0; w.remove(); }
+    });
+    document.body.appendChild(w);
+    sichLaden();
+  }
+  /* Kachel „Sicherung“ hinter „Wartung“ in den Einstellungen, Herunterfahren-Symbol, lange Namen einpassen */
+  function aufbereiten() {
+    var p = document.querySelectorAll(".rsicon svg.fa-power-off");
+    for (var i = 0; i < p.length; i++) p[i].parentElement.classList.add("sl-power");
+    if (/\/settings\/?$/.test(location.pathname)) {
+      var liste = document.querySelector("rs-iconlist.home-grid div.iconlist");
+      if (liste && !liste.querySelector(".sl-sich-kachel")) {
+        var ik = document.createElement("rs-icon");
+        ik.className = "icon sl-sich-kachel";
+        ik.innerHTML = '<a href="javascript:void(0)" data-sl-sichkachel="1"><span class="rsicon"><i class="sl-i-sich"></i></span><h3>Sicherung</h3></a>';
+        liste.appendChild(ik);
+      }
+    }
   }
   function sichKnopf() {
     if (!sich) return;
@@ -117,17 +145,20 @@
 
   function zeichnen() {
     var k = document.querySelector(".sl-kachel");
-    if (k) k.innerHTML = inhalt() + sichZeile();
+    if (k) k.innerHTML = inhalt();
+    var o = document.querySelector(".sl-wahl.sl-sichern");
+    if (o) o.querySelector(".sl-sinhalt").innerHTML = sichInhalt();
   }
 
   function einhaengen() {
+    aufbereiten();
+    if (!/app\.html\/?$/.test(location.pathname)) return;   /* nur auf der Startseite, nicht in Einstellungen */
     var liste = document.querySelector("rs-iconlist.home-grid div.iconlist");
     if (!liste || liste.querySelector(".sl-kachel")) return;
     var k = document.createElement("div");
     k.className = "sl-kachel";
-    k.innerHTML = inhalt() + sichZeile();
+    k.innerHTML = inhalt();
     liste.appendChild(k);
-    sichLaden();
     if (Date.now() - zuletzt > 15000 || gewaehlt() !== profil) laden();
   }
 
@@ -167,25 +198,30 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-sl-ort]");
     if (b) { e.preventDefault(); e.stopPropagation(); wahl(b.getAttribute("data-sl-ort")); }
+    var sk = e.target.closest && e.target.closest("[data-sl-sichkachel]");
+    if (sk) { e.preventDefault(); e.stopPropagation(); sichOeffnen(); return; }
     var sb = e.target.closest && e.target.closest("[data-sl-sich]");
     if (sb) { e.preventDefault(); e.stopPropagation(); sichKnopf(); }
   }, true);
   /* Lange Namen in der linken Leiste (z. B. „Einstellungen“) so weit verkleinern, dass sie ganz hineinpassen */
   var passT = null;
   function passen() {
-    var hs = document.querySelectorAll(".sidemenu h3");
+    var hs = document.querySelectorAll(".sidemenu h3, rs-iconlist.home-grid rs-icon h3");
     for (var i = 0; i < hs.length; i++) {
       var h = hs[i];
       if (h.getAttribute("data-sl-text") === h.textContent) continue;
       h.setAttribute("data-sl-text", h.textContent);
-      h.style.whiteSpace = "nowrap"; h.style.overflow = "visible"; h.style.textOverflow = "clip";
+      var leiste = !!(h.closest && h.closest(".sidemenu"));
+      /* linke Leiste: eine Zeile; Kacheln: Umbruch zwischen Wörtern erlaubt, nur ein zu langes Wort verkleinert */
+      h.style.whiteSpace = leiste ? "nowrap" : "normal"; h.style.overflow = "visible"; h.style.textOverflow = "clip";
+      if (!leiste) { h.style.wordBreak = "normal"; h.style.overflowWrap = "normal"; h.style.hyphens = "manual"; }
       h.style.removeProperty("font-size");
-      var basis = parseFloat(getComputedStyle(h).fontSize) || 14, gr = basis, platz = (h.parentElement || h).clientWidth - 2;
+      var basis = parseFloat(getComputedStyle(h).fontSize) || 14, gr = basis, platz = (leiste ? (h.parentElement || h).clientWidth : h.clientWidth) - 2;
       while (h.scrollWidth > platz && gr > 9) { gr -= 0.5; h.style.setProperty("font-size", gr + "px", "important"); }
     }
   }
   new MutationObserver(function () { einhaengen(); clearTimeout(passT); passT = setTimeout(passen, 60); })
     .observe(document.documentElement, {childList: true, subtree: true, characterData: true});
-  setInterval(function () { if (document.querySelector(".sl-kachel")) { laden(); sichLaden(); } }, 30000);
+  setInterval(function () { if (document.querySelector(".sl-kachel")) laden(); if (document.querySelector(".sl-sichern")) sichLaden(); }, 30000);
   einhaengen();
 })();
