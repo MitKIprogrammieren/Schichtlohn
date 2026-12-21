@@ -4,6 +4,8 @@
   "use strict";
   var SL = window.SL_URL || "http://192.168.1.30:8093";
   var DEMO = window.SL_DEMO || null;
+  var PULS = window.PULS_URL || "http://192.168.1.43:8088";   /* Pulswerk: Sicherung über Piwerk */
+  var sich = null, sichFrage = 0, sichT = null;
   var daten = null, zuletzt = 0, laeuft = false;
   var N = function (v) { return Math.round(v).toLocaleString("de-DE"); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
@@ -25,7 +27,11 @@
     ".sl-wahl .sl-liste{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;align-content:start}",
     ".sl-wahl .sl-sorte{display:flex;align-items:center;gap:10px;background:#2c2c2e;border-radius:8px;padding:10px;text-align:left;color:#f5f5f7;min-height:52px}",
     ".sl-wahl .sl-punkt{width:24px;height:24px;border-radius:50%;flex:none;border:2px solid #48484a}",
-    ".sl-wahl .sl-oben{display:flex;justify-content:space-between;align-items:center;font-size:18px}"
+    ".sl-wahl .sl-oben{display:flex;justify-content:space-between;align-items:center;font-size:18px}",
+    ".sl-kachel .sl-sich{display:flex;align-items:center;gap:14px;border-top:1px solid #3a3a3c;padding-top:8px}",
+    ".sl-kachel .sl-sich .sl-txt{font-size:15px}",
+    ".sl-kachel .sl-sich button{background:#3a3a3c!important;font-size:16px!important;min-height:46px}",
+    ".sl-kachel .sl-sich button.frage{background:#ff9f0a!important;color:#000!important}"
   ].join("\n");
   document.head.appendChild(css);
 
@@ -76,9 +82,42 @@
       }).join("");
   }
 
+  /* Sicherung des Repetier-Servers (Pulswerk → Piwerk): letzte Sicherung und Knopf „Jetzt sichern“ */
+  function sichLaden() {
+    fetch(PULS + "/api/pi/pis").then(function (r) { return r.json(); }).then(function (d) {
+      var p = ((d && d.pis) || []).filter(function (x) { return x.host === location.hostname; })[0];
+      sich = p ? {id: p.id, s: p.sicherung || {}, job: !!p.job, ok: (p.status || {}).repetier} : null;
+      zeichnen();
+    }).catch(function () { sich = null; zeichnen(); });
+  }
+  function wann(t) {
+    var d = new Date(t * 1000), h = new Date(), g = new Date(h.getTime() - 864e5);
+    var tag = d.toDateString() === h.toDateString() ? "heute" : d.toDateString() === g.toDateString() ? "gestern" :
+      d.toLocaleDateString("de-DE", {day: "numeric", month: "numeric"});
+    return tag + " " + d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+  }
+  function sichZeile() {
+    if (!sich || !sich.ok) return "";
+    var L = sich.s.letzte_ok, f = sich.s.zeit && !sich.s.ok && (!L || sich.s.zeit > L.zeit) ? sich.s.text : "";
+    var txt = sich.job ? "Sicherung läuft – Repetier ist gleich wieder da" :
+      (L ? "Letzte Sicherung " + wann(L.zeit) + " · " + Math.round(L.groesse / 1e6) + " MB auf der DsCLoud" : "Noch keine Sicherung") +
+      (f ? '<div class="sl-info" style="color:#ff9f0a">' + esc(f) + "</div>" : '<div class="sl-info">Jede Nacht automatisch, wenn nicht gedruckt wird</div>');
+    var knopf = sich.job ? "" : '<button type="button" data-sl-sich="1"' + (sichFrage ? ' class="frage"' : "") + ">" +
+      (sichFrage ? "Repetier 1 Min. aus – nochmal tippen" : "Jetzt sichern") + "</button>";
+    return '<div class="sl-sich"><span style="font-size:26px">💾</span><div class="sl-txt">' + txt + "</div>" + knopf + "</div>";
+  }
+  function sichKnopf() {
+    if (!sich) return;
+    if (!sichFrage) { sichFrage = 1; zeichnen(); clearTimeout(sichT); sichT = setTimeout(function () { sichFrage = 0; zeichnen(); }, 5000); return; }
+    sichFrage = 0; clearTimeout(sichT); sich.job = true; zeichnen();
+    /* ohne Content-Type: einfache Anfrage, kein Vorab-Check des Browsers nötig */
+    fetch(PULS + "/api/pi/pis/" + encodeURIComponent(sich.id) + "/sicherung", {method: "POST", body: "{}"})
+      .catch(function () {}).then(function () { setTimeout(sichLaden, 90000); });
+  }
+
   function zeichnen() {
     var k = document.querySelector(".sl-kachel");
-    if (k) k.innerHTML = inhalt();
+    if (k) k.innerHTML = inhalt() + sichZeile();
   }
 
   function einhaengen() {
@@ -86,8 +125,9 @@
     if (!liste || liste.querySelector(".sl-kachel")) return;
     var k = document.createElement("div");
     k.className = "sl-kachel";
-    k.innerHTML = inhalt();
+    k.innerHTML = inhalt() + sichZeile();
     liste.appendChild(k);
+    sichLaden();
     if (Date.now() - zuletzt > 15000 || gewaehlt() !== profil) laden();
   }
 
@@ -127,6 +167,8 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-sl-ort]");
     if (b) { e.preventDefault(); e.stopPropagation(); wahl(b.getAttribute("data-sl-ort")); }
+    var sb = e.target.closest && e.target.closest("[data-sl-sich]");
+    if (sb) { e.preventDefault(); e.stopPropagation(); sichKnopf(); }
   }, true);
   /* Lange Namen in der linken Leiste (z. B. „Einstellungen“) so weit verkleinern, dass sie ganz hineinpassen */
   var passT = null;
@@ -144,6 +186,6 @@
   }
   new MutationObserver(function () { einhaengen(); clearTimeout(passT); passT = setTimeout(passen, 60); })
     .observe(document.documentElement, {childList: true, subtree: true, characterData: true});
-  setInterval(function () { if (document.querySelector(".sl-kachel")) laden(); }, 30000);
+  setInterval(function () { if (document.querySelector(".sl-kachel")) { laden(); sichLaden(); } }, 30000);
   einhaengen();
 })();

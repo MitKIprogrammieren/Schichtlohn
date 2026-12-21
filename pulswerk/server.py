@@ -1049,6 +1049,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", typ)
         self.send_header("Cache-Control", "no-store")
+        if self.path.startswith("/api/pi/"):  # Knopf auf dem Repetier-Display (andere Adresse) darf lesen
+            self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
