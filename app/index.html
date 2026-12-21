@@ -3289,6 +3289,7 @@ function amsDaten(pre){const Z=zustaende(),re=new RegExp("^sensor\\."+pre.replac
     const sort=ext?(fach>1?"Externe Spule "+fach:"Externe Spule"):ams>=128?"AMS HT "+(ams-127):"AMS "+ams+" Fach "+fach;
     (gr[g]=gr[g]||{o,l:[]}).l.push({fach:ams>=128?ams-127:fach,ht:ams>=128,a,sort});if(!gr[g].typ&&a.ams_typ)gr[g].typ=Number(a.ams_typ);if(!a.empty)n++}
   const namen=Object.keys(gr).sort((x,y)=>gr[x].o-gr[y].o);namen.forEach(g=>gr[g].l.sort((x,y)=>x.fach-y.fach));
+  if(gr.Kopf&&gr.Kopf.l.length===1)gr.Kopf.l[0].einzel=true;
   const mod0=String(pre).split("_")[0],lite=/^a1/i.test(mod0),kopfU1=/^(u1|repetier)$/i.test(mod0);namen.forEach(g=>{if(!gr[g].typ)gr[g].typ=kopfU1||g==="Extern"?-1:g==="AMS HT"?4:lite?2:0});
   namen.forEach(g=>{const m=g.match(/^AMS (\d+)$/);if(!m)return;const h=Z["sensor."+pre+"_ams_"+m[1]+"_luftfeuchtigkeit"];const v=h?Number(h.state):NaN;if(v>0&&v<=100)gr[g].hum=Math.round(v)});return {gr,namen,n,kopf:kopfU1}}
 /* Bild je AMS-Modell: Originalfoto aus dem Bambu-Store (lädt der eigene Server und hält es vor), sonst eine Zeichnung */
@@ -3309,14 +3310,14 @@ window.amsGrafikFehl=t=>{if(AMS_FEHL.has(String(t)))return;AMS_FEHL.add(String(t
 function amsBild(typ,klein){if(Number(typ)<0)return "";const t=Number(typ)||1,name=AMS_MOD[t]||"AMS",G=AMS_GEO[t];
   const foto=!!G&&!AMS_FEHL.has(String(t));
   return `<span class="dl-amsb${klein?" k":""}${foto?"":" ohne"}" title="${esc(name)}">${foto?`<img src="${HABL+G.f}" alt="${esc(name)}" loading="lazy" decoding="async" onerror="amsBildFehl(${t},this)">`:""}${AMS_SVG[t]||AMS_SVG[1]}</span>`}
-function amsTitel(g,typ){const m=g.match(/^AMS (\d+)$/);const mod=AMS_MOD[typ];return g==="Extern"?"Externe Spule":g==="AMS HT"?"AMS HT":mod&&m?`${mod} · ${m[1]}`:g}
+function amsTitel(g,typ){const m=g.match(/^AMS (\d+)$/);const mod=AMS_MOD[typ];return g==="Kopf"?"Druckkopf":g==="Extern"?"Externe Spule":g==="AMS HT"?"AMS HT":mod&&m?`${mod} · ${m[1]}`:g}
 /* Rolle je Fach (Server): Gramm der Rolle, die gerade im Fach steckt */
 const RL={m:{},zeit:0,laeuft:false};window.SL_RL=RL;
 window.slRollenHolen=()=>rollenHolen();function rollenHolen(){if(!(S.srv&&window.SRV)||RL.laeuft||Date.now()-RL.zeit<20000)return;RL.laeuft=true;
   SRV.req("GET","/api/rollen").then(d=>{const m={};(d.rollen||[]).forEach(x=>{m[x.key]=x});const neuG=JSON.stringify(m)!==JSON.stringify(RL.m);RL.m=m;RL.zeit=Date.now();if(neuG){letzt="";neu();window.dispatchEvent(new Event("sl-rollen"))}})
     .catch(()=>{RL.zeit=Date.now()}).finally(()=>{RL.laeuft=false})}
 function balkenFarbe(h){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return (0.2126*r+0.7152*g+0.0722*b)<70?"#8a93ab":h}
-function fachInfo(g,{fach,ht,a,sort},lauf,drucker){const B=window.LGN&&LGN._book;const leer=!!a.empty,an=!!a.active&&!leer;const hx=String(a.color||"").slice(0,7);const hex=/^#[0-9a-f]{6}$/i.test(hx)?hx:"#9e9e9e";
+function fachInfo(g,{fach,ht,a,sort,einzel},lauf,drucker){const B=window.LGN&&LGN._book;const leer=!!a.empty,an=!!a.active&&!leer;const hx=String(a.color||"").slice(0,7);const hex=/^#[0-9a-f]{6}$/i.test(hx)?hx:"#9e9e9e";
   const typ=a.type&&a.type!=="?"?a.type:"";let e=null;
   /* Sorte, die der Server diesem Fach zugeordnet hat, zuerst – sonst die nächste Farbe im Lager */
   const R0=RL.m[drucker+"|"+sort];try{if(!leer&&R0&&R0.uid&&B&&B.eintrag)e=B.eintrag(R0.uid)}catch(x){}
@@ -3326,7 +3327,7 @@ function fachInfo(g,{fach,ht,a,sort},lauf,drucker){const B=window.LGN&&LGN._book
   const mat=leer?"leer":e?[e.material,...(e.besonderheiten||[]).slice(0,1)].filter(Boolean).join(" "):typ||"?";
   const sub=leer?"":e?(e.farbe||e.hersteller||""):(a.name&&a.name!==typ&&!/^generic\b/i.test(a.name)?a.name:(window.farbName&&farbName(hex))||"");
   const voll=leer?"leer":(e?[e.hersteller,e.material,e.farbe].filter(Boolean).join(" "):a.name||typ);
-  const ort=g==="Extern"?"Extern":ht?"AMS HT "+fach:g==="Kopf"?"Kopf "+fach:g+" · Fach "+fach;
+  const ort=g==="Extern"?"Extern":ht?"AMS HT "+fach:g==="Kopf"?(einzel?"Druckkopf":"Kopf "+fach):g+" · Fach "+fach;
   const key=drucker+"|"+sort,R=RL.m[key];const ro=R&&R.rolle&&R.rolle.g!=null?Math.round(R.rolle.g):null;
   const gw=(R&&R.gewicht)||(e&&e.gewicht)||1000;const chip=a.tag_uid&&!/^0+$/.test(String(a.tag_uid));
   /* ohne eingetragene Rolle: Schätzung aus dem Lager (dieselbe, die an den Filament Manager in Bambu Studio geht) */

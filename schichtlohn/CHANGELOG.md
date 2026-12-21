@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.63.10 – 21.12.2026
+
+- Drucker mit nur einem Druckkopf (z. B. Prusa am Repetier-Server) zeigen jetzt einfach „Druckkopf“ statt „Kopf 1“.
+
 ## 3.63.9 – 21.12.2026
 
 - Prusa am Repetier-Server: Beim Druckkopf steht jetzt „Kopf 1“ statt „AMS 1“, die richtige Rolle aus dem Lager (z. B. Jayo PETG statt einer ähnlichen Bambu-Sorte) und wie viel Gramm noch drauf sind.
