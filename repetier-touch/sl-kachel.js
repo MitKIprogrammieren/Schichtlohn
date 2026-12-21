@@ -217,7 +217,7 @@
       h.style.whiteSpace = leiste ? "nowrap" : "normal"; h.style.overflow = "visible"; h.style.textOverflow = "clip";
       if (!leiste) { h.style.wordBreak = "normal"; h.style.overflowWrap = "normal"; h.style.hyphens = "manual"; }
       h.style.removeProperty("font-size");
-      var basis = parseFloat(getComputedStyle(h).fontSize) || 14, gr = basis, platz = (leiste ? (h.parentElement || h).clientWidth : h.clientWidth) - 2;
+      var basis = parseFloat(getComputedStyle(h).fontSize) || 14, gr = basis, platz = leiste ? (h.parentElement || h).clientWidth - 2 : h.clientWidth;
       while (h.scrollWidth > platz && gr > 9) { gr -= 0.5; h.style.setProperty("font-size", gr + "px", "important"); }
     }
   }
