@@ -949,11 +949,21 @@ function piZeichnen(){
    else if(st.jetzt_gedrosselt)sw=`<div class="pi-strom" style="--f:var(--gelb)">🐢 Gerade gedrosselt<span>Der Pi bremst sich, weil er zu warm ist oder zu wenig Strom hat.</span></div>`;
    else if(frueher)sw=`<div class="pi-strom" style="--f:var(--gelb)">⚡ Seit dem Start ${st.frueher_unterspannung?'Unterspannung':'Drosselung'} gehabt<span>Jetzt ist alles gut, aber es ist schon passiert. Nach einem Neustart sieht man, ob es wiederkommt.</span></div>`}
   const updK=on&&s.updates?`<button class="knopf" onclick="piUpdate('${esc(p.id)}',this)"${p.job||!s.sudo?' disabled':''}>${p.job?'Update läuft …':s.sudo?`${s.updates} Update${s.updates>1?'s':''} einspielen${s.sicherheit?` (${s.sicherheit} wichtig)`:''}`:`${s.updates} Updates – in Werke einrichten`}</button>`:'';
-  return `<div class="karte pi-k"><div class="kopf"><i class="punkt" style="--f:${F[f]}"></i><div><b>${esc(p.name)}</b><small>${p.host?esc(p.host)+' · ':''}${esc(zust)}${on&&s.uptime?' · '+piDauer(s.uptime):''}</small></div></div>${werte}${sw}${updK}${on&&s.neustart?'<div class="erkl">Nach den Updates braucht der Pi einen Neustart.</div>':''}</div>`}).join('');
+  let sich='';
+  if(on&&s.repetier){const S0=p.sicherung||{},L=S0.letzte_ok;
+   const wann=t=>{const d=new Date(t*1000),h=new Date();const tag=d.toDateString()===h.toDateString()?'heute':new Date(h-864e5).toDateString()===d.toDateString()?'gestern':d.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'});return tag+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
+   const zeile=L?`Letzte Sicherung ${wann(L.zeit)} · ${z(L.groesse/1e6,L.groesse>=1e8?0:1)} MB auf der DsCLoud`:'Noch keine Sicherung';
+   const warn=S0.zeit&&!S0.ok&&(!L||S0.zeit>L.zeit)?`<span style="color:var(--${S0.verschoben?'gelb':'rot'})">${esc(S0.text||'Sicherung fehlgeschlagen')}</span>`:'';
+   sich=`<div class="pi-strom" style="--f:var(--gruen2)">💾 ${zeile}<span>${warn||(s.sich_sudo?'Jede Nacht automatisch, wenn nicht gedruckt wird. Die letzten 14 bleiben.':'Für die Sicherung fehlt noch die Erlaubnis auf dem Pi (Einrichtungsbefehl).')}</span></div>`+
+    (s.sich_sudo?`<button class="mehr" onclick="piSichern('${esc(p.id)}',this)"${p.job?' disabled':''}>${p.job?'Läuft gerade …':'Jetzt sichern'}</button>`:'')}
+  return `<div class="karte pi-k"><div class="kopf"><i class="punkt" style="--f:${F[f]}"></i><div><b>${esc(p.name)}</b><small>${p.host?esc(p.host)+' · ':''}${esc(zust)}${on&&s.uptime?' · '+piDauer(s.uptime):''}</small></div></div>${werte}${sw}${sich}${updK}${on&&s.neustart?'<div class="erkl">Nach den Updates braucht der Pi einen Neustart.</div>':''}</div>`}).join('');
  const ges=probleme?(PI_DATEN.pis.some(p=>(p.status||{}).strom?.jetzt_unterspannung||['offline','kein_zugang'].includes((p.status||{}).zustand))?'hoch':'mittel'):'gut';
  $('piAmpel').style.setProperty('--f',F[ges]);$('piAmpel').textContent={gut:'✓',mittel:'!',hoch:'!!'}[ges];
  $('piTitel').textContent=ges==='gut'?'Allen Pis geht es gut':probleme===1?'Ein Pi braucht Aufmerksamkeit':probleme+' Pis brauchen Aufmerksamkeit';
  $('piText').textContent=[PI_DATEN.pis.length+' Pis',strom?strom+'× Stromprobleme':'',upd?upd+'× Updates da':''].filter(Boolean).join(' · ')}
+async function piSichern(id,k){k.disabled=true;k.textContent='Sicherung läuft – Repetier ist kurz aus …';
+ try{const r=await fetch('api/pi/pis/'+encodeURIComponent(id)+'/sicherung',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw 0}catch(e){k.textContent='Sicherung ging nicht – nochmal versuchen';k.disabled=false;return}
+ setTimeout(piHolen,2000)}
 async function piUpdate(id,k){k.disabled=true;k.textContent='Update startet …';
  try{const r=await fetch('api/pi/pis/'+encodeURIComponent(id)+'/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw 0}catch(e){k.textContent='Update ging nicht – nochmal versuchen';k.disabled=false;return}
  setTimeout(piHolen,1500)}

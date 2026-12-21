@@ -54,6 +54,8 @@ LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst
 [ -f /var/run/reboot-required ] && echo neustart=1 || echo neustart=0
 command -v docker >/dev/null 2>&1 && echo docker=1 || echo docker=0
 sudo -n -l /usr/bin/apt-get >/dev/null 2>&1 && echo sudo=1 || echo sudo=0
+[ -d /var/lib/Repetier-Server ] && echo repetier=1
+sudo -n -l /usr/bin/systemctl stop RepetierServer >/dev/null 2>&1 && sudo -n -l /usr/bin/tar >/dev/null 2>&1 && echo sich_sudo=1
 command -v vcgencmd >/dev/null 2>&1 && echo "drossel=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
 echo "apps=$(for c in ncp-update ncc pihole vcgencmd; do command -v $c >/dev/null 2>&1 && printf '%s,' $c; done)"
 """
@@ -130,6 +132,11 @@ echo ">> Fertig"
 sperre = threading.Lock()
 PIS = []
 STATUS = {}
+SICHERUNG = os.environ.get("SICHERUNG", "/backup/Repetier")   # Ordner auf der DsCLoud (Freigabe Backup)
+SICH_DATEI = os.path.join(DATEN, "sicherungen.json")
+SICH_BEHALTEN = 14          # so viele Sicherungen je Pi aufheben
+SICH_FENSTER = (3, 5)       # nachts zwischen 3 und 5 Uhr automatisch sichern
+SICHERUNGEN = {}            # Pi-ID → {zeit, groesse, datei, ok, text}
 JOBS = {}
 LAUFEND = {}
 APT_ZULETZT = {}
@@ -362,6 +369,8 @@ def frage_ab(pi):
         "sudo": w.get("sudo") == "1",
         "apps": [a for a in w.get("apps", "").split(",") if a],
         "strom": drossel_lesen(w.get("drossel")),
+        "repetier": w.get("repetier") == "1",
+        "sich_sudo": w.get("sich_sudo") == "1",
     }
     # Paketlisten ab und zu im Hintergrund auffrischen, damit die Update-Zahl stimmt
     if STATUS[pi["id"]]["sudo"] and time.time() - APT_ZULETZT.get(pi["id"], START) > APT_INTERVALL \
@@ -382,6 +391,9 @@ def status_schleife():
     while True:
         with sperre:
             liste = [dict(p) for p in PIS]
+        for p in liste:
+            if not job_laeuft(p["id"]) and sicherung_faellig(p):
+                starte_sicherung(p, auto=True)
         ts = [threading.Thread(target=frage_ab, args=(p,), daemon=True) for p in liste if not job_laeuft(p["id"])]
         for t in ts:
             t.start()
@@ -401,6 +413,115 @@ def finde_pi(pid):
             if p["id"] == pid:
                 return dict(p)
     return None
+
+
+# ---------- Sicherung des Repetier-Servers (alles unter /var/lib/Repetier-Server) auf die DsCLoud ----------
+SICH_SKRIPT = r"""
+D=/var/lib/Repetier-Server
+[ -d "$D" ] || { echo "Auf diesem Pi ist kein Repetier-Server." >&2; exit 3; }
+if curl -s -m 5 http://127.0.0.1:3344/printer/list/ | grep -o '"job" *: *"[^"]*"' | grep -vq '"none"'; then
+  echo "Ein Drucker druckt gerade – Sicherung verschoben." >&2; exit 4
+fi
+echo "Repetier-Server wird kurz angehalten …" >&2
+sudo -n systemctl stop RepetierServer || { echo "Keine Erlaubnis zum Anhalten – Einrichtungsbefehl für die Sicherung ausführen." >&2; exit 5; }
+trap 'sudo -n systemctl start RepetierServer; echo "Repetier-Server läuft wieder." >&2' EXIT
+sudo -n tar -czf - -C /var/lib --exclude='Repetier-Server/logs' --exclude='*.mp4' Repetier-Server
+"""
+
+
+def sicherungen_laden():
+    try:
+        with open(SICH_DATEI) as f:
+            SICHERUNGEN.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+
+
+def sicherungen_speichern():
+    try:
+        with open(SICH_DATEI + ".tmp", "w") as f:
+            json.dump(SICHERUNGEN, f)
+        os.replace(SICH_DATEI + ".tmp", SICH_DATEI)
+    except OSError:
+        pass
+
+
+def starte_sicherung(pi, auto=False):
+    """Sichert den Repetier-Server des Pis als .tgz nach SICHERUNG/<Pi>/ und behält die letzten SICH_BEHALTEN."""
+    if job_laeuft(pi["id"]):
+        return LAUFEND[pi["id"]]
+    jid = uuid.uuid4().hex[:10]
+    job = {"id": jid, "pi": pi["id"], "name": pi["name"], "art": "sicherung", "titel": "Sicherung", "zeilen": [],
+           "fertig": False, "ok": None, "start": time.time()}
+    JOBS[jid] = job
+    LAUFEND[pi["id"]] = jid
+
+    def lauf():
+        ordner = os.path.join(SICHERUNG, pi["id"])
+        stempel = time.strftime("%Y-%m-%d_%H-%M")
+        ziel = os.path.join(ordner, f"repetier_{stempel}.tgz")
+        ergebnis = {"zeit": time.time(), "ok": False, "auto": auto}
+        try:
+            os.makedirs(ordner, exist_ok=True)
+            with open(ziel + ".teil", "wb") as aus:
+                p = subprocess.Popen(ssh_befehl(pi), stdin=subprocess.PIPE, stdout=aus, stderr=subprocess.PIPE)
+                p.stdin.write(SICH_SKRIPT.encode())
+                p.stdin.close()
+                for z in p.stderr:
+                    z = z.decode(errors="replace").strip()
+                    if z:
+                        job["zeilen"].append(z[-400:])
+                rc = p.wait()
+            groesse = os.path.getsize(ziel + ".teil")
+            if rc == 0 and groesse > 1000:
+                os.replace(ziel + ".teil", ziel)
+                ergebnis.update(ok=True, groesse=groesse, datei=os.path.basename(ziel), text="gesichert")
+                job["zeilen"].append(f">> Gesichert: {os.path.basename(ziel)} ({groesse / 1e6:.1f} MB)")
+                alte = sorted(f for f in os.listdir(ordner) if f.startswith("repetier_") and f.endswith(".tgz"))
+                for f in alte[:-SICH_BEHALTEN]:
+                    os.remove(os.path.join(ordner, f))
+            else:
+                os.remove(ziel + ".teil")
+                ergebnis["text"] = job["zeilen"][-1] if job["zeilen"] else f"Abgebrochen (Code {rc})"
+                ergebnis["verschoben"] = rc == 4
+        except Exception as e:  # noqa: BLE001
+            ergebnis["text"] = f"Fehler: {e}"
+            job["zeilen"].append(f">> Fehler: {e}")
+            try:
+                os.remove(ziel + ".teil")
+            except OSError:
+                pass
+        finally:
+            alt = SICHERUNGEN.get(pi["id"]) or {}
+            if not ergebnis["ok"] and alt.get("letzte_ok"):
+                ergebnis["letzte_ok"] = alt["letzte_ok"]
+            if ergebnis["ok"]:
+                ergebnis["letzte_ok"] = {k: ergebnis[k] for k in ("zeit", "groesse", "datei")}
+            SICHERUNGEN[pi["id"]] = ergebnis
+            sicherungen_speichern()
+            job["ok"] = ergebnis["ok"]
+            job["fertig"] = True
+            job["ende"] = time.time()
+
+    threading.Thread(target=lauf, daemon=True).start()
+    return jid
+
+
+def sicherung_faellig(pi):
+    """Nachts einmal am Tag – nur bei Pis mit Repetier-Server und Erlaubnis zum Sichern."""
+    s = STATUS.get(pi["id"]) or {}
+    if not (s.get("zustand") == "online" and s.get("repetier") and s.get("sich_sudo")):
+        return False
+    jetzt = time.localtime()
+    if not SICH_FENSTER[0] <= jetzt.tm_hour < SICH_FENSTER[1]:
+        return False
+    letzte = SICHERUNGEN.get(pi["id"]) or {}
+    heute = time.strftime("%Y-%m-%d")
+    if (letzte.get("letzte_ok") or {}).get("zeit") and \
+            time.strftime("%Y-%m-%d", time.localtime(letzte["letzte_ok"]["zeit"])) == heute:
+        return False
+    # nach einem Fehlschlag frühestens 20 Minuten später wieder versuchen
+    return time.time() - (letzte.get("zeit") or 0) > 1200
 
 
 def starte_job(pi, art, skript=None, titel=None):
@@ -455,6 +576,7 @@ def liste():
         p["status"] = STATUS.get(p["id"], {"zustand": "unbekannt"})
         p["job"] = LAUFEND.get(p["id"]) if job_laeuft(p["id"]) else None
         p["letzter_job"] = LAUFEND.get(p["id"])
+        p["sicherung"] = SICHERUNGEN.get(p["id"])
     befehle = [{"id": k, "name": v[0], "text": v[1], "app": v[3], "frage": v[4]} for k, v in BEFEHLE.items()]
     return {"pis": pis, "befehle": befehle, "zeit": time.time()}
 
@@ -587,6 +709,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return self.antwort({"fehler": "Unbekannter Befehl"}, 404)
             return self.antwort({"job": starte_job(pi, "befehl", skript, name)})
+        if len(t) == 4 and t[:2] == ["api", "pis"] and t[3] == "sicherung":
+            pi = finde_pi(t[2])
+            if not pi or not pi.get("host"):
+                return self.antwort({"fehler": "Pi unbekannt oder ohne IP"}, 404)
+            return self.antwort({"job": starte_sicherung(pi)})
         if len(t) == 4 and t[:2] == ["api", "pis"] and t[3] in SKRIPTE:
             pi = finde_pi(t[2])
             if not pi or not pi.get("host"):
@@ -609,6 +736,7 @@ if __name__ == "__main__":
     os.makedirs(DATEN, exist_ok=True)
     schluessel_anlegen()
     lade_konfig()
+    sicherungen_laden()
     threading.Thread(target=status_schleife, daemon=True).start()
     print(f"Piwerk läuft auf Port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
