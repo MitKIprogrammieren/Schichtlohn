@@ -1,6 +1,6 @@
 # Hinweise für Claude
 
-- **Werke sind umgezogen (22.12.2026):** Alle Werke liegen jetzt im Repo `MitKIprogrammieren/Werke` und der NUC lädt sie nur noch von dort. Änderungen an bauwerk, werkstatt, modelbrowser, pulswerk, gridwerk, backwerk, fernwerk, duesenwerk, lichtwerk, fundwerk, meldewerk, paketwerk, kraftwerk, netzplatte, speedtest, mcpserver, werke, nuc sowie formwerk, konturwerk und spoolmanager (hier Zweige) nur dort machen. Hier bleiben SchichtLohn, Etikettwerk (`homeassistant/etikettwerk-card.js`) und `repetier-touch/`.
+- **Werke sind umgezogen (22.12.2026):** Alle Werke liegen jetzt im Repo `MitKIprogrammieren/Werke` und der NUC lädt sie nur noch von dort. Änderungen an bauwerk, werkstatt, modelbrowser, pulswerk, gridwerk, backwerk, fernwerk, duesenwerk, lichtwerk, fundwerk, meldewerk, paketwerk, kraftwerk, netzplatte, speedtest, mcpserver, werke, nuc sowie formwerk, konturwerk und spoolmanager nur dort machen; die Ordner sind hier gelöscht. Hier bleiben SchichtLohn, Etikettwerk (`homeassistant/etikettwerk-card.js`) und `repetier-touch/`.
 - Jede neue Server-Version (`schichtlohn/config.yaml` und `VERSION` in `server/app.py`) bekommt einen Eintrag oben in `schichtlohn/CHANGELOG.md`: Version, Datum, was sich für den Nutzer ändert – auf Deutsch, kurz, ohne Technik-Jargon. Home Assistant zeigt diese Datei beim Update an.
 - Commits als MitKIprogrammieren (`-c user.name="MitKIprogrammieren" -c user.email="MitKIprogrammieren@users.noreply.github.com"`).
 - Bei allem Optischen erst eine Vorschau rendern und zeigen, dann einbauen.
