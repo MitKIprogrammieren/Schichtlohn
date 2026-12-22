@@ -43,7 +43,6 @@ configs:
         "102":{"rolle":"JDownloader · Downloads auf die DsCLoud","ip":"192.168.1.37","url":"http://192.168.1.37:5800"},
         "103":{"rolle":"Plex · Filme & Serien","ip":"192.168.1.21","url":"http://192.168.1.21:32400/web","fern":"https://app.plex.tv/desktop"},
         "104":{"rolle":"SchichtLohn","ip":"192.168.1.30","url":"http://sl.home:8093","fern":"https://schichtlohn.tail293912.ts.net"},
-        "105":{"rolle":"BambuddySL · Drucker & Lager","ip":"192.168.1.40","url":"http://192.168.1.40:8000"},
         "110":{"werke":true,"rolle":"Werke · Startseite & Pulswerk","ip":"192.168.1.43","url":"http://192.168.1.43:8090","fern":"https://nuc-werke.tail293912.ts.net"}},
        "werke_host":{"lokal":"192.168.1.43","fern":"nuc-werke.tail293912.ts.net"},
        "unterwegs":[
