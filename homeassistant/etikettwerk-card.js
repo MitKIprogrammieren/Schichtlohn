@@ -113,6 +113,12 @@ input[type=checkbox]{width:auto;accent-color:var(--accent)}
             <option value="ordner">Ordner / Akte</option>
             <option value="kabel">Kabelfahne</option>
             <option value="filament">Filament-Spule</option>
+            <optgroup label="Weihnachten">
+            <option value="geschenk">Geschenk-Anhänger (Für / Von)</option>
+            <option value="plaetzchen">Plätzchendose</option>
+            <option value="weihnachtsgruss">Frohe Weihnachten</option>
+            <option value="glueckauf">Glück auf! (Erzgebirge)</option>
+            </optgroup>
             <option value="leer">Leer</option>
           </select></label>
           <button class="btn" id="saveDesign">Entwurf merken</button>
@@ -131,6 +137,15 @@ input[type=checkbox]{width:auto;accent-color:var(--accent)}
         </div>
         <div class="els" id="els"></div>
         <div id="props" class="panel" style="padding:12px;background:var(--bg)"></div>
+      </section>
+      <section class="panel">
+        <h2>Weihnachtsmotive</h2>
+        <div id="motive" style="display:flex;flex-direction:column;gap:10px">
+          <div class="logos" data-gruppe="w"></div>
+          <h2>Erzgebirge</h2>
+          <div class="logos" data-gruppe="e"></div>
+        </div>
+        <div class="note">Antippen setzt das Motiv aufs Etikett. Ist gerade ein Motiv ausgewählt, wird es ausgetauscht.</div>
       </section>
       <section class="panel">
         <h2>Logos</h2>
@@ -267,6 +282,32 @@ function tpl(name){
     {t:"line",x:3,y:8,w:W-6,h:0,stroke:0.4},
     {t:"text",x:1,y:10,w:W-2,size:7,bold:true,align:"center",text:"Rechnungen"},
     {t:"text",x:1,y:H-6,w:W-2,size:3.2,bold:false,align:"center",text:"Jan – Dez"}];
+  // Weihnachten: Motiv links, Schrift rechts daneben
+  const mg=Math.min(H-6,W*0.36),mx=mg+4.5,mw=W-mx-2.5;
+  if(name==="geschenk")return[
+    {t:"box",x:1,y:1,w:W-2,h:H-2,stroke:0.4},
+    motivEl("geschenk",2.5,(H-mg)/2,mg),
+    {t:"text",x:mx,y:H*0.13,w:mw,size:H*0.1,bold:false,align:"left",text:"Für"},
+    {t:"text",x:mx,y:H*0.24,w:mw,size:H*0.18,bold:true,align:"left",text:"Name"},
+    {t:"line",x:mx,y:H*0.5,w:mw,h:0,stroke:0.3},
+    {t:"text",x:mx,y:H*0.56,w:mw,size:H*0.1,bold:false,align:"left",text:"Von"},
+    {t:"text",x:mx,y:H*0.67,w:mw,size:H*0.18,bold:true,align:"left",text:"Name"}];
+  if(name==="plaetzchen")return[
+    motivEl("lebkuchen",2,(H-mg)/2,mg),
+    {t:"text",x:mx,y:H*0.16,w:mw,size:H*0.17,bold:true,align:"left",text:"Plätzchen"},
+    {t:"text",x:mx,y:H*0.4,w:mw,size:H*0.12,bold:false,align:"left",text:"Vanillekipferl"},
+    {t:"line",x:mx,y:H*0.6,w:mw,h:0,stroke:0.3},
+    {t:"text",x:mx,y:H*0.67,w:mw,size:H*0.1,bold:false,align:"left",text:"Gebacken: "+heute}];
+  if(name==="weihnachtsgruss"){const g=H*0.42;return[
+    motivEl("flocke",W*0.06,H*0.15,g*0.62),
+    motivEl("tanne",(W-g)/2,H*0.05,g),
+    motivEl("flocke",W*0.94-g*0.62,H*0.15,g*0.62),
+    {t:"text",x:1.5,y:H*0.52,w:W-3,size:H*0.19,bold:true,align:"center",text:"Frohe Weihnachten"},
+    {t:"text",x:1.5,y:H*0.78,w:W-3,size:H*0.11,bold:false,align:"center",text:"und einen guten Rutsch"}];}
+  if(name==="glueckauf"){const g=H*0.5;return[
+    motivEl("schwibbogen",(W-g)/2,H*0.03,g),
+    {t:"text",x:1.5,y:H*0.55,w:W-3,size:H*0.2,bold:true,align:"center",text:"Glück auf!"},
+    {t:"text",x:1.5,y:H*0.8,w:W-3,size:H*0.11,bold:false,align:"center",text:"Frohe Weihnachten"}];}
   if(name==="kabel")return[
     {t:"text",x:1,y:2,w:W-2,size:4.5,bold:true,align:"center",text:"NAS DsCLoud"},
     {t:"line",x:2,y:H/2,w:W-4,h:0,stroke:0.3},
@@ -477,6 +518,53 @@ document.addEventListener("change",async ev=>{
     for(const f of t.files){try{const L=await readImage(f);addLogo(L);}catch(err){say(`${f.name}: ${err.message}`,"err");}}
     t.value="";}
 });
+// Weihnachts- und Erzgebirgsmotive: reine Schwarz-Weiß-Zeichnungen (100 × 100), damit sie auf dem Thermodrucker ohne Raster scharf werden.
+// Eigene Farben: ohne Angabe schwarz, class „w“ weiß gefüllt, class „l“ nur Linie, class „k“ weiße Linie.
+const MOTIVE=[
+  ["tanne","Tannenbaum",'<path d="M50 5 28 34h10L20 58h12L10 84h80L68 58h12L62 34h10z"/><path d="M43 84h14v12H43z"/><circle class="w" cx="50" cy="32" r="4"/><circle class="w" cx="39" cy="50" r="4"/><circle class="w" cx="60" cy="54" r="4"/><circle class="w" cx="30" cy="75" r="4"/><circle class="w" cx="50" cy="71" r="4"/><circle class="w" cx="70" cy="75" r="4"/>'],
+  ["stern","Stern",'<path d="M50 4 62 37 97 38 69 59 79 93 50 73 21 93 31 59 3 38 38 37z"/><path class="k" d="M50 22v29M50 51 78 44M50 51 67 76M50 51 33 76M50 51 22 44" stroke-width="3"/>'],
+  ["flocke","Schneeflocke",'<g class="l" stroke-width="5">'+[0,60,120,180,240,300].map(a=>`<path transform="rotate(${a} 50 50)" d="M50 50V5M38 11 50 23 62 11M40 27 50 37 60 27"/>`).join("")+'</g>'],
+  ["kugel","Christbaumkugel",'<path class="l" stroke-width="4" d="M50 15a6 6 0 1 1 .1 0"/><path d="M41 14h18v12H41z"/><circle cx="50" cy="60" r="36"/><path class="k" stroke-width="4" d="M17 50 28 58 39 50 50 58 61 50 72 58 83 50M17 64 28 72 39 64 50 72 61 64 72 72 83 64"/>'],
+  ["geschenk","Geschenk",'<path class="l" stroke-width="6" d="M50 30C30 32 20 22 26 13S46 14 50 30C54 14 68 4 74 13S70 32 50 30"/><path d="M6 31h88v18H6zM12 53h76v42H12z"/><path class="w" d="M42 31h16v18H42zM42 53h16v42H42z"/><path d="M47 31h6v64h-6z"/>'],
+  ["glocke","Glocke",'<circle class="l" stroke-width="5" cx="50" cy="11" r="6"/><path d="M50 16C27 16 25 38 23 56 22 67 17 72 9 78h82C83 72 78 67 77 56 75 38 73 16 50 16z"/><circle cx="50" cy="87" r="9"/><path class="k" stroke-width="4" d="M23 64h54M37 30C33 37 33 44 32 52"/>'],
+  ["zuckerstange","Zuckerstange",'<path class="l" stroke-width="21" d="M36 87V33a18 18 0 0 1 36 0v9"/><path class="k" stroke-width="15" d="M36 87V33a18 18 0 0 1 36 0v9"/><path class="l" stroke-width="15" style="stroke-linecap:butt" stroke-dasharray="8 10" d="M36 90V33a18 18 0 0 1 36 0v11"/>'],
+  ["kerze","Kerze",'<path d="M50 3C62 17 63 23 60 30a11 11 0 0 1-20 0C37 23 41 17 50 3z"/><path class="w" d="M50 18c5 7 5 10 3 13a4 4 0 0 1-6 0c-2-3-1-7 3-13z"/><path d="M48 34h4v9h-4zM36 42h28v38H36z"/><path class="k" stroke-width="4" d="M43 46v14M50 46v7"/><path d="M50 82C34 66 18 68 5 78c8 3 9 6 9 12 13 4 27 3 36-8zM50 82c16-16 32-14 45-4-8 3-9 6-9 12-13 4-27 3-36-8z"/><circle cx="50" cy="88" r="7"/>'],
+  ["schneemann","Schneemann",'<path d="M33 4h34v19H33zM24 21h52v6H24z"/><circle class="o" cx="50" cy="38" r="15"/><circle class="o" cx="50" cy="73" r="23"/><path d="M33 47h34v8H33zM58 52h9v17h-9z"/><circle cx="44" cy="35" r="2.6"/><circle cx="56" cy="35" r="2.6"/><path d="M49 38l13 4-13 2z"/><circle cx="50" cy="66" r="3"/><circle cx="50" cy="76" r="3"/><circle cx="50" cy="86" r="3"/><path class="l" stroke-width="4" d="M28 67 8 52M15 57l-9 3M72 67 92 52M85 57l9 3"/>'],
+  ["rentier","Rentier",'<g class="l" stroke-width="5"><path d="M40 36C34 26 24 26 19 8M29 25 12 24M23 17 32 8M60 36C66 26 76 26 81 8M71 25 88 24M77 17 68 8"/></g><path d="M34 41C22 34 12 38 9 46c8 7 18 8 25 4zM66 41c12-7 22-3 25 5-8 7-18 8-25 4z"/><path d="M50 32c-15 0-20 10-18 24 2 10 4 14 5 24 1 10 6 16 13 16s12-6 13-16c1-10 3-14 5-24 2-14-3-24-18-24z"/><circle class="w" cx="42" cy="53" r="4"/><circle class="w" cx="58" cy="53" r="4"/><ellipse class="w" cx="50" cy="79" rx="9" ry="7"/>'],
+  ["muetze","Weihnachtsmütze",'<path d="M14 72C16 36 34 12 58 14c16 1 26 14 29 34-9-8-15-10-19-8 9 9 14 20 16 32z"/><circle class="o" cx="87" cy="55" r="9"/><rect class="o" x="7" y="69" width="82" height="20" rx="10"/><path class="k" stroke-width="3.5" d="M34 60c2-13 8-22 17-28"/>'],
+  ["stiefel","Nikolausstiefel",'<path d="M29 26h36v32c0 6 5 8 13 10 12 3 16 9 15 19H29z"/><rect class="o" x="22" y="8" width="50" height="21" rx="9"/><path d="M27 89h67v7H27z"/><path class="k" stroke-width="4" d="M29 66c10 0 16 8 16 21"/>'],
+  ["lebkuchen","Lebkuchenmann",'<g class="l" stroke-width="21"><path d="M20 47h60M43 58 32 86M57 58 68 86"/></g><circle cx="50" cy="23" r="19"/><path d="M36 38h28v32H36z"/><circle class="w" cx="43" cy="20" r="3"/><circle class="w" cx="57" cy="20" r="3"/><path class="k" stroke-width="3" d="M42 29c4 5 12 5 16 0M17 41v12M83 41v12M25 80l12 5M75 80l-12 5"/><circle class="w" cx="50" cy="50" r="3.2"/><circle class="w" cx="50" cy="62" r="3.2"/>'],
+  ["ilex","Stechpalme",'<g transform="translate(50 47) scale(1.2) translate(-50 -56)"><g><path d="M47 62C40 54 36 56 28 58c1-7-2-10-9-13 5-4 5-9 1-16 7 1 11-1 14-8 5 6 9 7 16 5-2 7 1 10 6 14-6 5-7 12-9 22z"/><path class="k" stroke-width="3" d="M26 32 46 57"/></g><g transform="matrix(-1 0 0 1 100 0)"><path d="M47 62C40 54 36 56 28 58c1-7-2-10-9-13 5-4 5-9 1-16 7 1 11-1 14-8 5 6 9 7 16 5-2 7 1 10 6 14-6 5-7 12-9 22z" stroke="#fff" stroke-width="2"/><path class="k" stroke-width="3" d="M26 32 46 57"/></g><g stroke="#fff" stroke-width="2.5"><circle cx="40" cy="69" r="10"/><circle cx="60" cy="69" r="10"/><circle cx="50" cy="83" r="10"/></g></g>'],
+  ["kranz","Adventskranz",'<path d="M4 74c0-9 20-15 46-15s46 6 46 15-20 19-46 19S4 83 4 74z"/><g class="o" stroke-width="3.5"><path d="M14 38h12v32H14zM36 42h12v34H36zM58 42h12v34H58zM77 38h12v32H77z"/></g><path d="M20 15c7 8 6 17 0 18-6-1-7-10 0-18zM42 19c7 8 6 17 0 18-6-1-7-10 0-18zM64 19c7 8 6 17 0 18-6-1-7-10 0-18zM83 15c7 8 6 17 0 18-6-1-7-10 0-18z"/><path class="k" stroke-width="3" d="M12 79l7 5M28 83l6 5M46 84l4 6M64 83l-4 6M82 80l-6 6"/>'],
+  ["haus","Verschneites Haus",'<path d="M66 12h11v20H66z"/><path d="M50 12 6 50h11v42h66V50h11z"/><path class="k" stroke-width="5" d="M17 47 50 19 83 47"/><path class="w" d="M26 56h15v15H26zM59 56h15v15H59zM43 66h14v26H43z"/><path d="M32.5 56h2v15h-2zM65.5 56h2v15h-2zM26 62.5h15v2H26zM59 62.5h15v2H59z"/><path d="M2 91h96v5H2z"/>']  ,
+  // Erzgebirge
+  ["schwibbogen","Schwibbogen",'<path class="l" stroke-width="6" style="stroke-linecap:butt" d="M11 82A39 39 0 0 1 89 82"/><path d="M4 81h92v9H4z"/><path d="M48 30h4v10h-4zM69 36h4v10h-4zM27 36h4v10h-4zM84.5 51h4v10h-4zM11.5 51h4v10h-4z"/><ellipse cx="50" cy="24" rx="2.6" ry="4.2"/><ellipse cx="71" cy="30" rx="2.6" ry="4.2"/><ellipse cx="29" cy="30" rx="2.6" ry="4.2"/><ellipse cx="86.5" cy="45" rx="2.6" ry="4.2"/><ellipse cx="13.5" cy="45" rx="2.6" ry="4.2"/><path d="M50 47 40 61h5L36 74h28L55 61h5zM48 74h4v8h-4zM19 82V69l8-7 8 7v13zM65 82V69l8-7 8 7v13z"/><path class="w" d="M24 71h6v5h-6zM70 71h6v5h-6z"/>', "e"],
+  ["nussknacker","Nussknacker",'<path d="M36 3h28v19H36zM32 21h36v4H32z"/><path class="k" stroke-width="3" d="M36 15h28"/><circle class="w" cx="50" cy="9" r="2.6"/><path d="M31 45h38v30H31zM21 45h8v27h-8zM71 45h8v27h-8zM36 75h12v15H36zM52 75h12v15H52zM25 90h50v7H25z"/><rect class="o" stroke-width="3.5" x="38" y="25" width="24" height="19"/><circle cx="45" cy="31" r="2"/><circle cx="55" cy="31" r="2"/><path d="M41 35h18v3H41z"/><path class="o" stroke-width="3" d="M42 42h16v8l-8 6-8-6z"/><path d="M45 38v5M50 38v5M55 38v5" class="l" stroke-width="1.5"/><circle class="w" cx="50" cy="62" r="2.4"/><path class="k" stroke-width="3" d="M31 70h38"/>', "e"],
+  ["raeuchermann","Räuchermännchen",'<path d="M30 46h32l7 34H23z"/><path class="l" stroke-width="8" d="M33 52 20 66M59 52 72 62"/><circle class="o" stroke-width="3.5" cx="46" cy="35" r="11"/><path d="M34 8h24v15H34zM28 22h36v4H28z"/><circle cx="42" cy="34" r="1.9"/><circle cx="50" cy="34" r="1.9"/><path class="l" stroke-width="3.5" d="M50 41h17"/><path d="M64 31h8v11h-8z"/><path class="l" stroke-width="3.5" d="M68 25c-6-5 6-9 0-15M79 21c-5-4 5-8 0-13"/><circle class="w" cx="46" cy="58" r="2.5"/><circle class="w" cx="46" cy="68" r="2.5"/><path d="M31 80h11v10H31zM50 80h11v10H50zM21 90h50v7H21z"/>', "e"],
+  ["pyramide","Weihnachtspyramide",'<path d="M50 12 16 5v11zM50 12 84 5v11z"/><path d="M48.5 9h3v73h-3zM50 20 33 33h34zM34 33h32v4H34zM24 55h52v4H24zM5 80h90v6H5zM13 86h10v9H13zM77 86h10v9H77zM7 66h4v14H7zM89 66h4v14h-4z"/><path class="l" stroke-width="3" d="M37 36 28 55M63 36 72 55M28 58 19 80M72 58 81 80"/><ellipse cx="9" cy="60" rx="2.4" ry="3.9"/><ellipse cx="91" cy="60" rx="2.4" ry="3.9"/><circle cx="40" cy="43" r="2.8"/><path d="M40 45l5 10H35z"/><circle cx="60" cy="43" r="2.8"/><path d="M60 45l5 10H55z"/><circle cx="33" cy="65" r="3.2"/><path d="M33 67l6 13H27z"/><circle cx="67" cy="65" r="3.2"/><path d="M67 67l6 13H61z"/>', "e"],
+  ["engel","Lichterengel",'<path d="M44 42C34 16 14 14 6 30c10 0 16 8 22 18zM56 42C66 16 86 14 94 30c-10 0-16 8-22 18z"/><path d="M42 40h16l18 53H24z"/><path class="l" stroke-width="5" d="M43 47 25 68M57 47 75 68"/><path d="M21.5 56h5v13h-5zM73.5 56h5v13h-5z"/><ellipse cx="24" cy="50.5" rx="2.4" ry="3.9"/><ellipse cx="76" cy="50.5" rx="2.4" ry="3.9"/><path d="M41 22V10l5 5 4-7 4 7 5-5v12z"/><circle class="o" stroke-width="3.5" cx="50" cy="30" r="10"/><circle cx="46" cy="29" r="1.7"/><circle cx="54" cy="29" r="1.7"/><circle class="w" cx="50" cy="60" r="2.6"/><circle class="w" cx="42" cy="74" r="2.6"/><circle class="w" cx="58" cy="74" r="2.6"/><circle class="w" cx="50" cy="84" r="2.6"/><circle class="w" cx="35" cy="86" r="2.6"/><circle class="w" cx="65" cy="86" r="2.6"/>', "e"],
+  ["bergmann","Lichterbergmann",'<path d="M36 41h28v28H36z"/><path class="l" stroke-width="6" d="M38 45 24 60M62 45 76 60"/><path d="M21 44h5v16h-5zM74 44h5v16h-5z"/><ellipse cx="23.5" cy="38.5" rx="2.4" ry="3.9"/><ellipse cx="76.5" cy="38.5" rx="2.4" ry="3.9"/><circle class="o" stroke-width="3.5" cx="50" cy="31" r="10"/><path d="M40 4h20v19H40z"/><path class="k" stroke-width="2.5" d="M45 9l10 9M55 9 45 18"/><circle cx="46" cy="31" r="1.7"/><circle cx="54" cy="31" r="1.7"/><circle class="w" cx="50" cy="48" r="2.2"/><circle class="w" cx="50" cy="56" r="2.2"/><path class="k" stroke-width="3" d="M36 64h28"/><rect class="o" stroke-width="3.5" x="38" y="69" width="10" height="18"/><rect class="o" stroke-width="3.5" x="52" y="69" width="10" height="18"/><path d="M35 85h14v6H35zM51 85h14v6H51zM25 91h50v6H25z"/>', "e"],
+  ["spanbaum","Spanbaum",'<path d="M48 6h4v84h-4zM30 88h40v8H30z"/><g class="l" stroke-width="3.5">'+[[14,9],[26,15],[38,21],[50,27],[62,33],[74,39]].map(([y,w])=>`<path d="M50 ${y}Q${50-w} ${y} ${50-w} ${y+8}a3 3 0 1 0 3-3M50 ${y}Q${50+w} ${y} ${50+w} ${y+8}a3 3 0 1 1-3-3"/>`).join("")+'</g>', "e"],
+  ["kirche","Seiffener Kirche",'<path d="M50 3 37 17h26zM41 17h18v14H41zM38 30h24l20 29H18zM25 59h50v34H25zM8 92h84v5H8z"/><path class="w" d="M47 21h6v7h-6zM32 68h8v14h-8zM60 68h8v14h-8zM46 74h8v19h-8z"/><path class="k" stroke-width="2.5" d="M18 59h64M43 62v29M57 62v29"/>', "e"],
+  ["schlaegel","Schlägel und Eisen",'<g transform="rotate(-40 50 52)"><path d="M47 16h6v76h-6zM35 12h30v15H35z"/></g><g transform="rotate(40 50 52)" stroke="#fff" stroke-width="2.5"><path d="M47 16h6v76h-6zM31 19.5 43 12h22v15H43z"/></g>', "e"]
+].map(([id,name,z,gruppe="w"])=>({id,name,gruppe,ratio:1,src:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 100 100"><style>.w{fill:#fff}.l{fill:none;stroke:#000;stroke-linecap:round;stroke-linejoin:round}.k{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round}.o{fill:#fff;stroke:#000;stroke-width:4.5}</style>'+z+'</svg>')}));
+MOTIVE.forEach(m=>{const im=new Image();im.onload=()=>render();im.src=m.src;imgCache.set(m.src,im);});
+function motivEl(id,x,y,g){const m=MOTIVE.find(q=>q.id===id);return {t:"image",x:+x.toFixed(1),y:+y.toFixed(1),w:+g.toFixed(1),h:+g.toFixed(1),src:m.src,name:m.name,invert:false};}
+// Motiv antippen: ausgewähltes Motiv austauschen, sonst neues in eine freie Ecke (sonst mittig) setzen
+function placeMotiv(m){
+  const sel=S.els.find(x=>x.id===S.sel&&x.t==="image"&&MOTIVE.some(q=>q.src===x.src));
+  if(sel){Object.assign(sel,{src:m.src,name:m.name});renderEls();render();renderProps();persist();say(`Motiv gegen ${m.name} getauscht`,"ok");return;}
+  const W=S.w,H=S.h,rand=1.5,belegt=S.els.filter(x=>x.t!=="box").map(bounds);
+  const frei=(x,y,g)=>belegt.every(b=>x+g<=b.x||b.x+b.w<=x||y+g<=b.y||b.y+b.h<=y);
+  let ort=null;const gross=Math.min(H-2*rand,W*0.4);
+  for(let g=gross;g>=6&&!ort;g-=1)for(const [x,y] of [[W-rand-g,H-rand-g],[rand,H-rand-g],[W-rand-g,rand],[rand,rand]])if(frei(x,y,g)){ort=[x,y,g];break;}
+  const voll=!ort;if(voll){const g=Math.min(H,W)*0.45;ort=[(W-g)/2,(H-g)/2,g];}
+  const e={...motivEl(m.id,...ort),id:uid++};S.els.push(e);S.sel=e.id;renderEls();render();persist();
+  say(voll?`${m.name} liegt über anderen Elementen – verschieben oder kleiner machen`:`${m.name} eingefügt`,voll?"warn":"ok");
+}
+$("motive").querySelectorAll("[data-gruppe]").forEach(g=>{g.innerHTML=MOTIVE.filter(m=>m.gruppe===g.dataset.gruppe).map(m=>`<div class="logo" data-motiv="${m.id}" role="button" tabindex="0" title="${m.name}" aria-label="${m.name} einsetzen"><img src="${m.src}" alt=""></div>`).join("");});
+$("motive").addEventListener("click",ev=>{const t=ev.target.closest("[data-motiv]");if(t)placeMotiv(MOTIVE.find(m=>m.id===t.dataset.motiv));});
+$("motive").addEventListener("keydown",ev=>{if((ev.key==="Enter"||ev.key===" ")&&ev.target.dataset.motiv){ev.preventDefault();ev.target.click();}});
 let LOGOS=[];
 function loadLogos(){try{LOGOS=JSON.parse(localStorage.getItem("etikettwerk.logos")||"[]");}catch(e){LOGOS=[];}
   LOGOS.forEach(L=>{if(!imgCache.has(L.src)){const im=new Image();im.onload=render;im.src=L.src;imgCache.set(L.src,im);}});}
@@ -788,7 +876,7 @@ $("slQ").addEventListener("input",ev=>{SL.q=ev.target.value;slListe();});
 $("slHoch").addEventListener("change",ev=>{SL.hoch=ev.target.checked;slOptSave();slVorschau();});
 $("slSlots").addEventListener("change",ev=>{const t=ev.target;if(t.dataset.slot===undefined)return;SL.slots[+t.dataset.slot]=t.value;slOptSave();slVorschau();});
 $("slUrl").addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();slLaden();}});
-document.addEventListener("click",ev=>{if(S.mode==="sl"&&ev.target.closest("#els,.add,#sizes,#loadDesign,#logos .logo:not(.up)"))slFreiModus();},true);
+document.addEventListener("click",ev=>{if(S.mode==="sl"&&ev.target.closest("#els,.add,#sizes,#loadDesign,#logos .logo:not(.up),#motive .logo"))slFreiModus();},true);
 (function(){const o=slOpt();$("slUrl").value=o.url||slStandardUrl();if(o.fmt)SL.fmt=o.fmt;SL.hoch=!!o.hoch;if(Array.isArray(o.slots))SL.slots=o.slots;})();
 loadLogos();renderLogos();
 try{const d=JSON.parse(localStorage.getItem("etikettwerk.zuletzt")||"null");if(d&&d.els)restore(d);else throw 0;}

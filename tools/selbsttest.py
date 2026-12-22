@@ -1654,6 +1654,28 @@ def schichtfotos_pruefen():
     pruefe("Schichtfotos: Fehlversuch nachgeholt, Bilder auch ohne Schichtmeldung", r.stdout.strip().endswith("True"), r.stdout + r.stderr[-800:])
 
 
+def etikettwerk_motive_pruefen():
+    """Etikettwerk: Skript ohne Syntaxfehler, Weihnachts- und Erzgebirgsmotive da, Vorlagen nutzen nur vorhandene Motive."""
+    import re
+    js = open(os.path.join(REPO, "homeassistant", "etikettwerk-card.js"), encoding="utf-8").read()
+    a = js.index("<script>\nconst PRINTERS") + len("<script>")
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, "ew.js")
+        with open(d, "w", encoding="utf-8") as f:
+            f.write(js[a:js.index("</script>", a)])
+        r = subprocess.run(["node", "--check", d], capture_output=True, text=True)
+    pruefe("Etikettwerk: Oberfläche ohne Syntaxfehler", r.returncode == 0, r.stderr[-600:])
+    block = js[js.index("const MOTIVE=["):js.index("].map(([id,name,z,gruppe")]
+    ids = re.findall(r'^  \["([a-z]+)","', block, re.M)
+    erz = re.findall(r'^  \["([a-z]+)",.*"e"\],?$', block, re.M)
+    pruefe("Etikettwerk: Motive vollständig und ohne Doppelte", len(ids) >= 25 and len(set(ids)) == len(ids) and len(erz) >= 9, f"{len(ids)} Motive, {len(erz)} Erzgebirge")
+    genutzt = set(re.findall(r'motivEl\("([a-z]+)"', js))
+    pruefe("Etikettwerk: Vorlagen nutzen nur vorhandene Motive", genutzt and genutzt <= set(ids), str(genutzt - set(ids)))
+    werte = set(re.findall(r'<option value="([a-z]+)"', js[js.index('<select id="tpl">'):js.index("</select>", js.index('<select id="tpl">'))]))
+    fehlen = [w for w in werte if w != "leer" and f'name==="{w}"' not in js]
+    pruefe("Etikettwerk: jede Vorlage der Liste ist hinterlegt", not fehlen, str(fehlen))
+
+
 def main():
     ohne_browser = "--ohne-browser" in sys.argv
     dockerfile_pruefen()
@@ -1664,6 +1686,7 @@ def main():
     repetier_touch_pruefen()
     waage_ui_pruefen()
     schichtfotos_pruefen()
+    etikettwerk_motive_pruefen()
     abbruch_pruefen()
     nachtrag_pruefen()
     gewicht_pruefen()
