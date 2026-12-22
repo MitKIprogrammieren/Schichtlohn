@@ -147,6 +147,16 @@ Object.assign(FORMEN, {
   "Tracefinity": ['<path fill="none" stroke-width="4" stroke-linejoin="round" d="M10 37c-3-8 2-12 6-14s4-10 10-12 13 3 12 10-6 6-6 12 4 8-2 9-17 3-20-5z"/>', ''],
   "Piwerk": ['<circle stroke-width="0" cx="24" cy="29" r="13"/><path stroke-width="0" d="M13 6c6 0 10 3 11 9-6 0-10-3-11-9zM35 6c-6 0-10 3-11 9 6 0 10-3 11-9z"/>', '']
 });
+// Symbole der Gruppen Modelle, Fotos, Dateien und der neuen Kacheln
+Object.assign(FORMEN, {
+  "Galerie": ['<rect stroke-width="0" x="5" y="5" width="17" height="22" rx="3"/><rect stroke-width="0" x="26" y="5" width="17" height="13" rx="3"/><rect stroke-width="0" x="5" y="31" width="17" height="12" rx="3"/><rect stroke-width="0" x="26" y="22" width="17" height="21" rx="3"/>', ''],
+  "Fotowerk": ['<path stroke-width="0" d="M20 5h8v17h8L24 34 12 22h8z"/><rect stroke-width="0" x="6" y="37" width="36" height="6" rx="2"/>', ''],
+  "Immich": ['<path stroke-width="0" d="M17 9h14l3 6h6a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3h6z"/><circle fill="none" stroke="#000" stroke-width="3" cx="24" cy="27" r="7"/>', ''],
+  "Ordnerwerk": ['<path stroke-width="0" d="M5 9h13l4 5h13v6H14L9 34H5z"/><path stroke-width="0" d="M16 23h28l-6 18H10z"/>', ''],
+  "Wolkenwerk": ['<path stroke-width="0" d="M14 38a9 9 0 0 1-1-18 12 12 0 0 1 23-1 9.5 9.5 0 0 1-1 19z"/>', ''],
+  "Spoolmanager": ['<path fill-rule="evenodd" stroke-width="0" d="M24 5a19 19 0 1 0 .01 0zM24 17a7 7 0 1 1-.01 0z"/><g fill="#000" stroke-width="0"><circle cx="24" cy="11" r="2.4"/><circle cx="37" cy="24" r="2.4"/><circle cx="24" cy="37" r="2.4"/><circle cx="11" cy="24" r="2.4"/></g>', '']
+});
+Object.assign(FORMEN,{"Modelle": ["<path stroke-width=\"0\" d=\"M24 4 42 13v21L24 44 6 34V13z\"/><path fill=\"none\" stroke=\"#000\" stroke-width=\"2.4\" d=\"M7 14l17 9 17-9M24 23v20\"/>", ""], "Fotos": ["<rect stroke-width=\"0\" x=\"5\" y=\"9\" width=\"38\" height=\"30\" rx=\"4\"/><path fill=\"#000\" stroke-width=\"0\" d=\"M9 35l10-13 7 8 5-5 8 10z\"/><circle fill=\"#000\" stroke-width=\"0\" cx=\"33\" cy=\"17\" r=\"3.4\"/>", ""], "Dateien": ["<path stroke-width=\"0\" d=\"M5 12a3 3 0 0 1 3-3h11l4 5h17a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z\"/><path fill=\"none\" stroke=\"#000\" stroke-width=\"2.2\" d=\"M5 20h38\"/>", ""], "Kinowerk": ["<rect stroke-width=\"0\" x=\"5\" y=\"9\" width=\"38\" height=\"30\" rx=\"4\"/><path fill=\"#000\" stroke-width=\"0\" d=\"M19 16l14 8-14 8z\"/>", ""], "Pixelwerk": ["<rect stroke-width=\"0\" x=\"6\" y=\"6\" width=\"10\" height=\"10\" rx=\"1.5\"/><rect stroke-width=\"0\" x=\"32\" y=\"6\" width=\"10\" height=\"10\" rx=\"1.5\"/><rect stroke-width=\"0\" x=\"19\" y=\"19\" width=\"10\" height=\"10\" rx=\"1.5\"/><rect stroke-width=\"0\" x=\"6\" y=\"32\" width=\"10\" height=\"10\" rx=\"1.5\"/><rect stroke-width=\"0\" x=\"19\" y=\"32\" width=\"10\" height=\"10\" rx=\"1.5\"/><rect stroke-width=\"0\" x=\"32\" y=\"32\" width=\"10\" height=\"10\" rx=\"1.5\"/>", ""], "Spurwerk": ["<path fill=\"none\" stroke-width=\"5\" stroke-linecap=\"round\" d=\"M12 41c0-12 24-8 24-19S14 18 14 8\"/><circle stroke-width=\"0\" cx=\"12\" cy=\"40\" r=\"5\"/><circle stroke-width=\"0\" cx=\"14\" cy=\"9\" r=\"5\"/>", ""]});
 const STREIFEN = Array.from({length:13},(_,i)=>`<rect x="0" y="${(4+i*3.4).toFixed(1)}" width="48" height="2.4"/>`).join("");
 let nr = 0;
 function logo(name){
@@ -187,6 +197,15 @@ const WERKE = [
   {g:"Werke", n:"Schnittwerk", d:"Schnitte durch 3D-Modelle", lan:"http://192.168.1.43:8062/", ts:"http://nuc-werke.tail293912.ts.net:8062/"},
   {g:"Werke", n:"Bauwerk", d:"Schlankes CAD", lan:"http://192.168.1.43:8061/", ts:"http://nuc-werke.tail293912.ts.net:8061/"},
   {g:"Werke", n:"Fräswerk", d:"Fräsen mit der Carvera", lan:"http://192.168.1.43:8071/", ts:"http://nuc-werke.tail293912.ts.net:8071/"},
+  {g:"Werke", n:"Galerie", d:"Rückblicke, Personen, Orte", lan:"http://192.168.1.43:8125/", ts:"http://nuc-werke.tail293912.ts.net:8125/"},
+  {g:"Werke", n:"Fotowerk", d:"Import aus iCloud & Google", lan:"http://192.168.1.43:8083/", ts:"http://nuc-werke.tail293912.ts.net:8083/"},
+  {g:"Werke", n:"Immich", d:"Fotoverwaltung", lan:"http://192.168.1.43:2283/", ts:"http://nuc-werke.tail293912.ts.net:2283/"},
+  {g:"Werke", n:"Ordnerwerk", d:"Dateien ordnen, Duplikate finden", lan:"http://192.168.1.43:8086/", ts:"http://nuc-werke.tail293912.ts.net:8086/"},
+  {g:"Werke", n:"Wolkenwerk", d:"Eigene Cloud", lan:"http://192.168.1.43:8070/", ts:"http://nuc-werke.tail293912.ts.net:8070/"},
+  {g:"Werke", n:"Kinowerk", d:"Filme, Serien, Musik, Live-TV", lan:"http://192.168.1.43:8180/", ts:"http://nuc-werke.tail293912.ts.net:8180/"},
+  {g:"Werke", n:"Pixelwerk", d:"Pixoo 64 steuern", lan:"http://192.168.1.43:8139/", ts:"http://nuc-werke.tail293912.ts.net:8139/"},
+  {g:"Werke", n:"Spoolmanager", d:"Spulen & RFID-Chips", lan:"http://192.168.1.43:8105/", ts:"http://nuc-werke.tail293912.ts.net:8105/"},
+  {g:"Werke", n:"Spurwerk", d:"Gefahrene Strecken", lan:"http://192.168.1.43:8084/", ts:"http://nuc-werke.tail293912.ts.net:8084/"},
   {g:"Werke", n:"Filamentwaage", d:"bambu-scale", lan:"http://192.168.1.96/", ts:null},
 
   {g:"Server & Netz", n:"Home Assistant", d:"Smart Home", lan:"http://192.168.1.66:8123/", ts:null},
@@ -198,8 +217,11 @@ const WERKE = [
 
 // Gruppen: mehrere Werke unter einer Kachel, darin Reiter (Stacks generatorwerk, druckwerk, zeichenwerk)
 const GRUPPEN = [
+  {n:"Modelle", d:"Modellarchiv und neue Modelle entdecken", w:["ModelBrowser","Fundwerk"]},
+  {n:"Fotos", d:"Galerie, Import und Verwaltung", w:["Galerie","Fotowerk","Immich"]},
+  {n:"Dateien", d:"Ordnen, Duplikate, eigene Cloud", w:["Ordnerwerk","Wolkenwerk"]},
   {n:"Generatorwerk", d:"Gridfinity, Etiketten, Lampen, Lebkuchen, Lithos", w:["Gridwerk","Etikettwerk","Lichtwerk","Backwerk","Lithowerk","Konturwerk","Tracefinity"]},
-  {n:"Druckwerk", d:"Druckvorbereitung, Slicen, Farben, Schnitte", w:["Formwerk","Werkstatt","Düsenwerk","Farbwerk","Schnittwerk"]},
+  {n:"Druckwerk", d:"Druckvorbereitung, Slicen, Farben, Spulen", w:["Formwerk","Werkstatt","Düsenwerk","Farbwerk","Schnittwerk","Spoolmanager"]},
   {n:"Zeichenwerk", d:"CAD, Kräfte, Fräsen, Nachzeichnen", w:["Bauwerk","Kraftwerk","Fräswerk","ZeichneMichNach","Skizze → Zeichnung"]},
 ];
 const IN_GRUPPE = {};
