@@ -4,226 +4,481 @@ function etikettwerkQuelle(){/*@@
 <title>Etikettwerk</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-:root{
-  --bg:#eef1ee;--panel:#ffffff;--ink:#17201a;--mute:#5c6a60;--line:#d5ddd7;
-  --accent:#00a33e;--accent-ink:#ffffff;--soft:#e2f4e8;--roll:#dfe4e0;--danger:#c0392b;--warn:#a86b00;
-  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#121614;--panel:#1b201d;--ink:#e6ece8;--mute:#93a198;--line:#2c342f;
-  --accent:#1fc35a;--accent-ink:#06210f;--soft:#173322;--roll:#0d100e;--danger:#ff7a6b;--warn:#e7a93a;color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#121614;--panel:#1b201d;--ink:#e6ece8;--mute:#93a198;--line:#2c342f;
-  --accent:#1fc35a;--accent-ink:#06210f;--soft:#173322;--roll:#0d100e;--danger:#ff7a6b;--warn:#e7a93a;color-scheme:dark}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<!-- Der Server auf dem NUC hängt seinen alten Stil an das erste Stil-Element, deshalb steht hier ein abgeschaltetes. -->
+<style media="not all"></style>
+<!-- Gemeinsamer Stil aus dem Werke-Repo, Ordner gemeinsam/. Erneuern mit gemeinsam/etikettwerk_einsetzen.py -->
+<style id="gw-stil">
+:root{color-scheme:light;--grund:#f2f2f5;--karte:#fff;--feld:#f0f0f3;--linie:#ececf0;--tinte:#111114;--leise:#62626a;--akzent:#008537;--akzent-tinte:#fff;--warn:#b3261e;--schatten:0 8px 28px rgba(0,0,0,.12);
+--schrift:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--grund:#000;--karte:#1c1c1e;--feld:#2c2c2e;--linie:#2c2c2e;--tinte:#f5f5f7;--leise:#a1a1a8;--akzent:#30d158;--akzent-tinte:#04140a;--warn:#ff8a80;--schatten:none}}
+:root[data-theme="dark"]{color-scheme:dark;--grund:#000;--karte:#1c1c1e;--feld:#2c2c2e;--linie:#2c2c2e;--tinte:#f5f5f7;--leise:#a1a1a8;--akzent:#30d158;--akzent-tinte:#04140a;--warn:#ff8a80;--schatten:none}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px}
-.wrap{max-width:1180px;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
-.brand span{font-family:var(--f-mono);font-size:12px;color:var(--mute)}
-.status{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);display:flex;gap:6px;align-items:center}
-.status i{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
-.status.on i{background:var(--accent)}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
-@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.grid>.side{display:contents}.vorschau{position:sticky;top:0;z-index:5;padding:8px;gap:6px;box-shadow:0 8px 18px rgba(0,0,0,.22)}.stage{padding:22px 8px 8px;min-height:0}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.panel h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:0}
-.printers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pbtn{text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:10px;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:2px}
-.pbtn b{font-weight:600}.pbtn small{color:var(--mute);font-family:var(--f-mono);font-size:11px}
-.pbtn[aria-pressed="true"]{border:2px solid var(--accent);padding:9px;background:var(--soft)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 11px;font:500 12px var(--f-mono);cursor:pointer}
-.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
-.row>label{flex:1 1 90px;min-width:0}
-label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
-input,select,textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%;min-width:0}
-textarea{resize:vertical;min-height:44px}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-input[type=range]{padding:0;accent-color:var(--accent)}
-input[type=checkbox]{width:auto;accent-color:var(--accent)}
-.check{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px}
-.btn{font:500 13px var(--f-ui);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:8px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center}
-.btn:hover{border-color:var(--mute)}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
-.btn.danger{color:var(--danger)}
-.stage{background:var(--roll);border-radius:10px;padding:28px 12px;display:flex;justify-content:center;align-items:center;overflow-x:auto;position:relative;min-height:240px}
-.stage .ruler{position:absolute;top:8px;left:12px;font:11px var(--f-mono);color:var(--mute)}
-#cv{background:#fff;border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 6px 20px rgba(0,0,0,.12);touch-action:none;cursor:crosshair;max-width:100%;height:auto}
-.els{display:flex;flex-direction:column;gap:6px}
-.el{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:7px 9px;cursor:pointer;background:var(--panel);color:var(--ink);font:inherit;text-align:left;width:100%}
-.el[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
-.el .k{font:500 11px var(--f-mono);color:var(--mute);width:58px;flex:none}
-.el .v{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.add{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.note{font-size:12px;line-height:1.5;color:var(--mute);background:var(--bg);border-radius:8px;padding:10px}
-.note b{color:var(--ink);font-weight:600}
-.msg{font-size:13px;min-height:18px}
-.msg.err{color:var(--danger)}.msg.ok{color:var(--accent)}.msg.warn{color:var(--warn)}
-.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
-.meta{font:12px var(--f-mono);color:var(--mute);text-align:center}
-.side{display:flex;flex-direction:column;gap:16px;min-width:0}
-.logos{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
-.logo{position:relative;aspect-ratio:1;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;display:grid;place-items:center}
-.logo img{max-width:100%;max-height:100%;object-fit:contain}
-.logo:hover{border-color:var(--accent)}
-.logo .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--danger);font:600 13px/1 var(--f-ui);cursor:pointer;display:grid;place-items:center;padding:0}
-.logo.up{background:transparent;border-style:dashed;color:var(--mute);font-size:12px;text-align:center;line-height:1.3}
-.logo.up input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.weg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.wegb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px;font:500 13px var(--f-ui);cursor:pointer}
-.wegb[aria-pressed="true"]{background:var(--soft);border-color:var(--accent);color:var(--ink)}
-.pbtn .ok{color:var(--accent)}.pbtn .aus{color:var(--warn)}
-#haBox,#btBox{display:flex;flex-direction:column;gap:10px}
-.slbox{display:flex;flex-direction:column;gap:10px}
-.sllist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px}
-.sp{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;width:100%}
-.sp[aria-pressed="true"]{border:2px solid var(--accent);padding:6px 8px;background:var(--soft)}
-.sp .dot{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid var(--line)}
-.sp .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp .c{font:12px var(--f-mono);color:var(--mute);flex:none}
-.slslots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.slmode{font:600 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
-@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--grund);color:var(--tinte);font:16px/1.35 var(--schrift);letter-spacing:-.011em;-webkit-text-size-adjust:100%;overflow:hidden;accent-color:var(--akzent)}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+svg.i{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
+::selection{background:color-mix(in srgb,var(--akzent) 30%,transparent)}
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(clamp(170px,28vh,250px),1fr) auto minmax(0,auto) auto;grid-template-columns:minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.kopf{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px 0 18px;position:relative;z-index:5}
+.kopf h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.022em}
+.kopf h1 button{display:flex;align-items:center;gap:4px;min-height:44px;font-weight:inherit;letter-spacing:inherit}
+.rund{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--akzent)}
+.rund[aria-pressed="true"]{background:var(--akzent);color:var(--akzent-tinte)}
+.werke{position:absolute;top:50px;left:12px;width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 70px);overflow:auto;background:var(--karte);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.28);padding:6px}
+.werke a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;color:inherit;text-decoration:none;font-weight:500}
+.werke a[aria-current]{color:var(--akzent);font-weight:600}
+.buehne{position:relative;min-height:0}
+.buehne canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hinweis3d{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 32px;font-size:15px;color:var(--leise)}
+.masse{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 18px 8px;font-size:15px;color:var(--leise);font-variant-numeric:tabular-nums}
+.tafel{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px;scrollbar-width:none;border-radius:22px}
+.tafel::-webkit-scrollbar{display:none}
+.karte{background:var(--karte);border-radius:22px;overflow:hidden}
+.gruppe+.gruppe{border-top:1px solid var(--linie)}
+.gruppe h2{margin:0;font-size:16px;font-weight:600}
+.zu{width:100%;min-height:46px;display:flex;align-items:center;gap:8px;padding:0 14px 0 16px;text-align:left;font-weight:600}
+.zu:focus-visible{outline-offset:-3px;border-radius:14px}
+.zu em{margin-left:auto;font-style:normal;font-weight:400;font-size:15px;color:var(--leise);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.zu em.warn{color:var(--warn);font-weight:500}
+.zu svg{color:var(--leise);transition:transform .18s}
+.zu[aria-expanded="true"]{color:var(--akzent)}
+.zu[aria-expanded="true"] em{visibility:hidden}
+.zu[aria-expanded="true"] svg{color:var(--akzent);transform:rotate(180deg)}
+.innen{padding:0 12px 12px 16px}
+.innen.lose{padding-top:14px}
+.zeile{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px}
+.zeile label{line-height:1.2}
+.zeile label small{display:block;font-size:13.5px;color:var(--leise);margin-top:2px}
+.zahl{display:flex;align-items:center;flex:none;width:178px;height:44px;background:var(--feld);border-radius:13px}
+.zahl:focus-within{outline:2px solid var(--akzent)}
+.zahl button{width:46px;height:44px;flex:none;display:grid;place-items:center;color:var(--akzent);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.zahl button:disabled{opacity:.35}
+.zahl input{flex:1 1 0;min-width:0;width:0;height:44px;border:0;background:none;outline:none;padding:0;text-align:right;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.zahl.ohne input{text-align:center}
+.zahl i{font-style:normal;font-size:14px;color:var(--leise);padding:2px 5px 0 4px}
+.grenze{margin:0 0 6px;font-size:14px;color:var(--warn);text-align:right}
+.schieber{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin-top:12px;font-size:15px}
+.schieber output{color:var(--leise);font-variant-numeric:tabular-nums}
+.schieber input{grid-column:1/3;width:100%;height:32px;margin:0}
+.wahl{display:flex;background:var(--feld);border-radius:13px;padding:3px;margin:0 0 8px -4px}
+.wahl button{flex:1 1 auto;min-height:38px;padding:0 4px;border-radius:10px;font-size:14.5px;font-weight:500}
+.wahl button[aria-pressed="true"]{background:var(--akzent);color:var(--akzent-tinte);font-weight:600}
+.knopfreihe{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px -4px}
+.knopfreihe button{flex:1 1 40%;min-height:42px;padding:0 10px;border-radius:13px;background:var(--feld);font-size:15px;font-weight:500}
+.knopfreihe button[aria-pressed="true"]{background:var(--akzent);color:var(--akzent-tinte);font-weight:600}
+.textfeld{display:block;margin:0 0 10px}
+.textfeld span{display:block;font-size:14px;color:var(--leise);margin-bottom:4px}
+.textfeld input{width:100%;height:44px;border:0;border-radius:13px;background:var(--feld);padding:0 14px;font-size:17px;font-weight:600}
+.farben{display:flex;justify-content:space-between;margin:0 0 12px -6px}
+.farben button{width:44px;height:44px;display:grid;place-items:center;border-radius:22px}
+.farben button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--f);box-shadow:inset 0 0 0 1px rgba(128,128,128,.45)}
+.farben button[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px var(--akzent)}
+.klein{margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--leise)}
+.klein.fehler{color:var(--warn);font-weight:500}
+.daten{margin:10px 0 0;font-size:15px}
+.daten div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+.daten dt{color:var(--leise)}.daten dd{margin:0;font-variant-numeric:tabular-nums}
+.speichern{padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+.speichern .leiste{display:flex;gap:6px;padding:6px;background:var(--karte);border-radius:32px;box-shadow:var(--schatten)}
+.speichern button{min-height:52px;border-radius:26px;font-size:17px;font-weight:600;color:var(--akzent);min-width:92px;padding:0 14px}
+.speichern .haupt{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--akzent);color:var(--akzent-tinte)}
+.speichern button:disabled{opacity:.45;cursor:default}
+.meldung{margin:0;font-size:14.5px;text-align:center;color:var(--leise);padding:0 8px}
+.meldung:not(:empty){padding-bottom:9px}
+.meldung.fehler{color:var(--warn);font-weight:500}
+@media (min-width:821px){
+  .app{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"kopf tafel" "buehne tafel" "masse tafel" "masse speichern"}
+  .kopf{grid-area:kopf;height:64px;padding-left:24px}.buehne{grid-area:buehne}
+  .masse{grid-area:masse;align-self:end;justify-content:flex-start;gap:24px;padding:0 24px 24px}
+  .tafel{grid-area:tafel;padding:14px 14px 0 0;border-radius:0}.speichern{grid-area:speichern;padding-left:0;padding-right:14px}
+  #augeKnopf{display:none}
+  .karte+.karte{margin-top:14px}
+}
+@media (max-width:820px){.app:not(.ansicht) .nur-ansicht,.app.ansicht .nur-werte{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.laden{position:fixed;inset:0;display:grid;place-items:center;background:var(--grund);z-index:20;font-weight:600;color:var(--leise)}
+.zeile .name small,.textfeld .name small{display:block;font-size:13.5px;font-weight:400;color:var(--leise);margin-top:2px}
+label.zeile{cursor:pointer}
+label.zeile select{max-width:62%;height:44px;border:0;border-radius:13px;background:var(--feld);padding:0 34px 0 14px;font-size:16px;font-weight:500;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;
+background-image:linear-gradient(45deg,transparent 50%,var(--akzent) 50%),linear-gradient(-45deg,transparent 50%,var(--akzent) 50%);background-size:6px 6px;background-position:right 19px center,right 13px center;background-repeat:no-repeat}
+.schalter input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:16px;background:color-mix(in srgb,var(--leise) 45%,var(--karte));position:relative;cursor:pointer;transition:background .18s}
+.schalter input::before{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
+.schalter input:checked{background:var(--akzent)}.schalter input:checked::before{transform:translateX(20px)}
+label.zeile input[type=color]{width:64px;height:40px;padding:0;border:0;border-radius:13px;background:none;overflow:hidden;cursor:pointer;flex:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:1px solid color-mix(in srgb,var(--tinte) 25%,transparent);border-radius:13px}
+.stapel{display:block;margin:0 0 10px}
+.innen>.hinweis,.innen>.klein{display:block;margin:6px 0 8px;font-size:14px;line-height:1.4;color:var(--leise);font-weight:400}
+.warnung{font-size:14.5px;line-height:1.4;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--karte));border-radius:13px;padding:10px 14px;margin:0 0 8px}
+.innen>.warnung{margin:6px 4px 10px -4px}
+.aktionen{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px -4px}
+.aktionen button,.mini{flex:1 1 auto;min-height:42px;padding:0 14px;border-radius:13px;background:var(--feld);font-size:15px;font-weight:500}
+.aktionen .primaer{background:var(--akzent);color:var(--akzent-tinte);font-weight:600}
+.aktionen .gefahr{color:var(--warn)}
+.karte>*+*>.gruppe:first-child,.karte>*+.gruppe{border-top:1px solid var(--linie)}
+.aktionen button.klein{margin:0;color:inherit;line-height:1.2}.aktionen button.gefahr{color:var(--warn)}
+#eintraege{display:flex;flex-direction:column;gap:2px;margin:0 0 8px -8px}
+.eintrag{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 10px;border-radius:14px;cursor:pointer}
+.eintrag.aktiv{background:var(--feld)}
+.eintrag.aktiv .info b{color:var(--akzent)}
+.eintrag>svg{flex:none}
+.eintrag .info{min-width:0;flex:1;font-size:14px;color:var(--leise);overflow:hidden;text-overflow:ellipsis}
+.eintrag .info b{display:block;color:var(--tinte);font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eintrag .anz{font-size:14px;color:var(--leise)}
+.tafel>.wahl{margin:0 0 10px;background:var(--karte)}
+#warnungen:empty{display:none}
+@media (min-width:821px){.tafel>.wahl{margin-bottom:14px}}
 </style>
-<div class="wrap">
-  <header>
-    <div class="brand"><h1>Etikettwerk</h1><span>Etiketten für Phomemo M110 · M220 · M20 Pro</span></div>
-    <div class="status" id="status"><i></i><span id="statusTxt">Nicht verbunden</span></div>
-  </header>
-  <div class="grid">
-    <div class="side">
-      <section class="panel vorschau">
-        <div class="stage"><span class="ruler" id="ruler">40 × 30 mm</span><canvas id="cv" width="320" height="240" aria-label="Etikettenvorschau"></canvas></div>
-        <div class="meta" id="meta"></div>
-      </section>
-      <section class="panel">
-        <div class="row">
-          <label for="tpl">Vorlage<select id="tpl">
-            <option value="box">Lagerbox / Regal</option>
-            <option value="adresse">Absender / Adresse</option>
-            <option value="vorrat">Vorrat mit Datum</option>
-            <option value="inventar">Gerät / Inventar mit QR</option>
-            <option value="preis">Preisschild</option>
-            <option value="ordner">Ordner / Akte</option>
-            <option value="kabel">Kabelfahne</option>
-            <option value="filament">Filament-Spule</option>
-            <optgroup label="Weihnachten">
-            <option value="geschenk">Geschenk-Anhänger (Für / Von)</option>
-            <option value="plaetzchen">Plätzchendose</option>
-            <option value="weihnachtsgruss">Frohe Weihnachten</option>
-            <option value="glueckauf">Glück auf! (Erzgebirge)</option>
-            </optgroup>
-            <option value="leer">Leer</option>
-          </select></label>
-          <button class="btn" id="saveDesign">Entwurf merken</button>
-          <button class="btn" id="loadDesign">Entwurf laden</button>
-        </div>
-      </section>
-      <section class="panel">
-        <h2>Elemente</h2>
-        <div class="add">
-          <button class="btn" data-add="text">+ Text</button>
-          <button class="btn" data-add="barcode">+ Barcode</button>
-          <button class="btn" data-add="qr">+ QR-Code</button>
-          <button class="btn" data-add="image">+ Bild</button>
-          <button class="btn" data-add="line">+ Linie</button>
-          <button class="btn" data-add="box">+ Rahmen</button>
-        </div>
-        <div class="els" id="els"></div>
-        <div id="props" class="panel" style="padding:12px;background:var(--bg)"></div>
-      </section>
-      <section class="panel">
-        <h2>Weihnachtsmotive</h2>
-        <div id="motive" style="display:flex;flex-direction:column;gap:10px">
-          <div class="logos" data-gruppe="w"></div>
-          <h2>Erzgebirge</h2>
-          <div class="logos" data-gruppe="e"></div>
-        </div>
-        <div class="note">Antippen setzt das Motiv aufs Etikett. Ist gerade ein Motiv ausgewählt, wird es ausgetauscht.</div>
-      </section>
-      <section class="panel">
-        <h2>Logos</h2>
-        <div class="logos" id="logos"></div>
-        <div class="note">Antippen setzt das Logo aufs Etikett. Die Logos bleiben in diesem Browser gespeichert.</div>
-      </section>
-    </div>
-    <div class="side">
-      <section class="panel" id="slPanel">
-        <div class="row" style="justify-content:space-between;align-items:center"><h2>SchichtLohn</h2><span class="status" id="slStatus"><i></i><span id="slStatusTxt">Nicht geladen</span></span></div>
-        <div class="row">
-          <label for="slUrl">Server<input id="slUrl" type="url" placeholder="https://schichtlohn.dein-tailnet.ts.net" autocomplete="off" spellcheck="false"></label>
-          <button class="btn" id="slLoad">Spulen laden</button>
-        </div>
-        <div id="slBody" hidden>
-          <div class="slbox">
-            <input id="slQ" type="search" placeholder="Suchen: PLA, Bambu, Schwarz" aria-label="Spulen durchsuchen">
-            <div class="sllist" id="slList"></div>
-            <div class="chips" id="slFmt"></div>
-            <label class="check" for="slHoch"><input type="checkbox" id="slHoch"> Hochkant (um 90° gedreht auf derselben Rolle)</label>
-            <div class="slslots" id="slSlots"></div>
-            <div class="row">
-              <button class="btn" id="slLogos">Herstellerlogos übernehmen</button>
-              <button class="btn" id="slFrei">Freies Etikett</button>
-            </div>
-            <div class="note" id="slNote">Das Etikett ist dasselbe wie in SchichtLohn und auf der Waage. Der QR-Code öffnet die Rolle in SchichtLohn.</div>
-          </div>
-        </div>
-      </section>
-      <section class="panel">
-        <h2>Drucker</h2>
-        <div class="weg" id="weg">
-          <button class="wegb" data-weg="ha" aria-pressed="false">Über Home Assistant</button>
-          <button class="wegb" data-weg="bt" aria-pressed="false">Direkt per Bluetooth</button>
-        </div>
-        <div id="haBox">
-          <div class="printers" id="haPrinters"></div>
-          <div class="note" id="haNote">Suche die Druckbrücke in Home Assistant …</div>
-        </div>
-        <div id="btBox" hidden>
-          <div class="printers" id="printers"></div>
-          <div class="row">
-            <button class="btn primary" id="connect" style="flex:1">Per Bluetooth verbinden</button>
-            <button class="btn" id="disconnect">Trennen</button>
-          </div>
-          <div class="note" id="btNote"></div>
-        </div>
-      </section>
-      <section class="panel">
-        <h2>Etikett</h2>
-        <div class="chips" id="sizes"></div>
-        <div class="row">
-          <label for="lw">Breite mm<input id="lw" type="number" min="10" max="80" step="1"></label>
-          <label for="lh">Höhe mm<input id="lh" type="number" min="5" max="200" step="1"></label>
-          <label for="media">Material<select id="media">
-            <option value="10">Etiketten mit Lücke</option>
-            <option value="11">Endlos</option>
-            <option value="38">Schwarzmarke</option>
-          </select></label>
-        </div>
-        <label class="check" for="rot"><input type="checkbox" id="rot"> Um 90° drehen (quer drucken)</label>
-      </section>
-      <section class="panel">
-        <h2>Druck</h2>
-        <div class="row">
-          <label for="copies">Anzahl<input id="copies" type="number" min="1" max="99" value="1"></label>
-          <label for="speed">Tempo<select id="speed"><option value="1">1 langsam</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5 schnell</option></select></label>
-        </div>
-        <label for="dens">Schwärzung <span id="densOut">10</span><input id="dens" type="range" min="1" max="15" step="1" value="10"></label>
-        <label for="thr">Schwelle für Bilder <span id="thrOut">128</span><input id="thr" type="range" min="40" max="220" step="1" value="128"></label>
-        <label class="check" for="dither"><input type="checkbox" id="dither" checked> Bilder rastern (Dithering)</label>
-        <button class="btn primary" id="print">Drucken</button>
-        <div class="bar"><i id="prog"></i></div>
-        <div class="msg" id="msg"></div>
-      </section>
-    </div>
-  </div>
+<style>
+.app{grid-template-rows:auto minmax(170px,1fr) auto minmax(0,auto) auto}
+.buehne{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.buehne #cv{position:static;inset:auto;width:auto;height:auto;flex:none;background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 26px rgba(0,0,0,.14);touch-action:none;cursor:crosshair}
+.els{display:flex;flex-direction:column;gap:2px;margin:0 0 8px -8px}
+.el,.sp{display:flex;gap:10px;align-items:center;width:100%;min-height:46px;border-radius:13px;padding:4px 12px;text-align:left}
+.el[aria-pressed="true"],.sp[aria-pressed="true"]{background:var(--feld);font-weight:600}
+.el .k{font-size:14px;color:var(--leise);width:66px;flex:none;font-weight:400}.el[aria-pressed="true"] .k{color:var(--akzent)}
+.el .v,.sp .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.props{border-top:1px solid var(--linie);padding-top:8px}.props .row{display:block}.props .row:last-child{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0 -4px}
+.btn{flex:1 1 auto;min-height:42px;padding:0 14px;border-radius:13px;background:var(--feld);font-size:15px;font-weight:500}.btn.danger{color:var(--warn)}
+.textfeld textarea{width:100%;min-height:72px;border:0;border-radius:13px;background:var(--feld);color:var(--tinte);padding:11px 14px;font:600 17px/1.3 var(--schrift);resize:vertical}
+.textfeld input[type=file]{height:auto;padding:12px 14px;font-size:15px;font-weight:400}
+.note{font-size:14px;line-height:1.4;color:var(--leise)}.note b,.klein b{color:var(--tinte);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px -4px}.chip{min-height:38px;padding:0 13px;border-radius:19px;background:var(--feld);font-size:14.5px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--akzent);color:var(--akzent-tinte);font-weight:600}
+.printers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px -4px}.pbtn{display:flex;flex-direction:column;gap:1px;padding:9px 13px;border-radius:13px;background:var(--feld);text-align:left;font-size:15px}.pbtn b{font-weight:600}.pbtn small{font-size:13px;color:var(--leise)}
+.pbtn[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px var(--akzent)}.pbtn .aus{color:var(--warn)}
+.logos{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px;margin-left:-4px}.logo{position:relative;aspect-ratio:1;background:#fff;border-radius:13px;box-shadow:inset 0 0 0 1px var(--linie);padding:8px;cursor:pointer;display:grid;place-items:center}.logo img{max-width:100%;max-height:100%;object-fit:contain}
+.logo .x{position:absolute;top:-4px;right:-4px;width:28px;height:28px;border-radius:50%;background:var(--karte);box-shadow:0 1px 4px rgba(0,0,0,.3);color:var(--warn);font-size:16px;line-height:1}
+.logo.up{background:var(--feld);color:var(--akzent);font-size:13.5px;font-weight:500;text-align:center;line-height:1.25}.logo.up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.suche{width:100%;height:44px;border:0;border-radius:13px;background:var(--feld);padding:0 14px;font-size:16px;color:var(--tinte);margin-bottom:8px}
+.sllist{display:flex;flex-direction:column;gap:2px;max-height:280px;overflow-y:auto;margin:0 0 10px -8px}.sp .dot{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}.sp .c{font-size:14px;color:var(--leise);flex:none;font-weight:400}
+.slmode{font-weight:600;color:var(--akzent)}
+.masse #statusTxt{text-align:right}#status.on{color:var(--akzent)}
+.msg{margin:0;font-size:14.5px;text-align:center;color:var(--leise);padding:0 8px}.msg:not(:empty){padding-bottom:9px}.msg.err,.msg.warn{color:var(--warn)}.msg.ok{color:var(--akzent)}
+.bar{height:3px;border-radius:2px;margin:0 28px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--akzent);transition:width .15s}
+</style>
+<main class="app">
+<header class="kopf"><h1>Etikettwerk</h1></header>
+<section class="buehne" aria-label="Vorschau"><canvas id="cv" width="320" height="240" aria-label="Etikettenvorschau"></canvas></section>
+<p class="masse"><span id="ruler">40 × 30 mm</span><span id="status"><span id="statusTxt">Nicht verbunden</span></span></p>
+<section class="tafel" aria-label="Einstellungen">
+<div class="karte">
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gVorlage"><span>Vorlage</span><em id="kVorlage"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gVorlage" hidden>
+<label class="zeile"><span class="name">Vorlage</span><select id="tpl">
+<option value="box">Lagerbox / Regal</option>
+<option value="adresse">Absender / Adresse</option>
+<option value="vorrat">Vorrat mit Datum</option>
+<option value="inventar">Gerät / Inventar mit QR</option>
+<option value="preis">Preisschild</option>
+<option value="ordner">Ordner / Akte</option>
+<option value="kabel">Kabelfahne</option>
+<option value="filament">Filament-Spule</option>
+<optgroup label="Weihnachten">
+<option value="geschenk">Geschenk-Anhänger (Für / Von)</option>
+<option value="plaetzchen">Plätzchendose</option>
+<option value="weihnachtsgruss">Frohe Weihnachten</option>
+<option value="glueckauf">Glück auf! (Erzgebirge)</option>
+</optgroup>
+<option value="leer">Leer</option>
+</select></label>
+<div class="aktionen"><button type="button" id="saveDesign">Entwurf merken</button><button type="button" id="loadDesign">Entwurf laden</button></div>
 </div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gElemente"><span>Text, Codes und Bilder</span><em id="kElemente"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gElemente" hidden>
+<div class="els" id="els"></div>
+<div class="props" id="props"></div>
+<p class="klein" style="margin:10px 0 6px">Neu hinzufügen</p>
+<div class="add aktionen" style="margin-top:0"><button type="button" data-add="text">Text</button><button type="button" data-add="barcode">Barcode</button><button type="button" data-add="qr">QR-Code</button><button type="button" data-add="image">Bild</button><button type="button" data-add="line">Linie</button><button type="button" data-add="box">Rahmen</button></div>
+</div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gMotive"><span>Weihnachtsmotive</span><em id="kMotive"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gMotive" hidden>
+<div id="motive"><div class="logos" data-gruppe="w"></div><p class="klein" style="margin:12px 0 6px">Erzgebirge</p><div class="logos" data-gruppe="e"></div></div>
+<p class="klein">Antippen setzt das Motiv aufs Etikett. Ist gerade ein Motiv ausgewählt, wird es ausgetauscht.</p>
+</div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gLogos"><span>Logos</span><em id="kLogos"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gLogos" hidden>
+<div class="logos" id="logos"></div>
+<p class="klein">Antippen setzt das Logo aufs Etikett. Die Logos bleiben in diesem Browser gespeichert.</p>
+</div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gSl"><span>Spulen aus SchichtLohn</span><em id="kSl"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gSl" hidden>
+<label class="textfeld" for="slUrl"><span class="name">Server</span><input id="slUrl" type="url" placeholder="https://schichtlohn.dein-tailnet.ts.net" autocomplete="off" spellcheck="false"></label>
+<div class="aktionen"><button type="button" id="slLoad">Spulen laden</button></div>
+<div id="slBody" hidden>
+<input class="suche" id="slQ" type="search" placeholder="Suchen: PLA, Bambu, Schwarz" aria-label="Spulen durchsuchen">
+<div class="sllist" id="slList"></div>
+<div class="chips" id="slFmt"></div>
+<label class="zeile schalter"><span class="name">Hochkant<small>um 90° gedreht auf derselben Rolle</small></span><input type="checkbox" id="slHoch"></label>
+<div class="slslots" id="slSlots"></div>
+<div class="aktionen"><button type="button" id="slLogos">Herstellerlogos übernehmen</button><button type="button" id="slFrei">Freies Etikett</button></div>
+<p class="klein" id="slNote">Das Etikett ist dasselbe wie in SchichtLohn und auf der Waage. Der QR-Code öffnet die Rolle in SchichtLohn.</p>
+</div>
+</div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gEtikett"><span>Größe und Material</span><em id="kEtikett"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gEtikett" hidden>
+<div class="chips" id="sizes"></div>
+<div class="zeile"><label for="lw">Breite</label><input type="number" id="lw" value="40" min="10" max="80" step="1"></div><div class="zeile"><label for="lh">Höhe</label><input type="number" id="lh" value="30" min="5" max="200" step="1"></div><label class="zeile"><span class="name">Material</span><select id="media"><option value="10">Etiketten mit Lücke</option><option value="11">Endlos</option><option value="38">Schwarzmarke</option></select></label><label class="zeile schalter"><span class="name">Quer drucken<small>um 90° drehen</small></span><input type="checkbox" id="rot"></label>
+<p class="klein" id="meta"></p>
+</div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gDrucker"><span>Drucker</span><em id="kDrucker"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gDrucker" hidden>
+<div class="wahl" id="weg"><button type="button" data-weg="ha" aria-pressed="false">Home Assistant</button><button type="button" data-weg="bt" aria-pressed="false">Bluetooth</button></div>
+<div id="haBox"><div class="printers" id="haPrinters"></div><p class="klein" id="haNote">Suche die Druckbrücke in Home Assistant …</p></div>
+<div id="btBox" hidden><div class="printers" id="printers"></div><div class="aktionen"><button type="button" class="primaer" id="connect">Verbinden</button><button type="button" id="disconnect">Trennen</button></div><p class="klein" id="btNote"></p></div>
+</div>
+</div>
+<div class="gruppe">
+<h2><button type="button" class="zu" aria-expanded="false" aria-controls="gDruck"><span>Druckeinstellungen</span><em id="kDruck"></em><svg class="i" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+<div class="innen" id="gDruck" hidden>
+<div class="zeile" data-einheit=""><label for="copies">Anzahl</label><input type="number" id="copies" value="1" min="1" max="99" step="1"></div><label class="zeile"><span class="name">Tempo</span><select id="speed"><option value="1">1 langsam</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5 schnell</option></select></label><div class="zeile" data-einheit=""><label for="dens">Schwärzung</label><input type="number" id="dens" value="10" min="1" max="15" step="1"></div><div class="zeile" data-einheit=""><label for="thr">Schwelle für Bilder</label><input type="number" id="thr" value="128" min="40" max="220" step="1"></div><label class="zeile schalter"><span class="name">Bilder rastern</span><input type="checkbox" id="dither" checked></label>
+</div>
+</div>
+</div>
+</section>
+<div class="speichern">
+<p class="msg" id="msg" role="status"></p>
+<div class="leiste"><button type="button" class="haupt" id="print"><svg class="i" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z"/></svg>Drucken</button></div>
+<div class="bar"><i id="prog"></i></div>
+</div>
+</main>
+<span id="slStatus" hidden><span id="slStatusTxt">nicht geladen</span></span>
+<script id="gw-bedienung">
+// Gemeinsame Bedienung der Generatoren: Gruppen auf- und zuklappen, Zahlen eintippen, Werke wechseln.
+// Zahlen: das ursprüngliche Feld (Regler oder Zahl) bleibt versteckt und hält Wert und Grenzen, davor steht das Feld mit Minus und Plus.
+window.Bedienung = (() => {
+  const zeichen = (d, g) => `<svg class="i" width="${g}" height="${g}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const PFEIL = 'm6 9 6 6 6-6';
+  let felder = [], nr = 0, offen = null;
+  const stellen = (s) => (String(s).split('.')[1] || '').length;
+  const rund = (x) => Math.round(x * 100) / 100;
+  const grenzen = (f) => { const lo = parseFloat(f.regler.min), hi = parseFloat(f.regler.max); return [Number.isNaN(lo) ? -Infinity : lo, Number.isNaN(hi) ? Infinity : hi]; };
+  const komma = (x) => String(x).replace('.', ',').replace('-', '−');
+
+  const plus = (f) => +f.regler.dataset.plus || 0;
+  function text(f) {
+    const v = parseFloat(f.regler.value);
+    if (Number.isNaN(v)) return '';
+    if (f.null && v === 0) return f.null;
+    const w = v * f.mal + plus(f);
+    return w.toFixed(Math.max(f.min, stellen(rund(w)))).replace('.', ',');
+  }
+  function zeige() {
+    felder = felder.filter((f) => f.feld.isConnected);
+    felder.forEach((f) => {
+      if (document.activeElement !== f.feld || !f.tippt) f.feld.value = text(f);
+      const v = parseFloat(f.regler.value), [lo, hi] = grenzen(f);
+      const zu = f.regler.disabled;
+      f.feld.disabled = zu; f.weg.disabled = zu || v <= lo; f.dazu.disabled = zu || v >= hi;
+      if (f.einheit) f.einheit.hidden = !!(f.null && v === 0) || Number.isNaN(v);
+    });
+  }
+  function setze(f, v) {
+    f.regler.value = v === '' ? '' : rund(v);
+    f.regler.dispatchEvent(new Event('input', { bubbles: true }));
+    f.regler.dispatchEvent(new Event('change', { bubbles: true }));
+    zeige();
+  }
+  function schritt(f, richtung) {
+    f.grenze.hidden = true; f.tippt = false;
+    const s = f.schritt, alt = parseFloat(f.regler.value), [lo, hi] = grenzen(f);
+    if (Number.isNaN(alt)) { setze(f, f.start); return; }
+    // auf den nächsten vollen Schritt, damit aus 52,3 mit Plus 52,5 wird
+    const v = alt / s, neu = (richtung > 0 ? Math.floor(v + 1e-6) + 1 : Math.ceil(v - 1e-6) - 1) * s;
+    setze(f, Math.min(hi, Math.max(lo, neu)));
+  }
+  function uebernehmen(f) {
+    if (!f.tippt) return;
+    f.tippt = false;
+    const roh = f.feld.value.trim().replace(/\s|mm|%|°/g, '').replace(',', '.').replace('−', '-');
+    if (roh === '' && f.leer) { f.grenze.hidden = true; setze(f, ''); return; }
+    const v = f.null && /^(auto|ohne)/i.test(roh) ? 0 : (Number(roh) - plus(f)) / f.mal;
+    const [lo, hi] = grenzen(f), falsch = roh === '' || !Number.isFinite(v);
+    f.grenze.hidden = !(falsch || v < lo - 1e-9 || v > hi + 1e-9);
+    if (!f.grenze.hidden) {
+      const e = f.einheit ? ' ' + f.einheit.textContent : '';
+      f.grenze.textContent = lo > -Infinity && hi < Infinity ? 'Möglich sind ' + komma(rund(lo * f.mal + plus(f))) + ' bis ' + komma(rund(hi * f.mal + plus(f))) + e + '.' : lo > -Infinity ? 'Möglich ist ab ' + komma(lo) + e + '.' : 'Bitte eine Zahl eintippen.';
+    }
+    if (falsch) { zeige(); return; }
+    const merken = f.grenze.hidden ? '' : f.grenze.textContent;
+    setze(f, Math.min(hi, Math.max(lo, v)));
+    // Baut die Seite das Formular dabei neu auf, gehört der Hinweis ins neue Feld
+    if (merken && !f.feld.isConnected) { const n = felder.find((x) => x.name === f.name); if (n) { n.grenze.textContent = merken; n.grenze.hidden = false; } }
+  }
+  // Knopf gedrückt halten zählt weiter
+  let lauf = 0;
+  const aus = () => { clearTimeout(lauf); lauf = 0; };
+  ['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, aus, true));
+  function halten(f, knopf, richtung) {
+    let lief = false;
+    knopf.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      lief = false; let pause = 130;
+      const tick = () => { const [lo, hi] = grenzen(f), v = parseFloat(f.regler.value); if (richtung > 0 ? v >= hi : v <= lo) return aus(); lief = true; pause = Math.max(45, pause * 0.94); schritt(f, richtung); lauf = setTimeout(tick, pause); };
+      aus(); lauf = setTimeout(tick, 420);
+    });
+    knopf.addEventListener('pointerleave', () => { if (knopf.isConnected) aus(); });
+    knopf.addEventListener('contextmenu', (e) => e.preventDefault());
+    knopf.addEventListener('click', () => { if (lief) { lief = false; return; } schritt(f, richtung); });
+  }
+  // Zeile mit Zahl: o = { name, einheit, null, leer, start, mal }
+  function zahl(z, regler, label, o) {
+    const s = parseFloat(regler.step) || 1, id = 'w_' + (regler.id || 'z' + (++nr)), mal = o.mal || 1;
+    const f = { regler, name: o.name, schritt: s, mal, min: Math.min(2, stellen(rund(s * mal))) || (o.einheit === 'mm' && s % 1 ? 1 : 0), null: o.null || '', leer: !!o.leer, start: o.start || 0, tippt: false };
+    if (o.einheit === 'mm') regler.step = '0.01'; else if (regler.type === 'number') regler.step = 'any';
+    regler.hidden = true;
+    const k = document.createElement('div');
+    k.className = 'zahl' + (o.einheit ? '' : ' ohne');
+    k.innerHTML = `<button type="button">${zeichen('M5 12h14', 20)}</button><input type="text" id="${id}" inputmode="decimal" enterkeyhint="done" autocomplete="off">${o.einheit ? `<i>${o.einheit}</i>` : ''}<button type="button">${zeichen('M5 12h14M12 5v14', 20)}</button>`;
+    z.append(k); label.htmlFor = id;
+    [f.weg, f.dazu] = k.querySelectorAll('button'); f.feld = k.querySelector('input'); f.einheit = k.querySelector('i');
+    f.weg.setAttribute('aria-label', o.name + ': weniger'); f.dazu.setAttribute('aria-label', o.name + ': mehr');
+    if (o.leer) f.feld.placeholder = o.leer;
+    f.grenze = document.createElement('p'); f.grenze.className = 'grenze'; f.grenze.hidden = true; f.grenze.setAttribute('role', 'alert'); z.after(f.grenze);
+    halten(f, f.weg, -1); halten(f, f.dazu, 1);
+    f.feld.addEventListener('focus', () => f.feld.select());
+    f.feld.addEventListener('input', () => { f.tippt = true; });
+    f.feld.addEventListener('blur', () => uebernehmen(f));
+    f.feld.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); uebernehmen(f); f.feld.blur(); }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); uebernehmen(f); schritt(f, e.key === 'ArrowUp' ? 1 : -1); }
+    });
+    felder.push(f);
+  }
+  function zahlenfelder() {
+    document.querySelectorAll('.zeile').forEach((z) => {
+      const regler = z.querySelector('input[type=range],input[type=number]'), label = z.querySelector('label');
+      if (!regler) return;
+      zahl(z, regler, label, { name: label.firstChild.textContent.trim(), leer: regler.placeholder, einheit: z.dataset.einheit === undefined ? 'mm' : z.dataset.einheit, null: z.dataset.null, mal: +z.dataset.mal || 1 });
+    });
+  }
+
+  // ---------- Formulare, die das Werk selbst aufbaut (Gridwerk, Lichtwerk, Backwerk) ----------
+  // Überschriften (h3) werden zu Gruppen, Beschriftungen mit Feld zu Zeilen. data-kurz am h3 ist der Kurzwert rechts.
+  function beschriften(label, roh) {
+    let name = roh.trim(), klein = '', einheit = '';
+    const e = name.match(/\s*(?:\((mm|%|°)\)|\s(mm|%|°))$/);
+    if (e) { einheit = e[1] || e[2]; name = name.slice(0, e.index).trim(); }
+    const k = name.match(/^(.*?)\s*\((.+)\)$/);
+    if (k) { name = k[1]; klein = k[2]; }
+    const t = document.createElement('span'); t.className = 'name'; t.textContent = name;
+    if (klein) { const s = document.createElement('small'); s.textContent = klein; t.append(s); }
+    return { t, name, einheit };
+  }
+  function feld(label) {
+    const ein = label.querySelector('input,select,textarea');
+    if (!ein || label.classList.contains('fertig')) { label.classList.add('stapel'); return; }
+    label.classList.add('fertig');
+    if (ein.type === 'checkbox') { label.classList.add('zeile', 'schalter'); const t = beschriften(label, label.textContent).t; label.replaceChildren(t, ein); return; }
+    const b = beschriften(label, [...label.childNodes].filter((n) => n !== ein).map((n) => n.textContent).join(''));
+    if (ein.type === 'number' || ein.type === 'range') {
+      const z = document.createElement('div'); z.className = 'zeile';
+      const l = document.createElement('label'); l.append(b.t);
+      label.replaceWith(z); z.append(l, ein);
+      zahl(z, ein, l, { name: b.name, einheit: ein.dataset.einheit === undefined ? b.einheit : ein.dataset.einheit, null: ein.dataset.null, leer: ein.placeholder, start: +ein.dataset.start || 0, mal: +ein.dataset.mal || 1 });
+    } else {
+      label.classList.add(ein.type === 'color' || ein.tagName === 'SELECT' ? 'zeile' : 'textfeld');
+      label.replaceChildren(b.t, ein);
+    }
+  }
+  function gruppeBauen(titel, kurz, warn) {
+    const g = document.createElement('div'), an = titel === offen, id = 'd' + (++nr);
+    g.className = 'gruppe';
+    g.innerHTML = `<h2><button type="button" class="zu" aria-expanded="${an}" aria-controls="${id}"><span></span><em></em>${zeichen(PFEIL, 19)}</button></h2><div class="innen" id="${id}"></div>`;
+    const b = g.querySelector('.zu'); b.dataset.gruppe = titel; b.children[0].textContent = titel; b.children[1].textContent = kurz || ''; b.children[1].classList.toggle('warn', !!warn);
+    const i = g.lastChild; i.hidden = !an;
+    return [g, i];
+  }
+  function aufruesten(kasten) {
+    const kinder = [...kasten.children];
+    if (!kinder.length || kinder[0].classList.contains('gruppe')) return;
+    const raus = []; let innen = null;
+    kinder.forEach((k) => {
+      if (k.tagName === 'H3' || !innen) {
+        const h3 = k.tagName === 'H3', [g, i] = gruppeBauen(h3 ? k.firstChild.textContent : kasten.dataset.titel || 'Einstellungen', h3 ? k.dataset.kurz : kasten.dataset.kurz, h3 && k.dataset.warn);
+        raus.push(g); innen = i;
+        if (h3) { [...k.children].forEach((c) => { c.classList.add('klein'); i.append(c); }); return; }
+      }
+      innen.append(k);
+    });
+    kasten.replaceChildren(...raus);
+    kasten.querySelectorAll('label').forEach(feld);
+    zeige();
+  }
+
+  let neuZeichnen = null;
+  function klappen(b) {
+    const auf = b.getAttribute('aria-expanded') !== 'true', titel = b.dataset.gruppe || b.getAttribute('aria-controls'), oben = b.getBoundingClientRect().top;
+    offen = auf ? titel : null;
+    if (neuZeichnen) neuZeichnen();
+    let ziel = null;
+    document.querySelectorAll('.zu').forEach((x) => {
+      const an = (x.dataset.gruppe || x.getAttribute('aria-controls')) === offen;
+      x.setAttribute('aria-expanded', String(an)); document.getElementById(x.getAttribute('aria-controls')).hidden = !an;
+      if ((x.dataset.gruppe || x.getAttribute('aria-controls')) === titel) ziel = x;
+    });
+    if (!ziel) return;
+    if (auf) ziel.closest('.gruppe').scrollIntoView({ block: 'nearest' });
+    if (!ziel.contains(document.activeElement)) ziel.focus({ preventScroll: true });
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.zu'); if (b) klappen(b); });
+
+  // Kamera beim Ändern der Bühne mitziehen: Modell bleibt ganz im Bild, die Drehung bleibt
+  function mitziehen(kamera, ziel, aspekt) {
+    const v = kamera.fov * Math.PI / 180, eng = (a) => Math.sin(Math.min(v, 2 * Math.atan(Math.tan(v / 2) * a)) / 2);
+    kamera.position.sub(ziel).multiplyScalar(eng(kamera.aspect) / eng(aspekt)).add(ziel);
+    kamera.aspect = aspekt; kamera.updateProjectionMatrix();
+  }
+
+  // Andere Werke: Auswahl am Namen. Auf der Werke-Startseite wechselt sie den Reiter, sonst direkt die Seite.
+  const WERKE = [['Gridwerk', 8099], ['Etikettwerk', 8096], ['Lichtwerk', 8100], ['Backwerk', 8106], ['Flechtwerk', 8142], ['Kistenwerk', 8143], ['Lithowerk', 8137], ['Konturwerk', 8089], ['Tracefinity', 8087]];
+  function wechsler() {
+    const h = document.querySelector('.kopf h1'), name = h.textContent.trim();
+    if (window.claude) return;
+    const wirt = 'http://' + location.hostname + ':', imRahmen = window.self !== window.top;
+    const ziel = (w) => imRahmen ? wirt + '8090/#g=Generatorwerk&w=' + w[0] : wirt + w[1] + '/';
+    h.innerHTML = `<button type="button" aria-expanded="false" aria-controls="werkeListe">${name}${zeichen(PFEIL, 20)}</button>`;
+    const n = document.createElement('nav'); n.className = 'werke'; n.id = 'werkeListe'; n.hidden = true; n.setAttribute('aria-label', 'Andere Werke');
+    n.innerHTML = WERKE.map((w) => `<a target="_top" href="${ziel(w)}"${w[0] === name ? ' aria-current="page"' : ''}>${w[0]}</a>`).join('') + `<a target="_top" href="${wirt}8090/#">Alle Werke</a>`;
+    h.after(n);
+    const b = h.firstChild, stelle = (an) => { n.hidden = !an; b.setAttribute('aria-expanded', String(an)); };
+    b.addEventListener('click', (e) => { e.stopPropagation(); stelle(n.hidden); });
+    n.addEventListener('click', () => stelle(false));
+    document.addEventListener('pointerdown', (e) => { if (!n.contains(e.target) && !b.contains(e.target)) stelle(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !n.hidden) { stelle(false); b.focus(); } });
+  }
+  function auge() {
+    const k = document.getElementById('augeKnopf'), app = document.querySelector('.app');
+    if (k) k.addEventListener('click', () => { const an = app.classList.toggle('ansicht'); k.setAttribute('aria-pressed', String(an)); document.querySelector('.tafel').scrollTop = 0; });
+  }
+  zahlenfelder(); wechsler(); auge();
+  return {
+    zeige, aufruesten, mitziehen,
+    felder: (kasten) => { kasten.querySelectorAll('label').forEach(feld); zeige(); },
+    beimKlappen: (f) => { neuZeichnen = f; },
+    oeffne: (titel) => { offen = titel; },
+    wert: (id, inhalt, warnung) => { const e = document.getElementById(id); e.textContent = inhalt; e.classList.toggle('warn', !!warnung); },
+  };
+})();
+
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
@@ -365,12 +620,18 @@ function bounds(e){
   if(e.t==="line")return{x:e.x,y:e.y-1,w:e.w,h:Math.max(2,e.h||0)};
   return{x:e.x,y:e.y,w:e.w,h:e.h};
 }
+// Kurzwerte rechts in den zugeklappten Gruppen
+function kurzwerte(){const W=Bedienung.wert,n=S.els.length;
+  W("kVorlage","auswählen, merken");W("kElemente",n===1?"1 Element":n+" Elemente");W("kMotive","auch Erzgebirge");W("kLogos",typeof LOGOS_ZAHL==="number"&&LOGOS_ZAHL?String(LOGOS_ZAHL):"hochladen");
+  W("kSl",$("slStatusTxt").textContent);W("kEtikett",S.w+" × "+S.h+" mm");W("kDrucker",PRINTERS[S.printer].name);W("kDruck",$("copies").value+" Stück");}
+var LOGOS_ZAHL=0;
 let viewK=8;
-const maxH=()=>window.matchMedia("(max-width:860px)").matches?Math.min(190,innerHeight*0.26):360;
+const maxH=()=>Math.max(80,$("cv").parentElement.clientHeight-34);
 function render(){
+  kurzwerte();
   if(S.mode==="sl")return slRender();
-  const cv=$("cv"),stageW=Math.min(cv.parentElement.clientWidth-24,640);
-  viewK=Math.max(3,Math.min(12,stageW/S.w,maxH()/S.h));
+  const cv=$("cv"),stageW=Math.min(cv.parentElement.clientWidth-36,900);
+  viewK=Math.max(2,Math.min(22,stageW/S.w,maxH()/S.h));
   const dpr=window.devicePixelRatio||1;
   cv.width=Math.round(S.w*viewK*dpr);cv.height=Math.round(S.h*viewK*dpr);
   cv.style.width=S.w*viewK+"px";cv.style.height=S.h*viewK+"px";
@@ -384,7 +645,7 @@ function renderPrinters(){
 }
 function renderSizes(){
   $("sizes").innerHTML=SIZES.map(([w,h])=>`<button class="chip" data-s="${w}x${h}" aria-pressed="${S.w===w&&S.h===h}">${w}×${h}</button>`).join("");
-  $("lw").value=S.w;$("lh").value=S.h;$("media").value=S.media;$("rot").checked=S.rot;
+  $("lw").value=S.w;$("lh").value=S.h;$("media").value=S.media;$("rot").checked=S.rot;Bedienung.zeige();
 }
 const KIND={text:"Text",barcode:"Barcode",qr:"QR-Code",image:"Bild",line:"Linie",box:"Rahmen"};
 function label(e){return e.t==="text"?e.text:e.t==="barcode"||e.t==="qr"?e.data:e.t==="image"?(e.name||"Bild"):`${e.w} mm`;}
@@ -410,7 +671,7 @@ function renderProps(){
     ${e.src?`<button class="btn" id="keepLogo">In Logos merken</button>`:""}`;
   h+=`<div class="row">${num("p_x","X mm",e.x)}${num("p_y","Y mm",e.y)}${num("p_w",e.t==="qr"?"Größe mm":"Breite mm",e.w)}${e.t==="barcode"||e.t==="image"||e.t==="box"?num("p_h","Höhe mm",e.h):""}${e.t==="line"||e.t==="box"?num("p_stroke","Stärke mm",e.stroke,0.1):""}</div>
   <div class="row"><button class="btn" id="dup">Duplizieren</button><button class="btn" id="center">Waagrecht mittig</button><button class="btn danger" id="del">Löschen</button></div>`;
-  P.innerHTML=h;
+  P.innerHTML=h;Bedienung.felder(P);
 }
 document.addEventListener("click",ev=>{
   const t=ev.target.closest("button");if(!t)return;
@@ -449,8 +710,7 @@ document.addEventListener("input",ev=>{
   if(t.id==="tpl"){if(S.mode==="sl")slFreiModus();setEls(tpl(t.value));renderEls();render();persist();say("Vorlage geladen","ok");}
   if(t.id==="media"){S.media=+t.value;persist();}
   if(t.id==="rot"){S.rot=t.checked;render();persist();}
-  if(t.id==="dens")$("densOut").textContent=t.value;
-  if(t.id==="thr")$("thrOut").textContent=t.value;
+  if(t.id==="copies")kurzwerte();
 });
 function readImage(f){
   return new Promise((ok,fail)=>{
@@ -576,6 +836,7 @@ function addLogo(L){
   if(saveLogos()){renderLogos();say(`Logo „${L.name}“ gespeichert`,"ok");}else LOGOS.pop();
 }
 function renderLogos(){
+  LOGOS_ZAHL=LOGOS.length;kurzwerte();
   $("logos").innerHTML=LOGOS.map(L=>`<div class="logo" data-logo="${L.id}" role="button" tabindex="0" title="${esc(L.name)}" aria-label="Logo ${esc(L.name)} einsetzen">
       <img src="${L.src}" alt=""><button class="x" data-dellogo="${L.id}" aria-label="Logo ${esc(L.name)} löschen">×</button></div>`).join("")
     +`<label class="logo up" for="logoUp">Logo<br>hochladen<input id="logoUp" type="file" accept="image/*" multiple></label>`;
@@ -684,7 +945,7 @@ function renderWeg(){
   $("haPrinters").innerHTML=HA.ok?HA.liste.map(d=>`<button class="pbtn" data-ha="${esc(d.id)}" aria-pressed="${d.id===HA.wahl}"><b>${esc(d.name)}</b><small class="${d.erreichbar?"ok":"aus"}">${d.erreichbar?"erreichbar":"nicht erreichbar"}${d.standard?" · Standard":""}${d.beschaeftigt?" · druckt":""}</small></button>`).join(""):"";
   const fehlt=HA.ok&&!HA.liste.some(d=>d.modell==="m110")?" Den M110 fügst du unter Einstellungen → Geräte & Dienste → Druckbrücke Phomemo hinzu.":"";
   $("haNote").innerHTML=HA.ok?`<b>Über die Druckbrücke und den BT-Proxy.</b> Geht auch vom iPhone, solange du im Heimnetz bist.${fehlt}`:`<b>Nicht verfügbar.</b> ${esc(HA.grund)} <button class="btn" id="haNeu" style="margin-top:6px">Erneut suchen</button>`;
-  $("statusTxt").textContent=w==="ha"?(HA.ok?`Über Home Assistant · ${(HA.liste.find(d=>d.id===HA.wahl)||{}).name||"kein Drucker"}`:"Home Assistant nicht erreichbar"):(chr?`${dev&&dev.name||"Drucker"} verbunden`:"Nicht verbunden");
+  $("statusTxt").textContent=w==="ha"?(HA.ok?`${(HA.liste.find(d=>d.id===HA.wahl)||{}).name||"Kein Drucker"} über HA`:"Home Assistant nicht erreichbar"):(chr?`${dev&&dev.name||"Drucker"} verbunden`:"Nicht verbunden");
   $("status").classList.toggle("on",w==="ha"?HA.ok:!!chr);
 }
 function b64(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
@@ -762,7 +1023,7 @@ window.LAGER={logoUrls(name){const s=slSlug(name);if(!s)return [];const out=[],e
   const b=slBase();if(b)ext.forEach(e=>out.push({u:b+"/hersteller/"+s+"."+e}));return out;}};
 function slOpt(){try{const o=JSON.parse(localStorage.getItem("etikettwerk.sl")||"{}")||{};return o;}catch(e){return {};}}
 function slOptSave(){try{localStorage.setItem("etikettwerk.sl",JSON.stringify({url:$("slUrl").value.trim(),fmt:SL.fmt,hoch:SL.hoch,slots:SL.slots}));}catch(e){}}
-function slStatus(t,on){$("slStatus").classList.toggle("on",!!on);$("slStatusTxt").textContent=t;}
+function slStatus(t,on){$("slStatus").classList.toggle("on",!!on);$("slStatusTxt").textContent=t;kurzwerte();}
 async function slFetch(pfad,opt){const r=await fetch(slBase()+pfad,Object.assign({headers:{"Content-Type":"application/json"}},opt||{}));
   if(!r.ok)throw new Error(r.status===401?"Der Server verlangt einen Schlüssel":"Server antwortet mit "+r.status);return r.json();}
 const slDesc=it=>{try{return JSON.parse(it.description||"{}")||{};}catch(e){return {};}};
@@ -803,6 +1064,7 @@ function slFormate(){$("slFmt").innerHTML=Object.entries(Etikett.FORMATE).map(([
 function slSlotsZeichnen(){
   if(!Array.isArray(SL.slots))SL.slots=Etikett.STANDARD_SLOTS.slice(0,4);while(SL.slots.length<4)SL.slots.push("keine");
   const f=Etikett.formatVon(SL.fmt)||Etikett.FORMATE.classic;
+  setTimeout(()=>Bedienung.felder($("slSlots")));
   $("slSlots").innerHTML=f.werte?SL.slots.slice(0,4).map((v,i)=>`<label for="slSlot${i}">Zeile ${i+1}<select id="slSlot${i}" data-slot="${i}">${Etikett.FELDER.map(([k,t])=>`<option value="${k}"${k===v?" selected":""}>${esc(t)}</option>`).join("")}<option value="keine"${v==="keine"?" selected":""}>Keine</option></select></label>`).join("")
     :`<div class="note" style="grid-column:1/-1">Dieses Format zeigt keine Zusatzzeilen.</div>`;
 }
@@ -828,7 +1090,7 @@ function slMasse(){const f=Etikett.formatVon(SL.fmt)||Etikett.FORMATE.classic;re
 function slRender(){
   const cv=$("cv"),m0=slMasse();
   const m=SL.vor?{b:+(SL.vor.width/24).toFixed(1),h:+(SL.vor.height/24).toFixed(1),f:m0.f}:m0;
-  const stageW=Math.min(cv.parentElement.clientWidth-24,640);viewK=Math.max(3,Math.min(12,stageW/m.b,maxH()/m.h));
+  const stageW=Math.min(cv.parentElement.clientWidth-36,900);viewK=Math.max(2,Math.min(22,stageW/m.b,maxH()/m.h));
   const dpr=window.devicePixelRatio||1,W=m.b*viewK,H=m.h*viewK;
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+"px";cv.style.height=H+"px";
   const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
@@ -884,8 +1146,9 @@ catch(e){setEls(tpl("box"));renderPrinters();renderSizes();renderEls();render();
 noteBt();
 try{S.weg=localStorage.getItem("etikettwerk.weg")||"";}catch(e){}
 renderWeg();haLaden();
-window.addEventListener("resize",render);
-document.fonts&&document.fonts.ready.then(render);
+new ResizeObserver(()=>render()).observe($("cv").parentElement);
+// Die Druckschrift kommt in der Oberfläche nicht mehr vor, also ausdrücklich laden – sonst druckt das Etikett in Ersatzschrift
+if(document.fonts)Promise.all(['400 20px "IBM Plex Sans"','600 20px "IBM Plex Sans"'].map(f=>document.fonts.load(f))).catch(()=>{}).then(render);
 </script>
 
 @@*/}
