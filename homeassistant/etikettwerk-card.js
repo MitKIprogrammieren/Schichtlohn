@@ -90,6 +90,9 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke
 .meldung{margin:0;font-size:14.5px;text-align:center;color:var(--leise);padding:0 8px}
 .meldung:not(:empty){padding-bottom:9px}
 .meldung.fehler{color:var(--warn);font-weight:500}
+.rueck{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;margin:0 0 10px;padding:2px 4px 2px 18px;border-radius:16px;background:var(--tinte);color:var(--karte);font-size:15.5px}
+.rueck span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.speichern .rueck button{flex:none;min-height:44px;min-width:0;border-radius:13px;font-size:15.5px;color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media (min-width:821px){
   .app{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"kopf tafel" "buehne tafel" "masse tafel" "masse speichern"}
   .kopf{grid-area:kopf;height:64px;padding-left:24px}.buehne{grid-area:buehne}
@@ -160,6 +163,61 @@ input[type=color]::-webkit-color-swatch{border:1px solid color-mix(in srgb,var(-
 .masse #statusTxt{text-align:right}#status.on{color:var(--akzent)}
 .msg{margin:0;font-size:14.5px;text-align:center;color:var(--leise);padding:0 8px}.msg:not(:empty){padding-bottom:9px}.msg.err,.msg.warn{color:var(--warn)}.msg.ok{color:var(--akzent)}
 .bar{height:3px;border-radius:2px;margin:0 28px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--akzent);transition:width .15s}
+</style>
+<style id="gw-modern">
+.reiterband{display:none}
+@media (min-width:821px){.gruppe.nur-handy{display:none}.gruppe.nur-handy+.gruppe{border-top:0}}
+@media (max-width:820px){
+:root{--buehne:#e6e8ea;--grund:#fff;--feld:#f1f2f4;--pille:#fff}
+.app{--blatt:clamp(220px,38vh,318px);position:relative;background:var(--buehne);grid-template-rows:minmax(0,1fr) var(--blatt) auto}
+.app:has(.tafel>.wahl,.bereiche>.wahl){--blatt:clamp(250px,43vh,390px)}
+.app>*{grid-column:1}
+.kopf{position:absolute;top:calc(8px + env(safe-area-inset-top));left:14px;right:14px;height:44px;padding:0}
+.kopf h1{font-size:17px;font-weight:600;background:var(--pille);border-radius:22px;padding:0 12px 0 18px;min-height:44px;display:flex;align-items:center}
+.kopf .rund:not([aria-pressed="true"]){background:var(--pille)}
+.werke{left:0}
+.app>.buehne{grid-row:1;margin:52px 0 40px}
+.masse{grid-row:1;align-self:end;justify-content:center;gap:14px;padding:0 14px 14px;font-size:14px}
+.tafel{grid-row:2;display:flex;flex-direction:column;overflow:hidden;padding:0;border-radius:28px 28px 0 0;background:var(--karte)}
+.reiterband{display:flex;flex:none;gap:26px;overflow-x:auto;padding:8px 22px 0;border-bottom:1px solid var(--linie);scrollbar-width:none}
+.reiterband::-webkit-scrollbar{display:none}
+.reiterband button{flex:none;min-height:50px;font-size:16px;font-weight:500;color:var(--leise);box-shadow:none}
+.reiterband button[aria-selected="true"]{color:var(--tinte);font-weight:600;box-shadow:inset 0 -3px var(--akzent)}
+.reiterband button.warn{color:var(--warn)}
+.reiterband button.warn::after{content:" !"}
+.reiterband button:focus-visible{outline-offset:-4px;border-radius:12px}
+.app.ansicht .reiterband{display:none}
+.tafel>.karte{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-radius:0;scrollbar-width:none}
+.tafel>.karte::-webkit-scrollbar{display:none}
+.karte.mitreitern .gruppe{border:0}
+.mitreitern .gruppe h2{display:none}
+.tafel>.wahl,.bereiche>.wahl{flex:none;margin:12px 16px 0;background:var(--feld)}
+.tafel>.wahl+.wahl{margin-top:8px}
+.innen,.innen.lose{padding:12px 22px}
+.zeile{min-height:60px}
+.zahl{width:190px;height:48px;background:none}
+.zahl button{width:46px;height:46px;border-radius:50%;background:var(--feld);color:var(--tinte)}
+.zahl input{height:48px;text-align:center;font-size:22px;font-weight:600;letter-spacing:-.02em;border-radius:12px}
+.zahl i{margin-left:-10px;padding:5px 8px 0 0}
+.wahl,.knopfreihe,.farben,.aktionen,.segment,.formen,.kacheln{margin-left:0}
+.wahl{border-radius:16px;padding:4px}
+.wahl button{min-height:44px;border-radius:12px}
+.wahl button[aria-pressed="true"],.app .wahl>div.an,.app .segment button.aktiv,.app .kachel.aktiv,.app .formKachel.aktiv,.knopfreihe button[aria-pressed="true"]{background:var(--tinte);color:var(--karte)}
+.knopfreihe button{min-height:46px;border-radius:15px}
+.textfeld input{height:48px;border-radius:15px}
+.speichern{grid-row:3;position:relative;background:var(--karte);padding:8px 16px calc(14px + env(safe-area-inset-bottom))}
+.speichern .leiste{gap:10px;padding:0;background:none;border-radius:0;box-shadow:none}
+.speichern .leiste button{min-height:54px;border-radius:20px}
+.speichern .leiste button:not(.haupt){background:var(--feld);color:var(--tinte)}
+.rueck{position:absolute;left:16px;right:16px;bottom:100%;margin:0 0 4px}
+}
+@media (max-width:820px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]){--buehne:#0b0c0d;--grund:#1a1b1d;--karte:#1a1b1d;--feld:#2a2b2e;--linie:#2f3033;--pille:#26272a}}
+@media (max-width:820px){
+.app{grid-template-rows:minmax(0,1fr) var(--blatt) auto}
+.app>.buehne{margin:62px 18px 48px}
+.chip[aria-pressed="true"]{background:var(--tinte);color:var(--karte)}
+.chips,.printers,.logos,.els,.sllist{margin-left:0}
+}
 </style>
 <main class="app">
 <header class="kopf"><h1>Etikettwerk</h1></header>
@@ -423,6 +481,15 @@ window.Bedienung = (() => {
     zeige();
   }
 
+  // Erst den gedrückten Knopf zeigen, dann rechnen: nachMalen startet die Arbeit nach dem nächsten Bild, erledigen holt sie sofort nach
+  let arbeit = null;
+  function erledigen() { const f = arbeit; arbeit = null; if (f) f(); }
+  function nachMalen(f) {
+    arbeit = f;
+    const los = () => { if (arbeit === f) erledigen(); };
+    requestAnimationFrame(() => setTimeout(los, 0)); setTimeout(los, 250);
+  }
+
   let neuZeichnen = null;
   function klappen(b) {
     const auf = b.getAttribute('aria-expanded') !== 'true', titel = b.dataset.gruppe || b.getAttribute('aria-controls'), oben = b.getBoundingClientRect().top;
@@ -448,7 +515,7 @@ window.Bedienung = (() => {
   }
 
   // Andere Werke: Auswahl am Namen. Auf der Werke-Startseite wechselt sie den Reiter, sonst direkt die Seite.
-  const WERKE = [['Gridwerk', 8099], ['Etikettwerk', 8096], ['Lichtwerk', 8100], ['Backwerk', 8106], ['Flechtwerk', 8142], ['Kistenwerk', 8143], ['Lithowerk', 8137], ['Konturwerk', 8089], ['Tracefinity', 8087]];
+  const WERKE = [['Gridwerk', 8099], ['Etikettwerk', 8096], ['Lichtwerk', 8100], ['Backwerk', 8106], ['Flechtwerk', 8142], ['Kistenwerk', 8143], ['Stapelwerk', 8147], ['Sternwerk', 8144], ['Schnitzwerk', 8145], ['Lithowerk', 8137], ['Konturwerk', 8089], ['Tracefinity', 8087]];
   function wechsler() {
     const h = document.querySelector('.kopf h1'), name = h.textContent.trim();
     if (window.claude) return;
@@ -468,9 +535,23 @@ window.Bedienung = (() => {
     const k = document.getElementById('augeKnopf'), app = document.querySelector('.app');
     if (k) k.addEventListener('click', () => { const an = app.classList.toggle('ansicht'); k.setAttribute('aria-pressed', String(an)); document.querySelector('.tafel').scrollTop = 0; });
   }
+  // Rückgängig: Streifen über „Speichern“ nach Löschen oder Vorlage, verschwindet von selbst
+  let streifen = null, streifenZeit = 0;
+  function rueckWeg() { clearTimeout(streifenZeit); if (streifen) streifen.hidden = true; }
+  function rueckgaengig(meldung, zurueck) {
+    if (!streifen) {
+      streifen = document.createElement('div'); streifen.className = 'rueck';
+      streifen.innerHTML = '<span role="status"></span><button type="button">Rückgängig</button>';
+      document.querySelector('.speichern').prepend(streifen);
+    }
+    clearTimeout(streifenZeit); streifen.hidden = false;
+    streifen.firstChild.textContent = meldung;
+    streifen.lastChild.onclick = () => { rueckWeg(); zurueck(); };
+    streifenZeit = setTimeout(rueckWeg, 10000);
+  }
   zahlenfelder(); wechsler(); auge();
   return {
-    zeige, aufruesten, mitziehen,
+    zeige, aufruesten, rueckgaengig, rueckWeg, mitziehen, nachMalen, erledigen,
     felder: (kasten) => { kasten.querySelectorAll('label').forEach(feld); zeige(); },
     beimKlappen: (f) => { neuZeichnen = f; },
     oeffne: (titel) => { offen = titel; },
@@ -1149,6 +1230,69 @@ renderWeg();haLaden();
 new ResizeObserver(()=>render()).observe($("cv").parentElement);
 // Die Druckschrift kommt in der Oberfläche nicht mehr vor, also ausdrücklich laden – sonst druckt das Etikett in Ersatzschrift
 if(document.fonts)Promise.all(['400 20px "IBM Plex Sans"','600 20px "IBM Plex Sans"'].map(f=>document.fonts.load(f))).catch(()=>{}).then(render);
+</script>
+<script id="gw-reiter">
+// Reiter fürs Handy: je Gruppe ein Reiter, genau eine Gruppe ist offen. Am Mac bleibt die Klappliste.
+// Gruppen dürfen jederzeit neu gezeichnet werden (Gridwerk, Lichtwerk, Backwerk), die Reiter ziehen nach.
+(() => {
+  const app = document.querySelector('.app'), klein = matchMedia('(max-width:820px)');
+  const karte = [...app.querySelectorAll('.tafel>.karte')].find((k) => k.querySelector('.zu'));
+  if (!karte) return;
+  const band = document.createElement('div');
+  let gewaehlt = null, bild = '', versuch = null;
+  app.classList.add('modern'); karte.classList.add('mitreitern');
+  band.className = 'reiterband'; band.setAttribute('role', 'tablist'); band.setAttribute('aria-label', 'Einstellungen');
+  karte.before(band);
+  const schluessel = (b) => b.dataset.gruppe || b.getAttribute('aria-controls');
+  const offen = (b) => b.getAttribute('aria-expanded') === 'true';
+  // Gruppen mit data-reiter gehören zu einem Bereich (Konturwerk: Foto, Layout) und zeigen sich nur dort
+  const sichtbar = (b) => { if (klein.matches && b.dataset.reiter && app.dataset.bereich && b.dataset.reiter !== app.dataset.bereich) return false; for (let e = b.closest('.gruppe'); e && e !== karte; e = e.parentElement) if (e.hidden || getComputedStyle(e).display === 'none') return false; return true; };
+  const gruppen = () => [...karte.querySelectorAll('.zu')].filter(sichtbar);
+  function zeigen() {
+    const g = gruppen(), neu = g.map((b) => schluessel(b) + '|' + b.querySelector('span').textContent).join('\n');
+    band.hidden = karte.hidden || !g.length;
+    if (neu !== bild) {
+      const fokus = band.contains(document.activeElement); bild = neu;
+      band.replaceChildren(...g.map((b) => {
+        const k = document.createElement('button'); k.type = 'button'; k.setAttribute('role', 'tab');
+        k.textContent = b.querySelector('span').textContent; k.dataset.k = schluessel(b);
+        k.addEventListener('click', () => waehle(k.dataset.k)); return k;
+      }));
+      if (fokus) { const k = [...band.children].find((x) => x.dataset.k === gewaehlt); if (k) k.focus(); }
+    }
+    g.forEach((b, i) => {
+      const k = band.children[i], an = offen(b), em = b.querySelector('em'), warn = !!em && em.classList.contains('warn');
+      k.setAttribute('aria-selected', String(an)); k.tabIndex = an ? 0 : -1; k.setAttribute('aria-controls', b.getAttribute('aria-controls'));
+      k.classList.toggle('warn', warn); k.title = warn ? em.textContent : '';
+      if (an) { gewaehlt = schluessel(b); versuch = null; }
+    });
+    // Am Handy ist immer eine Gruppe offen, auch nach dem Neuzeichnen oder Wechsel des Bereichs
+    if (klein.matches && g.length && !g.some(offen)) {
+      const ziel = g.find((b) => schluessel(b) === gewaehlt) || g[0];
+      if (versuch !== schluessel(ziel)) { versuch = schluessel(ziel); ziel.click(); }
+    }
+  }
+  function waehle(k) {
+    const b = gruppen().find((x) => schluessel(x) === k);
+    if (b && !offen(b)) b.click();
+    zeigen(); karte.scrollTop = 0;
+    const r = [...band.children].find((x) => x.dataset.k === k);
+    if (r) band.scrollTo({ left: r.offsetLeft - band.offsetLeft - (band.clientWidth - r.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  }
+  band.addEventListener('keydown', (e) => {
+    const l = [...band.children], i = l.indexOf(document.activeElement), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: l.length - 1 }[e.key];
+    if (i < 0 || n === undefined) return;
+    e.preventDefault(); const k = l[(n + l.length) % l.length].dataset.k; waehle(k);
+    const r = [...band.children].find((x) => x.dataset.k === k); if (r) r.focus();
+  });
+  new MutationObserver(zeigen).observe(karte, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'aria-expanded'] });
+  new MutationObserver(zeigen).observe(app, { attributes: true, attributeFilter: ['data-bereich'] });
+  // data-handy="id": am Handy sitzt das Element dort, am Mac an seinem alten Platz
+  const umzug = [...app.querySelectorAll('[data-handy]')].map((e) => { const m = document.createComment(''); e.before(m); return [e, m, document.getElementById(e.dataset.handy)]; });
+  const umziehen = () => umzug.forEach(([e, m, ziel]) => { if (klein.matches) ziel.append(e); else m.after(e); });
+  klein.addEventListener('change', () => { umziehen(); zeigen(); }); umziehen(); zeigen();
+})();
+
 </script>
 
 @@*/}
