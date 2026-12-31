@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.9.0 – 31.12.2026
+
+- Neue Zählung: SchichtLohn zählt jetzt ab 0.9. Die Null vorn heißt „noch nicht fertig“, die 1.0 kommt, wenn alles passt. 0.9.0 ist also neuer als 3.64.0.
+- Aufgeräumt: Jede Sache gibt es nur noch an einer Stelle. Im Lager stehen fünf Knöpfe statt sieben: Einkaufsliste, Zu klären, Notizen, Bestandsliste und Suchen.
+- Eine Einkaufsliste statt zwei: Der Warenkorb steckt jetzt mit drin. Shop antippen, dann geht alles auf einmal in den Warenkorb. Von der Liste nehmen und vormerken gilt auf allen Geräten.
+- Neu „Zu klären“: nicht zugeordneter Verbrauch, unbekannte Fächer, Rollen zum Prüfen und der Abgleich mit den Rechnungen in einem Fenster. Gezählt wird nur, was jetzt dran ist. „Beim Verwenden prüfen“ meldet sich erst, wenn die Rolle in einem Drucker steckt.
+- Neu: Ein Tipp auf eine Sorte zeigt zuerst eine Karte mit Bestand, Rollen und den häufigen Handgriffen (eine Rolle mehr oder weniger, nachkaufen, Notiz, Etikett). Das lange Formular öffnet sich über „Bearbeiten“.
+- „Heute“: Oben steht, was dich braucht, und jede Zeile lässt sich antippen. Neu ist der Hinweis, wenn eine Rolle im Drucker fast leer ist – mit der Zahl der Ersatzrollen.
+- Statistik: Verbrauch und Kosten nach Material, Farbe, Sorte, Drucker oder Zeit, dazu wie lange deine Sorten noch reichen. Die Fenster „Verbrauch“ und „Gesamt“ sind darin aufgegangen, Rückbuchungen zählen jetzt überall mit.
+- Fehler behoben: Im Warenkorb, bei „Nachkaufen“, „Shop-Artikel zuordnen“ und „Über die Waage beschreiben“ (NFC) reagierten die Knöpfe nicht.
+- Fehler behoben: Die Statistik sprang beim Nachladen auf die Drucker-Seite. Bei den kleinen Rollen im Lager steht jetzt auch das Fach (z. B. „H2C B1“), nicht nur der Drucker.
+- Lager öffnet und klappt deutlich schneller auf, kleine graue Schrift ist in allen Stilen besser lesbar.
+
 ## 3.64.0 – 31.12.2026
 
 - Neuer Stil „Hafen“ (Einstellungen → Design): neutral dunkel oder hell, Grün nur als Akzent, Leiste links, Suche oben und Statuszeile unten.

@@ -95,7 +95,7 @@ import bambushop
 import sicherungen as sicherungen_mod
 import spoolbruecke
 
-VERSION = "3.64.0"
+VERSION = "0.9.0"
 WERKE_IPS = [x for x in os.environ.get("WERKE_IPS", "192.168.1.43").split(",") if x.strip()]  # dürfen Druckerzugänge abrufen
 from kern import *  # noqa: F401,F403 – Grundlage (Einstellungen, Datenbank, Listen, Fehlerprotokoll)
 from kern import _db_lock, _zugang_cache, _hoerer, _hoerer_lock, _FL, _fl_laden, _desc, _zahl  # noqa: F401
@@ -1663,7 +1663,7 @@ if __name__ == "__main__":
     threading.Thread(target=ha_drucker_schleife, daemon=True).start()
     threading.Thread(target=faecher_schleife, daemon=True).start()
     threading.Thread(target=leer_schleife, daemon=True).start()
-    threading.Thread(target=hand_nachtrag_start, daemon=True).start()
+    threading.Thread(target=gewicht_korrigieren_start, daemon=True).start()
     threading.Thread(target=waagen_live_schleife, daemon=True).start()
     threading.Thread(target=bambu_fm_schleife, daemon=True).start()
     _fl_laden()

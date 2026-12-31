@@ -201,25 +201,6 @@ def leerspulen_pruefen():
     pruefe("Filaxix- (146 g) und Jayo-Pappspule (125 g) werden einmalig nachgetragen, Jayo nicht für alle Sorten", len(zeilen) >= 2 and zeilen[-2] == "True" and zeilen[-1] == "True", r.stdout + r.stderr[-800:])
 
 
-def nachtrag_pruefen():
-    """Käufe von Hand: vorhandene Sorte bekommt Spulen dazu, fehlende wird angelegt – und alles nur einmal."""
-    print("Käufe nachtragen")
-    code = (
-        "import sys, json; sys.path.insert(0, %r)\n"
-        "import zugang as z\n"
-        "d = {'v': 2, 'hersteller': 'Filaxix', 'material': 'PETG', 'besonderheiten': ['GF'], 'farbe': 'Black', 'gewicht': 1000, 'spulen': 11, 'reste': [44]}\n"
-        "z.liste_aendern(z.ENT, 'add_item', {'item': 'Filaxix PETG GF · Black', 'description': json.dumps(d)})\n"
-        "a = z.hand_nachtrag(); b = z.hand_nachtrag()\n"
-        "L = {i['summary']: z._desc(i) for i in z.liste_lesen(z.ENT)}\n"
-        "fx = L['Filaxix PETG GF · Black']\n"
-        "print(len(a) == len(z.HAND_KAEUFE) and b == [] and fx['spulen'] == 26 and fx['reste'] == [44] and 'pruefen' in fx "
-        "and any(k.startswith('eSUN PLA Matt · Hell Khaki') for k in L))\n" % os.path.join(REPO, "server"))
-    tmp = tempfile.mkdtemp()
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                       env=dict(os.environ, DB=os.path.join(tmp, "s.db")), cwd=tmp)
-    pruefe("Käufe werden genau einmal ins Lager gebucht", r.stdout.strip().endswith("True"), r.stdout[-800:] + r.stderr[-800:])
-
-
 def gewicht_pruefen():
     """1,1-kg-Spulen nur bei Jayo: Titel mit „(1.1kg)“ anderer Marken und schon angelegte Sorten werden 1 kg."""
     print("Spulengewicht")
@@ -536,6 +517,86 @@ def umbuchen_pruefen(pg, basis):
     pruefe("Verbrauch auf andere Sorte umbuchen", erg == [501, 599, 1], erg)  # Reste: ganze Gramm
 
 
+def knoepfe_pruefen():
+    """Kein Knopf ohne Wirkung: Jedes data-act der Oberfläche wird irgendwo abgefragt, und was der Lager-Klick abfragt, kommt auch durch dessen Eingangsprüfung.
+    (Bis 3.64 reagierten Warenkorb, Nachkaufen, NFC-Beschreiben und „Shop-Artikel zuordnen“ nicht, weil sie dort hängen blieben.)"""
+    print("Knöpfe")
+    import re
+    with open(os.path.join(REPO, "app", "index.html"), encoding="utf-8") as f:
+        s = f.read()
+    m = next((x for x in re.finditer(r'const a=b\.dataset\.act;if\(!/(\^[^/]+)/\.test\(a\)\)return;', s) if "lg" in x.group(1)), None)
+    if not m:
+        return pruefe("Lager-Knöpfe: Eingangsprüfung gefunden", False, "Muster geändert – Prüfung anpassen")
+    block = s[m.end():s.index("\n});", m.end())]
+    k = s.index("function ekKlick(")
+    block += s[k:s.index("return false}", k)]
+    tot = sorted(a for a in set(re.findall(r'\ba==="(\w+)"', block)) if not re.match(m.group(1), a))
+    pruefe("Lager-Knöpfe: keiner bleibt an der Eingangsprüfung hängen", not tot, ", ".join(tot))
+    namen = set(re.findall(r'<(?:button|a)\b[^>`]*?data-act="(\w+)"', s)) | set(re.findall(r'\["(?:\w|-)+","[^"]+","(lg\w+)"\]', s))
+    ohne = sorted(n for n in namen if not re.search(r'(?<!data-act=)["\'|]%s["\'|]|data-act=[\'"]?%s[\'"]?\]' % (n, n), s))
+    pruefe(f"Jeder der {len(namen)} Knöpfe wird behandelt", not ohne, ", ".join(ohne))
+
+
+def lager_bedienung_pruefen(pg, basis):
+    """Eine Einkaufsliste, „Zu klären“, Sortenkarte und Statistik: jeder Handgriff kommt auf dem Server an."""
+    def liste():
+        return {i["summary"]: json.loads(i["description"]) for i in anfrage(basis, "GET", "/api/listen/todo.filament")[1]["items"] if i.get("description")}
+
+    def einkauf():
+        c, d = anfrage(basis, "GET", "/api/daten/einkauf")
+        return (d or {}).get("wert") or {} if c == 200 else {}
+
+    def klick(sel):
+        pg.evaluate("s=>{const b=document.querySelector(s);if(b)b.click()}", sel)
+        pg.wait_for_timeout(900)
+    add = lambda name, d: anfrage(basis, "POST", "/api/listen/todo.filament", {"service": "add_item", "data": {"item": name, "description": json.dumps(d)}})
+    add("Selbsttest · Karte", {"v": 2, "hersteller": "Kartenmarke", "material": "PLA", "farbe": "Karte", "hex": "#336699", "spulen": 2, "gewicht": 1000, "reste": [300]})
+    add("12 g nicht zugeordnet", {"typ": "offen", "gramm": 12, "drucker": "Testdrucker", "ort": "AMS 1 Fach 1", "material": "PLA", "farbe": "#ff0000", "zeit": time.strftime("%Y-%m-%dT%H:%M:%S+01:00")})
+    pg.evaluate("()=>{closeModal();S.tab='lager';render()}")
+    pg.wait_for_timeout(2500)
+    uid = pg.evaluate("()=>(LGN.sorten().find(e=>e.farbe==='Leer')||{}).uid")
+    klick("[data-act=lgEinkauf]")
+    klick(f"#lgEk [data-act=lgEkKaufen][data-uid='{uid}'][aria-expanded=false]")
+    klick(f"#lgEk [data-act=ekQ][data-uid='{uid}'][data-d='1']")
+    menge = pg.evaluate("()=>[...document.querySelectorAll('#lgEk .ekn-z.auf .ekn-r')].map(x=>x.textContent).join()")
+    pruefe("Einkaufsliste: Menge ändern kommt auf dem Server an", menge == "2×" and (einkauf().get("mark") or {}).get(uid) == 2, (menge, einkauf()))
+    klick(f"#lgEk [data-act=ekWeg][data-uid='{uid}']")
+    weg = pg.evaluate("u=>!document.querySelector(`#lgEk [data-act=ekWeg][data-uid='${u}']`)&&!LGN.einkauf().some(x=>x.e.uid===u)", uid)
+    pruefe("Einkaufsliste: von der Liste nehmen gilt auf allen Geräten", weg and uid in (einkauf().get("aus") or {}), einkauf())
+    pg.evaluate("()=>closeModal()")
+    klick("[data-act=lgKlaer]")
+    offen = pg.evaluate("()=>document.querySelectorAll('#lgKl [data-act=lgOzu]').length")
+    pruefe("Zu klären: offener Verbrauch steht mit „Zuordnen“ da und wird gezählt", offen >= 1 and pg.evaluate("()=>LGN.klaerAnzahl()") >= offen, offen)
+    pg.evaluate("()=>closeModal()")
+    zu = pg.evaluate("()=>document.querySelectorAll('#lgList .lgp.zu .lgr').length")
+    pg.evaluate("()=>{const g=[...document.querySelectorAll('#lgList .lgp')].find(x=>x.dataset.gk==='Kartenmarke');g.querySelector('.row.pad').click()}")
+    pg.wait_for_timeout(700)
+    auf = pg.evaluate("()=>[...document.querySelectorAll('#lgList .lgr')].filter(x=>/Karte/.test(x.textContent)).length")
+    pruefe("Lager: eingeklappte Gruppen ohne Zeilen, aufgeklappt mit", zu == 0 and auf == 1, (zu, auf))
+    pg.evaluate("()=>[...document.querySelectorAll('#lgList .lgr')].find(x=>/Karte/.test(x.textContent)).click()")
+    pg.wait_for_timeout(700)
+    klick("#lgSq [data-act=lgSqPlus]")
+    pg.wait_for_timeout(600)
+    drei = (liste().get("Kartenmarke PLA · Karte") or liste().get("Selbsttest · Karte") or {}).get("spulen")
+    klick("#lgSq [data-act=lgSqMinus]")
+    frage = pg.evaluate("()=>document.querySelectorAll('#lgSq [data-act=lgSqRaus]').length")
+    klick("#lgSq [data-act=lgSqRaus][data-i='0']")
+    pg.wait_for_timeout(600)
+    d = liste().get("Kartenmarke PLA · Karte") or {}
+    pruefe("Sortenkarte: + 1 Rolle, − 1 Rolle fragt nach der angebrochenen", drei == 3 and frage == 2 and d.get("spulen") == 2 and d.get("reste") == [], (drei, frage, d.get("spulen"), d.get("reste")))
+    pg.evaluate("()=>{closeModal();LGN._G.auf=[];STATS.oeffnen()}")
+    pg.wait_for_timeout(1500)
+    fehlt = []
+    for n in ("material", "farbe", "sorte", "drucker", "zeit"):
+        klick(f"[data-stnach={n}]")
+        if not pg.evaluate("n=>(document.querySelector(`[data-stnach=${n}]`)||{classList:{contains(){}}}).classList.contains('on')&&!!document.querySelector(n==='zeit'?'.st-zeit':'.st-vl,.st .hint')", n):
+            fehlt.append(n)
+    pruefe("Statistik: Verbrauch nach Material, Farbe, Sorte, Drucker und Zeit", not fehlt, fehlt)
+    pg.evaluate("()=>{const J=JOBS._J;J.srvAt=0;J.srvLoading=false;JOBS.laden()}")  # neue Drucke vom Server
+    pg.wait_for_timeout(2000)
+    pruefe("Statistik bleibt stehen, wenn neue Drucke geladen werden", pg.evaluate("()=>S.tab==='statistik'&&!!document.querySelector('#main .st-zr')"), "zeigt eine andere Seite")
+
+
 def notizen_pruefen(pg, basis):
     """Notizen im Lager: anlegen (Enter), abhaken, löschen – alles landet auf dem Server unter daten/notizen."""
     def notizen():
@@ -600,9 +661,13 @@ def browser_pruefen(basis):
             pg.wait_for_timeout(4000)
             srv = pg.evaluate("()=>typeof S!=='undefined'&&S.srv")
             pruefe(f"App ({name}) mit Server verbunden", srv is True, srv)
+            if name == "Handy":
+                kl = pg.evaluate("()=>[['0.9.0','3.64.0'],['0.9.1','0.9.0'],['0.10.0','0.9.9'],['1.0.0','0.99.0'],['3.64.0','3.63.10']].map(([a,b])=>slVerKl(a,b)>0&&slVerKl(b,a)<0)")
+                pruefe("Neue Zählung: 0.9 ist neuer als 3.64, 1.0 neuer als 0.99", kl == [True] * 5, kl)
             if name == "Desktop":
                 umbuchen_pruefen(pg, basis)
                 notizen_pruefen(pg, basis)
+                lager_bedienung_pruefen(pg, basis)
             stil = pg.evaluate("()=>{designSetzen({stil:'waage',modus:'dunkel'});const r=getComputedStyle(document.documentElement);const w=[r.getPropertyValue('--bg').trim(),r.getPropertyValue('--f-body').includes('Montserrat')];designSetzen({stil:'',modus:'auto'});return w}")
             pruefe(f"Stil „Waage“ ({name}) wird angewendet", stil == ["#0e1014", True], stil)
             pg.evaluate("()=>{designSetzen({stil:'hafen',modus:'dunkel'});S.tab='lager';render()}")
@@ -896,7 +961,7 @@ def main():
     schichtfotos_pruefen()
     etikettwerk_motive_pruefen()
     abbruch_pruefen()
-    nachtrag_pruefen()
+    knoepfe_pruefen()
     gewicht_pruefen()
     meldewerk_alexa_pruefen()
     studio_profile_pruefen()
