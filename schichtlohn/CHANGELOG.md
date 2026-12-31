@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.64.0 – 31.12.2026
+
+- Neuer Stil „Hafen“ (Einstellungen → Design): neutral dunkel oder hell, Grün nur als Akzent, Leiste links, Suche oben und Statuszeile unten.
+- Im Stil „Hafen“ ist das Lager am Computer eine Tabelle mit den Spalten Sorte, Preis, Spulen, Einzelne Rollen und Bestand. Der bisherige Stil bleibt eingestellt, bis du umschaltest.
+
 ## 3.63.10 – 21.12.2026
 
 - Drucker mit nur einem Druckkopf (z. B. Prusa am Repetier-Server) zeigen jetzt einfach „Druckkopf“ statt „Kopf 1“.

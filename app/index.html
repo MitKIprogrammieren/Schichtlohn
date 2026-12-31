@@ -1622,7 +1622,9 @@ const STILE={
   slicer:["Slicer",{bg:"#f3f4f2",k:"#ffffff",k2:"#f7f8f6",l:"#e2e4e0",l2:"#cfd3cc",fg:"#1d2320",fg2:"#59615c",fg3:"#8a918c",a:"#1f9d55",as:"rgba(31,157,85,.11)",ok:"#1f9d55",w:"#d9902a",b:"#d9483b",h:"#ffffff",st:"#f7f8f6",su:"#eef0ec",cs:"light"},
     {bg:"#16191b",k:"#1e2225",k2:"#252a2e",l:"#2f3539",l2:"#3d444a",fg:"#e9ecea",fg2:"#a3aba6",fg3:"#768079",a:"#3ccf7a",ai:"#06210f",as:"rgba(60,207,122,.14)",ok:"#3ccf7a",w:"#f0ac45",b:"#ff6b5e",h:"#16191b",st:"#1b1f22",su:"#131618",cs:"dark"},12],
   waage:["Waage",{bg:"#f2f4f3",k:"#ffffff",k2:"#f5f7f6",l:"#dfe4e1",l2:"#c9d1cc",fg:"#15191d",fg2:"#4e565e",fg3:"#858c93",a:"#3d9c42",as:"rgba(61,156,66,.12)",ok:"#3d9c42",w:"#d9871c",b:"#d9443b",h:"#ffffff",st:"#f5f7f6",su:"#edf0ee",cs:"light"},
-    {bg:"#0e1014",k:"#15181d",k2:"#1c1f24",l:"#262a30",l2:"#343941",fg:"#eef0f2",fg2:"#a4a9b1",fg3:"#737983",a:"#4caf50",ai:"#0b1a0c",as:"rgba(76,175,80,.16)",ok:"#4caf50",w:"#f0a43a",b:"#ef5350",so:"#15181d",h:"#0e1014",st:"#171a1f",su:"#0b0d10",cs:"dark"},18]};
+    {bg:"#0e1014",k:"#15181d",k2:"#1c1f24",l:"#262a30",l2:"#343941",fg:"#eef0f2",fg2:"#a4a9b1",fg3:"#737983",a:"#4caf50",ai:"#0b1a0c",as:"rgba(76,175,80,.16)",ok:"#4caf50",w:"#f0a43a",b:"#ef5350",so:"#15181d",h:"#0e1014",st:"#171a1f",su:"#0b0d10",cs:"dark"},18],
+  hafen:["Hafen",{bg:"#ffffff",k:"#ffffff",k2:"#f4f5f7",l:"#dde1e6",l2:"#c1c8d0",fg:"#17191e",fg2:"#505a66",fg3:"#7e8894",a:"#0b8a43",as:"rgba(11,138,67,.12)",ok:"#0b8a43",w:"#c77700",b:"#d1373f",h:"#ffffff",st:"#f4f5f7",su:"#f4f5f7",cs:"light"},
+    {bg:"#101418",k:"#101418",k2:"#1d242b",l:"#2b333b",l2:"#4a5560",fg:"#f2f4f6",fg2:"#a8b1bb",fg3:"#75808b",a:"#35b56e",ai:"#04160b",as:"rgba(53,181,110,.15)",ok:"#35b56e",w:"#e5a84b",b:"#e5606a",h:"#090b0d",st:"#090b0d",su:"#181e24",cs:"dark"},6]};
 /* Zusätzliche Formen je Stil (nicht nur Farben). Türkis: Kennzahlen als Kacheln mit farbigem Streifen, Reiter als umrandete Pillen, dickere Füllbalken */
 /* Kennzahlen als Kacheln mit farbigem Streifen (Türkis und Modern) */
 const KACHELN=(R,z,rad)=>{const streifen=(sel)=>z.map((c,i)=>`${R} ${sel}:nth-child(5n+${i+1})::before{background:${c}}`).join("");
@@ -1822,6 +1824,81 @@ ${R} .bnav button.on svg{background:var(--accent-soft);border-radius:8px;padding
   html.sc #wuRail .cl-fuss b{font-weight:600;color:var(--fg)}
   html.sc #wuRail .cl-bar{height:5px;border-radius:3px;margin:8px 0;background:var(--accent)}
   html.sc #wuRail .cl-fuss small{display:block;text-align:center;color:var(--fg-3);margin-top:10px}
+}`})();
+/* Stil „Hafen“ (nach Vorbild Docker Desktop): neutrale dunkle Flächen, Grün nur als Akzent, Kopfleiste über die ganze Breite, Lager am Computer als Tabelle mit Spalten, Statuszeile unten */
+STIL_EXTRA.hafen=(()=>{const R=":root:root:root";
+  return `${R}{--f-display:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;--f-body:var(--f-display);--body-bg:var(--bg)}
+${R} body{background:var(--bg)!important}
+${R} body::before{background:var(--header-bg)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+${R} header.top{background:var(--header-bg)!important;border-bottom:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
+${R} .brand{font-weight:700;letter-spacing:-.01em}
+${R} .brand svg{color:var(--accent)!important}
+${R} .brand small{color:var(--fg-3)}
+${R} header.top :is(.sync,button.sync){border-radius:6px}
+${R} nav.tabs button{border-radius:4px}
+${R} .panel{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+${R} :is(.panel,.dcard,.rx-k,.job,.grp,.spanel,.lgsil,.kpi,.hk,.pvs,.na-leer,.na-k){border-radius:6px!important}
+${R} .modal{border-radius:8px!important}
+${R} :is(.btn,.chip,input,select,textarea,.seg,.rx-seg){border-radius:4px}
+${R} :is(.seg,.rx-seg) button{border-radius:3px}
+${R} .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff);font-weight:600}
+${R} :is(input,select,textarea){background:var(--bg);border-color:var(--line-2)}
+${R} :is(input,select,textarea):focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+${R} table th{color:var(--fg);font-weight:600;background:none;border-bottom:1px solid var(--line-2)}
+${R} .h-z div{border-radius:6px;background:none;border:1px solid var(--line)}
+${R} .toast{border-radius:6px;border:1px solid var(--line-2);background:var(--glass-2);color:var(--fg)}
+${R} .bnav button.on::before{display:none}
+${R} .bnav button.on svg{background:var(--accent-soft);border-radius:4px;padding:3px 12px;margin:-3px -12px;box-sizing:content-box}
+#wuRail,#wuSeite,#clBurg,#clDim,.cl-such{display:none}
+@media (min-width:701px){
+  html.hf body{padding-left:240px;padding-bottom:44px}
+  html.hf nav.tabs{display:none!important}
+  html.hf header.top{margin-left:-240px;z-index:8}
+  html.hf header.top .topin{max-width:none;padding-inline:18px;padding-block:12px!important;gap:14px;flex-wrap:nowrap}
+  html.hf .wrap{max-width:1500px}
+  html.hf .toast{left:calc(50% + 120px)}
+  html.hf .cl-such{display:flex;align-items:center;gap:10px;width:min(340px,32vw);height:38px;box-sizing:border-box;margin-left:auto;padding:0 12px;border-radius:4px;border:1px solid var(--line-2);background:var(--bg);color:var(--fg-3)}
+  html.hf .cl-such:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  html.hf .cl-such input{flex:1;min-width:0;height:auto;border:0!important;padding:0;background:none!important;box-shadow:none!important;outline:0;color:var(--fg);font:inherit;font-size:14.5px}
+  html.hf .syncs{margin-left:0}
+  html.hf header.top .brand{order:-1}
+  html.hf #wuRail{border-right:1px solid var(--line);display:flex;flex-direction:column;position:fixed;left:0;top:var(--wuh,64px);bottom:34px;width:240px;box-sizing:border-box;z-index:7;background:var(--strip);padding:18px 14px 12px;overflow:auto}
+  html.hf #wuRail .cl-logo{display:none}
+  html.hf #wuRail button.wu-b{display:flex;align-items:center;gap:18px;padding:8px 14px;min-height:36px;border:0;border-radius:2px;background:none;color:var(--fg);font:400 15px/1.2 var(--f-body);letter-spacing:.01em;text-align:left;cursor:pointer}
+  html.hf #wuRail button.wu-b svg{flex:none;width:19px;height:19px;color:var(--fg-2)}
+  html.hf #wuRail button.wu-b:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+  html.hf #wuRail button.wu-b.on{background:color-mix(in srgb,var(--fg) 10%,transparent);font-weight:500}
+  html.hf #wuRail button.wu-b.on svg{color:var(--accent)}
+  html.hf #wuRail button.wu-b:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  html.hf #wuRail button.wu-b[data-tab="einstellungen"]{margin-top:21px;position:relative;overflow:visible}
+  html.hf #wuRail button.wu-b[data-tab="einstellungen"]::before{content:"";position:absolute;left:0;right:0;top:-11px;border-top:1px solid var(--line)}
+  html.hf #wuRail .cl-fuss{position:fixed;left:0;right:0;bottom:0;height:34px;box-sizing:border-box;display:flex;align-items:center;gap:22px;padding:0 18px;background:var(--strip);border-top:1px solid var(--line);font-size:12.5px;color:var(--fg-2)}
+  html.hf #wuRail .cl-fuss div{display:flex;gap:6px}
+  html.hf #wuRail .cl-fuss b{font-weight:600;color:var(--accent)}
+  html.hf #wuRail .cl-fuss .cl-bar,html.hf #wuRail .cl-fuss div span:empty{display:none}
+  html.hf #wuRail .cl-fuss small{margin-left:auto;font-size:12.5px;color:var(--fg-3)}
+}
+/* Lager am Computer als eine durchgehende Tabelle */
+@media (min-width:1120px){
+  html.hf .lgkopfz,html.hf .lgp[data-gk]>.lgr{display:grid;grid-template-columns:34px minmax(200px,1.5fr) minmax(90px,.55fr) minmax(150px,.8fr) minmax(130px,1.1fr) 110px;gap:16px;align-items:center;padding:9px 14px}
+  html.hf .lgkopfz{color:var(--fg);font-size:14px;font-weight:600;padding-block:12px;border-bottom:1px solid var(--line-2)}
+  html.hf .lgkopfz span:last-child{text-align:right}
+  html.hf .lgkopfz span+span{border-left:1px solid var(--line-2);margin-left:-9px;padding-left:8px}
+  html.hf .lgkopfz+.lgp[data-gk],html.hf .lgp[data-gk]+.lgp[data-gk]{margin-top:calc(-1*14px)}
+  ${R}.hf .lgp[data-gk]{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;background:none}
+  html.hf .lgp[data-gk]>.row.pad{background:none!important;border-bottom:0;box-shadow:none!important;min-height:46px}
+  html.hf .lgp[data-gk]>.row.pad:hover{background:var(--sunken)!important}
+  html.hf .lgp[data-gk]>.row.pad .gchev{color:var(--accent)}
+  html.hf .lgp[data-gk]:not(.zu)>.lgr{border-top:1px solid var(--line)}
+  html.hf .lgp[data-gk].zu>.lgr{display:none}
+  html.hf .lgp[data-gk]>.lgr>div:not(.lgrt){display:contents}
+  html.hf .lgp[data-gk]>.lgr>*,html.hf .lgp[data-gk]>.lgr>div>*{grid-row:1;margin:0;min-width:0}
+  html.hf .lgp[data-gk]>.lgr .lgn{grid-column:2}html.hf .lgp[data-gk]>.lgr .lgs{grid-column:3;color:var(--fg-2);font-size:13.5px}
+  html.hf .lgp[data-gk]>.lgr .lgc{grid-column:4}html.hf .lgp[data-gk]>.lgr .lgro{grid-column:5}html.hf .lgp[data-gk]>.lgr>.lgrt{grid-column:6}
+  html.hf .lgp[data-gk]>.lgr .lgde{display:block;margin:0;font-size:12.5px}
+  html.hf .lgp[data-gk]>.lgr .lgbarx{margin-left:auto}
+  html.hf .lgp[data-gk] .lgmini{display:none}
+  html.hf .lgp[data-gk] .lgr1{min-width:44px}
 }`})();
 /* Stil „Waage“ (wie die FilamentLager-Waage): fast schwarz, Kacheln mit grünem Rand, große fette Zahlen, Großbuchstaben-Überschriften, großer grüner Hauptknopf, Pillen-Reiter unten */
 /* Stil „Klar“: hell wie iOS (dunkel automatisch), weiße stark gerundete Karten ohne Rahmen, große fette Seitentitel, schwebende Leiste unten */
@@ -6067,6 +6144,7 @@ const m=document.getElementById("main");if(m)new MutationObserver(()=>apply()).o
 .lgsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
 .lgsum .big{font:600 22px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
 .lgp{overflow:hidden}
+.lgkopfz{display:none}
 .lgp>.row.pad{position:relative;padding-top:10px;padding-bottom:10px;min-height:42px}
 .lgp>.row.pad .gl{font-weight:600}
 .lgp>.row.pad .gt{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--fg-2);font-weight:600}
@@ -6993,6 +7071,7 @@ function body0(){G._allZu=false;try{window.slRollenHolen&&slRollenHolen()}catch(
     const fA=e=>{const z=fzw(e);return z?z[0]:e.farbe};const sk=e=>sort==="hersteller"?e.material+" "+fA(e):sort==="material"?e.hersteller+" "+fA(e):name(Object.assign({},e,{farbe:fA(e)}));
     const arr=groups[k].sort((a,b)=>sort==="bestand"?total(b)-total(a)||sk(a).localeCompare(sk(b),"de"):sort==="farbe"?(hell(a.hex)-hell(b.hex))||sk(a).localeCompare(sk(b),"de"):sk(a).localeCompare(sk(b),"de"));
     const zk=sort+":"+k,zu=!String(G.q||"").trim()&&!G.auf.includes(zk);  /* Gruppen starten immer eingeklappt (3.54), bei einer Suche offen; Aufklappen wird nicht gemerkt */
+    if(!h.includes("lgkopfz"))h+=`<div class="lgkopfz" aria-hidden="true"><span></span><span>Sorte</span><span>Preis</span><span>Spulen</span><span>Einzelne Rollen</span><span>Bestand</span></div>`;
     h+=`<section class="panel lgp${zu?" zu":""}" data-gk="${esc(k)}" data-sort="${sort}"><div class="row pad" data-act="lgGrp" data-z="${esc(zk)}" role="button" aria-expanded="${!zu}"><span class="gchev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span><span class="gl">${esc(k)}</span>${zu?`<span class="gn">${arr.length} ${arr.length===1?"Sorte":"Sorten"}</span>`:""}<span class="gt"${zu?' style="margin-left:0"':""}>${kg(arr.reduce((a,e)=>a+total(e),0))}</span></div>${arr.map(e=>rowHTML(e,imFach[e.uid],fu,E)).join("")}</section>`});
   if(leerN&&!q&&!Object.values(fl).some(Boolean))h+=`<div class="row"><span class="sp"></span><button class="btn ghost sm" data-act="lgLeer">${zeigLeer?"Aufgebrauchte ausblenden":`Aufgebrauchte anzeigen (${leerN})`}</button><span class="sp"></span></div>`;
   return h}
@@ -10747,7 +10826,7 @@ const WU_KEY="sl_wu_meldungen";let WU_LOG=[];try{WU_LOG=JSON.parse(localStorage.
 WU_LOG.forEach(m=>{if(/Abbuchung/.test(m.t))m.t=m.t.replace(/^✓\s*/,"").replace(/✕$/,"").replace(/Besuchzusammen/,"Besuch · zusammen").trim()});
 let wuReiter="meld";
 const wuSpeichern=()=>{try{localStorage.setItem(WU_KEY,JSON.stringify(WU_LOG))}catch(e){}};const wuZeit=()=>new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
-function wuAn(){try{return ["wuerth","cloud","fritz","slicer"].includes(designCfg().stil)&&!window.__PW_HA&&!document.documentElement.classList.contains("eingebettet")}catch(e){return false}}
+function wuAn(){try{return ["wuerth","cloud","fritz","slicer","hafen"].includes(designCfg().stil)&&!window.__PW_HA&&!document.documentElement.classList.contains("eingebettet")}catch(e){return false}}
 function wuMerken(t,art,ziel){t=String(t||"").replace(/\s+/g," ").trim();if(!t)return;if(WU_LOG[0]&&WU_LOG[0].t===t&&Date.now()-WU_LOG[0].ms<4000)return;
   WU_LOG.unshift({t,art,z:wuZeit(),ms:Date.now(),ziel:ziel||""});WU_LOG.length=Math.min(WU_LOG.length,40);wuSpeichern();wuSeite()}
 /* Wohin eine Meldung führt: Abbuchungen → Reiter Drucker, „Zuletzt abgebucht“; fertige Drucke → Reiter Drucker */
@@ -10776,15 +10855,15 @@ function wuSeite(){const s=document.getElementById("wuSeite");if(!s)return;const
   const lz=s.querySelector("#wuLeeren");if(lz)lz.hidden=wuReiter!=="meld"||!WU_LOG.length;
   const h=wuReiter==="drucker"?wuDrucker():WU_LOG.length?WU_LOG.map((m,i)=>{const z=wuZiel(m);return z?`<button type="button" class="wu-m ${m.art}" data-wuziel="${z}" title="Öffnen">${esc(m.t)}<small>${wuTag(m.ms)}${m.z}</small></button>`:`<div class="wu-m ${m.art}">${esc(m.t)}<small>${wuTag(m.ms)}${m.z}</small></div>`}).join(""):`<div class="wu-leer">Keine Meldungen.<br>Hinweise, Abbuchungen und fertige Drucke erscheinen hier.</div>`;
   if(l.dataset.h!==h){l.innerHTML=h;l.dataset.h=h}}
-function wuRahmen(){const an=wuAn(),de=document.documentElement,cl=an&&designCfg().stil==="cloud",fz=an&&designCfg().stil==="fritz",sc=an&&designCfg().stil==="slicer";
+function wuRahmen(){const an=wuAn(),de=document.documentElement,cl=an&&designCfg().stil==="cloud",fz=an&&designCfg().stil==="fritz",sc=an&&designCfg().stil==="slicer",hf=an&&designCfg().stil==="hafen";
   let r=document.getElementById("wuRail"),s=document.getElementById("wuSeite");
   /* Wechsel zwischen „Modern“, „Cloud“ und „Box“: Leiste und Spalte neu aufbauen */
-  if(de.classList.contains("cl")!==cl||de.classList.contains("fz")!==fz||de.classList.contains("sc")!==sc){if(r)r.remove();if(s)s.remove();r=s=null}
-  de.classList.toggle("wu",an&&!cl&&!fz&&!sc);de.classList.toggle("wu-s",an&&!fz&&!sc);de.classList.toggle("cl",cl);de.classList.toggle("fz",fz);de.classList.toggle("sc",sc);de.classList.toggle("wu-zu",an&&!fz&&!sc&&wuZu());
-  clKopf(cl);
+  if(de.classList.contains("cl")!==cl||de.classList.contains("fz")!==fz||de.classList.contains("sc")!==sc||de.classList.contains("hf")!==hf){if(r)r.remove();if(s)s.remove();r=s=null}
+  de.classList.toggle("wu",an&&!cl&&!fz&&!sc&&!hf);de.classList.toggle("wu-s",an&&!fz&&!sc&&!hf);de.classList.toggle("cl",cl);de.classList.toggle("fz",fz);de.classList.toggle("sc",sc);de.classList.toggle("hf",hf);de.classList.toggle("wu-zu",an&&!fz&&!sc&&!hf&&wuZu());
+  clKopf(cl||hf);
   if(!an){if(r)r.remove();if(s)s.remove();return}
-  /* „Box“: Seitenleiste mit Text, weißer Logo-Block so hoch wie die blaue Kopfleiste, keine Meldungsspalte */
-  if(fz){if(s)s.remove();clLeiste(r);r=document.getElementById("wuRail");const kopf=document.querySelector("header.top");
+  /* „Box“ und „Hafen“: Seitenleiste mit Text, weißer Logo-Block so hoch wie die blaue Kopfleiste, keine Meldungsspalte */
+  if(fz||hf){if(s)s.remove();clLeiste(r);r=document.getElementById("wuRail");const kopf=document.querySelector("header.top");
     if(r&&kopf){const kh=Math.round(kopf.getBoundingClientRect().height)+"px";if(r.style.getPropertyValue("--wuh")!==kh)r.style.setProperty("--wuh",kh)}return}
   /* „Slicer“: Seitenleiste mit Logo und Text, keine Meldungsspalte */
   if(sc){if(s)s.remove();clLeiste(r);return}
